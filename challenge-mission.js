@@ -11,6 +11,7 @@
     voice:{label:'보신각',audio:true,task:'처음·마지막 음성 제출',hint:'챌린지 시작과 마지막에 음성을 한 번씩 제출해요.'},
     spinning:{label:'스피닝',audio:true,task:'처음·마지막 음성 제출',hint:'첫날에는 음성 두 개를, 마지막 날에는 음성 한 개를 제출해요.'},
     expression:{label:'영합각',task:'처음·마지막 영상 제출',hint:'시작과 마지막에 촬영한 영상을 각각 제출해요.'},
+    culture:{label:'댄특완',task:'DAY별 승준노트 열기',hint:'오늘의 대한항공 문항을 열고 승준노트에 답변을 작성해요.'},
     answer:{label:'승자각',task:'DAY별 승준노트 열기',hint:'오늘의 공식 문항을 열고 승준노트에 답변을 작성해요.'}
   };
   let week = 1, revision = 0, scheduleTimer, dueAt = 0, offset = 0, homeVersion = 0;
@@ -102,7 +103,7 @@
     document.getElementById('history-link').setAttribute('aria-current','page');
     const entries = home.history.filter(row=>!requested || (scope && keyOf(row)===keyOf(scope))).sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)));
     root.innerHTML = '<section class="mission-card"><h2>내 제출 기록</h2>' + (entries.length
-      ? '<ul class="mission-list">' + entries.map(row => `<li><a href="${esc(missionLink(row.mission_id))}"><span class="mission-meta">${esc(labelOf(row))} · DAY ${esc(row.day_no)}</span><strong>${esc(row.title)}</strong><span class="mission-meta">${esc(dateLabel(row.created_at))} 제출 · ${row.shared ? '기수에 공유' : '나만 보기'} · 코멘트 ${esc(row.comment_count || 0)}개</span></a></li>`).join('') + '</ul>'
+      ? '<ul class="mission-list">' + entries.map(row => `<li><a href="${esc(missionLink(row.mission_id))}"><span class="mission-meta">${esc(labelOf(row))} · DAY ${esc(row.day_no)}</span><strong>${esc(row.title)}</strong><span class="mission-meta">${esc(dateLabel(row.created_at))} 제출 · ${row.shared ? '동료에게 공유' : '나만 보기'} · 코멘트 ${esc(row.comment_count || 0)}개</span></a></li>`).join('') + '</ul>'
       : '<p class="mission-hint">아직 제출한 답변이 없어요. 미션에 답하면 이곳에서 다시 볼 수 있어요.</p>') + '</section>';
   }
 
@@ -134,7 +135,12 @@
     if (!current || !draft) return;
     draft.text = document.getElementById('mission-body')?.value || '';
     draft.shared = document.getElementById('mission-share')?.checked || false;
-    draft.comments = [...root.querySelectorAll('[data-comment]')].filter(f=>f.elements.body.value).map(f=>[f.dataset.comment,f.elements.body.value]);
+    const comments=new Map(draft.comments || []);
+    for (const form of root.querySelectorAll('[data-comment]')) {
+      if (form.elements.body.value) comments.set(form.dataset.comment,form.elements.body.value);
+      else comments.delete(form.dataset.comment);
+    }
+    draft.comments=[...comments];
     if (draft.text || draft.shared || draft.file || draft.comments.length) drafts.set(current.mission.id,draft);
     else drafts.delete(current.mission.id);
   }
@@ -224,31 +230,133 @@
   }
 
   function submissionForm(kind,early = false) {
-    return `<form id="mission-submit" class="mission-card" tabindex="-1"><h2>${kind === kinds.voice ? '오늘의 과제 제출' : kind.audio ? '내 답변' : '연습 메모'}</h2>
-      <p class="mission-hint">${kind.audio ? '녹음이나 글 중 하나를 남겨 주세요. 둘 다 제출할 수도 있어요.' : '오늘 연습에서 기억해 둘 점을 글로 남겨 보세요.'}</p>
+    const acceptsAudio=kind.audio || Boolean(current.peer);
+    return `<form id="mission-submit" class="mission-card" tabindex="-1"><h2>${kind === kinds.voice ? '오늘의 과제 제출' : kind.audio ? '내 답변' : acceptsAudio ? '내 연습 기록' : '연습 메모'}</h2>
+      <p class="mission-hint">${acceptsAudio ? '녹음이나 글 중 하나를 남겨 주세요. 둘 다 제출할 수도 있어요.' : '오늘 연습에서 기억해 둘 점을 글로 남겨 보세요.'}</p>
       <label class="field"><span>${kind.audio ? '답변 글' : '메모 내용'}</span><textarea id="mission-body" maxlength="2000" rows="3"></textarea></label>
-      ${kind.audio ? `<div class="field"><strong>음성 답변</strong><div class="mission-controls">
+      ${acceptsAudio ? `<div class="field"><strong>음성 답변</strong><div class="mission-controls">
         <button type="button" id="mission-record" class="mission-action" ${typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia ? 'hidden' : ''}>녹음 시작</button>
         <label class="mission-file"><span>음성 파일 선택</span><input type="file" id="mission-file" aria-label="음성 파일 선택" accept=".webm,.ogg,.mp4,.m4a,.mp3,.wav,audio/*"></label>
       </div><p class="mission-hint" id="mission-file-info" role="status">파일당 최대 20MB</p>
       <audio id="mission-preview" aria-label="제출 전 내 녹음" controls hidden></audio>
       <button type="button" id="mission-remove-file" class="mission-action" hidden>선택한 음성 지우기</button></div>` : ''}
-      ${early ? '<p class="mission-hint">개강 전 관리자 제출은 내 기록에 비공개로 저장됩니다.</p>' : '<label class="mission-check"><input type="checkbox" id="mission-share">같은 기수에 답변을 공유하고 코멘트 받기</label>'}
+      ${!early && current.peer ? '' : early ? '<p class="mission-hint">개강 전 관리자 제출은 내 기록에 비공개로 저장됩니다.</p>' : '<label class="mission-check"><input type="checkbox" id="mission-share">같은 기수에 답변을 공유하고 코멘트 받기</label>'}
       <p class="mission-feedback" id="mission-submit-feedback" role="status"></p>
-      <button class="mission-action primary" type="submit">${kind === kinds.voice ? '과제 제출' : kind.audio ? '답변 제출' : '메모 저장'}</button></form>`;
+      <button class="mission-action primary" type="submit">${kind === kinds.voice ? '과제 제출' : kind.audio ? '답변 제출' : acceptsAudio ? '연습 기록 저장' : '메모 저장'}</button></form>`;
+  }
+
+  const scopeLabels = {private:'나만 보기', round:'우리 기수', peers:'같은 미션의 다른 기수까지'};
+
+  async function peerRpc(action, data) {
+    const {data:result,error} = await MONC.sb.rpc('challenge_peer_room',{p_action:action,p_data:data});
+    if (error) throw error;
+    return result;
+  }
+
+  function shareSettings(answer, canInteract) {
+    const scope = current.peer.scope;
+    const choices = Object.entries(scopeLabels).filter(([value]) =>
+      (canInteract || value==='private' || value===scope) && (value!=='peers' || answer.audio_path));
+    return `<fieldset class="peer-scope"><legend>누구와 공유할까요?</legend>
+      ${choices.map(([value,label])=>`<label><input type="radio" name="peer-scope" data-peer-scope="${value}" ${scope===value?'checked':''} ${!canInteract && value===scope?'disabled':''}> ${label}</label>`).join('')}
+      </fieldset>`;
+  }
+
+  function peerBar(state) {
+    const inbox = state.inbox || [];
+    const unread = inbox.reduce((count,item)=>count+Number(item.unread),0);
+    return `<div class="peer-nav" role="group" aria-label="미션 화면 선택">
+      <button type="button" data-pane="mission" aria-pressed="true">오늘의 미션</button>
+      <button type="button" data-pane="peers" aria-pressed="false">동료 피드백</button></div>
+      ${unread?`<details class="peer-inbox"><summary>내 녹음에 새 피드백 ${unread}개</summary>
+        ${inbox.map(item=>`<a href="${esc(missionLink(item.mission_id))}&amp;feedback=received">DAY ${esc(item.day_no)} · 피드백 ${esc(item.unread)}개 읽기</a>`).join('')}</details>`:''}`;
+  }
+
+  async function openPeerPane(which) {
+    if (!canNavigate()) return;
+    const context=current, panel=root.querySelector('[data-peer-panel]'), work=root.querySelector('[data-mission-panel]');
+    if (!panel || !work) return;
+    const peers=which==='peers';
+    if (peers && !work.hidden) {
+      work.querySelectorAll('audio,video').forEach(el=>el.pause());
+      const chapter=work.querySelector('.chapter-player');
+      if (chapter) {
+        ChallengeChapter.close();
+        chapter.outerHTML=ChallengeChapter.render(visibleChapter(context.mission),context.mission.day_no);
+      }
+    }
+    else if (!peers) panel.querySelectorAll('audio').forEach(el=>el.pause());
+    work.hidden=peers; panel.hidden=!peers;
+    root.querySelectorAll('.peer-nav [data-pane]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===which)));
+    if (!peers || panel.dataset.loaded) return;
+    const local=current.answers.filter(a=>!a.mine && a.audio_path)
+      .sort((a,b)=>a.comments.length-b.comments.length);
+    panel.innerHTML='<h2>우리 기수 녹음</h2>'+ (local.length ? local.map(a=>answerCard(a,true)).join('') :
+      '<p class="mission-hint">우리 기수에서 공유한 동료 녹음이 아직 없어요.</p>');
+    const written=current.answers.filter(a=>!a.mine && !a.audio_path);
+    if (written.length) {
+      const text=document.createElement('details');
+      text.innerHTML='<summary>우리 기수의 글 답변 '+written.length+'개</summary>'+written.map(a=>answerCard(a,true)).join('');
+      panel.append(text);
+    }
+    for (const form of panel.querySelectorAll('[data-comment]')) {
+      const saved=draft.comments?.find(([id])=>id===form.dataset.comment);
+      if (saved) form.elements.body.value=saved[1];
+    }
+    if (local.some(a=>!a.comments.some(c=>c.mine))) { panel.dataset.loaded='ready'; return; }
+    const extra=document.createElement('section'); extra.className='peer-other';
+    panel.append(extra); extra.innerHTML='<h2>같은 미션의 다른 기수</h2><p role="status">녹음을 불러오는 중이에요.</p>';
+    panel.dataset.loaded='loading';
+    try {
+      const items=await peerRpc('others',{mission:context.mission.id});
+      if (context!==current || !extra.isConnected) return;
+      if (!Array.isArray(items)) throw Error('invalid feedback');
+      context.external=items;
+      extra.innerHTML='<h2>같은 미션의 다른 기수</h2>'+(items.length?items.map(a=>answerCard(a,true)).join(''):
+        '<p class="mission-hint">아직 공유된 녹음이 없어요. 오늘 미션은 내 과제를 제출하면 완료돼요.</p>');
+      for (const form of extra.querySelectorAll('[data-comment]')) {
+        const saved=draft.comments?.find(([id])=>id===form.dataset.comment);
+        if (saved) form.elements.body.value=saved[1];
+      }
+      panel.dataset.loaded='ready';
+    } catch (_) {
+      if (!extra.isConnected) return;
+      delete panel.dataset.loaded;
+      extra.innerHTML='<p role="status">동료 녹음을 불러오지 못했어요.</p><button type="button" class="mission-action" data-pane="peers">다시 불러오기</button>';
+    }
+  }
+
+  async function readReceived(context) {
+    const mine=context.answers.find(a=>a.mine);
+    const card=mine && root.querySelector('[data-answer="'+mine.id+'"]');
+    if (!card || !context.peer || !mine.comments.length) return;
+    const thread=card.querySelector('.mission-comments');
+    thread.tabIndex=-1; thread.focus(); thread.scrollIntoView({block:'center'});
+    try {
+      await peerRpc('read',{mission:context.mission.id,notes:mine.comments.map(c=>c.id)});
+      if (current!==context) return;
+      const state=await peerRpc('state',{mission:context.mission.id});
+      if (current!==context || !state?.inbox) return;
+      context.peer.inbox=state.inbox;
+      const changed=document.createElement('div'); changed.innerHTML=peerBar(state);
+      const inbox=root.querySelector('.peer-inbox');
+      if (inbox) { const next=changed.querySelector('.peer-inbox'); if (next) inbox.replaceWith(next); else inbox.remove(); }
+    } catch (_) { notice.textContent='피드백을 읽음으로 표시하지 못했어요.'; }
   }
 
   function answerCard(answer, canInteract) {
     const comments = Array.isArray(answer.comments) ? answer.comments : [];
     const player = answer.audio_path ? `<div class="mission-controls" data-player><button type="button" class="mission-action" data-play="${esc(answer.id)}">녹음 듣기</button></div>` : '';
     const thread = comments.length ? `<ul class="mission-comments">${comments.map(c => `<li><strong>${esc(c.mine ? '나' : c.author_label)}</strong> ${esc(c.body)}</li>`).join('')}</ul>` : '';
+    const sharing = !answer.mine || !(canInteract || answer.shared) ? '' : current.peer ? shareSettings(answer,canInteract)
+      : `<div class="mission-controls"><button type="button" class="mission-action" data-share="${esc(answer.id)}">${answer.shared ? '공유 중단' : '같은 기수에 공유하기'}</button></div>`;
     const mayComment = canInteract && !answer.mine && answer.shared && !comments.some(c => c.mine);
     return `<article class="mission-entry" data-answer="${esc(answer.id)}">
-      <h3>${esc(answer.mine ? (family(current?.mission)?.audio ? '내 답변' : '내 연습 메모') : answer.author_label)}</h3>
-      <p class="mission-meta">${esc(dateLabel(answer.created_at))} 제출${answer.mine ? ' · ' + (answer.shared ? '기수에 공유' : '나만 보기') : ''}</p>
+      <h3>${esc(answer.mine ? (answer.audio_path || family(current?.mission)?.audio ? '내 답변' : '내 연습 메모') : answer.author_label)}${answer.round ? ' · '+esc(answer.round)+'기' : ''}</h3>
+      <p class="mission-meta">${esc(dateLabel(answer.created_at))} 제출${answer.mine ? ' · ' + (current.peer ? scopeLabels[current.peer.scope] : answer.shared ? '기수에 공유' : '나만 보기') : ''}</p>
       ${answer.body ? `<p class="mission-body">${esc(answer.body)}</p>` : ''}${player}
-      ${answer.mine && (canInteract || answer.shared) ? `<div class="mission-controls"><button type="button" class="mission-action" data-share="${esc(answer.id)}">${answer.shared ? '공유 중단' : '같은 기수에 공유하기'}</button></div>` : ''}
-      ${thread}${mayComment ? `<form data-comment="${esc(answer.id)}" class="field"><label class="field"><span>한 줄 코멘트</span><input type="text" name="body" maxlength="180" required></label><div class="mission-controls"><button class="mission-action" type="submit">코멘트 남기기</button></div></form>` : ''}
+      ${sharing}
+      ${thread}${mayComment ? `<form data-comment="${esc(answer.id)}" class="field"><label class="field"><span>${current.peer ? '어느 부분이 어떻게 들렸나요?' : '한 줄 코멘트'}</span>${current.peer ? '<textarea name="body" rows="2" maxlength="180" required></textarea>' : '<input type="text" name="body" maxlength="180" required>'}</label><div class="mission-controls"><button class="mission-action" type="submit">${current.peer ? '피드백 남기기' : '코멘트 남기기'}</button></div></form>` : ''}
       <p class="mission-feedback" role="status"></p></article>`;
   }
 
@@ -308,15 +416,20 @@
     const chapter = canInteract ? ChallengeChapter.render(visibleChapter(mission),mission.day_no) : '';
     const voice = challengeOf(mission)==='voice';
     const early = mission.admin_preview===true;
-    const assignment = mine ? `<section class="mission-card">${answerCard(mine,canInteract && !early)}</section>`
+    const assignment = mine ? `<section class="mission-card">${answerCard(mine,canInteract && !early)}${current.peer && canInteract ? '<button type="button" class="mission-action" data-pane="peers">동료 녹음 듣기</button>' : ''}</section>`
       : (canInteract && kind ? submissionForm(kind,early) : '');
     const official = canInteract && kind && !early ? `<section class="mission-card"><h2>${esc(kind.label)} 공식 과제</h2><p class="mission-hint">${esc(kind.hint)}</p><p class="mission-controls"><a class="mission-link" href="submit.html?ch=${esc(challengeOf(mission))}">${esc(kind.task)}</a></p></section>` : '';
     const meta = (weekdayLabel ? '<strong class="mission-weekday">'+weekdayLabel+'</strong>' : '') +
       (early ? '관리자 미리보기 · ' : mission.release_date===kstDay()?'오늘의 미션 · ':'');
-    root.innerHTML = `<section class="mission-card mission-prompt"><p class="mission-meta">${meta}DAY ${esc(mission.day_no)} · ${esc(dateLabel(mission.release_date))}</p><h2>${esc(mission.title)}</h2>${voice ? '' : '<p class="mission-body">'+esc(mission.body)+'</p>'}${chapter}${voice && chapter ? '<a class="voice-material-link" href="#voice-materials">오늘의 미션·대본 보기 ↓</a>' : ''}</section>
+    const room = Boolean(current.peer && canInteract && !early);
+    root.innerHTML = (room ? peerBar(current.peer)+'<div data-mission-panel>' : '') + `<section class="mission-card mission-prompt"><p class="mission-meta">${meta}DAY ${esc(mission.day_no)} · ${esc(dateLabel(mission.release_date))}</p><h2>${esc(mission.title)}</h2>${voice ? '' : '<p class="mission-body">'+esc(mission.body)+'</p>'}${chapter}${voice && chapter ? '<a class="voice-material-link" href="#voice-materials">오늘의 미션·대본 보기 ↓</a>' : ''}</section>
       ${voice ? voiceMaterials(mission.body,canInteract && !mine) + assignment + official : official + assignment}
       ${early ? '<a class="mission-back" href="'+esc(roundLink(activeCohort))+'">대기실로 돌아가기</a>' : ''}
-      ${canInteract && !early ? `<section class="mission-card"><h2>기수 동료의 답변</h2>${peers.length ? peers.map(p => answerCard(p,canInteract)).join('') : '<p class="mission-hint">아직 기수에 공유된 답변이 없어요.</p>'}</section>` : ''}`;
+      ${canInteract && !early && !room ? `<section class="mission-card"><h2>기수 동료의 답변</h2>${peers.length ? peers.map(p => answerCard(p,canInteract)).join('') : '<p class="mission-hint">아직 기수에 공유된 답변이 없어요.</p>'}</section>` : ''}` + (room ? '</div><section class="mission-card" data-peer-panel hidden></section>' : '');
+    if (current.peerUnavailable) {
+      const retry=document.createElement('p'); retry.className='mission-hint';
+      retry.innerHTML='동료 피드백을 불러오지 못했어요. <button class="mission-action" data-retry>다시 불러오기</button>'; root.append(retry);
+    }
     restoreDraft();
     drawSchedule();
     showPush(activeCohort);
@@ -326,6 +439,15 @@
     const result = await rpc('mission', {id});
     if (turn !== revision) return false;
     if (!result?.mission || !Array.isArray(result.answers)) throw new Error('mission unavailable');
+    if (family(result.mission) && !result.mission.admin_preview) {
+      try {
+        const state=await peerRpc('state',{mission:id});
+        if (state && Object.hasOwn(scopeLabels,state.scope) && Array.isArray(state.inbox)) result.peer=state;
+      } catch (error) {
+        if (error?.code!=='PGRST202') result.peerUnavailable=true;
+      }
+    }
+    if (turn!==revision) return false;
     captureDraft();
     ChallengeChapter.close();
     current = result;
@@ -362,6 +484,7 @@
         if (!uuidPattern.test(id)) throw new Error('mission unavailable');
         if (!await loadMission(id,turn)) return;
         scope = current.mission;
+        if (params.get('feedback')==='received') void readReceived(current);
       } else {
         captureDraft(); ChallengeChapter.close(); current = null; draft = newDraft(); push.hidden = true;
         activeCohort = isHistory ? null : targetCohort;
@@ -552,10 +675,10 @@
     const feedback = document.getElementById('mission-submit-feedback');
     const body = document.getElementById('mission-body').value.trim();
     const shared = document.getElementById('mission-share')?.checked || false;
-    if (!body && !draft.file) { textError(feedback,family(current.mission)?.audio ? '녹음이나 답변 글을 먼저 추가해 주세요.' : '연습 메모를 먼저 작성해 주세요.'); return; }
+    if (!body && !draft.file) { textError(feedback,(current.peer || family(current.mission)?.audio) ? '녹음이나 답변 글을 먼저 추가해 주세요.' : '연습 메모를 먼저 작성해 주세요.'); return; }
     const controls = Array.from(form.elements);
     controls.forEach(el => { el.disabled = true; });
-    const isMemo = !family(current.mission)?.audio;
+    const isMemo = !draft.file && !family(current.mission)?.audio;
     busy = true; feedback.textContent = isMemo ? '메모를 저장하는 중이에요.' : '답변을 제출하는 중이에요.';
     let path;
     try {
@@ -596,11 +719,26 @@
     form.dataset.request ||= crypto.randomUUID();
     const button = form.querySelector('button');
     busy = true; button.disabled = true; form.elements.body.readOnly = true;
-    try { await rpc('comment',{id:form.dataset.comment,body,request_id:form.dataset.request}); }
+    const id=form.dataset.comment;
+    const external=current.external?.find(a=>a.id===id);
+    const answer=external || current.answers.find(a=>a.id===id);
+    let saved;
+    try {
+      const data={id,body,request_id:form.dataset.request};
+      saved=external ? await peerRpc('comment',{...data,mission:current.mission.id}) : await rpc('comment',data);
+    }
     catch (_) {
       textError(feedback,'코멘트를 남기지 못했어요. 다시 시도해 주세요.'); return;
     } finally { busy = false; button.disabled = false; form.elements.body.readOnly = false; }
     form.remove(); feedback.textContent = '코멘트를 남겼어요.';
+    if (draft.comments) draft.comments=draft.comments.filter(([key])=>key!==id);
+    if (answer) answer.comments.push({id:saved?.id,mine:true,body});
+    const panel=card.closest('[data-peer-panel]');
+    if (panel && !external && !current.answers.some(a=>!a.mine && a.audio_path && !a.comments.some(c=>c.mine))) {
+      delete panel.dataset.loaded;
+      const more=document.createElement('button'); more.type='button'; more.className='mission-action'; more.dataset.pane='peers';
+      more.textContent='다른 기수 녹음 듣기'; panel.append(more);
+    }
     // 다른 답변에서 쓰던 글과 진행 중인 녹음을 보존한다.
     const list = card.querySelector('.mission-comments') || document.createElement('ul');
     list.className = 'mission-comments';
@@ -614,13 +752,32 @@
     if (e.target.id === 'mission-submit') submitAnswer(e.target);
     if (e.target.matches('[data-comment]')) saveComment(e.target);
   });
-  root.addEventListener('change', e => {
+  root.addEventListener('change', async e => {
+    const choice=e.target.closest('[data-peer-scope]');
+    if (choice && !busy && !routing) {
+      const field=choice.closest('fieldset'), card=choice.closest('[data-answer]'), feedback=card.querySelector('.mission-feedback');
+      const answer=current.answers.find(a=>a.mine && a.id===card.dataset.answer);
+      if (!answer) return;
+      busy=true; field.disabled=true;
+      try {
+        const {scope}=await peerRpc('scope',{id:answer.id,mission:current.mission.id,scope:choice.dataset.peerScope});
+        current.peer.scope=scope; answer.shared=scope!=='private';
+        const line=card.querySelector('.mission-meta');
+        line.textContent=dateLabel(answer.created_at)+' 제출 · '+scopeLabels[scope];
+        feedback.textContent='공유 범위를 저장했어요.';
+      } catch (_) {
+        field.querySelector('[data-peer-scope="'+current.peer.scope+'"]').checked=true;
+        feedback.textContent='공유 범위를 저장하지 못했어요. 다시 선택해 주세요.';
+      } finally { busy=false; field.disabled=false; }
+      return;
+    }
     if (e.target.id === 'mission-file' && e.target.files[0]) { chooseAudio(e.target.files[0]); e.target.value = ''; }
   });
   root.addEventListener('click', async e => {
     const button = e.target.closest('button');
     if (!button) return;
     if (routing) return;
+    if (button.dataset.pane) { await openPeerPane(button.dataset.pane); return; }
     if (button.hasAttribute('data-first-preview') && activeCohort?.admin_first_day && canNavigate()) {
       await openRoute(new URL(missionLink(activeCohort.admin_first_day),location.href),'push'); return;
     }
@@ -647,7 +804,7 @@
     if (button.id === 'mission-remove-file') { freshDraft(); filePreview(); return; }
     const card = button.closest('[data-answer]');
     if (!card) return;
-    const answer = current.answers.find(a => a.id === card.dataset.answer);
+    const answer = current.answers.find(a => a.id === card.dataset.answer) || current.external?.find(a=>a.id===card.dataset.answer);
     if (!answer) return;
     const feedback = card.querySelector('.mission-feedback');
     if (button.dataset.play) {

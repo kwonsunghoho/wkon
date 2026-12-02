@@ -58,7 +58,7 @@ async function run() {
     for(const [id,role] of [[admin,'admin'],[member,'member'],[outsider,'member']]) await q('insert into public.members values($1,now(),$2)',[id,role]);
     const monday=await scalar("select (date_trunc('week',now() at time zone 'Asia/Seoul')::date+14)::text");
     const rounds=[];
-    for (const code of ['spinning','answer','voice']) {
+    for (const code of ['spinning','answer','voice','culture']) {
       for (const number of [73,74,75,76]) {
         const start=offset(monday,number===74?14:0), id=randomUUID();
         await q('insert into public.challenge_rounds values($1,$2,$3,$4)',[id,code,number,start]);
@@ -87,7 +87,11 @@ async function run() {
     await assert.rejects(()=>commonMedia('curriculum-preview',legacyCohort,outsider));
     assert.equal((await commonMedia('curriculum-preview',legacyCohort)).path,old.path);
     await user(admin);
-    await assert.rejects(()=>rpc('admin-curriculum',{challenge:'culture'}));
+    await root();
+    await db.exec(migration('20261202090000_challenge_culture_video.sql'));
+    await user(admin);
+    assert.equal((await rpc('admin-curriculum',{challenge:'culture'})).ready,false);
+    await assert.rejects(()=>rpc('admin-curriculum',{challenge:'unknown'}));
     let state=await readyState();
     assert.equal(state.ready,false);
     assert.deepEqual(state.week_videos,[]);
@@ -227,11 +231,11 @@ async function run() {
     await assert.rejects(()=>courseMedia('play',{id:existing.id},member));
     await root();
     console.log('PASS 공통 원본·10일 커리큘럼, 서로 다른 월요일·KST 자정 일정, 동일 원본 재사용, 중복/충돌/권한, 레거시·환불, 버전별 원본과 콘텐츠');
-    if (process.argv[2]) await browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,storeObject,root,q});
+    if (process.argv[2]) await browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,storeObject,root,q,courseMedia});
   } finally { await db.close(); }
 }
 
-async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,storeObject,root,q}) {
+async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,storeObject,root,q,courseMedia}) {
   const {chromium}=require(process.argv[2]);
   const {dashboardDatabase}=require('./challenge-week-upload-admin-tests.cjs');
   const browser=await chromium.launch({...(process.argv[3]?{executablePath:process.argv[3]}:{}),args:['--no-sandbox']});
@@ -302,7 +306,7 @@ async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,s
     });
     await page.goto(origin+'/admin.html');
     await page.locator('#msDashboardUpload').click();
-    await page.locator('#msChallenge').selectOption('answer');
+    await page.locator('#msChallenge').selectOption('culture');
     // 공통 영상과 DAY 편집은 기수를 선택하지 않아도 사용할 수 있다.
     for (const week of [1,2]) {
       await page.locator('#mcWeek'+week).click();
@@ -339,10 +343,10 @@ async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,s
       await page.waitForFunction(()=>document.querySelector('#mcSchedule')?.disabled);
       await serial(async()=>{
         await user(admin);
-        const snapshot=await rpc('admin-curriculum',{challenge:'answer',round:number});
+        const snapshot=await rpc('admin-curriculum',{challenge:'culture',round:number});
         assert.equal(snapshot.round_schedule.state,'scheduled');
         assert.equal(snapshot.round_schedule.start_date,start);
-        const days=(await room('admin-list',{challenge:'answer',round:number})).missions;
+        const days=(await room('admin-list',{challenge:'culture',round:number})).missions;
         assert.deepEqual(days.map(d=>[d.chapter_start_seconds,d.chapter_end_seconds]),[...segments,...segments]);
         assert.deepEqual(days.slice(3,5).map(d=>d.release_date),[offset(start,3),offset(start,4)]);
       });
@@ -353,7 +357,7 @@ async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,s
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
     await page.locator('#mcRecruit').click();
-    assert.equal(await page.locator('#rfChallenge').inputValue(),'answer');
+    assert.equal(await page.locator('#rfChallenge').inputValue(),'culture');
     await page.locator('#rfRound').fill('87');
     await page.locator('#rfMode').selectOption('fcfs');
     await page.locator('#rfStart').fill(monday);
@@ -364,7 +368,23 @@ async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,s
     assert((await confirmation.innerText()).includes(offset(monday,7)));
     await serial(async()=>{
       await user(admin);
-      assert.equal((await room('admin-list',{challenge:'answer',round:87})).missions.length,10);
+      assert.equal((await room('admin-list',{challenge:'culture',round:87})).missions.length,10);
+    });
+    await serial(async()=>{
+      await root();
+      const participant=randomUUID(), outside=randomUUID();
+      for(const uid of [participant,outside]) await q("insert into public.members(id,agreed_at,role) values($1,now(),'member')",[uid]);
+      await q("insert into public.applications(member_id,paid,challenges) values($1,true,$2)",[participant,JSON.stringify([{challenge:'culture',round:87}])]);
+      const [first]=await q("select m.id from challenge_room_data.missions m join public.challenge_rounds r on r.id=m.round_id where r.challenge='culture' and r.round=87 and m.day_no=1");
+      await q('alter table challenge_room_data.missions disable trigger curriculum_locked_mission');
+      await q("update challenge_room_data.missions set release_date=date '2020-01-06' where id=$1",[first.id]);
+      await q('alter table challenge_room_data.missions enable trigger curriculum_locked_mission');
+      await user(participant);
+      assert.equal((await room('mission',{id:first.id})).mission.chapter.provider,'storage');
+      await edge();
+      const play=uid=>courseMedia('play',{id:first.id},uid);
+      assert.ok((await play(participant)).path);
+      await assert.rejects(()=>play(outside));
     });
     assert.deepEqual(errors,[]);
     console.log('PASS 실제 관리자 브라우저 → 공통 영상 2개·DAY 10개 저장 → 기존 두 기수 직접 예약 + 새 선착순 기수 자동 예약 및 결과 표시 (실제 RPC, 가상 비공개 전송)');

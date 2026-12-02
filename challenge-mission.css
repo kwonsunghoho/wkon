@@ -92,3 +92,19 @@ body { background: #f5f7fb; color: #122844; }
 .chapter-player [role=status]:not(:empty) { margin: 6px 0 0; color: #eef5fd; font-size: .9375rem; }
 #mission-notice a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 5px; color: #0b467b; }
 @media (min-width:600px) { .mission-days { gap: 10px; } }
+
+.peer-nav{display:flex;gap:6px;margin:0 0 16px;padding:4px;border-radius:12px;background:var(--bg2,#edf1f5)}
+.peer-nav button{flex:1;min-height:44px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
+.peer-nav button[aria-pressed="true"]{background:var(--accent-ink,#1b3a6b);color:white}
+.peer-inbox{margin:0 0 16px;color:var(--accent-ink,#1b3a6b)}
+.peer-inbox summary,.peer-inbox a{padding:10px 0;min-height:44px;box-sizing:border-box;cursor:pointer;font-weight:700}
+.peer-inbox a{display:block}
+.peer-scope{border:0;padding:0;margin:18px 0 8px}
+.peer-scope legend{font-weight:700;margin-bottom:4px}
+.peer-scope label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.peer-scope input{accent-color:var(--accent-ink,#1b3a6b);width:18px;height:18px}
+.peer-other{margin-top:24px}
+[data-mission-panel]>.mission-card + .mission-card{margin-top:16px}
+[data-peer-panel][hidden],[data-mission-panel][hidden]{display:none}
+
+[data-peer-panel] textarea{min-height:72px}

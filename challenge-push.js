@@ -26,7 +26,7 @@ window.ChallengePush = (() => {
   }
 
   async function mount(container, {challenge="voice", roundId, sb}) {
-    if (!container || !sb || !roundId || !['voice','spinning','expression','answer'].includes(challenge)) return;
+    if (!container || !sb || !roundId || !['voice','spinning','expression','answer','culture'].includes(challenge)) return;
     const view = {};
     views.set(container,view);
     const button = document.createElement('button');

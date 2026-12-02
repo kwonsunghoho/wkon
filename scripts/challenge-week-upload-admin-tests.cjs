@@ -178,7 +178,7 @@ async function dashboardEntry(browser) {
   await empty.locator('#mcScheduleStatus').getByText(/기수.*선택/).waitFor();
   assert.equal(await empty.locator('#msWeekForm input:visible').count(),0);
   await empty.close();
-  const codes=['voice','spinning','expression','answer'];
+  const codes=['voice','spinning','expression','answer','culture'];
   // 같은 번호를 가진 기수, 그리고 다른 상품에만 기수가 있는 경우를 함께 재현한다.
   const items=codes.filter(code=>code!=='answer').map(code=>({...rounds[0],id:'round-'+code,challenge:code}));
   const expanded=await visit(375,'?tab=rounds&focus=challenge-upload&challenge=spinning&round=7',items,true);
