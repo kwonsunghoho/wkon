@@ -421,6 +421,7 @@
     #nbChoices .nb-quote {color:var(--text);white-space:pre-line}
     #nbChoices .nb-reason {color:#145b54}
   </style>
+  <link rel="stylesheet" href="sojae-writing.css?v=1">
 </head>
 <body data-nav-offset class="booting">
   <!-- 페이지 제목 h1 (2026-08-02 D-2) — 이 화면의 시각 제목은 이미지·장식 요소라
@@ -451,6 +452,11 @@
     </details>
   </div>
 
+  <section id="writingView" aria-label="중급 답변 작성" hidden>
+    <header class="wr-head"><div class="wr-meta"><span>중급 면접 질문</span><span id="wrStatus" role="status"></span></div><h2 id="wrQuestion"></h2></header>
+    <div class="wr-scroll"><div class="wr-inner" id="wrBody"></div></div>
+    <div class="wr-foot"><div id="wrNotice" class="wr-status" role="status"></div><button type="button" class="wr-primary" id="wrAction">내 답변 읽어보기</button></div>
+  </section>
   <div class="stepbar">
     <span class="on" id="step1">1 되묻기</span><span class="sep">›</span>
     <span id="step2">2 다듬기</span><span class="sep">›</span>
@@ -469,6 +475,7 @@
         <button type="button" class="pv-go" id="nbSelect" disabled>이 소재로 시작하기</button>
         <button type="button" class="nb-fresh" id="nbFresh">새 이야기로 시작하기</button>
       </div>
+      <button hidden id="nbWriteDirect" type="button" class="wr-start">직접 작성하기</button>
       <details id="nbDraftBox" hidden><summary>이미 쓴 초안 다듬기</summary>
         <textarea id="nbDraft" maxlength="1500" rows="3" aria-label="이미 쓴 초안" placeholder="작성한 초안을 붙여넣으세요"></textarea></details>
     </section>
@@ -531,6 +538,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="sojae-common.js?v=4"></script>
+  <script src="sojae-writing.js?v=1"></script>
   <script>
     // ── 문제 유형 코드 → 라벨 (questions.category 와 매칭) ──
     const CAT_LABEL = window.SOJAE.CAT_LABEL;   // 공용(sojae-common.js)
@@ -634,6 +642,18 @@
     const nbDraft = document.getElementById('nbDraft');
     let notebookMember = '';
 
+    const midWriter = () => currentQuestion?.notebook_flow && currentQuestion.level === 'mid';
+    let writer, writerSession, previousAnswer;
+    async function enterWriter(original = '', outline = null) {
+      if (!midWriter() || !writer) return;
+      try {
+        await syncServer();
+        if (!_srvSession || _srvSynced < transcript.length) throw new Error();
+        await writer.open({initial:writerSession?.writing_draft, original, outline, previous:previousAnswer, history:transcript});
+      } catch (_) {
+        sysBubble('작성 화면을 열지 못했어요. 잠시 뒤 직접 작성하기를 다시 눌러주세요.');
+      }
+    }
     function materialDone(card) {
       hideRefine();
       clearEdit();
@@ -691,6 +711,7 @@
         if (imported) showRefine();
         await syncServer();
         ta.focus();
+        return true;
       } catch (_) {
         picker.hidden = false;
         document.getElementById('nbError').textContent = '시작하지 못했어요. 소재를 다시 선택하거나 새 이야기로 시작해 주세요.';
@@ -810,7 +831,29 @@
         if (error) throw error;
         if (data) { materialDone(data); return; }
       }
+      if (midWriter()) {
+        const direct = document.getElementById('nbWriteDirect');
+        direct.hidden = false;
+        writer = window.createSojaeWriter({
+          question:q, member:notebookMember,
+          invoke:async body => { const r=await MONC.sb.functions.invoke('sojae-chat',{body:{...body,notebook:true,question_id:q.id,writing_member:notebookMember}}); if(r.error || r.data?.error || r.data?.code) throw Error(r.data?.error || '연구원 연결을 다시 시도해 주세요.'); return r.data; },
+          persist:async args => { const {data,error}=await MONC.sb.rpc('save_sojae_writing',args); if(error) throw error; return data; },
+          onSave:async result => { _answerId=result.answer_id; _answerStatus='final'; await showNextStep(); }
+        });
+        direct.onclick = async () => {
+          if (_busy || direct.disabled) return;
+          direct.disabled = true;
+          try {
+            if (!document.getElementById('nbPicker').hidden && !await startNotebookAnswer([], '', true)) return;
+            await enterWriter(nbDraft.value || previousAnswer?.content || '', writerSession?.answer_outline);
+          } finally { direct.disabled=false; }
+        };
+      }
       const restored = await restoreSession();
+      if (midWriter() && (writer.hasPending() || writerSession?.writing_draft || writerSession?.stage === 'write' || previousAnswer?.content)) {
+        await enterWriter(previousAnswer?.content || '',writerSession?.answer_outline);
+        return;
+      }
       if (nbAdvanced() && document.getElementById('writeMode').style.display !== 'block') {
         const imports = document.getElementById('nbImport');
         const picker = document.getElementById('nbPicker');
@@ -1477,6 +1520,7 @@
           .select('id, content, status').eq('member_id', session.user.id).eq('question_id', currentQuestion.id).maybeSingle();
         answer = a || null;
       } catch (_) {}
+      if (midWriter()) { writerSession=sess; previousAnswer=answer; if (sess) { _srvSession=sess.id; _srvSynced=msgs.length; } }
       // 되살릴 게 아무것도 없으면 새 세션(인사말)로.
       if (!msgs.length && !sess?.answer_outline && !(answer && answer.content)) return false;
       _restoring = true;
@@ -1600,7 +1644,8 @@
         document.getElementById('writeMode').style.display = 'block';
         chat.scrollTop = chat.scrollHeight;
         _busy = false;
-        syncServer('write');
+        await syncServer('write');
+        if (midWriter()) await enterWriter(nbDraft.value, r.v2.skeleton);
       });
     });
     // 최종 답변 초안 자동 저장(디바운스 800ms)
@@ -1849,6 +1894,7 @@
       badge.hidden = false;
       badge.textContent = LEVEL_LABEL[level] + ' · ' + CAT_LABEL[category] + ' ▾';
       badge.addEventListener('click', async () => {
+        if (writer && !await writer.flush()) return;
         if (transcript.some(m => m.role === 'user')) {
           await syncServer();
           if (_srvSynced < transcript.length) {

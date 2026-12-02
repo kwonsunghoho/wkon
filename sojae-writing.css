@@ -1,0 +1,39 @@
+body.writing-open #main > :not(#writingView) {display:none!important}
+#writingView:not([hidden]) {display:flex;flex-direction:column;flex:1;min-height:0;color:var(--text);background:var(--bg)}
+.wr-head,.wr-foot,.wr-inner {box-sizing:border-box;width:100%;max-width:640px;margin-inline:auto}
+.wr-head {padding:12px 18px 14px;border-bottom:1px solid var(--border, #d5dce7);background:white}
+.wr-meta,.wr-row,.wr-actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wr-meta {justify-content:space-between;color:var(--text-muted);font-size:13px}
+.wr-head h2 {font-size:clamp(18px,3vw,23px);line-height:1.45;margin:4px 0 0;letter-spacing:-.035em}
+.wr-scroll {overflow:auto;flex:1;min-height:0;overscroll-behavior:contain}
+.wr-inner {padding:16px 18px 28px}
+.wr-inner h3 {font-size:18px;margin:0 0 10px}
+#writingView button,#writingView select,#writingView textarea {font:inherit}
+#writingView button,.wr-start {cursor:pointer;min-height:44px}
+.wr-link,.wr-secondary,.wr-start {background:white;color:var(--text);border:1px solid #cbd5e1;border-radius:10px;padding:8px 12px}
+.wr-start {font:inherit;font-weight:700;width:100%;margin-top:8px}
+.wr-module {border-bottom:1px solid #d9dfe7;padding:8px 0}
+.wr-module summary,.wr-original summary {cursor:pointer;min-height:44px;align-content:center;font-weight:700;font-size:16px}
+.wr-module[open] {padding-bottom:16px}
+.wr-prompt {font-size:16px;font-weight:700;margin:4px 0 8px}
+.wr-hint,.wr-note,.wr-original pre {font-size:14px;line-height:1.55;color:var(--text-muted)}
+.wr-hint {margin:0 0 10px}
+#writingView textarea {display:block;box-sizing:border-box;resize:vertical;width:100%;padding:11px 12px;border:1px solid #b8c5d5;border-radius:10px;line-height:1.55;background:#fff;color:var(--text)}
+.wr-row {margin-top:8px}
+.wr-coach {margin-top:10px;border-left:3px solid #8da9c7;padding:4px 0 4px 12px;font-size:15px}
+.wr-coach p,.wr-original pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.wr-coach p {margin:4px 0 8px}
+.wr-coach label {display:block;margin:8px 0 4px}
+.wr-foot {border-top:1px solid #d9dfe7;background:white;padding:8px 18px max(10px,env(safe-area-inset-bottom));}
+.wr-primary {background:var(--navy,#172a47);color:white;border:0;border-radius:12px;padding:10px 16px;font-weight:750!important}
+.wr-foot .wr-primary {width:100%}
+.wr-foot button:disabled {opacity:.55}
+.wr-status {display:block;font-size:13px;color:var(--text-muted);line-height:1.4}
+.wr-read {background:white;border:0;border-bottom:1px solid #d9dfe7;color:var(--text);text-align:left;width:100%;padding:14px 0;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.wr-reading {background:var(--bg2,#f4f7fc);padding:14px 16px;border-radius:14px;margin:14px 0 18px;line-height:1.9}
+#writingView .wr-read {display:inline;padding:0;border:0;border-radius:3px;background:none;min-height:0;width:auto;line-height:inherit;font:inherit;text-align:left}
+#writingView .wr-read:hover,#writingView .wr-read:focus-visible {background:#dce7f5}
+.wr-mode {min-height:44px;background:white;color:var(--text);padding:6px 12px;border:1px solid #cbd5e1;border-radius:10px;margin:4px 0 10px}
+.wr-original {margin-bottom:12px}
+.wr-original pre {font-family:inherit}
+#writingView :focus-visible {outline:2px solid #315983;outline-offset:2px}
