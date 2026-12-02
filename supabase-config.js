@@ -47,7 +47,7 @@
 
   // 지금 화면 주소(파일명+쿼리+해시) — 로그인 뒤 '가려던 화면'으로 되돌리기 위한 값.
   // ⚠️ 절대경로가 아니라 파일명만 쓴다(GitHub Pages 하위 경로 /wkon/ 에서도 성립).
-  //    열린 리다이렉트 검증은 login.html 쪽 safeReturnTo() 가 한다.
+  //    열린 리다이렉트 검증은 가입 화면의 safeReturn() 가 한다.
   function pageRef() {
     return (window.location.pathname.split('/').pop() || 'index.html')
       + window.location.search + window.location.hash;
@@ -81,7 +81,7 @@
   }
 
   // ── 약관·개인정보 동의 (가입 시 1회) ───────────────────────────────────────
-  // 로그인마다 체크를 다시 받지 않는다(2026-07-15). 최초 로그인 직후 login.html 의
+  // 로그인마다 체크를 다시 받지 않는다(2026-07-15). 최초 로그인 직후 가입 화면의
   // 동의 게이트에서 명시 동의를 받아 members.agreed_at 에 남기고, 이후엔 어떤 기기에서
   // 로그인해도 서버 기록을 보고 통과시킨다. ⚠️ 사전 체크·간주 동의로 바꾸지 말 것.
   const TERMS_VERSION = '2026-10-05';   // 약관 개정 시 올리면 전원 재동의(게이트 재노출)
@@ -161,8 +161,8 @@
     return e2 ? 'failed' : 'redacted';
   }
 
-  // 동의 미완료 회원을 로그인 페이지의 동의 게이트로 보낸다(회원 전용 페이지 가드).
-  // 동의를 마치면 routeByRole 이 returnTo(가려던 화면)로 되돌린다.
+  // 동의 미완료 회원을 가입 동의 화면으로 보낸다(회원 전용 페이지 가드).
+  // 동의와 필수 정보 입력을 마치면 가려던 화면(returnTo)으로 되돌린다.
   // ── 가입 완성 가드(2026-08-20 오너 확정) ── 동의 다음에 전화번호를 본다:
   //   번호가 없으면 온보딩으로 보낸다("번호를 안 써도 가입이 되잖아" — 건너뛰기 폐지).
   //   전화번호는 구글·카카오 이중 가입을 잡는 유일한 공통 식별자라, 입력 없이 회원
@@ -181,7 +181,8 @@
       if (session) {
         const { data, error } = await sb.from('members').select('phone').eq('id', session.user.id).single();
         if (!error && data && !data.phone) {
-          window.location.replace('onboarding.html?returnTo=' + encodeURIComponent(pageRef()));
+          // 로그인 방법 선택을 실제 이전 방문으로 남긴 뒤 가입 화면으로 보낸다.
+          window.location.replace(LOGIN_PAGE + '?finish=1&returnTo=' + encodeURIComponent(pageRef()));
           return false;
         }
       }

@@ -43,485 +43,72 @@
   <script src="inapp.js?v=10" defer></script>
   <!-- 뒤로 왔을 때 보던 자리로 되돌리기 — 위 bfcache 새로고침이 스크롤을 버리는 걸 메운다 -->
   <script src="scroll-keep.js?v=3"></script>
-  <!-- 이미 로그인된 사람에겐 로그인 버튼을 그리기 전에 가린다(2026-08-03 오너 신고) —
-       뒤로가기·복귀로 이 페이지에 오면 로그인 카드가 1초쯤 통째로 보였다가 관리자/
-       마이페이지로 튕기는 깜빡임이 났다. supabase 토큰 키가 기기에 있거나 OAuth 복귀
-       (#access_token)면 '확인 중' 문구만 보이고, 아래 부트스트랩이 세션을 실제로 확인해
-       이동시킨다. 세션이 없으면 되살린다(revealLoginView).
-       ⚠️ 동의 게이트(#consentView) 판정·노출 로직은 그대로다 — 이 처리는 #loginView 만 가린다.
-       ⚠️ 반드시 <head> 인라인이어야 한다 — body 끝 스크립트는 CDN 대기 중 카드가 먼저
-          그려진 뒤에 돌아서 늦는다. -->
+  <link rel="stylesheet" href="signup.css?v=1">
+  <style>.checking { display:none; } .has-session #loginView { display:none; } .has-session .checking { display:block; }</style>
   <script>
-    (function () {
-      try {
-        var t = false;
-        for (var i = 0; i < localStorage.length; i++) {
-          if (/^sb-[a-z0-9]+-auth-token$/.test(localStorage.key(i) || '')) { t = true; break; }
-        }
-        if (t || location.hash.indexOf('access_token') !== -1) {
-          document.documentElement.classList.add('has-session');
-        }
-      } catch (e) {}
-    })();
+    try {
+      if (new URLSearchParams(location.search).get('choose') !== '1' &&
+          (location.hash.includes('access_token') || Object.keys(localStorage).some(k => /^sb-[a-z0-9]+-auth-token$/.test(k)))) {
+        document.documentElement.classList.add('has-session');
+      }
+    } catch (_) {}
   </script>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'SUIT Variable', SUIT, 'Apple SD Gothic Neo', -apple-system, sans-serif;
-      background: linear-gradient(160deg, var(--bg) 0%, var(--bg3) 100%);
-      color: var(--text); min-height: 100vh;
-      display: flex; align-items: center; justify-content: center; padding: 24px;
-      word-break: keep-all; overflow-wrap: anywhere;
-    }
-    .card {
-      background: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
-      width: 100%; max-width: 400px; padding: 44px 32px; text-align: center;
-    }
-    .logo { display: flex; align-items: center; justify-content: center; }
-    .logo img { height: 30px; width: auto; display: block; }
-    .sub { margin-top: 10px; color: var(--text-muted); font-size: 15px; line-height: 1.6; }
-    .consent { display: flex; align-items: flex-start; gap: 10px; text-align: left; margin: 26px 0 0; padding: 4px 2px; cursor: pointer; user-select: none; }
-    .consent input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--action); cursor: pointer; }
-    .consent .txt { font-size: 13px; line-height: 1.6; color: var(--text); }
-    .consent .txt b { font-weight: 800; color: var(--action-dark); }
-    .consent .txt a { color: var(--accent-ink); font-weight: 700; }
-    .g-btn {
-      margin-top: 16px; width: 100%; display: flex; align-items: center; justify-content: center;
-      gap: 10px; padding: 14px 20px; font-size: 16px; font-weight: 600; cursor: pointer;
-      border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff;
-      color: var(--text); transition: box-shadow .2s, transform .1s;
-    }
-    .g-btn:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
-    .g-btn:disabled { opacity: .55; cursor: default; transform: none; }
-    .g-btn svg { width: 20px; height: 20px; }
-    .k-btn {
-      margin-top: 12px; width: 100%; display: flex; align-items: center; justify-content: center;
-      gap: 10px; padding: 14px 20px; font-size: 16px; font-weight: 600; cursor: pointer;
-      border: 0; border-radius: var(--radius-sm); background: #FEE500; color: #191600;
-      transition: box-shadow .2s, transform .1s;
-    }
-    .k-btn:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
-    .k-btn:disabled { opacity: .55; cursor: default; transform: none; }
-    .k-btn svg { width: 20px; height: 20px; }
-    /* 로그인 버튼 아래 안내 — '간주 동의' 문구가 아니라, 동의 절차가 1회 있다는 사실 고지 */
-    .note { margin-top: 14px; font-size: 14px; line-height: 1.65; color: var(--text-muted); text-wrap: balance; }
-    .note-next { display: block; margin-top: 4px; }
-    .note b { font-weight: 800; color: var(--text); white-space: nowrap; }
-    /* 최초 1회 동의 게이트 */
-    .gate-h { margin-top: 24px; font-size: 15px; font-weight: 800; color: var(--text); }
-    /* 중복 가입 차단 — 선택 강제 단계. 답하기 전엔 동의 폼(체크박스·버튼·삭제 링크)을 감춘다 */
-    .dup-t { margin-top: 18px; font-size: 15px; font-weight: 800; color: var(--text); }
-    .dup-t b { color: var(--action-dark); }
-    .dup-alt {
-      margin-top: 10px; width: 100%; min-height: 48px; padding: 13px 14px; font-size: 15px; font-weight: 700;
-      cursor: pointer; border: 1px solid var(--border); border-radius: var(--radius-sm);
-      background: var(--surface); color: var(--text);
-    }
-    .dup-alt:disabled { opacity: .5; cursor: default; }
-    #consentView.choosing .gate-h, #consentView.choosing .consent, #consentView.choosing #consentGo,
-    #consentView.choosing #consentNo, #consentView.choosing #consentLater, #consentView.choosing #consentNote { display: none; }
-    /* 파괴적 동작 안내 — 법적 고지 활자 하한 12px 준수 */
-    .gate-note { margin: 10px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--text-muted); }
-    .a-btn {
-      margin-top: 18px; width: 100%; padding: 15px 20px; font-size: 16px; font-weight: 800; cursor: pointer;
-      border: 0; border-radius: var(--radius-sm); background: var(--action); color: var(--action-ink);
-      transition: box-shadow .2s, transform .1s;
-    }
-    .a-btn:hover:not(:disabled) { box-shadow: var(--shadow); transform: translateY(-1px); }
-    .a-btn:disabled { opacity: .5; cursor: default; transform: none; }
-    .x-btn {
-      margin-top: 10px; width: 100%; padding: 12px; font-size: 13px; font-weight: 600; cursor: pointer;
-      border: 0; background: none; color: var(--text-muted); text-decoration: underline;
-    }
-    .status { margin-top: 18px; font-size: 13px; color: var(--text-muted); min-height: 18px; }
-    .status.err { color: var(--action-dark); }
-    /* 세션이 있어 보이면(위 head 스크립트) 로그인 버튼 대신 확인 문구만 — 확인 뒤 이동하거나 되살린다 */
-    .checking { display: none; margin-top: 22px; font-size: 14px; color: var(--text-muted); }
-    .has-session #loginView, .has-session .sub, .has-session .status { display: none; }
-    .has-session .checking { display: block; }
-    .foot { margin-top: 28px; font-size: 12px; color: var(--text-muted); line-height: 1.7; text-wrap: balance; }
-    .foot a { color: var(--text-muted); text-decoration: underline; }
-    .perks { list-style: none; text-align: left; margin: 22px auto 4px; max-width: 300px; display: flex; flex-direction: column; gap: 12px; }
-    .perks li { font-size: 14px; color: var(--text); display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
-    .perks li .ic { width: 22px; height: 22px; flex: 0 0 auto; margin-top: 1px; color: var(--action); }
-  </style>
 </head>
 <body>
-  <!-- 페이지 제목 h1 (2026-08-02 D-2) — 이 화면의 시각 제목은 이미지·장식 요소라
-       태그를 h1 으로 바꾸면 조판이 깨진다. 낭독기·검색엔진용으로만 둔다.
-       ⚠️ 지우지 말 것: h1 이 없으면 낭독기 사용자가 "여기가 어디인지"를 못 듣는다. -->
-  <h1 class="sr-only">MONC 로그인</h1>
-  <div class="card">
-    <div class="logo"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC" /></div>
-    <p class="sub">챌린지 결과 확인은<br>구글 계정으로 로그인하세요.</p>
-    <ul class="perks">
-      <li>
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M8.5 14.5l2 2 4-4"/></svg>
-        2주 진행 과정을 매일 확인
-      </li>
-      <li>
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13.5" width="4.5" height="6.5" rx="2"/><rect x="17" y="13.5" width="4.5" height="6.5" rx="2"/></svg>
-        Before/After로 달라진 내 목소리 비교
-      </li>
-    </ul>
-
-    <!-- 로그인 뷰 — 버튼은 항상 활성. 명시 동의는 '최초 로그인 1회'에 아래 동의 게이트에서 받는다. -->
+  <main class="card">
+    <div class="logo"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC"></div>
     <div id="loginView">
-      <button class="g-btn" id="googleBtn">
-        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-        <span id="btnLabel">구글로 로그인</span>
-      </button>
-
-      <button class="k-btn" id="kakaoBtn">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191600" d="M12 3C6.48 3 2 6.52 2 10.86c0 2.79 1.86 5.24 4.66 6.62-.16.57-.86 3.02-.89 3.22 0 0-.02.15.08.21.1.06.22.01.22.01.28-.04 3.24-2.13 3.76-2.49.71.1 1.44.16 2.17.16 5.52 0 10-3.52 10-7.86S17.52 3 12 3z"/></svg>
-        <span>카카오로 로그인</span>
-      </button>
-
-      <p class="note">처음 로그인하면 약관 동의 절차가 <b>한 번</b> 진행됩니다.<span class="note-next">이미 동의하셨다면 바로 들어갑니다.</span></p>
-    </div>
-
-    <!-- 최초 1회 동의 게이트 — 가입 완료 단계. 동의해야 회원 페이지로 넘어간다. -->
-    <div id="consentView" hidden>
-      <p class="gate-h">마지막 한 단계예요</p>
-      <!-- 중복 가입 차단 (2026-08-08 오너 지시) — 카카오로 '방금 새 계정'이 만들어진 사람에게만
-           보인다(아래 showConsentGate 분기). 카카오는 이메일을 안 받아(KOE205 회피, supabase-config.js)
-           서버가 기존 구글 계정과 같은 사람인지 알 수 없다 — 그래서 자동 대조가 아니라
-           동의(=가입 확정) 전에 본인에게 묻는다. 동의가 끝난 뒤엔 늦다.
-           ⚠️ 안내문+선택 버튼(수동 상자)으로 되돌리지 말 것 — "아무리 친절하게 설명해도
-              안 읽는다"(오너). 답하기 전엔 동의 폼이 안 보이는 '선택 강제' 구조가 핵심이다. -->
-      <div id="dupChoice" hidden>
-        <p class="dup-t">몬크에 <b>처음</b> 가입하시나요?</p>
-        <button class="a-btn" id="dupNew">네, 처음이에요</button>
-        <button class="dup-alt" id="dupGoogle">아니요, 구글로 가입한 적 있어요</button>
-        <p class="gate-note">구글로 가입했던 분이 카카오로 계속하면 기록 없는 새 계정이 생겨요.</p>
+      <h1>몬크 시작하기</h1>
+      <p class="sub">가입하거나 로그인할 방법을 선택해 주세요.</p>
+      <div class="choices">
+        <button type="button" class="provider kakao" id="kakaoBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191600" d="M12 3C6.48 3 2 6.52 2 10.86c0 2.79 1.86 5.24 4.66 6.62-.16.57-.86 3.02-.89 3.22 0 0-.02.15.08.21.1.06.22.01.22.01.28-.04 3.24-2.13 3.76-2.49.71.1 1.44.16 2.17.16 5.52 0 10-3.52 10-7.86S17.52 3 12 3z"/></svg>카카오로 계속하기</button>
+        <button type="button" class="provider google" id="googleBtn"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>구글로 계속하기</button>
       </div>
-      <label class="consent" for="agreeChk">
-        <input type="checkbox" id="agreeChk">
-        <span class="txt">
-          <b>[필수]</b> 만 14세 이상이며, <a href="terms.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">이용약관</a> 및 <a href="privacy.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">개인정보 수집·이용</a>에 동의합니다.
-        </span>
-      </label>
-      <button class="a-btn" id="consentGo" disabled>동의하고 시작하기</button>
-      <!-- 기존 회원(약관 개정 재동의)에게만 보이는 길. 지금 결정하지 않고 나갈 수 있어야
-           '나가기'로 읽고 눌렀다가 몇 달치 기록이 사라지는 일을 막는다(2026-08-02 B-1). -->
-      <button class="x-btn" id="consentLater" hidden>나중에 하기 (로그아웃)</button>
-      <!-- ⚠️ 라벨에 '계정 삭제'를 반드시 남길 것. 구 라벨은 '동의하지 않고 나가기'였는데
-           실제 동작은 cascade 삭제였다 — 파괴적 동작이 이름에 드러나야 한다. -->
-      <button class="x-btn" id="consentNo">동의하지 않고 계정 삭제하기</button>
-      <p class="gate-note" id="consentNote">
-        동의하지 않으면 방금 만들어진 계정 정보를 즉시 삭제합니다.
-      </p>
+      <div class="foot"><a href="terms.html">이용약관</a><a href="privacy.html">개인정보처리방침</a></div>
     </div>
-
-    <!-- head 의 has-session 판정이 켜졌을 때만 보이는 자리표시 — 스크립트가 status 를
-         채우기 전(카드 첫 그리기~CDN 로드 사이)에도 빈 화면이 아니어야 한다 -->
-    <p class="checking">로그인 상태를 확인하고 있어요…</p>
-
-    <div class="status" id="status"></div>
-
-    <p class="foot">
-      만 14세 미만은 법정대리인의 동의 없이 가입할 수 없습니다.<br>
-      <a href="terms.html">이용약관</a> · <a href="privacy.html">개인정보처리방침</a>
-    </p>
-  </div>
-
+    <p class="checking sub">로그인 상태를 확인하고 있어요…</p>
+    <p id="status" class="status" role="status"></p>
+  </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
+  <script src="signup-flow.js?v=1"></script>
   <script>
+    const flow = window.MONCSignup;
     const statusEl = document.getElementById('status');
-    const btn = document.getElementById('googleBtn');
-    const kbtn = document.getElementById('kakaoBtn');
-    const agree = document.getElementById('agreeChk');
-    const loginView = document.getElementById('loginView');
-    const consentView = document.getElementById('consentView');
-    const consentGo = document.getElementById('consentGo');
-    const consentNo = document.getElementById('consentNo');
-    const consentLater = document.getElementById('consentLater');
-    const consentNote = document.getElementById('consentNote');
-    const dupChoice = document.getElementById('dupChoice');
-    const dupNew = document.getElementById('dupNew');
-    const dupGoogle = document.getElementById('dupGoogle');
-    function setStatus(t, isErr) { statusEl.textContent = t || ''; statusEl.classList.toggle('err', !!isErr); }
-
-    /* head 의 has-session 가림을 푼다 — 토큰은 있었는데 실제 세션이 없던 경우(만료 등).
-       이걸 부르지 않는 실패 경로가 생기면 로그인 버튼이 영영 안 보인다 — 아래 부트스트랩의
-       모든 '세션 없음·실패' 갈래에서 반드시 부를 것. */
-    function revealLoginView() { document.documentElement.classList.remove('has-session'); }
-
-    /* ⚠️ 뒤로가기 복원(bfcache) — 이 한 줄이 없으면 로그인이 통째로 막힌다(2026-07-24 오너 신고).
-       OAuth 버튼을 누르면 두 버튼을 비활성하고 '…창으로 이동 중' 을 띄운 채 카카오·구글로 나가는데,
-       브라우저는 이 문서를 그대로 얼려 뒀다가 뒤로가기 때 스크립트 재실행 없이 되살린다
-       → '카카오 로그인 창으로 이동 중…' 문구와 죽은 버튼이 남아 다시 로그인할 방법이 없다.
-       (모바일 사파리가 특히 적극적으로 얼린다. mypage·answers 도 같은 이유로 이 처리를 한다.)
-       이 화면은 사용자가 입력해 둔 값이 없으므로 통째로 다시 읽는 게 가장 확실하다 —
-       세션 확인·동의 게이트 판정도 함께 다시 돌아 '자리를 비운 사이 바뀐 상태'까지 맞는다. */
+    const kakao = document.getElementById('kakaoBtn');
+    const google = document.getElementById('googleBtn');
+    function ready(message, error) {
+      document.documentElement.classList.remove('has-session');
+      kakao.disabled = google.disabled = false;
+      statusEl.textContent = message || '';
+      statusEl.classList.toggle('err', !!error);
+    }
+    async function choose(provider) {
+      if (kakao.disabled) return;
+      kakao.disabled = google.disabled = true;
+      statusEl.classList.remove('err');
+      statusEl.textContent = '로그인 창을 여는 중이에요…';
+      try {
+        // 인증창에서 취소해도 원래의 두 버튼으로 돌아온다.
+        history.replaceState(null, '', flow.picker());
+        if (!await flow.signIn(provider)) ready('외부 브라우저에서 구글로 계속해 주세요.');
+      } catch (_) { ready('로그인 창을 열지 못했어요. 다시 선택해 주세요.', true); }
+    }
+    kakao.addEventListener('click', () => choose('kakao'));
+    google.addEventListener('click', () => choose('google'));
     window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-
-    /* 인앱 브라우저(인스타·카톡 등) — 구글이 웹뷰 로그인을 정책으로 거부한다(disallowed_useragent).
-       카카오를 첫 버튼으로 올린다. 구글 버튼은 잠그지도 숨기지도 않는다 — 잠금+설명문은
-       "안 읽고 그냥 안 된다고 생각한다"(2026-08-08 오너)로 기각. 대신 아래 클릭 핸들러가
-       누르는 순간 브라우저로 열어 준다(안드로이드) / 여는 법 한 줄을 띄운다(아이폰).
-       ⚠️ 구글 버튼을 숨기지 말 것 — 구글로 가입한 기존 회원이 "내 로그인이 없어졌다"가 된다.
-       ⚠️ 판정은 inapp.js 의 window.MONC_INAPP 단일 소스(UA 목록 복사 금지). inapp.js 가 defer 라
-          플래그는 DOMContentLoaded 시점에야 있다 — 이 리스너보다 앞에서 읽으면 항상 undefined.
-       실패 방향은 '평소 화면': 플래그가 없으면(구버전 캐시·로드 실패) 아무것도 안 바꾼다. */
-    document.addEventListener('DOMContentLoaded', () => {
-      try {
-        if (!window.MONC_INAPP) return;
-        loginView.insertBefore(kbtn, btn);                    // 카카오를 첫 버튼으로
-        const sub = document.querySelector('.sub');
-        if (sub && !sub.hidden) sub.innerHTML = '챌린지 결과 확인은<br>카카오 계정으로 로그인하세요.';
-      } catch (e) { /* 어떤 실패든 로그인 화면은 평소대로 남는다 */ }
-    });
-
-    /* 인앱에서 '구글로 로그인'을 눌렀을 때 — OAuth 로 보내면 구글 오류 화면에서 끝난다.
-       안드로이드: 크롬 인텐트로 이 페이지를 바로 연다(inapp.js 의 MONC_INAPP_OPEN — 배너와 같은 길).
-       아이폰: 프로그램으로 못 열므로 그 자리에서 alert 한 줄(누른 순간의 안내는 읽는다).
-       반환 true = OAuth 로 넘어가면 안 된다는 뜻. */
-    function inappGoogleDetour() {
-      if (!window.MONC_INAPP) return false;
-      const browserLogin = new URL(location.pathname, location.origin);
-      const returnTo = safeReturnTo(new URLSearchParams(location.search).get('returnTo'));
-      if (returnTo) browserLogin.searchParams.set('returnTo', returnTo);
-      if (window.MONC_INAPP_OPEN && window.MONC_INAPP_OPEN(browserLogin.href)) return true;
-      alert('앱 안 브라우저에서는 구글 로그인이 막혀 있어요.\n\n'
-        + (window.MONC_INAPP_HOWTO || '브라우저에서 열어 주세요.')
-        + '\n\n또는 카카오로 로그인하세요.');
-      return true;
-    }
-
-    /* 동의 게이트 (2026-07-15) — 구조가 바뀐 이유:
-       구 방식은 로그인 버튼을 체크박스에 묶어 '로그인할 때마다' 동의를 다시 받았다.
-       OAuth 는 로그인 전에 사용자를 식별할 수 없어 "이미 동의한 사람"을 가려낼 수 없기 때문.
-       이제는 최초 로그인 직후 여기서 명시 동의를 받아 members.agreed_at 에 기록하고,
-       기록이 있으면 어느 기기에서 로그인하든 이 화면을 건너뛴다.
-       ⚠️ 법적 필수: 동의는 여전히 명시적이어야 한다 — 사전 체크·간주 동의로 되돌리지 말 것.
-       (동의 없이는 consentGo 가 disabled 이고, 회원 페이지는 requireConsent() 로 막힌다.) */
-    async function showConsentGate(session) {
-      loginView.hidden = true;
-      consentView.hidden = false;
-      const sub = document.querySelector('.sub');   // "…로그인하세요" — 이미 로그인한 상태라 맞지 않는 안내
-      if (sub) sub.hidden = true;
-      // has-session 가림 해제 — 버튼은 위 hidden 이 계속 가리고, '확인 중' 문구를 끄고 status 를 살린다
-      revealLoginView();
-      agree.checked = false;                        // ⚠️ 사전 체크 금지 — 매번 사용자가 직접 체크해야 명시 동의
-      consentGo.disabled = true;
-
-      /* 이 화면을 보는 사람은 두 종류다 (2026-08-02 B-1).
-         ① 방금 가입한 사람 — 지울 것이 '몇 초 전 만들어진 빈 계정'뿐이다.
-         ② 약관 개정으로 재동의를 요구받은 기존 회원 — 저장한 답변·소재 카드·구매한
-            크레딧이 걸려 있다. 이 사람에게 '나가기'로 읽히는 버튼 하나만 주면
-            오탭 한 번에 몇 달치가 사라진다. 그래서 '나중에 하기'(로그아웃만)를 연다.
-         ⚠️ 지금은 TERMS_VERSION 이 최초값이라 ②가 0명이지만, 약관을 올리는 순간
-            전원이 ②가 된다. 그때 급히 만들면 늦는다.
-         ⚠️ getConsent() 가 undefined 를 주는 환경(컬럼 미생성)에서는 판정할 수 없으므로
-            안전한 쪽 — 기존 회원 취급 — 으로 둔다. 지울 수 있는 길은 그대로 남는다. */
-      let prior = null;
-      try { prior = await MONC.getConsent(); } catch (e) { prior = undefined; }
-      const isReturning = (prior === undefined) || !!(prior && prior.agreed_at);
-      if (isReturning) {
-        consentLater.hidden = false;
-        consentNote.textContent =
-          '동의하지 않고 계정을 삭제하면 저장한 답변·소재 카드·남은 크레딧이 함께 사라지며 되돌릴 수 없습니다. '
-          + '지금 결정하지 않으려면 ‘나중에 하기’를 누르세요.';
-      }
-      consentView.dataset.returning = isReturning ? '1' : '';
-
-      /* 중복 가입 차단(2026-08-08 오너 지시) — '방금 카카오로 새 계정이 만들어진 사람'에게는
-         동의 폼 대신 "처음 가입하시나요?" 선택을 먼저 강제한다(안내문은 안 읽는다 — 오너).
-         판정 재료는 둘: ① isReturning=false(동의 기록 없음 = 사실상 빈 계정) ② provider=kakao.
-         자동 대조가 불가능한 이유는 위 HTML 주석 참조(카카오 무이메일).
-         실패 방향은 '평소 게이트' — 판정이 안 되면 선택 단계 없이 동의 폼이 바로 보인다. */
-      dupChoice.hidden = true;
-      consentView.classList.remove('choosing');
-      try {
-        const provider = session && session.user && session.user.app_metadata && session.user.app_metadata.provider;
-        if (!isReturning && provider === 'kakao') {
-          dupChoice.hidden = false;
-          consentView.classList.add('choosing');
-        }
-      } catch (e) {}
-    }
-    agree.addEventListener('change', () => { consentGo.disabled = !agree.checked; });
-
-    /* '네, 처음이에요' — 선택 단계를 걷고 평소 동의 폼을 보인다 */
-    dupNew.addEventListener('click', () => {
-      dupChoice.hidden = true;
-      consentView.classList.remove('choosing');
-    });
-
-    /* '아니요, 구글로 가입한 적 있어요' — 방금 만들어진 빈 카카오 계정을 지우고
-       구글로 로그인할 수 있는 곳으로 보낸다. 삭제는 동의 게이트의 거부 흐름과 같은
-       MONC.deleteMyAccount() 재사용(두 벌 금지 — B-2 와 같은 이유).
-       ⚠️ MONC.signOut() 을 부르지 말 것 — 홈으로 이동해 버린다. 여기선 곧장 구글로
-          이어가야 하므로 세션만 끝내고(sb.auth.signOut) 로그인 뷰를 되살린다.
-       인앱이면 구글 OAuth 가 안 되므로 inappGoogleDetour() 와 같은 길: 안드로이드는
-       크롬으로 이 페이지를 바로 열고, 아이폰은 여는 법 한 줄을 alert 로 띄운다. */
-    dupGoogle.addEventListener('click', async () => {
-      if (!window.confirm('방금 만들어진 카카오 계정을 정리하고 구글 로그인으로 돌아갈까요?\n\n구글로 가입했던 기존 계정은 그대로 남아 있습니다.')) return;
-      dupGoogle.disabled = true; dupNew.disabled = true;
-      setStatus('방금 만들어진 계정을 정리하는 중…');
-      const r = await MONC.deleteMyAccount();
-      if (r === 'failed') {
-        setStatus('계정 정리에 실패했습니다. 잠시 후 다시 시도해 주세요.', true);
-        dupGoogle.disabled = false; dupNew.disabled = false;
-        return;
-      }
-      await MONC.sb.auth.signOut();
-      consentView.hidden = true;
-      consentView.classList.remove('choosing');
-      loginView.hidden = false;
-      const sub = document.querySelector('.sub');
-      if (sub) sub.hidden = false;
-      btn.disabled = false; kbtn.disabled = false;
-      if (window.MONC_INAPP) {
-        setStatus('브라우저에서 연 다음, 구글로 로그인해 주세요.');
-        inappGoogleDetour();   // 안드로이드: 크롬으로 즉시 열림 / 아이폰: 여는 법 alert
-      } else {
-        setStatus('이제 구글로 로그인해 주세요.');
-      }
-    });
-
-    consentGo.addEventListener('click', async () => {
-      if (!agree.checked) return;
-      consentGo.disabled = true;
-      setStatus('동의 내용을 저장하는 중…');
-      await MONC.recordConsent();   // 서버 저장 실패 시에도 로컬에 남아 재요구되지 않음
-      routeByRole();
-    });
-
-    /* ⚠️ 법적 필수: 거부 = 즉시 파기.
-       OAuth 로그인 시점에 트리거가 members(이름·이메일) 행을 이미 만들어 두기 때문에,
-       로그아웃만 하면 '동의를 거부한 사람'(만 14세 미만 포함)의 개인정보가 서버에 남는다.
-       deleteMyAccount() 로 계정을 지우고 나간다 — 이 호출을 빼지 말 것. */
-    consentNo.addEventListener('click', async () => {
-      /* ⚠️ 확인 절차를 빼지 말 것 (2026-08-02 B-1). 이 버튼은 되돌릴 수 없는 cascade
-         삭제다. 구 버전은 확인 없이 바로 지웠고 라벨도 '동의하지 않고 나가기'였다 —
-         '나가기'로 읽고 누르면 기존 회원의 몇 달치 기록이 사라진다.
-         ⚠️ 삭제 호출 자체는 법적 필수라 남긴다(위 절 참조). 없애는 게 아니라 확인을 더한 것. */
-      const returning = consentView.dataset.returning === '1';
-      const msg = returning
-        ? '계정을 삭제할까요?\n\n저장한 답변·소재 카드·남은 크레딧이 함께 삭제되며 되돌릴 수 없습니다.\n\n지금 결정하지 않으려면 취소를 누르고 ‘나중에 하기’를 선택하세요.'
-        : '계정을 삭제할까요?\n\n방금 만들어진 계정 정보(이름·이메일)를 즉시 삭제합니다.\n되돌릴 수 없습니다.';
-      if (!window.confirm(msg)) return;
-
-      consentNo.disabled = true; consentGo.disabled = true; consentLater.disabled = true; dupGoogle.disabled = true;
-      setStatus('동의를 거부하셨습니다. 계정 정보를 삭제하는 중…');
-      const r = await MONC.deleteMyAccount();
-      if (r === 'failed') {
-        setStatus('계정 정보 삭제에 실패했습니다. moveownnextcreate@gmail.com 으로 알려주시면 즉시 파기하겠습니다.', true);
-        consentNo.disabled = false; consentLater.disabled = false; dupGoogle.disabled = false;
-        return;                     // 파기 실패를 숨긴 채 내보내지 않는다
-      }
-      await MONC.signOut();         // 세션 종료 후 홈으로
-    });
-
-    /* '나중에 하기' — 기존 회원 전용. 로그아웃만 하고 데이터는 그대로 둔다.
-       ⚠️ 이것이 '간주 동의'가 되지 않는다: 동의 기록이 없으므로 다음 로그인 때 이 게이트를
-          다시 만나고, 회원 페이지는 requireConsent() 가 계속 막는다. 미동의 상태로
-          서비스를 쓰게 두는 길이 아니라, 결정을 미루는 길이다. */
-    consentLater.addEventListener('click', async () => {
-      consentLater.disabled = true; consentNo.disabled = true; consentGo.disabled = true; dupGoogle.disabled = true;
-      setStatus('로그아웃하는 중…');
-      await MONC.signOut();
-    });
-
-    /* ── 로그인 뒤 '가려던 화면'으로 복귀 (2026-08-02 오너 "로그인하면 마지막 페이지로 돌아가야지") ──
-       requireSession/requireConsent 가 ?returnTo=<파일명+쿼리+해시> 를 붙여 보낸다.
-       OAuth 왕복은 redirectTo(쿼리 없는 이 페이지)로 돌아와 쿼리가 사라지므로,
-       도착 즉시 sessionStorage 에 보관한다(같은 탭 리다이렉트라 살아남는다).
-       ⚠️ 열린 리다이렉트 방지 — '파일명.html(?…)(#…)' 형식만 통과시킨다. 외부 URL·
-          프로토콜('//','http:')은 형식에서 걸러지고, login/onboarding 자신은 루프라 제외. */
-    const RETURN_KEY = 'monc_return_to';
-    function safeReturnTo(v) {
-      v = String(v || '');
-      if (!/^[a-z0-9-]+\.html([?#][^\s]*)?$/i.test(v)) return '';
-      if (/^(login|onboarding)\.html/i.test(v)) return '';
-      return v;
-    }
-    (function () {
-      const rt = safeReturnTo(new URLSearchParams(location.search).get('returnTo'));
-      if (rt) { try { sessionStorage.setItem(RETURN_KEY, rt); } catch (e) {} }
-    })();
-    function takeReturnTo() {
-      let v = '';
-      try { v = sessionStorage.getItem(RETURN_KEY) || ''; sessionStorage.removeItem(RETURN_KEY); } catch (e) {}
-      return safeReturnTo(v);
-    }
-
-    /* 가입 축하 크레딧 15 (2026-08-02 오너 확정 · migration 20260802100000).
-       ⚠️ RPC 가 멱등이라 로그인마다 불러도 회원당 1회만 들어간다 — 호출부에서 조건을
-          따지지 않는다(따지기 시작하면 '동의는 했는데 못 받은 사람'이 생긴다).
-       ⚠️ 마이그레이션 미적용이면 조용히 넘어간다(로그인이 멈추면 안 된다). */
-    async function grantSignupBonus() {
-      /* 지급 사실을 학생에게 알린다 (2026-08-02 C-7). 전엔 조용히 넣기만 해서,
-         AI킬러 5회 값어치를 받고도 마이페이지 지갑을 열기 전엔 아무도 몰랐다.
-         ⚠️ 판정은 RPC 반환값으로만 한다 — 호출부가 '처음인지'를 따로 계산하면
-            멱등성이 깨져 두 번째 로그인에도 배너가 뜬다.
-         ⚠️ 도착 페이지에서 띄운다(여기서 replace 로 곧장 넘어가므로 이 화면엔 못 띄운다).
-            sessionStorage 는 같은 탭 리다이렉트를 넘어 살아남는다 — returnTo 와 같은 방식. */
-      try {
-        const { data } = await MONC.sb.rpc('grant_signup_credit');
-        if (data && data.code === 'granted' && data.granted > 0) {
-          sessionStorage.setItem('monc_signup_bonus', String(data.granted));
-        }
-      } catch (e) {}
-    }
-
-    // 역할에 따라 알맞은 페이지로 보냄 — returnTo(가려던 화면)가 있으면 그쪽이 우선
-    async function routeByRole() {
-      const profile = await MONC.getMyProfile();
-      if (!profile) { revealLoginView(); return; } // 프로필이 아직 없으면(드묾) 로그인 화면으로 되돌림
-      await grantSignupBonus();   // 동의를 마친 회원만 서버가 지급한다(미동의는 RPC 가 거른다)
-      const rt = takeReturnTo();
-      if (profile.role === 'admin') { window.location.replace(rt || 'admin.html'); return; }
-      // 전화번호 미입력 = 온보딩(프로필 완성) 미완료 → 온보딩으로.
-      // 2026-08-20 오너 확정: 건너뛰기(monc_onboard_done) 폐지 — 전화번호는 구글·카카오
-      // 이중 가입을 잡는 유일한 공통 식별자라 입력 없이는 가입이 안 끝난다.
-      // 회원 페이지 쪽은 requireConsent 의 가입 완성 가드가 같은 판정을 한다.
-      // 온보딩에도 목적지를 넘긴다 — onboarding 의 nextPage() 가 ?returnTo 를 읽는다.
-      if (!profile.phone) {
-        window.location.replace('onboarding.html' + (rt ? '?returnTo=' + encodeURIComponent(rt) : ''));
-        return;
-      }
-      window.location.replace(rt || 'mypage.html');
-    }
-
-    const returnHere = () => window.location.origin + window.location.pathname;
-
-    btn.addEventListener('click', async () => {
-      if (inappGoogleDetour()) return;   // 인앱: OAuth 대신 브라우저로 여는 길
-      btn.disabled = true; kbtn.disabled = true;
-      setStatus('구글 로그인 창으로 이동 중…');
-      // 로그인 후 이 페이지로 돌아오면 아래 부트스트랩이 동의 여부를 보고 분기
-      const { error } = await MONC.signInWithGoogle(returnHere());
-      if (error) { setStatus('로그인 오류: ' + error.message, true); btn.disabled = false; kbtn.disabled = false; }
-    });
-
-    kbtn.addEventListener('click', async () => {
-      btn.disabled = true; kbtn.disabled = true;
-      setStatus('카카오 로그인 창으로 이동 중…');
-      const { error } = await MONC.signInWithKakao(returnHere());
-      if (error) { setStatus('로그인 오류: ' + error.message, true); btn.disabled = false; kbtn.disabled = false; }
-    });
-
-    // 이미 로그인돼 있으면(또는 방금 로그인하고 돌아왔으면) 동의 여부에 따라 분기.
-    // 동의 기록 있음 → 바로 역할별 페이지 / 없음 → 동의 게이트(최초 1회).
-    // 회원 페이지의 requireConsent() 가 ?consent=1 로 되돌려보내는 경로도 여기로 들어온다.
     (async () => {
       try {
-        if (!window.MONC) { revealLoginView(); setStatus('로그인 모듈 로드 실패. 새로고침 해주세요.', true); return; }
+        const query = new URLSearchParams(location.search);
+        if (query.get('choose') === '1') { ready(); return; }
         const session = await MONC.getSession();
-        if (!session) { revealLoginView(); return; }   // 미로그인 → (head 에서 가렸다면) 로그인 뷰 복귀
-        setStatus('로그인 확인 중…');
-        if (await MONC.hasConsented()) { await routeByRole(); return; }
-        setStatus('');
-        showConsentGate(session);
-      } catch (e) {
-        // 어떤 실패든 로그인 버튼 없는 화면에 갇히게 두지 않는다
-        revealLoginView();
-        console.error('로그인 상태 확인 실패', e);
-      }
+        if (!session) { ready(); return; }
+        if (!await MONC.hasConsented() || flow.read('monc_idv_back')) { flow.openSignup(query.get('finish') === '1'); return; }
+        const profile = await MONC.getMyProfile();
+        if (!profile) { ready('가입 정보를 확인하지 못했어요. 다시 로그인해 주세요.', true); return; }
+        if (!profile.phone && (profile.role !== 'admin' || query.get('finish') === '1')) { flow.openSignup(query.get('finish') === '1'); return; }
+        await flow.finish(profile);
+      } catch (_) { ready('로그인 상태를 확인하지 못했어요. 다시 선택해 주세요.', true); }
     })();
   </script>
 </body>
