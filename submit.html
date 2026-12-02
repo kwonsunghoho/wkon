@@ -430,6 +430,7 @@
         a.payment_status === 'free' ? '무료' :
         (a.paid || a.payment_status === 'paid') ? '결제' : '대기';
       const roundsOf = {};
+      const adminEntries = new Set();
       (myApps || []).forEach(a => {
         const st = stateOf(a);
         if (st !== '결제' && st !== '무료' && st !== '부분') return;
@@ -443,17 +444,21 @@
       try {
         const {data} = await MONC.sb.rpc('admin_challenge_participation');
         for (const entry of data || []) {
-          if (CH_META[entry.challenge]) (roundsOf[entry.challenge] ||= []).push(entry.round);
+          if (!CH_META[entry.challenge] || !Number.isInteger(entry.round)) continue;
+          (roundsOf[entry.challenge] ||= []).push(entry.round);
+          adminEntries.add(entry.challenge + '#' + entry.round);
         }
       } catch (_) { /* 참가 신청으로 확인한 기수는 계속 사용한다. */ }
       const G = window.MONC_GATE;
       const startMap = G ? await G.loadRoundStartMap() : null;
       const partOf = {}, lockOf = {};
       Object.keys(roundsOf).forEach(ch => {
-        const pick = G ? G.pickContentRound(ch, roundsOf[ch], startMap)
-          : { round: roundsOf[ch].filter(Boolean).sort((a, b) => b - a)[0] || null, locked: false };
+        const requested = Number(qs.get('round'));
+        const rounds = onlyCh === ch && adminEntries.has(ch + '#' + requested) ? [requested] : roundsOf[ch];
+        const pick = G ? G.pickContentRound(ch, rounds, startMap)
+          : { round: rounds.filter(Boolean).sort((a, b) => b - a)[0] || null, locked: false };
         partOf[ch] = pick.round;
-        if (pick.locked) lockOf[ch] = { start: pick.start, pending: pick.pending };
+        if (pick.locked && !adminEntries.has(ch + '#' + pick.round)) lockOf[ch] = { start: pick.start, pending: pick.pending };
       });
 
       await render(me, partOf, lockOf);

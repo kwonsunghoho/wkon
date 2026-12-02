@@ -1274,7 +1274,7 @@ function showAdminEntries(entries) {
     link.textContent = challenge.name.replace(/\./g,'') + ' ' + entry.round + '기 입장';
     link.href = entry.mission_room
       ? 'challenge-mission.html?' + new URLSearchParams({challenge:entry.challenge,round:entry.round,student:'1'})
-      : 'submit.html?' + new URLSearchParams({ch:entry.challenge});
+      : 'submit.html?' + new URLSearchParams({ch:entry.challenge,round:entry.round});
     root.append(link);
   }
   root.hidden = !root.childElementCount;

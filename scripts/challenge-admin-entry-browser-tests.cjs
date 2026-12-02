@@ -8,7 +8,10 @@ const origin = 'http://127.0.0.1:42412';
 const codes = ['culture','voice','expression','spinning','answer'];
 const labels = ['댄특완','보신각','영합각','스피닝','승자각'];
 function setup({staff,codes}) {
-  const chain = new Proxy({}, {get:(_,key)=>key==='then' ? (ok,fail)=>Promise.resolve({data:[]}).then(ok,fail) : ()=>chain});
+  function table(name) {
+    const data=!staff && name==='applications'?[{paid:true,challenges:[{challenge:'culture',round:3}]}]:[];
+    const chain=new Proxy({}, {get:(_,key)=>key==='then'?(ok,fail)=>Promise.resolve({data}).then(ok,fail):()=>chain}); return chain;
+  }
   const user={id:'00000000-0000-4000-8000-000000000777'};
   const id=(code,n)=>'00000000-0000-4000-8000-'+String((codes.indexOf(code)+1)*100+n).padStart(12,'0');
   const day=(code,n)=>({id:id(code,n),day_no:n,release_date:n===1?'2099-01-05':'2099-01-12',title:code+' DAY '+n});
@@ -16,8 +19,9 @@ function setup({staff,codes}) {
     getMyProfile:async()=>({...user,role:staff?'admin':'member'}),getUser:async()=>user,getSession:async()=>({user}),
     requireSession:async()=>({user}),requireConsent:async()=>true,isAdmin:async()=>staff,studentStatus:async()=>({}),
     myAppliedPrograms:async()=>new Set(),programKey:x=>x.challenge+'-'+x.round,
-    sb:{from:()=>chain,auth:{getSession:async()=>({data:{session:{user}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
+    sb:{from:table,auth:{getSession:async()=>({data:{session:{user}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
       rpc:async(name,args={})=>{
+        if(name==='admin_challenge_participation')return {data:staff?codes.map(challenge=>({challenge,round:3})):[]};
         if(name==='admin_enter_challenge') {
           if(!staff)return {error:{code:'42501'}};
           const code=args.p_challenge;if(!codes.includes(code))throw Error('잘못된 종목');
@@ -45,6 +49,7 @@ function setup({staff,codes}) {
      const url=new URL(route.request().url());if(url.origin!==origin)return route.abort();
      const rel=url.pathname.slice(1);
      if(['supabase-config.js','nav.js','inapp.js','challenge-push.js','waitlist.js','scroll-keep.js'].includes(rel))return route.fulfill({contentType:'text/javascript',body:''});
+     if(rel==='round-gate.js')return route.fulfill({contentType:'text/javascript',body:"window.MONC_GATE={loadRoundStartMap:async()=>({}),pickContentRound:(ch,rounds)=>({round:rounds[0],locked:true,start:'2099-01-05'})}"});
      if(rel==='recruit.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'recruit.js'),'utf8')+'\n'+"window.loadChallengeStatuses=async()=>{window._challengeStatuses={culture:'open',voice:'open',expression:'upcoming',spinning:'closed',answer:'none'};window._challengeRounds={culture:3,voice:3};}"});
      const file=path.resolve(root,rel);
      return file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.fulfill({status:404,body:''});
@@ -56,7 +61,9 @@ function setup({staff,codes}) {
    if(!staff){
      assert.equal(await page.locator('.admin-room-entry:visible').count(),0);
      await page.goto(origin+'/challenge-mission.html?challenge=culture&access=admin');
-     await page.getByText(/관리자 계정으로 로그인해야/).waitFor();await ctx.close();continue;
+     await page.getByText(/관리자 계정으로 로그인해야/).waitFor();
+     await page.goto(origin+'/submit.html?ch=culture&round=3'); await page.getByText(/문항과 제출 칸은 시작일에 열려요/).waitFor();
+     assert.equal(await page.locator('#sbCards a[href^="answers.html"]').count(),0);assert.deepEqual(errors,[]);await ctx.close();continue;
    }
    await links.first().waitFor();
    for(const [i,code] of codes.entries()){
@@ -71,7 +78,9 @@ function setup({staff,codes}) {
      if(code==='culture' && process.argv[4]) { await link.locator('..').evaluate(n=>n.scrollIntoView({block:'start'})); await page.screenshot({path:process.argv[4]}); }
      await link.click();
      if(['spinning','answer'].includes(code)){
-       await page.waitForURL(u=>u.pathname==='/submit.html'&&u.searchParams.get('ch')===code);continue;
+       await page.waitForURL(u=>u.pathname==='/submit.html'&&u.searchParams.get('ch')===code);
+       await page.locator('#sbCards .sb-h').waitFor();
+       assert(await page.locator(code==='answer'?'#sbCards a[href^="answers.html"]':'#sbCards [data-cs="spinning"]').first().isVisible());continue;
      }
      await page.getByRole('heading',{name:code+' DAY 1'}).waitFor().catch(async e=>{console.error(page.url(),(await page.locator('body').innerText()).slice(-1350));throw e;});
      assert.equal(await page.locator('.mission-heading h1').innerText(),labels[i]+' 미션');
@@ -84,6 +93,7 @@ function setup({staff,codes}) {
      await page.locator('[data-chapter-play]').first().click();
      await page.waitForFunction(()=>Boolean(window.lastVideo));
      assert.deepEqual(await page.evaluate(()=>lastVideo),{action:'admin-preview',challenge:code,round:3,week_no:2});
+     if(code==='culture') { await page.locator('.mission-link[href^="submit.html"]').click(); await page.locator('#sbCards a[href^="answers.html"]').first().waitFor(); assert.equal(new URL(page.url()).searchParams.get('round'),'3'); }
    }
    assert.deepEqual(errors,[]); await ctx.close();
   }

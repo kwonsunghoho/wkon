@@ -445,7 +445,7 @@
     const early = mission.admin_preview===true;
     const assignment = mine ? `<section class="mission-card">${answerCard(mine,canInteract && !early)}${current.peer && canInteract ? '<button type="button" class="mission-action" data-pane="peers">동료 녹음 듣기</button>' : ''}</section>`
       : (canInteract && kind ? submissionForm(kind,early) : '');
-    const official = canInteract && kind && (!early || current.studentView) ? `<section class="mission-card"><h2>${esc(kind.label)} 공식 과제</h2><p class="mission-hint">${esc(kind.hint)}</p><p class="mission-controls"><a class="mission-link" href="submit.html?ch=${esc(challengeOf(mission))}">${esc(kind.task)}</a></p></section>` : '';
+    const official = canInteract && kind && (!early || current.studentView) ? `<section class="mission-card"><h2>${esc(kind.label)} 공식 과제</h2><p class="mission-hint">${esc(kind.hint)}</p><p class="mission-controls"><a class="mission-link" href="submit.html?ch=${esc(challengeOf(mission))}&amp;round=${esc(mission.round)}">${esc(kind.task)}</a></p></section>` : '';
     const meta = (weekdayLabel ? '<strong class="mission-weekday">'+weekdayLabel+'</strong>' : '') +
       (early ? '관리자 미리보기 · ' : mission.release_date===kstDay()?'오늘의 미션 · ':'');
     const room = Boolean(current.peer && canInteract && !early);
@@ -580,7 +580,7 @@
             : error?.message?.includes('not_ready') ? '현재 입장할 모집 기수를 준비하고 있어요.' : '관리자 입장을 확인하지 못했어요. 새로고침 후 다시 시도해 주세요.';
           root.setAttribute('aria-busy','false'); return;
         }
-        if (!data.mission_room) { location.replace('submit.html?'+new URLSearchParams({ch:challenge})); return; }
+        if (!data.mission_room) { location.replace('submit.html?'+new URLSearchParams({ch:challenge,round:data.round})); return; }
         url.search = new URLSearchParams({challenge,round:data.round,student:'1'});
         history.replaceState(null,'',url);
       }
