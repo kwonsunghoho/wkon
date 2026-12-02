@@ -410,6 +410,16 @@
     #nbError:empty {display:none}
     .nb-facts {text-align:left}.nb-facts dt {margin-top:10px;font-weight:700}.nb-facts dd {margin:2px 0}
     .nb-link {display:inline-block;text-decoration:none}
+    .nb-basic.is-saved .chat > :not(.nb-result) {display:none!important}
+    .nb-basic.is-saved .chat .nb-result {margin:16px 0 auto;text-align:left}
+    .nb-result .nb-next {margin-top:24px}
+    .nb-next small,.nb-result summary {color:#52626b;font-size:14px}
+    .nb-next h3 {margin:6px 0;font-size:20px}
+    .nb-next .pv-go {box-sizing:border-box;text-decoration:none;text-align:center}
+    .nb-result .nb-link {padding:10px;margin:2px 0 10px;color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
+    .nb-result summary {cursor:pointer;padding:8px 0}
+    #nbChoices .nb-quote {color:var(--text);white-space:pre-line}
+    #nbChoices .nb-reason {color:#145b54}
   </style>
 </head>
 <body data-nav-offset class="booting">
@@ -595,7 +605,7 @@
        "너무 집요하게 물어봐서 힘들었다"). ⚠️ 서버 ASK_FORMAT 과 playbook ask_core 의
        숫자도 같이 3 이어야 한다(한쪽만 고치면 화면과 AI 가 다른 상한으로 돈다). */
     const CANNED_MAX_TURNS = 3;
-    const CANNED_CLOSE = '지금까지 꺼낸 이야기는 저장돼 있어요. 연구원 연결이 원활하지 않아 되묻기는 여기서 멈출게요 — 잠시 뒤 다시 들어와 <b>다듬기</b>를 눌러 주세요.';
+    const CANNED_CLOSE = '연구원 연결이 원활하지 않아요. 잠시 뒤 화면의 정리 버튼으로 다시 시도해 주세요.';
     function cannedAsk(help) {
       const list = FOLLOWUPS[category] || FOLLOWUPS.experience;
       if (help) return HELP_REPLY;
@@ -611,11 +621,12 @@
       moncTrack('sojae_ai_fail', { stage, turn: userMsgCount, why, status });
       if (stage === 'ask' && !_fallbackNoticed) {
         _fallbackNoticed = true;
-        sysBubble('지금 연구원 연결이 원활하지 않아 <b>기본 질문</b>으로 이어갑니다. 답은 그대로 저장돼요.');
+        sysBubble('지금 연구원 연결이 원활하지 않아 기본 질문으로 이어갈게요.');
       }
     }
     let restoredSources = null;
     let restoredAnswerIds = [];
+    let restoredMessageIds = [];
     const nbBasic = () => currentQuestion?.notebook_flow && currentQuestion.level === 'basic';
     const nbAdvanced = () => currentQuestion?.notebook_flow && currentQuestion.level === 'advanced';
     const nbAnswerFlow = () => currentQuestion?.notebook_flow && ['mid', 'advanced'].includes(currentQuestion.level);
@@ -631,15 +642,32 @@
       document.getElementById('askMode').style.display = 'none';
       document.getElementById('writeMode').style.display = 'none';
       document.getElementById('step2').classList.add('on');
-      sysBubble('<b>소재가 저장됐어요</b><h3>' + esc(card.title)
-        + '</h3><dl class="nb-facts">' + [
+      document.getElementById('step1').classList.remove('on');
+      document.body.classList.add('is-saved');
+      const result = sysBubble('<b>내 소재에 ‘' + esc(card.title) + '’ 저장했어요.</b>'
+        + '<div class="nb-next" aria-live="polite"></div><a class="nb-link" href="answers.html#materials">내 소재 보기</a>'
+        + '<details><summary>저장한 소재 내용</summary><dl class="nb-facts">' + [
           ['시작 질문', currentQuestion.content], ['요약', card.one_line],
           ['핵심 장면', card.scene], ['실제 발언·행동', card.actions],
         ].filter(([, value]) => value).map(([label,value]) => '<dt>' + label + '</dt><dd>' + esc(value) + '</dd>').join('')
-        + '</dl><a class="pv-go nb-link" href="answers.html#materials">내 소재 보기</a>', 'nb-result');
+        + '</dl></details>', 'nb-result');
+      const next = result.querySelector('.nb-next');
+      async function loadNext() {
+        try {
+          _pool = await window.SOJAE.fetchQuestionPool(MONC.sb);
+          if (!_pool.length) throw new Error();
+          await loadNotebookProgress(notebookMember);
+          renderBasicNext(next);
+        } catch (_) {
+          next.innerHTML = '<button class="nb-fresh" type="button">다음 질문 다시 불러오기</button>';
+          next.firstChild.onclick = loadNext;
+        }
+      }
+      loadNext();
+      chat.scrollTop = 0;
     }
 
-    async function startNotebookAnswer(ids, opening, remember, answerIds = []) {
+    async function startNotebookAnswer(ids, opening, remember, answerIds = [], messageIds = []) {
       if (_busy) return;
       _busy = true;
       const picker = document.getElementById('nbPicker');
@@ -647,12 +675,12 @@
         if (remember) {
           const { data, error } = await MONC.sb.from('discovery_sessions')
             .upsert({ member_id: notebookMember, question_id: currentQuestion.id, source_material_ids: ids,
-              ...(nbAdvanced() ? { source_answer_ids: answerIds } : {}) },
+              ...(nbAdvanced() ? { source_answer_ids: answerIds } : {source_message_ids: messageIds}) },
               { onConflict: 'member_id,question_id' }).select('id').single();
           if (error || !data) throw error || new Error();
           _srvSession = data.id;
         }
-        const imported = ids.length > 0 || answerIds.length > 0;
+        const imported = ids.length > 0 || answerIds.length > 0 || messageIds.length > 0;
         const prompt = imported ? await askAI(false, true) : esc(opening || currentQuestion.content);
         picker.hidden = true;
         if (imported || opening) ai(prompt);
@@ -676,6 +704,7 @@
       const fresh = document.getElementById('nbFresh');
       picker.hidden = false;
       start.disabled = true;
+      document.getElementById('nbError').textContent = '';
       let opening = '';
       fresh.disabled = true;
       fresh.onclick = () => startNotebookAnswer([], opening, true);
@@ -690,6 +719,7 @@
         ]);
         if (rules.error || !Array.isArray(rules.data?.sources) || materials.error || answers.error) throw new Error();
         const sources = rules.data.sources;
+        if (rules.data.words_unavailable) document.getElementById('nbError').textContent = '초급 대화를 불러오지 못했어요. 저장한 소재를 고르거나 새 이야기로 시작할 수 있어요.';
         opening = rules.data.opening || '';
         fresh.disabled = false;
         const rank = card => {
@@ -701,7 +731,12 @@
           id: a.id, question_id: a.question_id, kind: 'answer', title: a.questions?.content || a.title || '내 답변',
           one_line: (a.content || '').slice(0, 100),
         }));
-        const cards = [...savedAnswers, ...(materials.data || [])].sort((a,b) => rank(a) - rank(b));
+        const stories = new Map((rules.data.stories || []).map(s => [s.question_id,s]));
+        const saved = (materials.data || []).map(card => ({...card, words:stories.get(card.question_id)?.words || []}));
+        const savedQuestions = new Set(saved.map(card => card.question_id));
+        const unfinished = [...stories.values()].filter(s => !savedQuestions.has(s.question_id) && s.words?.length)
+          .map(s => ({kind:'words',id:s.question_id,question_id:s.question_id,title:s.title,words:s.words,scene:s.words.map(w=>w.text).join(' ')}));
+        const cards = [...savedAnswers, ...saved, ...unfinished].sort((a,b) => rank(a) - rank(b));
         box.replaceChildren();
         const additional = document.createElement('details');
         const summary = document.createElement('summary');
@@ -712,11 +747,27 @@
           const check = document.createElement('input');
           check.type = 'checkbox'; check.value = card.id;
           check.dataset.kind = card.kind || 'material';
-          check.checked = (card.kind === 'answer' ? restoredAnswerIds : restoredSources || []).includes(card.id);
+          check.checked = card.kind === 'words' ? card.words.some(w => restoredMessageIds.includes(w.id))
+            : (card.kind === 'answer' ? restoredAnswerIds : restoredSources || []).includes(card.id);
+          if (!advanced && priorIds == null && card === cards[0] && Number.isFinite(rank(card))) check.checked = true;
           const copy = document.createElement('span');
           const title = document.createElement('strong');
-          title.textContent = (advanced ? (card.kind === 'answer' ? '내 답변 · ' : '내 소재 · ') : '') + card.title; copy.append(title);
-          if (card.one_line) { const sub = document.createElement('small'); sub.textContent = card.one_line; copy.append(sub); }
+          title.textContent = (advanced ? (card.kind === 'answer' ? '내 답변 · ' : '내 소재 · ') : card.kind === 'words' ? '초급 대화 · ' : '') + card.title; copy.append(title);
+          if (card.words?.length) {
+            check.dataset.words = card.words.map(w=>w.id).join(',');
+            const excerpt = document.createElement('small'); excerpt.className = 'nb-quote';
+            excerpt.textContent = '“' + card.words[0].text + '”'; copy.append(excerpt);
+            if (card.words.length > 1) {
+              const rest = document.createElement('details'), heading = document.createElement('summary');
+              heading.textContent = '이어서 한 말 보기'; rest.append(heading);
+              for (const word of card.words.slice(1)) { const line = document.createElement('small'); line.textContent = word.text; rest.append(line); }
+              copy.append(rest);
+            }
+          } else if (card.one_line) { const sub = document.createElement('small'); sub.textContent = card.one_line; copy.append(sub); }
+          if (!advanced && Number.isFinite(rank(card)) && rules.data.reasons?.[card.question_id]) {
+            const reason = document.createElement('small'); reason.className = 'nb-reason';
+            reason.textContent = rules.data.reasons[card.question_id]; copy.append(reason);
+          }
           label.append(check,copy);
           (Number.isFinite(rank(card)) ? box : additional).append(label);
         }
@@ -727,9 +778,12 @@
         box.onchange = () => { start.disabled = !box.querySelector('input:checked'); };
         box.onchange();
         start.hidden = !cards.length;
-        start.onclick = () => startNotebookAnswer(selected('material'), opening, true, selected('answer'));
-        if (!advanced && Array.isArray(priorIds) && priorIds.every(id => cards.some(c => c.id === id))) {
-          await startNotebookAnswer(priorIds, opening, false);
+        if (!advanced) start.textContent = '이 이야기로 시작하기';
+        const selectedWords = () => [...new Set([...box.querySelectorAll('input:checked')].flatMap(el=>el.dataset.words ? el.dataset.words.split(',') : []))];
+        start.onclick = () => startNotebookAnswer(selected('material'), opening, true, selected('answer'), selectedWords());
+        const availableWords = new Set(cards.flatMap(card=>(card.words || []).map(w=>w.id)));
+        if (!advanced && Array.isArray(priorIds) && priorIds.every(id => cards.some(c => c.id === id)) && restoredMessageIds.every(id=>availableWords.has(id))) {
+          await startNotebookAnswer(priorIds, opening, false, [], restoredMessageIds);
         }
       } catch (_) {
         fresh.disabled = false;
@@ -1065,7 +1119,11 @@
       truncateServer();
     }
     // 서버 대화를 잘린 기록으로 다시 맞춘다(지우고 → 남은 대화만 다시 넣는다).
-    async function truncateServer(){
+    function truncateServer(){
+      _syncQueue = _syncQueue.then(rewriteTranscript);
+      return _syncQueue;
+    }
+    async function rewriteTranscript(){
       if (!_srvSession) return;
       let session;
       try { session = await MONC.getSession(); } catch (_) { return; }
@@ -1075,7 +1133,7 @@
           .delete().eq('session_id', _srvSession).eq('member_id', session.user.id);
         if (error) { syncTrouble(); return; }
         _srvSynced = 0;
-        await syncServer();   // 남은 대화만 다시 기록
+        await writeTranscript();   // 남은 대화만 다시 기록
       } catch (_) { syncTrouble(); }
     }
     /* 강조 안내 말풍선(시스템 전용 — .bub-sys) — ⚠️ transcript 에 넣지 않는다.
@@ -1173,6 +1231,7 @@
          '이어쓰기' 를 붙여 준다. 노트에는 학생이 실제로 쓴 글이 생겼을 때만 들어간다. */
       _busy = true;
       const p = aiPending();
+      syncServer();   // 연구원의 응답을 기다리는 동안에도 방금 전송한 말을 보관한다.
       askAI(false).then(html => {
         aiFill(p, html); _busy = false;
         nudgeStop(); offerEdit(); syncServer();
@@ -1340,7 +1399,12 @@
         moncTrack('sojae_sync_fail', { fallback: !currentQuestion });
       }
     }
-    async function syncServer(stage){
+    let _syncQueue = Promise.resolve();
+    function syncServer(stage){
+      _syncQueue = _syncQueue.then(() => writeTranscript(stage));
+      return _syncQueue;
+    }
+    async function writeTranscript(stage){
       if (_restoring) return;
       if (!currentQuestion) { if (userMsgCount >= 2) syncTrouble(); return; }
       let session;
@@ -1369,7 +1433,7 @@
           }));
           const { error } = await MONC.sb.from('discovery_messages').insert(rows);
           if (error) { syncTrouble(); return; }
-          _srvSynced = transcript.length;
+          _srvSynced += rows.length;
         }
         _syncFails = 0;   // 한 번 성공하면 경고 카운트 초기화(일시 끊김을 사고로 안 읽는다)
       } catch (_) { syncTrouble(); }
@@ -1403,6 +1467,7 @@
         sess = s || null;
         restoredSources = sess?.source_material_ids ?? null;
         restoredAnswerIds = sess?.source_answer_ids || [];
+        restoredMessageIds = sess?.source_message_ids || [];
         if (sess) {
           const r = await MONC.sb.from('discovery_messages')
             .select('role, content').eq('session_id', sess.id).order('created_at', { ascending: true });
@@ -1422,7 +1487,7 @@
       // 폴백 질문을 몇 개 썼는지도 대화에서 다시 센다 — 새로고침마다 같은 질문이 처음부터 돌지 않게
       const canned = FOLLOWUPS[category] || FOLLOWUPS.experience;
       _step = transcript.filter(t => t.role === 'researcher' && canned.includes(t.content)).length;
-      if (userMsgCount >= 1 || (nbAnswerFlow() && (restoredSources?.length || restoredAnswerIds.length))) showRefine();
+      if (userMsgCount >= 1 || (nbAnswerFlow() && (restoredSources?.length || restoredAnswerIds.length || restoredMessageIds.length))) showRefine();
       // 뼈대까지 갔거나(=write/done) 이미 답변을 쓰기 시작했으면 최종작성 모드로 복원
       const inWrite = (sess && (sess.stage === 'write' || sess.stage === 'done')) || (answer && answer.content);
       if (inWrite && !nbBasic()) {
@@ -1669,11 +1734,41 @@
     const LEVEL_LABEL = window.SOJAE.LEVEL_LABEL;
     let _pool = [];         // 활성 문제 전체(난이도별로 갈라 쓴다)
     let _sessions = {};     // question_id → stage. 이어쓰기·완료 표시용
-    let _pickLevel = window.SOJAE.getLevel();
+    let _savedBasic = new Set(), _sessionTimes = {};
+    let _pickLevel = new URLSearchParams(location.search).get('level') === 'mid' ? 'mid' : window.SOJAE.getLevel();
+
+    async function loadNotebookProgress(member) {
+      const [sessions, cards] = await Promise.all([
+        MONC.sb.from('discovery_sessions').select('question_id,stage,updated_at').eq('member_id',member),
+        MONC.sb.from('sojae_materials').select('question_id').eq('member_id',member).eq('status','active'),
+      ]);
+      if (sessions.error || cards.error) throw sessions.error || cards.error;
+      _sessions = {}; _sessionTimes = {};
+      for (const s of sessions.data || []) {
+        _sessions[s.question_id] = s.stage;
+        _sessionTimes[s.question_id] = s.updated_at || '';
+      }
+      _savedBasic = new Set((cards.data || []).map(c=>c.question_id));
+    }
+
+    function renderBasicNext(wrap) {
+      const pool = window.SOJAE.poolOf(_pool,'basic').filter(q=>q.notebook_flow);
+      const pending = pool.filter(q=>!_savedBasic.has(q.id));
+      const started = pending.filter(q=>pvState(q)==='이어쓰기')
+        .sort((a,b)=>(_sessionTimes[b.id] || '').localeCompare(_sessionTimes[a.id] || ''));
+      const next = started[0] || pending[0];
+      const heading = next ? next.content : '초급 자기탐색을 마쳤어요';
+      const label = !next ? '중급 답변 만들기' : started.length ? '이어서 쓰기' : '다음 질문 시작하기';
+      wrap.innerHTML = '<small>초급 ' + (pool.length - pending.length) + '/' + pool.length + ' 완료</small>'
+        + '<h3>' + esc(heading) + '</h3><a class="pv-go" id="pvStart" href="'
+        + (next ? 'sojae.html?q=' + encodeURIComponent(next.id) : 'sojae.html?level=mid') + '">' + label + '</a>';
+      return next;
+    }
 
     function pvGo(id) { location.href = 'sojae.html?q=' + encodeURIComponent(id); }
     function pvState(q) {
       const s = _sessions[q.id];
+      if (q.notebook_flow && q.level === 'basic') return _savedBasic.has(q.id) ? '완료' : s && s !== 'done' ? '이어쓰기' : '';
       return s ? (s === 'done' ? '완료' : '이어쓰기') : '';
     }
     function renderPick() {
@@ -1682,7 +1777,7 @@
       // 하나라도 완료했으면 '완료 M/N'로 진행을 보여준다(2026-08-19 피드백 "초급편 완주" 목표감).
       document.getElementById('pvLevels').innerHTML = S.LEVELS.map(lv => {
         const lvPool = S.poolOf(_pool, lv);
-        const dn = lvPool.filter(q => _sessions[q.id] === 'done').length;
+        const dn = lvPool.filter(q => pvState(q) === '완료').length;
         return '<button class="pv-lv" type="button" data-lv="' + lv + '" aria-pressed="' + (lv === _pickLevel) + '">'
           + '<span class="pv-lv-t">' + LEVEL_LABEL[lv] + '</span>'
           + '<span class="pv-lv-n">' + (dn ? '완료 ' + dn + '/' + lvPool.length : lvPool.length + '문제')
@@ -1691,9 +1786,13 @@
       document.getElementById('pvDesc').textContent = S.LEVEL_DESC[_pickLevel] || '';
 
       const pool = S.poolOf(_pool, _pickLevel);
-      const today = S.pickEffective(_pool, _pickLevel);
+      let today = S.pickEffective(_pool, _pickLevel);
       const wrap = document.getElementById('pvToday');
-      if (!today) {
+      const basicPath = _pickLevel === 'basic' && pool.some(q=>q.notebook_flow);
+      wrap.classList.toggle('nb-next',basicPath);
+      if (basicPath) {
+        today = renderBasicNext(wrap);
+      } else if (!today) {
         wrap.innerHTML = '<div class="pv-card"><div class="pv-empty">이 난이도에는 아직 문제가 없어요. '
           + '다른 난이도를 골라 주세요.</div></div>';
       } else {
@@ -1720,7 +1819,7 @@
       const more = document.getElementById('pvMore'), list = document.getElementById('pvList');
       more.hidden = pool.length < 2;
       list.innerHTML = pool.map(q => {
-        const isT = today && q.id === today.id, st = isT ? '오늘' : pvState(q);
+        const isT = today && q.id === today.id, st = isT ? (basicPath ? pvState(q) || '다음 질문' : '오늘') : pvState(q);
         return '<button class="pv-item' + (isT ? ' is-today' : '') + '" type="button" data-q="' + esc(q.id) + '">'
           + '<span class="pv-item-t">' + esc(q.content) + '</span>'
           + '<span class="pv-item-s">' + st + '</span></button>';
@@ -1749,7 +1848,16 @@
       const badge = document.getElementById('catBadge');
       badge.hidden = false;
       badge.textContent = LEVEL_LABEL[level] + ' · ' + CAT_LABEL[category] + ' ▾';
-      badge.addEventListener('click', () => { location.href = 'sojae.html'; });
+      badge.addEventListener('click', async () => {
+        if (transcript.some(m => m.role === 'user')) {
+          await syncServer();
+          if (_srvSynced < transcript.length) {
+            sysBubble('방금 보낸 말을 저장하지 못했어요. 잠시 후 난이도를 다시 바꿔주세요.');
+            return;
+          }
+        }
+        location.href = 'sojae.html';
+      });
       if (q?.notebook_flow && ['basic', 'mid', 'advanced'].includes(level)) {
         try { await openNotebook(q); } catch (_) { sysBubble('저장 상태를 불러오지 못했어요. <a href="">다시 열기</a>'); }
         moncTrack('sojae_start', { category, level });
@@ -1793,11 +1901,11 @@
       if (!_pool.length) { startChat(null); return; }
       document.body.classList.add('picking');
       document.body.classList.remove('booting');   // 갈림길 도착 — 난이도 화면을 켠다
-      try {
-        const { data } = await MONC.sb.from('discovery_sessions')
-          .select('question_id, stage').eq('member_id', session.user.id);
-        (data || []).forEach(s => { _sessions[s.question_id] = s.stage; });
-      } catch (_) {}
+      try { await loadNotebookProgress(session.user.id); }
+      catch (_) {
+        document.getElementById('pvToday').innerHTML = '진행 기록을 불러오지 못했어요. <a href="">다시 불러오기</a>';
+        return;
+      }
       renderPick();
       moncTrack('sojae_pick_open', { level: _pickLevel });
     })();
