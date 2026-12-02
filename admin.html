@@ -1633,7 +1633,7 @@
         <div class="field field-date"><label for="rfStart">모집 시작</label><input id="rfStart" type="date"></div>
         <div class="field field-date"><label for="rfEnd" id="rfEndLabel">모집 마감</label><input id="rfEnd" type="date"></div>
         <div class="field field-date"><label for="rfProgram" id="rfProgramLabel">프로그램 시작(선택)</label><input id="rfProgram" type="date"></div>
-        <p class="rf-note">보신각은 매주 월요일 자동 개강하며 별도 기수 등록이 필요 없습니다. 스피닝·영합각·승자각은 <b>공통 영상 2개와 DAY 미션 10개</b>를 한 번 준비하면, 새 기수의 미래 프로그램 시작일을 입력할 때 미션이 자동 예약됩니다.</p>
+        <p class="rf-note">보신각은 매주 월요일 자동 개강하며 별도 기수 등록이 필요 없습니다. 스피닝·영합각·승자각·댄특완은 <b>공통 영상 2개와 DAY 미션 10개</b>를 한 번 준비하면, 새 기수의 미래 프로그램 시작일을 입력할 때 미션이 자동 예약됩니다.</p>
         <!-- 학생 화면(마이페이지·제출 입구)의 문항·제출 칸은 이 시작일부터 열린다(2026-09-03).
              비우면 '개강일 지정'은 모집 마감 다음 날, 선착순은 바로 열린다 — recruit.js roundStartDate. -->
         <p class="rf-note">마이페이지의 문항·제출 칸은 <b>프로그램 시작일부터</b> 열려요. 비우면 <b>모집 마감 다음 날</b>에 열리고, 마감도 없는 선착순은 다음 기수가 등록되기 전까지 <b>잠겨</b> 있어요 — 시작이 정해지면 날짜를 넣어 주세요. 아래 목록의 '학생 화면' 표시가 지금 상태예요.</p>
@@ -1663,6 +1663,7 @@
             <option value="spinning">스피닝</option>
             <option value="expression">영합각</option>
             <option value="answer">승자각</option>
+            <option value="culture">댄특완</option>
           </select></label>
         </div>
         <p class="les-msg" id="msStatus" role="status" aria-live="polite" tabindex="-1"></p>
@@ -4725,7 +4726,7 @@
     let roundResultRequest = 0;
     async function showRoundMissionResult(rows) {
       const turn = ++roundResultRequest, result = document.getElementById('rfMissionResult');
-      const relevant = rows.filter(row => ['voice','spinning','expression','answer'].includes(row.challenge));
+      const relevant = rows.filter(row => ['voice','spinning','expression','answer','culture'].includes(row.challenge));
       result.textContent = relevant.length ? '저장된 기수의 미션 일정을 확인하고 있습니다.' : '';
       const lines = await Promise.all(relevant.map(async row => {
         const label = CH_LABEL[row.challenge] + ' ' + row.round + '기 · ';

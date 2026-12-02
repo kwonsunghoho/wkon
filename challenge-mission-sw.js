@@ -34,7 +34,7 @@ self.addEventListener('push', event => {
   try { value = event.data?.json() || {}; } catch {}
   const mission = typeof value.mission === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value.mission)
     ? value.mission : '';
-  const names = {voice:'보신각',spinning:'스피닝',expression:'영합각',answer:'승자각'};
+  const names = {voice:'보신각',spinning:'스피닝',expression:'영합각',answer:'승자각',culture:'댄특완'};
   const challenge = Object.hasOwn(names,value.challenge) ? value.challenge : 'voice';
   const round = Number.isInteger(value.round) && value.round>0 ? value.round : null;
   const day = Number(value.day);
