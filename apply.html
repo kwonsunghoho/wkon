@@ -79,9 +79,10 @@
   #firstMissionAlimtalk { font-weight: 700; word-break: keep-all; }
   #voiceStartNotice:not([hidden]) + #firstMissionAlimtalk:not([hidden]) { display: block; margin-top: 8px; }
   #voiceStartNotice strong { display: block; font-size: 17px; margin-bottom: 3px; }
-  #adminVoiceEntry { margin: 0 0 16px; scroll-margin-top: 76px; }
+  .admin-room-entry:not([hidden]) { display: flex; align-items: center; min-height: 44px; padding: 0 16px; border-top: 1px solid var(--border); color: var(--accent-ink); font-size: 14px; font-weight: 750; }
+  .card.disabled:has(.admin-room-entry:not([hidden])) { opacity: 1; }
   #adminJoined a { display: inline-block; margin: 8px 12px 4px 0; color: var(--accent-ink); text-decoration: underline; font-weight: 700; }
-  #adminVoiceEntry a, #voiceReceipt a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; background: #16375c; border-radius: 10px; color: white; text-decoration: none; font-weight: 750; }
+  #voiceReceipt a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; background: #16375c; border-radius: 10px; color: white; text-decoration: none; font-weight: 750; }
 
   /* ── 챌린지 카드 ── */
   .card {
@@ -419,7 +420,6 @@
               style="border:0;background:none;padding:8px 6px;margin:-8px -6px;font:inherit;font-weight:700;
                      color:var(--accent-ink);text-decoration:underline;cursor:pointer;">새로고침</button>
     </p>
-    <p id="adminVoiceEntry" hidden><a href="challenge-mission.html?challenge=voice&amp;access=admin">보신각 관리자 무료 입장</a></p>
     <div id="cards"></div>
     <!-- 미선택 오류는 고를 대상 바로 아래에 — 결제 버튼 옆에 두면 무엇을 고르라는 건지 안 읽힌다 -->
     <p class="field-err" id="errPick"></p>
@@ -468,7 +468,7 @@
         <div><dt>진행 주기</dt><dd>보신각은 평일마다 한 미션씩 열립니다. 그 외 챌린지의 미션 콘텐츠는 <b>주 단위로 한 번에 제공</b>(시작과 동시에 1주일치 일괄 제공)되며 주중 매일 1개씩 수행 · 2주(14일) 동안 <b>총 10회차(DAY 1~10)</b> 진행 · <b>승.자.각·댄.특.완</b>은 코치 가이던스 영상을 따라 매일 답변을 작성하는 방식입니다.</dd></div>
         <div><dt>최종 점검 피드백</dt><dd><b>보.신.각·영.합.각·스.피.닝</b>은 챌린지 완료 후 후기를 작성하면 담당 코치의 최종 점검 피드백을 제공합니다.</dd></div>
         <div><dt>제공 기간</dt><dd>해당 기수 시작일부터 <b>14일(2주)</b>간 진행되며, 미션은 총 <b>10회차(DAY 1~10)</b>로 제공됩니다.</dd></div>
-        <div><dt>서비스 개시</dt><dd>입금 확인 후, 신청한 챌린지의 <b>다음 기수 시작일에 일괄 시작</b>됩니다. 보신각은 결제 확인일이 월요일이면 당일, 화~일요일이면 다음 월요일에 시작합니다. (각 기수의 모집·시작 일정은 챌린지 안내에 표시됩니다.)</dd></div>
+        <div><dt>서비스 개시</dt><dd>진행 중인 기수에 자리가 있고 공개된 챕터가 있으면 결제 확인 후 <b>지금 바로 시작</b>하거나 <b>다음 월요일에 시작</b>할 수 있습니다. 확정한 일정은 변경할 수 없습니다. 선택 가능한 기수가 하나면 신청서에 표시된 일정으로 시작합니다.</dd></div>
         <div><dt>이용(유효)기간</dt><dd>신청한 해당 기수 회차(시작일+14일)에 한하며, 종료 후 및 다른 기수로 이월·연장되지 않습니다.</dd></div>
         <div><dt>수료 기준</dt><dd>전체 14일 중 <b>미션 10일(DAY 1~10)을 모두 완수</b>하면 수료로 인정됩니다.</dd></div>
         <div><dt>담당 코치</dt><dd>권성호(승무원 교육 11년·누적 3,500명+)·박새암(객실승무원 9년·면접관)·고은지(합격생 다수 배출·브랜딩)·최보민(대한항공 국제선 부사무장)·김유리(대한항공 부사무장 10년·기내방송) 등 전직 승무원·전문 코치진. <a href="researchers.html" target="_blank" rel="noopener">연구진 전체 이력 보기 →</a></dd></div>
@@ -741,7 +741,7 @@ const FAQ = [
   /* {listNote} 는 정가가 설정돼 있을 때만 채워진다(미설정이면 빈 문자열 — renderFaq 참조). */
   { q: '참가비는 얼마예요?', a: '챌린지당 참가비 {price}이에요.{listNote} 그 외 별도 비용은 없어요.' },
   { q: '어떻게 진행되나요?', a: '100% 온라인·비대면 프로그램이에요. 보신각은 홈페이지에서 평일마다 미션이 열려요. 다른 챌린지는 카카오톡 오픈채팅 등 전용 채널에서 2주(14일) 동안 미션(총 10회차)을 안내받고 음성 녹음 등 과제를 제출해요. 보.신.각·영.합.각·스.피.닝은 챌린지 완료 후 후기를 작성하면 담당 코치의 최종 점검 피드백을 받을 수 있어요. 승.자.각·댄.특.완은 코치 가이던스 영상을 보며 매일 답변을 직접 작성해요.' },
-  { q: '결제하면 언제 시작하나요?', a: '보신각은 월요일 결제 확인 시 당일, 화~일요일 확인 시 다음 월요일에 시작해요. 다른 챌린지는 입금 확인 후, 신청하신 챌린지의 다음 기수 시작일에 다 함께 일괄 시작해요. 각 기수의 시작일은 챌린지 안내에 표시되며, 시작 전 채널로 안내드려요.' },
+  { q: '결제하면 언제 시작하나요?', a: '신청서에서 시작 가능한 일정을 확인해 주세요. 두 기수를 선택할 수 있는 경우, 결제 후 지금 바로 시작해 지난 챕터를 듣거나 다음 월요일에 DAY 1부터 시작할 수 있어요. 한 번 확정한 일정은 변경할 수 없어요.' },
   { q: '여러 챌린지를 같이 해도 되나요?', a: '네, 원하는 만큼 골라 담을 수 있어요. 목소리와 답변을 함께 하는 분들이 많아요.' },
   { q: '결제는 어떻게 하나요?', a: '하나 계좌로 입금하신 뒤 신청 버튼을 눌러주시면 돼요. 확인 후 안내 연락을 드립니다.' },
   { q: '수료 기준이 뭔가요?', a: '2주(14일) 중 미션 10일(DAY 1~10)을 모두 완수하시면 수료예요.' },
@@ -777,6 +777,7 @@ function renderCards() {
         </div>
         <div class="card-price">${priceBlock()}<small>${freeRole || '참가비'}</small></div>
       </div>
+      <a class="admin-room-entry" href="challenge-mission.html?challenge=${c.id}&amp;access=admin" ${freeRole === '관리자' ? '' : 'hidden'}>${c.name.replace(/\./g, '')} 학생 화면 열기</a>
       <!-- 마감·모집예정일 때만 applyStatuses() 가 켠다(기본 hidden) -->
       <button type="button" class="wl-cta" data-role="waitlist" hidden>오픈 알림 받기</button>
       <div class="curr-toggle" data-role="curr"><span class="arw">▶</span> 2주 커리큘럼 보기</div>
@@ -931,6 +932,8 @@ function updateAlimtalkNotice(selected) {
 function updateSummary() {
   const selected = selectedIds();
   const n = selected.length;
+  const joined = document.getElementById('adminJoined');
+  if (joined && joined.dataset.selection !== selected.join(',')) { joined.replaceChildren(); joined.hidden = true; }
   const notice = document.getElementById('voiceStartNotice');
   const choices=freeRole==='관리자'?[]:MONCStart.previewText(selected);
   const details=document.getElementById('startPreview');
@@ -1247,9 +1250,7 @@ async function initFreeAccess(profile) {
     document.getElementById('voicePaymentTiming').hidden = true;
     document.getElementById('rowName').hidden = true;
     document.getElementById('rowPhone').hidden = true;
-    window.MONC.sb.rpc('admin_challenge_participation').then(({data}) => {
-      if (Array.isArray(data) && !document.getElementById('adminJoined').childElementCount) showAdminEntries(data);
-    }).catch(() => {});
+    document.querySelectorAll('.admin-room-entry').forEach(link => { link.hidden = false; });
   }
   const sub = document.querySelector('#applyForm .sec-sub');
   if (sub) sub.textContent = '아래에서 챌린지를 고르고 신청 버튼을 눌러주세요.';
@@ -1265,13 +1266,14 @@ async function initFreeAccess(profile) {
 function showAdminEntries(entries) {
   const root = document.getElementById('adminJoined');
   root.replaceChildren();
+  root.dataset.selection = selectedIds().join(',');
   for (const entry of entries) {
     const challenge = CHALLENGES.find(c => c.id === entry.challenge);
     if (!challenge || !Number.isInteger(entry.round)) continue;
     const link = document.createElement('a');
     link.textContent = challenge.name.replace(/\./g,'') + ' ' + entry.round + '기 입장';
     link.href = entry.mission_room
-      ? 'challenge-mission.html?' + new URLSearchParams({challenge:entry.challenge,round:entry.round})
+      ? 'challenge-mission.html?' + new URLSearchParams({challenge:entry.challenge,round:entry.round,student:'1'})
       : 'submit.html?' + new URLSearchParams({ch:entry.challenge});
     root.append(link);
   }
@@ -1348,7 +1350,6 @@ async function initMember() {
     const badge = document.getElementById('memberBadge');
     badge.querySelector('[data-name]').textContent = profile.name || '회원';
     badge.style.display = 'block';
-    document.getElementById('adminVoiceEntry').hidden = profile.role !== 'admin';
     if (profile.name)  { document.getElementById('appName').value  = profile.name;  document.getElementById('rowName').style.display  = 'none'; }
     if (profile.phone) { document.getElementById('appPhone').value = profile.phone; document.getElementById('rowPhone').style.display = 'none'; }
     await initFreeAccess(profile);   // 회원일 때만 물어본다(비회원은 무료 대상이 아니다)

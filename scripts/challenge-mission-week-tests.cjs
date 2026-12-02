@@ -78,7 +78,7 @@ function memberFixture() {
         return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
       }
       if (file==='supabase-config.js') return route.fulfill({contentType:'text/javascript; charset=utf-8',body:'('+memberFixture.toString()+')()'});
-      if (['challenge-mission.js','challenge-mission.css','challenge-chapter.js'].includes(file)) return route.fulfill({path:path.join(site,file)});
+      if (['challenge-mission.js','challenge-mission.css','challenge-chapter.js','challenge-recording-likes.js'].includes(file)) return route.fulfill({path:path.join(site,file)});
       return route.fulfill({contentType:file.endsWith('.css')?'text/css':'text/plain',body:''});
     };
     await ctx.route('**/*',fixtureRoute);

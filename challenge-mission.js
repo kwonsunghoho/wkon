@@ -112,21 +112,22 @@
   const weekOf = number => number > 5 ? 2 : 1;
 
   function drawSchedule() {
-    schedule.hidden = !activeCohort || (activeCohort.weekly_start > kstDay() && !activeCohort.missions.length);
+    schedule.hidden = !activeCohort || ((activeCohort.cohort_start || activeCohort.weekly_start) > kstDay() && !activeCohort.missions.length && !activeCohort.admin_upcoming?.length);
     if (schedule.hidden) { schedule.replaceChildren(); return; }
     const weekdays = ['월','화','수','목','금'];
     const today = kstDay();
     const buttons = [1,2].map(n => `<button type="button" data-week="${n}" aria-pressed="${week===n}">${n}주차</button>`).join('');
     const days = weekdays.map((label,i) => {
       const n = (week-1)*5+i+1;
-      const item = activeCohort.missions.find(m => m.day_no === n);
+      const upcoming = activeCohort.admin_upcoming?.find(m => m.day_no === n);
+      const item = activeCohort.missions.find(m => m.day_no === n) || upcoming;
       if (!item) return `<span class="mission-day" aria-disabled="true" aria-label="DAY ${n}, ${label}요일 예정"><strong>${label}</strong><span>DAY ${n}</span><small>예정</small></span>`;
       const date = new Date(item.release_date+'T00:00:00+09:00');
       const weekday = new Intl.DateTimeFormat('ko',{weekday:'short',timeZone:'Asia/Seoul'}).format(date);
       const selected = item.id === current?.mission.id;
-      const state = item.submission_id ? '제출' : '열림';
+      const state = upcoming ? '미리 보기' : item.submission_id ? '제출' : '열림';
       const shortDate = item.release_date.slice(5).replace('-','/');
-      return `<a class="mission-day" href="${esc(missionLink(item.id))}" ${selected?'aria-current="page"':''} aria-label="DAY ${n}, ${esc(dateLabel(item.release_date))}, ${state}"><strong>${esc(weekday)}</strong><span>${esc(shortDate)}</span><small>${item.release_date===today?'오늘':state}</small></a>`;
+      return `<a class="mission-day" href="${esc(missionLink(item.id) + (upcoming ? '&student=1' : ''))}" ${selected?'aria-current="page"':''} aria-label="DAY ${n}, ${esc(dateLabel(item.release_date))}, ${state}"><strong>${esc(weekday)}</strong><span>${esc(shortDate)}</span><small>${item.release_date===today?'오늘':state}</small></a>`;
     }).join('');
     schedule.innerHTML = `<div class="mission-weeks" role="group" aria-label="주차">${buttons}</div><div class="mission-days" role="group" aria-label="${week}주차 요일">${days}</div>`;
   }
@@ -230,7 +231,7 @@
   }
 
   function submissionForm(kind,early = false) {
-    const acceptsAudio=kind.audio || Boolean(current.peer);
+    const acceptsAudio=kind.audio || Boolean(current.peer) || early;
     return `<form id="mission-submit" class="mission-card" tabindex="-1"><h2>${kind === kinds.voice ? '오늘의 과제 제출' : kind.audio ? '내 답변' : acceptsAudio ? '내 연습 기록' : '연습 메모'}</h2>
       <p class="mission-hint">${acceptsAudio ? '녹음이나 글 중 하나를 남겨 주세요. 둘 다 제출할 수도 있어요.' : '오늘 연습에서 기억해 둘 점을 글로 남겨 보세요.'}</p>
       <label class="field"><span>${kind.audio ? '답변 글' : '메모 내용'}</span><textarea id="mission-body" maxlength="2000" rows="3"></textarea></label>
@@ -426,7 +427,7 @@
 
   function visibleChapter(mission) {
     const chapter = mission?.chapter;
-    if (!chapter || mission.admin_preview !== true || mission.day_no !== 1 || challengeOf(mission) !== 'voice') return chapter;
+    if (current?.studentView || !chapter || mission.admin_preview !== true || mission.day_no !== 1 || challengeOf(mission) !== 'voice') return chapter;
     return {...chapter, preview: true, start_seconds: 0, end_seconds: Math.min(54, chapter.end_seconds)};
   }
 
@@ -444,7 +445,7 @@
     const early = mission.admin_preview===true;
     const assignment = mine ? `<section class="mission-card">${answerCard(mine,canInteract && !early)}${current.peer && canInteract ? '<button type="button" class="mission-action" data-pane="peers">동료 녹음 듣기</button>' : ''}</section>`
       : (canInteract && kind ? submissionForm(kind,early) : '');
-    const official = canInteract && kind && !early ? `<section class="mission-card"><h2>${esc(kind.label)} 공식 과제</h2><p class="mission-hint">${esc(kind.hint)}</p><p class="mission-controls"><a class="mission-link" href="submit.html?ch=${esc(challengeOf(mission))}">${esc(kind.task)}</a></p></section>` : '';
+    const official = canInteract && kind && (!early || current.studentView) ? `<section class="mission-card"><h2>${esc(kind.label)} 공식 과제</h2><p class="mission-hint">${esc(kind.hint)}</p><p class="mission-controls"><a class="mission-link" href="submit.html?ch=${esc(challengeOf(mission))}">${esc(kind.task)}</a></p></section>` : '';
     const meta = (weekdayLabel ? '<strong class="mission-weekday">'+weekdayLabel+'</strong>' : '') +
       (early ? '관리자 미리보기 · ' : mission.release_date===kstDay()?'오늘의 미션 · ':'');
     const room = Boolean(current.peer && canInteract && !early);
@@ -461,7 +462,7 @@
     showPush(activeCohort);
   }
 
-  async function loadMission(id,turn=revision) {
+  async function loadMission(id,turn=revision,studentView=false) {
     const result = await rpc('mission', {id});
     if (turn !== revision) return false;
     if (!result?.mission || !Array.isArray(result.answers)) throw new Error('mission unavailable');
@@ -477,6 +478,7 @@
     captureDraft();
     ChallengeChapter.close();
     current = result;
+    current.studentView = studentView;
     activeCohort = result.mission.eligible === false ? null : home.cohorts.find(c => keyOf(c)===keyOf(result.mission));
     week = weekOf(result.mission.day_no);
     lastInWeek.set(keyOf(result.mission)+'-'+week,id);
@@ -505,10 +507,11 @@
         ? {challenge:requested,round:params.get('round')} : null;
       let scope = scoped ? targetCohort || cohortOptions(true).find(match) || requestedScope : null;
       const requestedWeek = [1,2].includes(Number(params.get('week'))) ? Number(params.get('week')) : 0;
-      const id = params.get('id') || newest(targetCohort,requestedWeek)?.id;
+      const firstPreview = params.get('student')==='1' && targetCohort?.admin_upcoming?.find(m=>!requestedWeek || weekOf(m.day_no)===requestedWeek);
+      const id = params.get('id') || newest(targetCohort,requestedWeek)?.id || firstPreview?.id;
       if (!isHistory && id) {
         if (!uuidPattern.test(id)) throw new Error('mission unavailable');
-        if (!await loadMission(id,turn)) return;
+        if (!await loadMission(id,turn,params.get('student')==='1')) return;
         scope = current.mission;
         if (params.get('feedback')==='received') void readReceived(current);
       } else {
@@ -523,8 +526,9 @@
           scope = activeCohort || scope;
           document.getElementById('mission-context').textContent = scope ? labelOf(scope)+' · 평일 자정 공개' : '평일 자정에 열리는 챌린지 연습';
           const heading = requestedWeek && activeCohort ? requestedWeek+'주차 미션은 아직 열리지 않았어요' : '아직 열린 미션이 없어요';
-          const waiting = activeCohort?.weekly_start && activeCohort.weekly_start > kstDay();
-          root.innerHTML = waiting ? `<section class="mission-card"><p class="mission-meta">보신각 · 시작 전</p><h2>${esc(dateLabel(activeCohort.weekly_start))} 시작</h2><p class="mission-hint">1주차 월요일 미션이 한국시간 0시에 열려요. 미리 마이크를 확인하고 미션 알림을 설정해 보세요.</p><div class="mission-controls"><button type="button" class="mission-action" data-mic-check>마이크 테스트</button></div><p id="mic-check-result" class="mission-hint" role="status"></p></section>`
+          const startDate = activeCohort?.cohort_start || activeCohort?.weekly_start;
+          const waiting = startDate && startDate > kstDay();
+          root.innerHTML = waiting ? `<section class="mission-card"><p class="mission-meta">${esc(family(activeCohort).label)} · 시작 전</p><h2>${esc(dateLabel(startDate))} 시작</h2><p class="mission-hint">첫 미션이 열리면 이곳에서 시작할 수 있어요. 미리 마이크와 미션 알림을 확인해 보세요.</p><div class="mission-controls"><button type="button" class="mission-action" data-mic-check>마이크 테스트</button></div><p id="mic-check-result" class="mission-hint" role="status"></p></section>`
             : `<section class="mission-card"><h2>${heading}</h2><p class="mission-hint">${hint}</p></section>`;
           if (waiting && uuidPattern.test(activeCohort.admin_first_day || '')) {
             const button = document.createElement('button');
@@ -562,13 +566,22 @@
       if (!session || !(await MONC.requireConsent())) return;
       const url = new URL(location.href);
       if (url.searchParams.get('access') === 'admin') {
-        const {data,error} = await MONC.sb.rpc('admin_voice_participation',{p_action:'join'});
-        if (error || !Number.isInteger(data?.round)) {
+        const challenge = url.searchParams.get('challenge');
+        const round = url.searchParams.get('round');
+        if (!Object.hasOwn(kinds,challenge) || (round !== null && !/^[1-9]\d*$/.test(round))) {
+          root.textContent = '입장할 챌린지를 확인해 주세요.'; root.setAttribute('aria-busy','false'); return;
+        }
+        const {data,error} = await MONC.sb.rpc('admin_enter_challenge',{p_challenge:challenge,p_round:round ? Number(round) : null});
+        if (!error && !data) {
+          root.textContent = kinds[challenge].label+'에 등록된 기수가 아직 없어요.'; root.setAttribute('aria-busy','false'); return;
+        }
+        if (error || data?.challenge !== challenge || !Number.isInteger(data.round)) {
           root.textContent = error?.code === '42501' ? '관리자 계정으로 로그인해야 무료 입장할 수 있어요.'
             : error?.message?.includes('not_ready') ? '현재 입장할 모집 기수를 준비하고 있어요.' : '관리자 입장을 확인하지 못했어요. 새로고침 후 다시 시도해 주세요.';
           root.setAttribute('aria-busy','false'); return;
         }
-        url.search = new URLSearchParams({challenge:'voice',round:data.round});
+        if (!data.mission_room) { location.replace('submit.html?'+new URLSearchParams({ch:challenge})); return; }
+        url.search = new URLSearchParams({challenge,round:data.round,student:'1'});
         history.replaceState(null,'',url);
       }
       await openRoute(url);
@@ -595,8 +608,9 @@
       const chosen = Number(weekButton.dataset.week);
       if (week===chosen || !canNavigate() || !activeCohort) return;
       const prior = lastInWeek.get(keyOf(activeCohort)+'-'+chosen);
-      const item = activeCohort.missions.find(m=>m.id===prior) || newest(activeCohort,chosen);
-      const url = item ? missionLink(item.id) : roundLink(activeCohort)+'&week='+chosen;
+      const upcoming = activeCohort.admin_upcoming?.filter(m=>weekOf(m.day_no)===chosen) || [];
+      const item = activeCohort.missions.find(m=>m.id===prior) || newest(activeCohort,chosen) || upcoming.find(m=>m.id===prior) || upcoming[0];
+      const url = item ? missionLink(item.id)+(upcoming.includes(item)?'&student=1':'') : roundLink(activeCohort)+'&week='+chosen;
       openRoute(new URL(url,location.href),'push').then(()=>schedule.querySelector('[data-week="'+chosen+'"]')?.focus());
       return;
     }
@@ -812,7 +826,7 @@
       await ChallengeChapter.play(button.closest('.chapter-player'),chapter,{
         full, resume:button.dataset.resume ? Number(button.dataset.resume) : undefined,
         async loadURL() {
-          const body = mission.admin_preview ? {action:chapter.preview ? 'admin-first-preview' : 'admin-preview',challenge:challengeOf(mission),round:mission.round,week_no:1} : {action:'play',id:mission.id};
+          const body = mission.admin_preview ? {action:chapter.preview ? 'admin-first-preview' : 'admin-preview',challenge:challengeOf(mission),round:mission.round,week_no:chapter.week_no || weekOf(mission.day_no)} : {action:'play',id:mission.id};
           const {data,error} = await MONC.sb.functions.invoke('challenge-week-video',{body});
           if (error || data?.ok!==true || !data.url) throw new Error('video unavailable');
           return data.url;

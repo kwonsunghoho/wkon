@@ -166,6 +166,51 @@ async function test() {
     await db.exec('reset role; set role anon');
     await assert.rejects(staffCall('join'),e=>e.code==='42501');
     await db.exec('reset role');
+    await db.exec(sql('20261202090000_challenge_culture_video.sql'));
+    await db.exec(sql('20261202143000_admin_student_challenge_rooms.sql'));
+    const enter = (ch,round=null)=>one('select public.admin_enter_challenge($1,$2)',[ch,round]);
+    const setUser = async id=>{
+      await db.exec('reset role');
+      await q("select set_config('request.jwt.claim.sub',$1,false)",[id]);
+      await db.exec('set role authenticated');
+    };
+    const closedRound = await one("select id from public.challenge_rounds where challenge='culture' and round=91");
+    await q("update public.challenge_rounds set recruit_start=current_date-40,recruit_end=current_date-30 where id=$1",[closedRound]);
+    const cultureDay = await one("insert into challenge_room_data.missions(round_id,day_no,release_date,title,body) values($1,6,date '2099-01-12','대한항공 답변','연습') returning id",[closedRound]);
+    await setUser(staff);
+    await assert.rejects(enter('culture'),e=>e.code==='42501');
+    await db.exec("reset role");
+    await q("update public.members set role='admin',agreed_at=now() where id=$1",[staff]);
+    await setUser(staff);
+    for (const ch of kinds) {
+      const entry = await enter(ch);
+      assert.equal(entry.challenge,ch);
+      assert.deepEqual(await enter(ch,entry.round),entry);
+    }
+    assert.equal((await enter('culture')).mission_room,true);
+    assert.equal((await enter('spinning')).mission_room,false);
+    assert.equal(await enter('culture',99999),null);
+    await assert.rejects(enter('other'),/invalid_input/);
+    const staffCulture=(await challenge('home',{})).cohorts.find(c=>c.challenge==='culture');
+    assert(staffCulture.admin_upcoming.some(m=>m.id===cultureDay && m.day_no===6));
+    assert.equal((await challenge('mission',{id:cultureDay})).mission.challenge,'culture');
+    assert.equal(await mediaAccess(staff+'/'+cultureDay+'/'+randomUUID()+'.webm','upload'),true);
+    await challenge('submit',{id:cultureDay,body:'관리자 연습',shared:true,request_id:randomUUID()});
+    assert.equal((await challenge('mission',{id:cultureDay})).answers[0].shared,false);
+    await db.exec('reset role');
+    const realApps=await one('select count(*)::int from public.applications');
+    const learner=randomUUID();
+    await q("insert into public.members values($1,now(),'member')",[learner]);
+    await q("insert into public.applications(member_id,paid,challenges) values($1,true,$2)",[learner,JSON.stringify([{challenge:'culture',round:91}])]);
+    await setUser(learner);
+    await assert.rejects(enter('culture'),e=>e.code==='42501');
+    assert.equal((await challenge('home',{})).cohorts.find(c=>c.challenge==='culture').admin_upcoming,undefined);
+    await assert.rejects(challenge('mission',{id:cultureDay}),/not_found/);
+    await db.exec('reset role; set role anon');
+    await assert.rejects(enter('culture'),e=>e.code==='42501');
+    await db.exec('reset role');
+    assert.equal(realApps,applicationsBefore+1);
+    console.log('PASS 다섯 종목별 학생 화면, 마감 기수·공식 과제, 미공개 수업·녹음 권한 격리');
     console.log('PASS 관리자 본인 무료 입장·반복 입장·공통 과제 기수·1일차 영상 미리보기, 일반회원·미동의·권한 회수·익명 제한, 참가 신청 건수 보존');
     console.log('PASS 보신각 기존 자료·신청 보존, 월요일 두 기수/동일 원본, 한국시간 금~월 및 화요일 경계, 간편·이체·무료 배정, 입장·환불');
   } finally { await db.close(); }
