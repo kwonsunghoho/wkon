@@ -4,7 +4,7 @@ window.createSojaeWriter = function ({question, member, invoke, persist, onSave}
   const view = el('writingView'), body = el('wrBody'), action = el('wrAction');
   const status = el('wrStatus'), notice = el('wrNotice');
   let layout, state, history = [], version = 0, changed = 0, saved = 0, saving = Promise.resolve(true);
-  let timer, screen = 'edit', focusPart, focusRange, conflict = false, submitting = false, finalId;
+  let timer, screen = 'edit', focusPart, focusRange, conflict = false, submitting = false, finalId, polished;
   const storageKey = 'monc-writing:' + member + ':' + question.id;
   const node = (tag, value, cls) => {
     const n = document.createElement(tag);
@@ -59,7 +59,7 @@ window.createSojaeWriter = function ({question, member, invoke, persist, onSave}
   }
   function render() {
     body.replaceChildren(); notice.textContent = ''; action.hidden=false;
-    if (screen === 'edit') renderEdit(); else renderRead();
+    if (screen === 'polished') renderPolished(); else if (screen === 'edit') renderEdit(); else renderRead();
     view.querySelector('.wr-scroll').scrollTop = 0;
   }
   function renderEdit() {
@@ -171,6 +171,24 @@ window.createSojaeWriter = function ({question, member, invoke, persist, onSave}
       }));
     d.append(row,panel); return d;
   }
+  function renderPolished() {
+    body.append(node('h3','첨삭을 반영한 내 답변'),node('p',polished.content,'wr-reading'));
+    action.textContent='이 답변으로 이어 쓰기';action.disabled=false;
+    action.onclick=()=>{
+      const from=answer(),values={},edits=polished.changes || [];let pos=0,handled=0;
+      for(const id of parts()){
+        const text=(state.values[id] || '').trim();if(!text)continue;
+        const letters=Array.from(text),end=pos+letters.length;
+        const local=edits.filter(c=>c.start>=pos && c.end<=end);let last=0,v='';
+        for(const c of local){v+=letters.slice(last,c.start-pos).join('')+c.after;last=c.end-pos;handled++;}
+        values[id]=v+letters.slice(last).join('');pos=end+1;
+      }
+      if(from===polished.base && handled===edits.length)state.values=values;
+      else if(from!==polished.content){state.values={other:polished.content};state.placed=true;}
+      state.proposals={};state.original ||= polished.base;state.placed=true;screen='edit';change();render();
+    };
+    if(answer() && answer()!==polished.content)body.append(button('첨삭 전 작성하던 초안 열기',()=>{screen='edit';render();}));
+  }
   function renderRead() {
     body.append(node('h3','내 답변 읽어보기'));
     if(layout.video_seconds) {
@@ -200,6 +218,7 @@ window.createSojaeWriter = function ({question, member, invoke, persist, onSave}
         const links=node('div',null,'wr-actions');
         const a=node('a','내 답변 보기','wr-link');a.href='answers.html';links.append(a);
         const next=el('nsGo');if(!next.hidden)links.append(button(next.textContent,()=>next.click()));
+        const polish=node('a','크레딧으로 첨삭받기','wr-link');polish.href='polish.html?answer='+encodeURIComponent(finalId);links.append(polish);
         body.append(links);
       }finally{submitting=false;body.inert=false;action.disabled=false;}
     };
@@ -218,6 +237,7 @@ window.createSojaeWriter = function ({question, member, invoke, persist, onSave}
         if(local.version===version) {state=local.state;changed++;}
         else {conflict=true;state=local.state;}
       }
+      if(initial?.polished && !local){polished=initial.polished;screen='polished';}
       state.preferences ||= [];
       history=input.history || [];
       if(!initial && !local && input.previous?.content) {

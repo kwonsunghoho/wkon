@@ -538,7 +538,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script src="sojae-common.js?v=4"></script>
-  <script src="sojae-writing.js?v=1"></script>
+  <script src="sojae-writing.js?v=2"></script>
   <script>
     // ── 문제 유형 코드 → 라벨 (questions.category 와 매칭) ──
     const CAT_LABEL = window.SOJAE.CAT_LABEL;   // 공용(sojae-common.js)
@@ -1742,7 +1742,7 @@
         const goBtn = document.getElementById('nsGo');
         if (next) {
           document.getElementById('nsNext').textContent = '다음 문제 — ' + next.content;
-          goBtn.textContent = '다음 문제 이어서 풀기';
+          goBtn.textContent = '다음 '+label+' 질문';
           goBtn.onclick = () => {
             moncTrack('sojae_next_q', { level });
             location.href = 'sojae.html?q=' + encodeURIComponent(next.id);

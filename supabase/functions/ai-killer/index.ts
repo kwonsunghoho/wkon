@@ -64,8 +64,9 @@ const MAX_QUESTION_CHARS = 200
 
 // ⚠️ 배포 확인용 버전표. **코드를 고치면 여기도 올린다** — 이 값이 밖에서 "지금 무엇이
 //    올라가 있는지"를 아는 유일한 방법이다(로그인 게이트라 다른 응답은 전부 401).
-const FN_VERSION = '2026-09-22a'  // 09-22a = 티웨이항공 → 트리니티항공 사명 반영(라벨만) / 08-22a = 첨삭 분량 전환 + N초 버전(short_version·cuts)
+const FN_VERSION = '2026-12-02-polish-revision'
 const FN_FEATURES = [
+  'polish_quote',
   'holistic',         // 킬러 판정 = 오너 지침 4기준 종합 + AI 의심 지수 %(2026-08-12 전면 교체)
   'green_flags',      // 인간미 보존 영역(Green Flag) — 점수 보정 + 살릴 문장 짚기(2026-08-12b)
   'context',          // 문항·종류 맥락
@@ -686,6 +687,7 @@ async function polishFill(
         (lenLine ? `[목표 분량]\n${lenLine}\n\n` : '') +
         (airLine ? `[지망 항공사]\n${airLine}\n\n` : '') +
         (question ? `[학생이 받은 문항]\n${question}\n\n` : '') +
+        (docKind === 'interview' && question ? '문항에 직접 답했는지, 학생이 중요하게 여기는 기준과 실제 경험이 첫 문장을 뒷받침하는지 확인한다. 이유가 빠졌으면 학생이 쓴 말에서 찾고 근거가 없으면 어떤 장면을 떠올릴지 하나만 제시한다.\n\n' : '') +
         `[학생이 쓴 글]\n${text}\n\n` +
         // ⚠️ 마지막에 읽는 지시가 가장 세게 먹는다 — 새 규칙 셋(진단 먼저·큰 문제부터·각도 보여주기)을
         //    시스템 지침에만 두지 말고 여기서 한 번 더 못 박는다(2026-08-14b, 오너 실사용 피드백).
@@ -822,6 +824,7 @@ Deno.serve(async (req) => {
     )
     const { data: { user } } = await supa.auth.getUser()
     if (!user) return json({ error: '로그인이 필요합니다' }, 401)
+    if(reqBody.mode==='polish' && reqBody.quotedCost!=null && reqBody.member_id!==user.id) return json({code:'account_changed',error:'로그인한 계정이 바뀌었어요. 답변을 다시 열어주세요.'},200)
 
     // 쓰기 전용 클라이언트 — 사전 조회와 검사 기록 저장은 service role 만 가능(RLS)
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
@@ -987,7 +990,27 @@ Deno.serve(async (req) => {
     if (len > MAX_CHARS) return json({ error: `${MAX_CHARS}자까지 검사할 수 있어요`, code: 'too_long' }, 400)
 
     // 사용처 id 를 **먼저** 만든다 — 차감(3)이 저장(7)보다 앞서므로 그때 이미 ref 가 있어야 한다
+    if(reqBody.mode==='polish' && reqBody.fromReport===true && answerId) {
+      let lookup=supa.from('answer_polishes').select('id,result,char_count').eq('member_id',user.id).eq('answer_id',answerId).eq('content',text)
+      lookup=question?lookup.eq('question',question):lookup.is('question',null)
+      lookup=airline?lookup.eq('airline',airline):lookup.is('airline',null)
+      lookup=docKind?lookup.eq('doc_kind',docKind):lookup.is('doc_kind',null)
+      lookup=targetSec?lookup.eq('result->>target_sec',String(targetSec)).not('result->>short_version','is',null):lookup.or('result->>target_sec.is.null,result->>target_sec.eq.0')
+      const prior=await lookup.order('created_at',{ascending:false}).limit(1).maybeSingle()
+      if(prior.error)return json({code:'not_ready',error:'받은 첨삭을 확인하지 못했어요. 다시 시도해 주세요.'},200)
+      if(prior.data && (!targetSec || prior.data.result?.short_version))return json({...prior.data.result,id:prior.data.id,ok:true,mode:'polish',answerId,char_count:prior.data.char_count,used:'already',cost:0},200)
+    }
     const checkId = crypto.randomUUID()
+    const requestId = reqBody.mode==='polish' && typeof reqBody.requestId==='string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reqBody.requestId) ? reqBody.requestId : null
+    if(requestId) {
+      const previous=await supa.from('answer_polishes').select('id,answer_id,content,result,char_count,question,doc_kind,airline').eq('member_id',user.id).eq('id',requestId).maybeSingle()
+      if(previous.error) return json({code:'not_ready',error:'이전 첨삭을 확인하지 못했어요. 다시 시도해 주세요.'},200)
+      const row=previous.data
+      if(row){
+        if(row.content!==text || (answerId && row.answer_id!==answerId) || (row.question||'')!==question || row.doc_kind!==docKind || (row.airline||'')!==airline || (row.result.target_sec||0)!==targetSec) return json({code:'different_request',error:'새 첨삭으로 다시 열어주세요.'},200)
+        return json({...row.result,ok:true,mode:'polish',id:row.id,answerId:row.answer_id,char_count:row.char_count,used:'already',cost:0},200)
+      }
+    }
 
     // ── 2-2. 붙여넣은 글은 저장소에 넣는다 ────────────────────────────────
     // ⚠️ 검사한 글은 **어디서 왔든 답변 저장소에 모인다**(2026-07-25 재설계).
@@ -998,16 +1021,17 @@ Deno.serve(async (req) => {
     //    **본인 것이 아니면 없는 셈 치고 새로 저장한다**(에러로 막으면 정상 사용도 죽는다 —
     //    답변을 지운 뒤 뒤로가기로 돌아온 경우가 그렇다).
     let targetAnswer: string | null = null
+    let answerBefore: string | null = null
     if (answerId) {
       const { data: own } = await admin.from('answers')
-        .select('id').eq('id', answerId).eq('member_id', user.id).maybeSingle()
-      if (own) targetAnswer = answerId
+        .select('id,content').eq('id', answerId).eq('member_id', user.id).maybeSingle()
+      if (own) { targetAnswer = answerId; answerBefore = own.content }
       else console.warn('answerId not owned or missing — 새 답변으로 저장한다')
     }
     let autoSaved = false
     if (!targetAnswer) {
       const row: Record<string, unknown> = {
-        member_id: user.id, status: 'final',
+        ...(requestId ? {id:requestId} : {}),member_id: user.id, status: 'final',
         title: (question || text.slice(0, 40).replace(/\s+/g, ' ').trim() + '…').slice(0, 200),
         content: text, doc_kind: docKind, airline: airline || null,
       }
@@ -1016,6 +1040,9 @@ Deno.serve(async (req) => {
         // 분류 3종(20260725170000) 미적용이면 그 칸을 빼고 한 번 더 — 본체는 남긴다
         const { doc_kind: _k, airline: _a, ...bare } = row
         ins = await admin.from('answers').insert(bare).select('id').single()
+      }
+      if(ins.error?.code==='23505' && requestId) {
+        ins=await admin.from('answers').select('id').eq('member_id',user.id).eq('id',requestId).eq('content',text).single()
       }
       if (ins.error) {
         console.error('auto-save failed', ins.error.message)
@@ -1046,16 +1073,18 @@ Deno.serve(async (req) => {
       const prevPolishes = pc.count ?? 0
       // ⚠️ 묶음 없이 매 회 새 키 — 첨삭은 재검사 무차감이 없다(상수 주석 참조).
       //    같은 키 재호출(네트워크 재전송·이중 탭)만 'already' 로 이중 차감을 막는다.
-      const polishRef = `${targetAnswer}#p${prevPolishes}`
-      const polishId = crypto.randomUUID()
+      const polishRef = requestId ? 'polish#'+requestId : `${targetAnswer}#p${prevPolishes}`
+      const polishId = requestId || crypto.randomUUID()
 
-      const { data: spentRaw2, error: spendErr2 } = await supa.rpc('spend_credit', {
-        p_tool: 'polish', p_ref: polishRef, p_free_ref: null,
-      })
+      const quoted = Number.isInteger(reqBody.quotedCost) && reqBody.quotedCost >= 0
+      const { data: spentRaw2, error: spendErr2 } = quoted
+        ? await supa.rpc('spend_quoted_polish', { p_ref: polishRef, p_expected: reqBody.quotedCost })
+        : await supa.rpc('spend_credit', { p_tool:'polish',p_ref:polishRef,p_free_ref:null })
       const spent2 = spentRaw2 as
         { used?: string; cost?: number; balance?: number; daily_left?: number } | null
       if (spendErr2) {
         const msg = String(spendErr2.message || '')
+        if (msg.includes('quote_changed')) return json({code:'quote_changed',error:'무료 횟수나 금액이 달라졌어요. 새 금액을 확인해 주세요.'},200)
         if (msg.includes('no_credit')) {
           return json({
             error: '크레딧이 모자라요. 충전하면 바로 첨삭받을 수 있어요.',
@@ -1065,6 +1094,7 @@ Deno.serve(async (req) => {
         console.error('spend_credit failed (polish)', msg)
         return json({ error: '첨삭을 시작하지 못했어요', code: 'spend_failed' }, 500)
       }
+      if (spent2?.used === 'already') return json({code:'in_progress',error:'같은 답변의 첨삭을 처리 중이에요. 잠시 뒤 받은 첨삭을 열어주세요.'},200)
       charged = { tool: 'polish', ref: polishRef, member: user.id }
 
       // ── p-2. 사전·항공사 프로필 로드 + AI 호출 ─────────────────────────
@@ -1149,19 +1179,19 @@ Deno.serve(async (req) => {
         char_count: len, input_tokens: u2.input_tokens ?? 0, output_tokens: u2.output_tokens ?? 0,
       })
       // 저장이 실패해도 리포트는 이미 나왔다 — 결과는 돌려주고 환급하지 않는다(킬러와 동일)
-      if (saveErr2) console.error('polish save failed', saveErr2.message)
+      if (saveErr2) { console.error('polish save failed',saveErr2.message); if(requestId) throw Error('report_save_failed') }
 
       // ⚠️ 저장소의 그 답변도 방금 첨삭한 글로 맞춘다(킬러와 같은 이유 — 다음 검사가 옛 글로 안 돌아가게)
-      if (targetAnswer && !autoSaved) {
+      if (targetAnswer && !autoSaved && reqBody.fromReport !== true && answerBefore !== null) {
         const stamp = new Date().toISOString()
         const patch: Record<string, unknown> = { content: text, updated_at: stamp }
         if (docKind) patch.doc_kind = docKind
         if (airline) patch.airline = airline
         const up2 = await admin.from('answers').update(patch)
-          .eq('id', targetAnswer).eq('member_id', user.id)
+          .eq('id', targetAnswer).eq('member_id', user.id).eq('content', answerBefore)
         if (up2.error) {
           await admin.from('answers').update({ content: text, updated_at: stamp })
-            .eq('id', targetAnswer).eq('member_id', user.id)
+            .eq('id', targetAnswer).eq('member_id', user.id).eq('content', answerBefore)
         }
       }
 
