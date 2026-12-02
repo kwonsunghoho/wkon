@@ -39,6 +39,15 @@ async function run(kind){
     await db.query("insert into challenge_room_data.answers(id,mission_id,member_id,request_id,body,audio_path,shared) values($1,$2,$3,$4,'내 메모',$5,true)",[aid,missions[0],author,id(),audio]);
     await db.query("insert into challenge_room_data.notes(id,answer_id,member_id,request_id,body) values($1,$2,$3,$4,'기존 기수 댓글')",[legacyNote,aid,members[2],id()]);
     await db.exec(read('../supabase/migrations/20261202091000_challenge_peer_feedback.sql'));
+    await db.exec(`create schema realtime;
+      create table realtime.messages(extension text);
+      create table realtime.signals(payload jsonb,event text,topic text,private boolean);
+      create function realtime.topic() returns text language sql as $$select ''::text$$;
+      create function realtime.send(jsonb,text,text,boolean) returns void language sql as
+        $$insert into realtime.signals values($1,$2,$3,$4)$$;`);
+    await db.exec(read('../supabase/migrations/20261202120000_challenge_recording_likes.sql'));
+    const ranks=(mission,answer=null,liked=null)=>one('select public.challenge_recording_likes($1,$2,$3,$4)',[mission,answer,liked,[aid]]);
+    const shared=(mission)=>one('select public.challenge_shared_recordings($1)',[mission]);
     const access=()=>one("select count(*)::int from storage.objects where bucket_id='challenge-room-audio' and name=$1",[audio]);
     const browse=i=>peer('others',{mission:missions[i]});
     const share=scope=>peer('scope',{mission:missions[0],id:aid,scope});
@@ -52,10 +61,23 @@ async function run(kind){
     await user(members[2]); assert.deepEqual(await browse(2),[]); assert.equal(await access(),0);
     await user(members[3]); await assert.rejects(browse(3)); assert.equal(await access(),0);
     await user(listener);
+    assert.deepEqual((await ranks(missions[1])).top,[]);
+    const liked=await ranks(missions[1],aid,true);
+    assert.equal(liked.top.length,1);
+    assert.deepEqual(liked.cards[aid],{likes:1,liked:true});
+    assert.deepEqual(await ranks(missions[1],aid,true),liked);
+    assert.equal((await shared(missions[1]))[0].commented_by_me,false);
+    await user(author); await assert.rejects(ranks(missions[0],aid,true));
+    await user(members[4]); assert.deepEqual((await ranks(missions[4])).top,[]); await assert.rejects(ranks(missions[4],aid,true));
+    await user(members[2]); assert.deepEqual((await ranks(missions[2])).top,[]); await assert.rejects(ranks(missions[2],aid,true));
+    await user(listener); assert.deepEqual((await ranks(missions[1],aid,false)).top,[]);
+    await ranks(missions[1],aid,true);
     const [card]=await browse(1); assert.equal(card.id,aid); assert.equal(card.body,undefined); assert.deepEqual(card.comments,[]); assert.equal(await access(),1);
     const request={mission:missions[1],id:aid,request_id:id(),body:'첫 문장이 잘 들려요.'};
     const comment=await peer('comment',request); assert.deepEqual(await peer('comment',request),comment);
     await assert.rejects(peer('comment',{...request,request_id:id()})); assert.deepEqual(await browse(1),[]);
+    assert.equal((await shared(missions[1]))[0].commented_by_me,true);
+    assert.equal((await ranks(missions[1])).cards[aid].likes,1);
     await user(author);
     assert.equal((await peer('state',{mission:missions[0]})).inbox[0].unread,1);
     await peer('read',{mission:missions[0],notes:[legacyNote]});
@@ -64,10 +86,37 @@ async function run(kind){
     assert.deepEqual((await peer('state',{mission:missions[0]})).inbox,[]);
     await room('share',{id:aid,shared:false}); await room('share',{id:aid,shared:true});
     await user(listener); assert.equal(await access(),0); await assert.rejects(peer('comment',request));
+    assert.deepEqual((await ranks(missions[1])).top,[]); await assert.rejects(ranks(missions[1],aid,true));
     await user(author); await share('peers'); await db.exec('reset role');
     await db.query("update public.applications set refunded=true where member_id=$1",[listener]);
     await user(listener); assert.equal(await access(),0); await assert.rejects(browse(1));
-    console.log(kind,'PASS 종목 간 분리, 기수 전용 기존 자료, 같은 과제·공통 원본, 미공개 및 다른 대본, 환불 후 권한, 댓글 중복 및 읽음 범위');
+    await assert.rejects(ranks(missions[1])); assert.deepEqual(await shared(missions[1]),[]);
+    await db.exec('reset role');
+    assert.equal(await one("select bool_and(payload='{}'::jsonb and private and topic=$1) from realtime.signals",['recording-likes:'+kind]),true);
+    assert.equal(await one("select has_function_privilege('anon','public.challenge_recording_likes(uuid,uuid,boolean,uuid[])','execute')"),false);
+    if (kind==='voice') {
+      const seeds=[];
+      for(let i=0;i<14;i++){
+        const u=id(),a=id();
+        await db.query("insert into public.members values($1,now(),'member')",[u]);
+        await db.query("insert into public.applications(member_id,paid,challenges) values($1,true,$2)",[u,JSON.stringify([{challenge:kind,round:1}])]);
+        await db.query("insert into challenge_room_data.answers(id,mission_id,member_id,request_id,body,audio_path,shared,shared_beyond_round,created_at) values($1,$2,$3,$4,'',$5,true,true,'2020-01-01'::date+$6::integer)",[a,missions[0],u,id(),u+'/sample.webm',i]);
+        seeds.push({u,a});
+      }
+      for(let i=0;i<seeds.length;i++)for(const vote of seeds.slice(0,i)){
+        await db.query('insert into challenge_room_data.recording_likes values($1,$2)',[seeds[i].a,vote.u]);
+      }
+      await user(author);
+      const top=(await ranks(missions[0])).top;
+      assert.equal(top.length,10); assert.deepEqual(top.map(i=>i.likes),[13,12,11,10,9,8,7,6,5,4]);
+      await user(listener); await db.exec('reset role');
+      await db.query("update public.applications set refunded=false where member_id=$1",[listener]);
+      await user(listener);
+      const page=await shared(missions[1]); assert.equal(page.length,13);
+      const last=page[11]; const more=await one('select public.challenge_shared_recordings($1,$2,$3)',[missions[1],last.created_at,last.id]);
+      assert.equal(more.length,3); assert(!more.some(row=>page.slice(0,12).some(first=>first.id===row.id)));
+    }
+    console.log(kind,'PASS 녹음 좋아요·취소·중복, 자기 표 차단, 공유·환불·종목 경계, 댓글과 읽음, 실시간 신호');
   } finally {await db.close()}
 }
 (async()=>{for(const kind of ['voice','spinning','expression','answer','culture']) await run(kind)})().catch(error=>{console.error(error);process.exitCode=1});
