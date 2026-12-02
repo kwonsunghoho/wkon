@@ -30,6 +30,18 @@ async function run(kind='verify',extra={},cfg={}) {
 }
 (async()=>{
  let checks=0;
+ // 결제 시각과 비회원 영수증 해시는 브라우저·웹훅 모두 결제사 주문에서 가져온다.
+ const ch=[{challenge:'culture',round:8,price:33000}], receipt='ab'.repeat(32), paidAt='2026-12-02T00:30:00Z';
+ const order={k:'challenge',startChoice:1,uid:null,ch,startReceipt:receipt,name:'검증 회원',phone:'synthetic-phone'};
+ const app={name:'검증 회원',phone:'synthetic-phone'};
+ const cfg={pay:{amount:{total:33000},customData:JSON.stringify(order),paidAt}};
+ for(const kind of ['verify','webhook']){
+   const r=await run(kind,kind==='verify'?{lectureId:null,slotIds:undefined,challenges:ch,applicant:app}:{},cfg);
+   assert.equal(r.saved?.start_receipt_digest,receipt);assert.equal(r.saved.challenge_paid_at,paidAt);checks++;
+ }
+ const wrong=await run('verify',{lectureId:null,slotIds:undefined,challenges:[{...ch[0],round:4}],applicant:app},cfg);
+ assert.equal(wrong.body.error,'order_mismatch');assert.equal(wrong.saved,undefined);checks++;
+
  for(const kind of ['verify','webhook']){
   const context={k:'lecture',uid,lid,slots,name:'검증 회원',phone:'synthetic-phone'};
   // 정상 SDK 응답·기존 이중 직렬화 결제·객체 입력 모두 같은 주문으로 처리한다.

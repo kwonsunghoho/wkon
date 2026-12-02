@@ -54,6 +54,29 @@ async function loadRecruitDataFromSupabase() {
       fcfs: chosen.start_mode === 'fcfs',
     };
   });
+  // 모집 마감 뒤에도 실제로 열린 챕터가 있는 기수만 중도 합류 대상으로 삼는다.
+  const dayKst=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+  const probes={};
+  for (const [ch,rows] of Object.entries(byChallenge)) {
+    const advertised=out[ch];
+    const selling=advertised && (advertised.weeklyStart || getStatus(advertised.start,advertised.end)==='open');
+    const running=rows.filter(r=>r.program_start && r.program_start<dayKst && (ch!=='voice'||r.weekly_voice))
+      .sort((a,b)=>b.program_start.localeCompare(a.program_start)||b.round-a.round)[0];
+    if (selling || running) probes[ch]=selling ? advertised.round : running.round;
+  }
+  try {
+    const {data:offers,error}=await window.MONC.sb.rpc('challenge_start_preview',{p_rounds:probes});
+    if (!error && offers) for (const [ch,options] of Object.entries(offers)) {
+      const picked=options.find(o=>o.round===probes[ch]) || options[0];
+      if (!picked) { if(out[ch])out[ch].lateFull=true; continue; }
+      out[ch]={...out[ch],round:picked.round,start:dayKst,end:options[0].end,late:true,lateOptions:options};
+    }
+  } catch (_) { /* 미적용 환경은 기존 모집 일정을 사용한다. */ }
+  window._challengeStartDates={};
+  for (const [ch,info] of Object.entries(out)) {
+    const row=byChallenge[ch].find(r=>r.round===info.round);
+    if (row?.program_start && row.program_start>=dayKst) window._challengeStartDates[ch]=row.program_start;
+  }
   console.log('[MONC 모집] Supabase 데이터:', out);
   return out;
 }
@@ -167,7 +190,7 @@ async function applyIndexRecruit() {
       return;
     }
 
-    const status = d?.weeklyStart ? 'open' : getStatus(start, end);
+    const status = d.lateFull ? 'closed' : d.late || d.weeklyStart ? 'open' : getStatus(start, end);
     window._challengeStatuses = window._challengeStatuses || {};
     window._challengeStatuses[id] = status;
 
@@ -191,6 +214,8 @@ async function applyIndexRecruit() {
          '마감'보다 '다음이 있다'를 말하는 편이 기다리는 사람에게 쓸모 있다. */
       chip.textContent = '다음 기수 준비 중';
       chip.className = 'ch-st is-closed';
+    } else if (d.late) {
+      chip.textContent='시작 일정 선택'; chip.className='ch-st is-open';
     } else if (d.weeklyStart) {
       chip.textContent = '매주 월요일 시작'; chip.className = 'ch-st is-open';
     } else if (fcfs && !end) {
@@ -240,7 +265,7 @@ async function loadChallengeStatuses() {
       if (data) window._challengeStatuses[id] = 'none';
       return;
     }
-    window._challengeStatuses[id] = d.weeklyStart ? 'open' : getStatus(d.start, d.end);
+    window._challengeStatuses[id] = d.lateFull ? 'closed' : d.late || d.weeklyStart ? 'open' : getStatus(d.start, d.end);
 
     window._challengeRounds = window._challengeRounds || {};
     if (d.round != null) window._challengeRounds[id] = d.round;
@@ -272,7 +297,7 @@ async function applyDetailRecruit(challengeId) {
        'open'/'upcoming'/'closed' : 기수가 있고 기간을 안다
        'none'                     : 조회 성공 + 이 챌린지 기수가 없다 = 모집 안 함
        null                       : 조회 실패 = 정말 모른다(버튼 살려 둠) */
-  const status = (start && (end || fcfs)) ? (d.weeklyStart ? 'open' : getStatus(start, end)) : (data ? 'none' : null);
+  const status = (start && (end || fcfs)) ? (d.lateFull ? 'closed' : d.late || d.weeklyStart ? 'open' : getStatus(start, end)) : (data ? 'none' : null);
   const dday   = (status && status !== 'none') ? getDday(start, end, status) : null;
 
   if (chip) {
@@ -287,7 +312,7 @@ async function applyDetailRecruit(challengeId) {
       chip.textContent = '다음 기수 준비 중';
       chip.style.background = 'rgba(120,120,120,.1)';
     } else if (status === 'open') {
-      chip.innerHTML = d.weeklyStart ? voiceStartLabel(d.weeklyStart) + ' 시작 · 매주 모집' : (fcfs && !end)
+      chip.innerHTML = d.late ? '모집 중 · 시작 일정 선택' : d.weeklyStart ? voiceStartLabel(d.weeklyStart) + ' 시작 · 매주 모집' : (fcfs && !end)
         // 선착순 — 기간 대신 마감 방식을 말한다(날짜가 없는데 '~ ?' 를 찍으면 오류처럼 읽힌다)
         ? `선착순 모집 중 · <strong>인원이 모이면 바로 시작</strong>`
         : dday

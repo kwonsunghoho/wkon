@@ -28,7 +28,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
-const FN_VERSION = '2026-11-28-voice-monday'
+const FN_VERSION = '2026-12-02-start-choice'
 
 // SDK는 주문정보를 JSON으로 직렬화한다. 기존 이중 직렬화 주문도 두 번까지만 해석한다.
 // 결제사에서 재조회한 값에만 사용하며, 대상·금액·회원 검증은 호출부에서 유지한다.
@@ -294,6 +294,11 @@ Deno.serve(async (req) => {
         pay_method: kind === 'lecture' ? 'tosspay' : 'kakaopay',
         payment_id: paymentId, payment_status: 'paid', paid_amount: paid,
       }
+      if (!lectureIdCol) {
+        const receipt = cd?.startReceipt
+        if (typeof receipt === 'string' && /^[0-9a-f]{64}$/.test(receipt)) payload.start_receipt_digest = receipt
+        if (typeof pay.paidAt === 'string' && Number.isFinite(Date.parse(pay.paidAt))) payload.challenge_paid_at = pay.paidAt
+      }
       if (list.some(item => item && typeof item === 'object' && 'challenge' in item && item.challenge === 'voice') &&
         typeof pay.paidAt === 'string' && Number.isFinite(Date.parse(pay.paidAt))) payload.voice_paid_at = pay.paidAt
       if (lectureIdCol) payload.lecture_id = lectureIdCol
@@ -312,7 +317,7 @@ Deno.serve(async (req) => {
         }
         // 확정 실패(정원 마감·중복 신청)는 verify-payment 와 같은 규칙 — 전액 자동 환불
         if (error.code === 'MC001' || String(error.message).includes('lecture_full')) {
-          const refunded = await refundAll(supa, paymentId, paid, '특강 정원 마감(웹훅) · 자동 환불')
+          const refunded = await refundAll(supa, paymentId, paid, lectureIdCol ? '특강 정원 마감(웹훅) · 자동 환불' : '챌린지 정원 마감(웹훅) · 자동 환불')
           return json({ ok: true, refunded })
         }
         if (error.code === 'MC002' || String(error.message).includes('duplicate_application')) {

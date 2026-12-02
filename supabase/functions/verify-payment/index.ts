@@ -9,7 +9,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 // 배포 확인용 버전 — 코드를 고치면 같이 올리고, 콘솔 배포 뒤 probe 로 확인한다(관리자에게 SQL 을 시키지 않는다).
-const FN_VERSION = '2026-11-28-voice-monday'
+const FN_VERSION = '2026-12-02-start-choice'
 
 // SDK는 주문정보를 JSON으로 직렬화한다. 기존 이중 직렬화 주문도 두 번까지만 해석한다.
 // 결제사에서 재조회한 값에만 사용하며, 대상·금액·회원 검증은 호출부에서 유지한다.
@@ -431,6 +431,19 @@ Deno.serve(async (req) => {
         return json({ ok: false, error: 'order_mismatch' }, 400)
       }
     }
+    // 새 챌린지 주문은 영수증·상품·회원이 결제 당시의 주문과 일치할 때만 지급한다.
+    const order = paymentContext(pay.customData)
+    if (order.startChoice === 1) {
+      if (lectureIdCol || order.k !== 'challenge' || !Array.isArray(order.ch) ||
+        (order.uid || null) !== (applicant.member_id || null) || (order.uid && order.uid !== caller?.id)) {
+        return json({ ok: false, error: 'order_mismatch' }, 400)
+      }
+      const selections = (items: any[]) => items.map(item => [item?.challenge, String(item?.round ?? '')])
+      if (JSON.stringify(selections(order.ch)) !== JSON.stringify(selections(list))) {
+        return json({ ok: false, error: 'order_mismatch' }, 400)
+      }
+      list = order.ch
+    }
     const paid = pay?.amount?.total
     if (paid !== expected) return json({ ok: false, error: 'amount_mismatch', paid, expected }, 402)
     const tgA = await testGate(supa, pay, paymentId)
@@ -448,6 +461,11 @@ Deno.serve(async (req) => {
       payment_id: paymentId,
       payment_status: 'paid',
       paid_amount: paid,
+    }
+    if (!lectureIdCol) {
+      const receipt = order.startReceipt
+      if (typeof receipt === 'string' && /^[0-9a-f]{64}$/.test(receipt)) payload.start_receipt_digest = receipt
+      if (typeof pay.paidAt === 'string' && Number.isFinite(Date.parse(pay.paidAt))) payload.challenge_paid_at = pay.paidAt
     }
     if (list.some(item => item && typeof item === 'object' && 'challenge' in item && item.challenge === 'voice') &&
         typeof pay.paidAt === 'string' && Number.isFinite(Date.parse(pay.paidAt))) payload.voice_paid_at = pay.paidAt
@@ -479,8 +497,8 @@ Deno.serve(async (req) => {
       }
       // 특강 정원 마감(MC001) — 결제하는 사이에 마지막 자리가 나갔다 → 전액 자동 환불.
       if (error.code === 'MC001' || String(error.message).includes('lecture_full')) {
-        const refunded = await refundAll(supa, paymentId, paid, '특강 정원 마감 · 자동 환불')
-        return json({ ok: false, error: 'lecture_full', refunded })
+        const refunded = await refundAll(supa, paymentId, paid, lectureIdCol ? '특강 정원 마감 · 자동 환불' : '챌린지 정원 마감 · 자동 환불')
+        return json({ ok: false, error: lectureIdCol ? 'lecture_full' : 'challenge_full', refunded })
       }
       // 같은 프로그램 중복 신청(MC002) — 이미 신청한 챌린지·특강을 또 결제한 경우.
       // 브라우저 사전 검사로 못 잡는 경우(비회원·두 탭 동시 결제)가 여기로 온다 → 전액 자동 환불.

@@ -422,7 +422,7 @@
 
       // 참가 판정 — mypage 와 같은 기준(결제완료·무료·부분 환불 유지)
       const { data: myApps } = await MONC.sb.from('applications')
-        .select('created_at, challenges, total_price, paid, refunded, payment_status')
+        .select('*')
         .eq('member_id', me).order('created_at', { ascending: false });
       const stateOf = a =>
         (a.refunded || a.payment_status === 'refunded') ? '환불' :
@@ -434,7 +434,7 @@
         const st = stateOf(a);
         if (st !== '결제' && st !== '무료' && st !== '부분') return;
         (Array.isArray(a.challenges) ? a.challenges : []).forEach(c => {
-          if (!c || c.type === 'lecture' || c.lecture_id || !CH_META[c.challenge]) return;
+          if (!c || c.type === 'lecture' || c.lecture_id || !CH_META[c.challenge] || (a.challenge_starts?.[c.challenge] && !a.challenge_starts[c.challenge].selected)) return;
           (roundsOf[c.challenge] = roundsOf[c.challenge] || []).push(Number(c.round) || null);
         });
       });

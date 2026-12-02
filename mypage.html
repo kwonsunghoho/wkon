@@ -317,7 +317,9 @@
     }
   </style>
   <link rel="stylesheet" href="refund-details.css?v=1">
-<link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script></head>
+<link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="challenge-start-choice.css?v=20261202">
+  <script src="challenge-start-choice.js?v=20261202"></script>
+</head>
 <body data-nav-offset>
   <!-- 페이지 제목 h1 (2026-08-02 D-2) — 이 화면의 시각 제목은 이미지·장식 요소라
        태그를 h1 으로 바꾸면 조판이 깨진다. 낭독기·검색엔진용으로만 둔다.
@@ -363,6 +365,7 @@
       <!-- 내 챌린지 제출 — 처음/끝 학생 직접 업로드 (2026-08-20 오너 확정).
            결제 완료(무료 포함)·미환불 신청의 챌린지마다 카드 1장. 스크립트(renderChSubs)가 채운다.
            구 '2주 미션' 진행 바·14일 격자·코치 코멘트는 같은 날 화면에서 정리(데이터는 보존). -->
+      <section class="start-choice" id="myStartChoice" aria-label="내 챌린지 시작 일정" hidden></section>
       <section id="challengeRooms" class="v2-card" aria-label="내 챌린지 미션" style="display:none;"></section>
       <div id="chSubs" style="display:none;"></div>
       <section id="onlineLearning" hidden aria-label="온라인 강의와 내 메모"></section>
@@ -1554,6 +1557,7 @@
       loadTodayQuestion();
 
       const me = session.user.id;
+      void MONCStart.mount(document.getElementById('myStartChoice'),true);
       // 수업 기능 미적용 환경에는 새 입구를 표시하지 않는다.
       MONC.sb.rpc('academy_api', { p_action: 'bootstrap', p: {} }).then(({ data, error }) => {
         if (!error && data && (data.enrollments.length || data.teacher)) {
@@ -1756,7 +1760,7 @@
         const st = stateOf(a)[0];
         if (st !== '결제완료' && st !== '무료 참여' && st !== '부분 환불') return;
         (Array.isArray(a.challenges) ? a.challenges : []).forEach(c => {
-          if (!c || c.type === 'lecture' || c.lecture_id || !CH_SUB_META[c.challenge]) return;
+          if (!c || c.type === 'lecture' || c.lecture_id || !CH_SUB_META[c.challenge] || (a.challenge_starts?.[c.challenge] && !a.challenge_starts[c.challenge].selected)) return;
           (roundsOf[c.challenge] = roundsOf[c.challenge] || []).push(Number(c.round) || null);
         });
       });

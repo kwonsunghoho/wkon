@@ -1,0 +1,21 @@
+.start-choice[hidden],.start-preview[hidden]{display:none!important}
+.start-choice{margin:18px 0;padding:20px;border:1px solid #cdd9e4;border-radius:16px;background:#fff;color:#172e49;text-align:left}
+.start-choice h2{margin:0 0 16px;font-family:inherit;font-size:21px;font-weight:800;line-height:1.4;letter-spacing:-.035em}
+.start-card{margin:0;padding:0}.start-card+.start-card{margin-top:20px;padding-top:16px;border-top:1px solid #dbe3eb}
+.start-card fieldset{min-width:0;margin:0;padding:0;border:0}.start-card legend,.start-card h3{margin:0 0 10px;padding:0;font-size:16px;font-weight:750}
+.start-option{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px;padding:14px 12px;border:1px solid #aab9c8;border-radius:11px;cursor:pointer}
+.start-option:has(input:checked){border-color:#244e7c;background:#eff5fb}.start-option input{flex:none;width:17px;height:17px;margin:3px 0 0;accent-color:#1d4672}
+.start-option span,.start-option strong{display:block}.start-option strong{font-size:16px;line-height:1.45}
+.start-detail,.start-dates,.start-note,.start-message,.start-preview{font-size:14px;line-height:1.55;color:#41546b;word-break:keep-all}
+.start-detail{margin-top:5px}.start-dates{margin:3px 0 0}.start-note{margin:10px 0}
+.start-confirm{display:inline-flex;min-height:46px;align-items:center;justify-content:center;padding:9px 15px;border:0;border-radius:9px;background:#173c65;color:#fff;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.start-confirm:disabled{background:#e3e8ee;color:#536475;cursor:default}.start-card>a{margin-top:10px}
+.start-choice :is(button,input,a):focus-visible{outline:3px solid #3070ae;outline-offset:3px}
+.start-message:empty{display:none}.start-preview{margin:12px 0;white-space:pre-line}.start-preview strong{display:block}
+
+
+.start-receipt-mode main.wrap>:not(#startReceipt),.start-receipt-mode #stickyBar{display:none!important}
+.start-receipt-mode main.wrap{max-width:620px;min-height:65vh}
+.start-receipt-mode #startReceipt{margin:16px 0 32px}
+.start-choice .start-kicker{margin:0 0 6px;font-size:14px;font-weight:700;color:#355b7c}
+.start-card .start-confirm{width:100%}.start-choice .start-back{display:block;min-height:44px;margin:10px auto 0;padding:6px 12px;border:0;background:transparent;color:#405976;font:inherit;cursor:pointer;text-decoration:underline}
