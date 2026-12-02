@@ -389,6 +389,27 @@
     .pv-item-t { font-size: 14px; line-height: 1.5; word-break: keep-all; }
     .pv-item-s { font-size: 12px; font-weight: 800; color: var(--accent-ink); white-space: nowrap; }
     .pv-item.is-today { border-color: var(--accent-dark); border-width: 1.5px; }
+    .nb-basic #step3,.nb-basic #step2 + .sep,.nb-basic #writeMode,.nb-mid #toWhCta {display:none!important}
+    .nb-basic .chat > #nbIntro,.nb-mid .chat > #nbIntro {margin-top:8px}
+    .nb-basic .bub-sys.nb-result {align-self:stretch;max-width:100%;background:white;border:1px solid #cbd5e1;padding:20px;border-radius:14px;margin:8px 0}
+    .nb-result h3 {font-size:20px;line-height:1.4;margin:8px 0 18px;word-break:keep-all}
+    .nb-result .nb-link {display:block;box-sizing:border-box;text-align:center;margin-top:18px}
+    .nb-intro {margin:10px 0 18px;flex:none;color:var(--text)}
+    .nb-intro h1 {font-size:22px;line-height:1.45;letter-spacing:-.035em;word-break:keep-all;margin:8px 0 22px}
+    .nb-intro h2 {font-size:16px;margin:0 0 12px}
+    #nbChoices {font-size:14px;line-height:1.55}
+    #nbChoices label {display:flex;gap:12px;align-items:flex-start;padding:13px 12px;border:1px solid var(--line,#d4dee1);border-radius:12px;margin-bottom:8px;cursor:pointer}
+    #nbChoices label:has(:checked) {border-color:#08766d;background:#eff9f7}
+    #nbChoices input {accent-color:#08766d;flex:none;margin-top:4px}
+    #nbChoices small {display:block;margin-top:3px;color:#52626b;font-size:13px}
+    .nb-intro summary,.nb-fresh {padding:10px 0;font-size:14px;cursor:pointer}
+    #nbPicker .pv-go,.nb-fresh {width:100%}
+    #nbPicker .pv-go:disabled {opacity:.48;cursor:default}
+    .nb-fresh {border:0;background:transparent;color:inherit;text-decoration:underline;text-underline-offset:3px}
+    #nbDraft {box-sizing:border-box;width:100%;font:inherit;font-size:16px;padding:10px}
+    #nbError:empty {display:none}
+    .nb-facts {text-align:left}.nb-facts dt {margin-top:10px;font-weight:700}.nb-facts dd {margin:2px 0}
+    .nb-link {display:inline-block;text-decoration:none}
   </style>
 </head>
 <body data-nav-offset class="booting">
@@ -429,6 +450,18 @@
   <div class="chat" id="chat">
     <!-- 다듬기 CTA 는 대화의 꼬리다 — 고정 줄이 아니라 마지막 말풍선 다음에 붙어
          스크롤과 함께 움직인다. JS 가 메시지를 추가할 때마다 맨 끝으로 다시 옮긴다. -->
+    <section id="nbIntro" class="nb-intro" hidden>
+      <h1 id="nbQuestion"></h1>
+      <details id="nbImport" hidden><summary>승준노트에서 가져오기</summary></details>
+      <div id="nbPicker" hidden>
+        <h2>내 소재에서 가져오기</h2>
+        <div id="nbChoices" aria-live="polite"></div><p id="nbError" role="status"></p>
+        <button type="button" class="pv-go" id="nbSelect" disabled>이 소재로 시작하기</button>
+        <button type="button" class="nb-fresh" id="nbFresh">새 이야기로 시작하기</button>
+      </div>
+      <details id="nbDraftBox" hidden><summary>이미 쓴 초안 다듬기</summary>
+        <textarea id="nbDraft" maxlength="1500" rows="3" aria-label="이미 쓴 초안" placeholder="작성한 초안을 붙여넣으세요"></textarea></details>
+    </section>
     <div class="refinewrap" id="refineWrap">
       <div class="mmrow">
         <!-- 재료 게이지 — 서버가 매 턴 실측한 재료 체크리스트. 서버 응답이 없으면 안 뜬다 -->
@@ -487,7 +520,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="sojae-common.js?v=3"></script>
+  <script src="sojae-common.js?v=4"></script>
   <script>
     // ── 문제 유형 코드 → 라벨 (questions.category 와 매칭) ──
     const CAT_LABEL = window.SOJAE.CAT_LABEL;   // 공용(sojae-common.js)
@@ -581,21 +614,184 @@
         sysBubble('지금 연구원 연결이 원활하지 않아 <b>기본 질문</b>으로 이어갑니다. 답은 그대로 저장돼요.');
       }
     }
-    async function askAI(help) {
+    let restoredSources = null;
+    let restoredAnswerIds = [];
+    const nbBasic = () => currentQuestion?.notebook_flow && currentQuestion.level === 'basic';
+    const nbAdvanced = () => currentQuestion?.notebook_flow && currentQuestion.level === 'advanced';
+    const nbAnswerFlow = () => currentQuestion?.notebook_flow && ['mid', 'advanced'].includes(currentQuestion.level);
+    const nbIntro = document.getElementById('nbIntro');
+    const nbDraft = document.getElementById('nbDraft');
+    let notebookMember = '';
+
+    function materialDone(card) {
+      hideRefine();
+      clearEdit();
+      clearTimeout(idleT);
+      _ready = false;
+      document.getElementById('askMode').style.display = 'none';
+      document.getElementById('writeMode').style.display = 'none';
+      document.getElementById('step2').classList.add('on');
+      sysBubble('<b>소재가 저장됐어요</b><h3>' + esc(card.title)
+        + '</h3><dl class="nb-facts">' + [
+          ['시작 질문', currentQuestion.content], ['요약', card.one_line],
+          ['핵심 장면', card.scene], ['실제 발언·행동', card.actions],
+        ].filter(([, value]) => value).map(([label,value]) => '<dt>' + label + '</dt><dd>' + esc(value) + '</dd>').join('')
+        + '</dl><a class="pv-go nb-link" href="answers.html#materials">내 소재 보기</a>', 'nb-result');
+    }
+
+    async function startNotebookAnswer(ids, opening, remember, answerIds = []) {
+      if (_busy) return;
+      _busy = true;
+      const picker = document.getElementById('nbPicker');
+      try {
+        if (remember) {
+          const { data, error } = await MONC.sb.from('discovery_sessions')
+            .upsert({ member_id: notebookMember, question_id: currentQuestion.id, source_material_ids: ids,
+              ...(nbAdvanced() ? { source_answer_ids: answerIds } : {}) },
+              { onConflict: 'member_id,question_id' }).select('id').single();
+          if (error || !data) throw error || new Error();
+          _srvSession = data.id;
+        }
+        const imported = ids.length > 0 || answerIds.length > 0;
+        const prompt = imported ? await askAI(false, true) : esc(opening || currentQuestion.content);
+        picker.hidden = true;
+        if (imported || opening) ai(prompt);
+        if (nbAdvanced()) document.getElementById('nbImport').open = false;
+        document.getElementById('nbDraftBox').hidden = false;
+        document.getElementById('askMode').style.display = 'block';
+        _ready = true;
+        if (imported) showRefine();
+        await syncServer();
+        ta.focus();
+      } catch (_) {
+        picker.hidden = false;
+        document.getElementById('nbError').textContent = '시작하지 못했어요. 소재를 다시 선택하거나 새 이야기로 시작해 주세요.';
+      } finally { _busy = false; }
+    }
+
+    async function showMaterialPicker(priorIds) {
+      const picker = document.getElementById('nbPicker');
+      const box = document.getElementById('nbChoices');
+      const start = document.getElementById('nbSelect');
+      const fresh = document.getElementById('nbFresh');
+      picker.hidden = false;
+      start.disabled = true;
+      let opening = '';
+      fresh.disabled = true;
+      fresh.onclick = () => startNotebookAnswer([], opening, true);
+      try {
+        const advanced = nbAdvanced();
+        const [rules, materials, answers] = await Promise.all([
+          MONC.sb.functions.invoke('sojae-chat', { body: { stage: 'options', notebook: true, question_id: currentQuestion.id } }),
+          MONC.sb.from('sojae_materials').select('id,question_id,title,one_line,scene,actions')
+            .eq('member_id', notebookMember).eq('status', 'active').order('updated_at', { ascending: false }),
+          advanced ? MONC.sb.from('answers').select('id,question_id,title,content,questions(content)')
+            .eq('member_id', notebookMember).eq('status', 'final').order('updated_at', { ascending: false }) : Promise.resolve({data: []}),
+        ]);
+        if (rules.error || !Array.isArray(rules.data?.sources) || materials.error || answers.error) throw new Error();
+        const sources = rules.data.sources;
+        opening = rules.data.opening || '';
+        fresh.disabled = false;
+        const rank = card => {
+          const i = (card.kind === 'answer' ? rules.data.answer_sources || [] : sources).indexOf(card.question_id);
+          const academic = /전공|학과|교수님|캡스톤|전문대|대학.{0,8}(수업|실습|과제)|수업.{0,8}(실습|과제)|현장실습/.test([card.title, card.scene, card.one_line, card.actions].join(' '));
+          return i < 0 || (rules.data.academic && !academic) ? Infinity : i;
+        };
+        const savedAnswers = (answers.data || []).map(a => ({
+          id: a.id, question_id: a.question_id, kind: 'answer', title: a.questions?.content || a.title || '내 답변',
+          one_line: (a.content || '').slice(0, 100),
+        }));
+        const cards = [...savedAnswers, ...(materials.data || [])].sort((a,b) => rank(a) - rank(b));
+        box.replaceChildren();
+        const additional = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = advanced ? '다른 소재·답변 보기' : '다른 내 소재 보기';
+        additional.append(summary);
+        for (const card of cards) {
+          const label = document.createElement('label');
+          const check = document.createElement('input');
+          check.type = 'checkbox'; check.value = card.id;
+          check.dataset.kind = card.kind || 'material';
+          check.checked = (card.kind === 'answer' ? restoredAnswerIds : restoredSources || []).includes(card.id);
+          const copy = document.createElement('span');
+          const title = document.createElement('strong');
+          title.textContent = (advanced ? (card.kind === 'answer' ? '내 답변 · ' : '내 소재 · ') : '') + card.title; copy.append(title);
+          if (card.one_line) { const sub = document.createElement('small'); sub.textContent = card.one_line; copy.append(sub); }
+          label.append(check,copy);
+          (Number.isFinite(rank(card)) ? box : additional).append(label);
+        }
+        if (advanced && !box.childElementCount && cards.length) additional.open = true;
+        if (!box.childElementCount && (!advanced || !cards.length)) box.textContent = advanced ? '저장한 소재나 답변이 아직 없어요.' : cards.length ? '이 질문에 추천된 소재가 아직 없어요.' : '저장한 소재가 아직 없어요.';
+        if (additional.childElementCount > 1) box.append(additional);
+        const selected = kind => [...box.querySelectorAll('input:checked')].filter(input => input.dataset.kind === kind).map(input => input.value);
+        box.onchange = () => { start.disabled = !box.querySelector('input:checked'); };
+        box.onchange();
+        start.hidden = !cards.length;
+        start.onclick = () => startNotebookAnswer(selected('material'), opening, true, selected('answer'));
+        if (!advanced && Array.isArray(priorIds) && priorIds.every(id => cards.some(c => c.id === id))) {
+          await startNotebookAnswer(priorIds, opening, false);
+        }
+      } catch (_) {
+        fresh.disabled = false;
+        document.getElementById('nbError').textContent = '내 소재를 불러오지 못했어요.';
+        const retry = document.createElement('button'); retry.type = 'button'; retry.textContent = '다시 불러오기';
+        retry.onclick = () => { retry.remove(); document.getElementById('nbError').textContent = ''; showMaterialPicker(null); };
+        box.replaceChildren(retry);
+      }
+    }
+
+    async function openNotebook(q) {
+      const basic = nbBasic();
+      document.body.classList.add(basic ? 'nb-basic' : 'nb-mid');
+      document.getElementById('step1').textContent = basic ? '1 내 이야기' : '1 소재 선택·대화';
+      if (!basic) document.getElementById('saveBtn').textContent = '내 답변에 저장';
+      document.getElementById('step2').textContent = basic ? '2 소재 저장' : '2 답변 뼈대';
+      nbIntro.hidden = false;
+      document.getElementById('nbQuestion').textContent = q.content;
+      document.getElementById('askMode').style.display = 'none';
+      notebookMember = (await MONC.getSession()).user.id;
+      if (basic) {
+        const { data, error } = await MONC.sb.from('sojae_materials').select('title,one_line,scene,actions')
+          .eq('member_id', notebookMember).eq('question_id', q.id).eq('status', 'active').maybeSingle();
+        if (error) throw error;
+        if (data) { materialDone(data); return; }
+      }
+      const restored = await restoreSession();
+      if (nbAdvanced() && document.getElementById('writeMode').style.display !== 'block') {
+        const imports = document.getElementById('nbImport');
+        const picker = document.getElementById('nbPicker');
+        picker.querySelector('h2').textContent = '내 소재·내 답변';
+        document.getElementById('nbSelect').textContent = '선택한 자료로 이어가기';
+        document.getElementById('nbFresh').hidden = true;
+        imports.hidden = false;
+        imports.append(picker);
+        imports.addEventListener('toggle', () => { if (imports.open) showMaterialPicker(null); });
+        document.getElementById('step1').textContent = '1 내 판단';
+        ta.placeholder = '내 생각과 그 이유를 적어보세요';
+      } else if (!basic && !restored) { await showMaterialPicker(restoredSources); return; }
+      if (!basic && document.getElementById('writeMode').style.display !== 'block') {
+        document.getElementById('nbDraftBox').hidden = false;
+      }
+      if (document.getElementById('writeMode').style.display !== 'block') document.getElementById('askMode').style.display = 'block';
+      _ready = true;
+      offerEdit();
+    }
+
+    async function askAI(help, propagate = false) {
       try {
         const { data, error } = await MONC.sb.functions.invoke('sojae-chat', {
-          body: { stage: 'ask', question_id: currentQuestion && currentQuestion.id,
+          body: { stage: 'ask', notebook: !!currentQuestion?.notebook_flow, question_id: currentQuestion && currentQuestion.id,
                   question_text: (currentQuestion && currentQuestion.content) || FALLBACK_QUESTION,
-                  category, help: !!help, history: transcript },
+                  category, help: !!help, draft: nbAdvanced() ? nbDraft.value : '', history: transcript },
         });
         if (error || !data || !data.message) throw error || new Error('빈 응답');
         // AI가 "재료가 충분히 모였어요"([멈춤] 신호)라고 판단하면 다듬기 버튼 노출.
         // 칩이 이 턴에 처음 켜지는지를 updateMeter 가 알아야 등장 연출을 붙일지 정한다.
         const ctaWasHidden = document.getElementById('refineCta').style.display === 'none';
         if (data.materials_sufficient) showRefine();
-        updateMeter(data, ctaWasHidden);             // 재료 게이지 갱신(missing 실측 기반)
+        if (!currentQuestion?.notebook_flow) updateMeter(data, ctaWasHidden);             // 재료 게이지 갱신(missing 실측 기반)
         return esc(data.message).replace(/\n/g, '<br>');
-      } catch (e) { noteAiFail('ask', e); return cannedAsk(help); }
+      } catch (e) { if (propagate) throw e; noteAiFail('ask', e); return cannedAsk(help); }
     }
     // 반환 {v2:{card,skeleton,card_saved}} 또는 {html} 또는 {err, msg}.
     // ⚠️ 신구 판정은 프로브가 아니라 응답 형태로 한다 — 구함수는 message 만 주고(기존 렌더),
@@ -603,7 +799,7 @@
     async function refineAI() {
       try {
         const { data, error } = await MONC.sb.functions.invoke('sojae-chat', {
-          body: { stage: 'refine', question_id: currentQuestion && currentQuestion.id,
+          body: { stage: 'refine', notebook: !!currentQuestion?.notebook_flow, draft: nbAnswerFlow() ? nbDraft.value : '', question_id: currentQuestion && currentQuestion.id,
                   question_text: (currentQuestion && currentQuestion.content) || FALLBACK_QUESTION,
                   category, materials: collectedMaterials() },
         });
@@ -617,9 +813,13 @@
           _wallet.balance = data.balance;
           _wallet.daily_left = data.daily_left;
         }
+        if (nbBasic() || nbAnswerFlow()) {
+          if (nbBasic() ? !data.card_saved || !data.card : !data.skeleton) throw new Error('저장 결과 누락');
+          return { v2: data };
+        }
         if (data.card && data.skeleton) return { v2: data };
         return { html: esc(data.message).replace(/\n/g, '<br>') };
-      } catch (e) { noteAiFail('refine', e); return { html: refineSkeleton() }; }
+      } catch (e) { noteAiFail('refine', e); return currentQuestion?.notebook_flow ? { err: "retry", msg: "처리 결과를 확인하지 못했어요. 다시 열어 저장 상태를 확인해 주세요." } : { html: refineSkeleton() }; }
     }
 
     // (괄호 빈칸) 칠하기 — polish.html 과 같은 규칙. esc 를 거친 문자열에만 쓴다.
@@ -630,7 +830,20 @@
     // v2 결과 렌더 — 소재 카드 + 답변 뼈대. 카드의 장면·행동 전문은 서랍(answers.html)이 보여준다.
     function refineHtmlV2(d) {
       const c = d.card, s = d.skeleton;
+      if (!c) return skeletonHtml(s);
       const comps = (c.competencies || []).map(x => '<span class="mcard-tag">' + esc(x) + '</span>').join('');
+      return '<div class="mcard"><div class="mcard-h">소재 카드</div>'
+        + '<div class="mcard-t">' + esc(c.title) + '</div>'
+        + '<div class="mcard-one">' + esc(c.one_line) + '</div>'
+        + (comps ? '<div class="mcard-tags">' + comps + '</div>' : '')
+        + '<div class="mcard-re">' + markBlanks(esc(c.reinterpretation)) + '</div>'
+        + (d.card_saved
+            ? '<a class="mcard-link" href="answers.html#materials">소재 모음에 저장됨 · 모음 보기 →</a>'
+            : '')
+        + '</div>'
+        + skeletonHtml(s);
+    }
+    function skeletonHtml(s) {
       /* 뼈대는 표로 그린다(2026-09-09) — 왼쪽 번호 열 + 오른쪽 '무슨 내용'·'내가 채울 것'.
          ⚠️ 줄글(sk-step)로 되돌리지 말 것: 도표는 좋았는데 뒷부분이 줄글이라 아쉬웠다는
          피드백이 이 표의 이유다. */
@@ -645,16 +858,7 @@
         ? '<div class="sk-str"><div class="sk-str-h">강점 포인트</div><ul class="sk-ul">'
           + strList.map(x => '<li>' + markBlanks(esc(x)) + '</li>').join('') + '</ul></div>'
         : '';
-      return '<div class="mcard"><div class="mcard-h">소재 카드</div>'
-        + '<div class="mcard-t">' + esc(c.title) + '</div>'
-        + '<div class="mcard-one">' + esc(c.one_line) + '</div>'
-        + (comps ? '<div class="mcard-tags">' + comps + '</div>' : '')
-        + '<div class="mcard-re">' + markBlanks(esc(c.reinterpretation)) + '</div>'
-        + (d.card_saved
-            ? '<a class="mcard-link" href="answers.html#materials">소재 모음에 저장됨 · 모음 보기 →</a>'
-            : '')
-        + '</div>'
-        + '<div class="sk-h">답변 뼈대 — 이 순서로 말해보세요</div>'
+      return '<div class="sk-h">답변 뼈대 — 이 순서로 말해보세요</div>'
         + '<div class="sk-tbl">' + steps + '</div>'
         + strHtml
         + '<p class="sk-close">' + esc(s.closing) + '</p>';
@@ -691,14 +895,15 @@
       // ⚠️ 무료는 '크레딧'이 아니라 '횟수'로 말한다 — 두 단위를 섞으면
       //    "3크레딧 남았는데 왜 안 되지"가 된다(AI킬러와 같은 규칙).
       // 앞의 ② 는 스텝바 '2 다듬기'의 번호 — 다음 누를 것을 가르친다(2026-08-19).
+      const actionName = nbBasic() ? '내 소재에 저장' : nbAnswerFlow() ? '답변 뼈대 보기' : '다듬기';
       const no2 = '<i class="stepno" aria-hidden="true">2</i>';
       cta.innerHTML = _wallet === null
-        ? no2 + '다듬기 →'
+        ? no2 + actionName + ' →'
         : (freeLeft > 0
-            ? no2 + '다듬기 · 오늘 <b>' + freeLeft + '번</b> 무료'
+            ? no2 + actionName + ' · 오늘 <b>' + freeLeft + '번</b> 무료'
             : (bal >= cost
-                ? no2 + '다듬기 · <b>' + cost + '크레딧</b>'
-                : no2 + '다듬기 · 충전 필요'));
+                ? no2 + actionName + ' · <b>' + cost + '크레딧</b>'
+                : no2 + actionName + ' · 충전 필요'));
       document.getElementById('refineWrap').style.display = '';
       cta.style.display = 'inline-flex';
       // ('소재 창고에 담기'는 저장 완료 패널로 이사 — 2026-08-19. 여기서 켜지 말 것)
@@ -982,7 +1187,7 @@
       if (document.getElementById('askMode').style.display === 'none') return;
       _stopNudged = true;
       showRefine();
-      if (_matCheered) return;
+      if (_matCheered || currentQuestion?.notebook_flow) return;
       sysBubble('여기까지 꺼낸 이야기로도 <b>답변 뼈대를 잡을 수 있어요.</b> 더 하고 싶은 이야기가 있으면 이어서 적어도 돼요.');
     }
     ta.addEventListener('input', ()=>{ grow(); toggle(); resetIdle(); });
@@ -1194,8 +1399,10 @@
       let msgs = [], sess = null, answer = null;
       try {
         const { data: s } = await MONC.sb.from('discovery_sessions')
-          .select('id, stage').eq('member_id', session.user.id).eq('question_id', currentQuestion.id).maybeSingle();
+          .select('*').eq('member_id', session.user.id).eq('question_id', currentQuestion.id).maybeSingle();
         sess = s || null;
+        restoredSources = sess?.source_material_ids ?? null;
+        restoredAnswerIds = sess?.source_answer_ids || [];
         if (sess) {
           const r = await MONC.sb.from('discovery_messages')
             .select('role, content').eq('session_id', sess.id).order('created_at', { ascending: true });
@@ -1206,7 +1413,7 @@
         answer = a || null;
       } catch (_) {}
       // 되살릴 게 아무것도 없으면 새 세션(인사말)로.
-      if (!msgs.length && !(answer && answer.content)) return false;
+      if (!msgs.length && !sess?.answer_outline && !(answer && answer.content)) return false;
       _restoring = true;
       if (sess) { _srvSession = sess.id; _srvSynced = msgs.length; }   // 이후 syncServer 가 새 메시지만 추가(중복 방지)
       if (answer) { _answerStatus = answer.status || 'draft'; _answerId = answer.id; }   // id 는 첨삭 직행용
@@ -1215,10 +1422,11 @@
       // 폴백 질문을 몇 개 썼는지도 대화에서 다시 센다 — 새로고침마다 같은 질문이 처음부터 돌지 않게
       const canned = FOLLOWUPS[category] || FOLLOWUPS.experience;
       _step = transcript.filter(t => t.role === 'researcher' && canned.includes(t.content)).length;
-      if (userMsgCount >= 1) showRefine();
+      if (userMsgCount >= 1 || (nbAnswerFlow() && (restoredSources?.length || restoredAnswerIds.length))) showRefine();
       // 뼈대까지 갔거나(=write/done) 이미 답변을 쓰기 시작했으면 최종작성 모드로 복원
       const inWrite = (sess && (sess.stage === 'write' || sess.stage === 'done')) || (answer && answer.content);
-      if (inWrite) {
+      if (inWrite && !nbBasic()) {
+        if (nbAnswerFlow() && sess?.answer_outline) { sysBubble(skeletonHtml(sess.answer_outline)); document.getElementById('finalTa').value = sess.answer_outline.revised_draft || ''; }
         showWriteMode();
         if (answer && answer.content) document.getElementById('finalTa').value = answer.content;
         // 이미 완료한 문제로 돌아온 경우 — 여기서도 다음 문제로 가는 길을 연다
@@ -1273,6 +1481,9 @@
     });
 
     // ── 다듬기 진입 → 최종 작성 모드 ──
+    nbDraft.addEventListener('input', () => {
+      if (nbAnswerFlow() && nbDraft.value.trim()) showRefine();
+    });
     document.getElementById('refineCta').addEventListener('click', () => {
       if (_busy) return;                                     // 되묻기 응답 대기 중엔 전환 금지
       moncTrack('sojae_refine_click', { turns: userMsgCount });
@@ -1285,8 +1496,8 @@
       document.getElementById('step2').classList.add('on');
       // 진행 안내도 강조 말풍선 한 문법으로(2026-08-06 오너 확정) — 예전의 연구원
       // 말풍선("좋아요, 뼈대를 잡아볼게요") + '생각 중…' 두 덩어리를 이것 하나가 대체한다.
-      const p = sysBubble('모인 재료로 <b>답변 뼈대를 다듬고 있습니다</b><span class="dots3" aria-hidden="true"><i></i><i></i><i></i></span>');
-      refineAI().then(r => {
+      const p = sysBubble((nbBasic() ? '내 소재에 저장하고 있어요' : '모인 재료로 <b>답변 뼈대를 다듬고 있습니다</b>') + '<span class="dots3" aria-hidden="true"><i></i><i></i><i></i></span>');
+      refineAI().then(async r => {
         p.className = 'bub ai';   // 결과·오류는 대화(연구원 말풍선)로 — 강조 말풍선은 시스템 안내 전용
         // ⚠️ 크레딧이 모자라거나 실패하면 다음 단계로 넘기면 안 된다 — 되묻기 화면으로
         //    되돌려 이어서 대화하거나 충전할 수 있게 한다(대화는 무료라 잃는 게 없다).
@@ -1302,14 +1513,23 @@
           offerEdit();                                       // 되묻기로 돌아왔으니 고쳐 쓰기도 되살린다
           return;
         }
-        if (r.v2) {
+        if (nbBasic()) {
+          p.remove(); materialDone(r.v2.card); await syncServer('done');
+          moncTrack('sojae_card_saved'); _busy = false; return;
+        }
+        if (nbAnswerFlow()) {
+          document.getElementById('nbImport').hidden = true;
+          p.remove(); sysBubble(skeletonHtml(r.v2.skeleton));
+          document.getElementById('nbDraftBox').hidden = true;
+          document.getElementById('finalTa').value = r.v2.skeleton.revised_draft || nbDraft.value;
+        } else if (r.v2) {
           aiFill(p, refineHtmlV2(r.v2));
           if (r.v2.card_saved) moncTrack('sojae_card_saved');
         } else {
           aiFill(p, r.html);
         }
         moncTrack('sojae_refine_done');
-        syncServer('refine');   // ⚠️ 성공한 뒤에 기록 — 실패했는데 '다듬기 완료'로 남으면
+        if (!nbAnswerFlow()) await syncServer('refine');   // ⚠️ 성공한 뒤에 기록 — 실패했는데 '다듬기 완료'로 남으면
                                 //    새로고침 때 되묻기로 못 돌아온다.
         document.getElementById('step3').classList.add('on');
         document.getElementById('writeMode').style.display = 'block';
@@ -1341,7 +1561,8 @@
           const r = await writeAnswer(session, content, 'final');
           if (!r.ok) throw (r.error || new Error('잠시 뒤 다시 시도해 주세요'));
           _answerStatus = 'final';               // 이후 자동 저장이 완료본을 draft 로 되돌리지 않게
-          footEl.textContent = '답변집에 저장됐어요. (완료)';
+          if (nbAnswerFlow()) footEl.innerHTML = '답변이 저장됐어요. <a href="answers.html">내 답변 보기</a>';
+          else footEl.textContent = '답변집에 저장됐어요. (완료)';
           moncTrack('sojae_save_final');
           btn.textContent = '다시 저장';
           syncServer('done');   // 되묻기 대화도 서버에 마저 기록 + 세션 완료 표시
@@ -1529,6 +1750,12 @@
       badge.hidden = false;
       badge.textContent = LEVEL_LABEL[level] + ' · ' + CAT_LABEL[category] + ' ▾';
       badge.addEventListener('click', () => { location.href = 'sojae.html'; });
+      if (q?.notebook_flow && ['basic', 'mid', 'advanced'].includes(level)) {
+        try { await openNotebook(q); } catch (_) { sysBubble('저장 상태를 불러오지 못했어요. <a href="">다시 열기</a>'); }
+        moncTrack('sojae_start', { category, level });
+        return;
+      }
+      nbIntro.remove();
       // 저장돼 있으면 대화·뼈대·초안 복원 → 복원되면 인사말 생략(중복 방지)
       const restored = await restoreSession();
       if (!restored) {

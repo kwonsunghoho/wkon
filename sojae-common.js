@@ -25,9 +25,9 @@
   const LEVELS = ['basic', 'mid', 'advanced', 'deep', 'ke20'];
   const LEVEL_LABEL = { basic: '초급', mid: '중급', advanced: '고급', deep: '심화', ke20: 'KE20' };
   const LEVEL_DESC = {
-    basic: '면접 준비를 막 시작했다면. 나를 소개하는 기본 문항',
-    mid: '실제 면접에서 자주 나오는 문항',
-    advanced: '꼬리질문·압박까지 이어지는 문항',
+    basic: '내 이야기를 찾아 소재 카드로 저장해요.',
+    mid: '내 소재로 기본 면접 답변을 완성해요.',
+    advanced: '항공사의 사업과 서비스를 이해하고 내 판단을 설명해요.',
     deep: '돌발 상황과 대처를 묻는 문항',
     ke20: '대한항공 대비 프로젝트 문항',
   };

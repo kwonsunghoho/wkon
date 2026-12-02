@@ -1053,7 +1053,7 @@
     let MATS = [];
     const MAT_FIELDS = [
       ['title', '경험 한 줄 제목', 'input'], ['one_line', '요약', 'input'],
-      ['scene', '핵심 장면', 'ta'], ['actions', '행동·판단', 'ta'],
+      ['scene', '핵심 장면', 'ta'], ['actions', '실제 발언·행동·판단', 'ta'],
       ['reinterpretation', '역량 재해석', 'ta'],
     ];
 
@@ -1068,7 +1068,7 @@
       list.innerHTML = MATS.map(m => {
         const comps = (Array.isArray(m.competencies) ? m.competencies : [])
           .map(x => '<span class="mat-comp">' + esc(x) + '</span>').join('');
-        const q = (m.questions || {}).content;
+        const q = m.start_question || (m.questions || {}).content;
         return `<details class="note" data-id="${esc(m.id)}"><summary>
             <div class="note-top"><span class="note-cat">소재 카드</span>
               <span class="note-date">${esc(fmt(m.updated_at))}</span></div>
@@ -1076,10 +1076,10 @@
             ${comps ? '<div class="note-meta">' + comps + '</div>' : ''}
             <span class="note-more">카드 보기 ▾</span></summary>
           <div class="mat-body"><dl>
-            ${q ? '<dt>유래 문제</dt><dd>' + esc(q) + '</dd>' : ''}
+            ${q ? '<dt>시작 질문</dt><dd>' + esc(q) + '</dd>' : ''}
             ${m.one_line ? '<dt>요약</dt><dd>' + esc(m.one_line) + '</dd>' : ''}
             ${m.scene ? '<dt>핵심 장면</dt><dd>' + esc(m.scene) + '</dd>' : ''}
-            ${m.actions ? '<dt>행동·판단</dt><dd>' + esc(m.actions) + '</dd>' : ''}
+            ${m.actions ? '<dt>실제 발언·행동·판단</dt><dd>' + esc(m.actions) + '</dd>' : ''}
             ${m.reinterpretation ? '<dt>역량 재해석</dt><dd>' + esc(m.reinterpretation) + '</dd>' : ''}
           </dl>
           <div class="mat-acts">
