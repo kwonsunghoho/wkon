@@ -11,6 +11,7 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
   const hiddenIds = new Set(setup.map((g) => g.id)), hiddenSlugs = new Set(setup.map((g) => g.slug));
   const actors = { applicant: other, student, reviewer, admin },
     routes = [
+      ['홈페이지에서 찾기', '교육 과정 → 원더몬크', '/index.html#learningOptions'],
       ['지원하기', '모집 공고와 지원서', '/wonder.html?program=' + example.slug + '&preview_as=applicant'],
       [
         '심사하기',
@@ -120,9 +121,13 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
         return;
       }
       if (u === '/supabase-config.js') return send(200, types['.js'], client);
+      const isHome = u === '/index.html';
+      const isHomeAsset =
+        /^\/(?:index\.css|home-intro\.(?:js|css)|(?:platform|community-home)\.css|images\/(?:hero-window-(?:web|mob)|hero-expression|hero-sky-sunset|door-course|door-challenge|cd-band-voice|cd-outro)\.webp)$/
+          .test(u);
       const isPage = /^\/wonder(?:-(?:desk|review|training))?\.html$/.test(u);
       if (
-        !isPage &&
+        !isHome && !isHomeAsset && !isPage &&
         !/^\/(?:wonder(?:-(?:common|desk|review|training|settings|bank|entry|services))?\.(?:js|css)|tokens\.css|nav\.css|nav\.js|inapp\.js|fonts\/classroom\/PretendardVariable\.woff2|images\/MONC_Logo_Full_Package\/assets\/(?:favicon\/favicon\.ico|web\/monc-logo-transparent-640\.webp))$/
           .test(u)
       ) {
@@ -139,6 +144,13 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
         return send(404, 'text/plain', 'Not found');
       }
       let file = await fs.readFile(path.resolve('.', '.' + u));
+      if (isHome) {
+        // 검토 중인 홈페이지에서 운영 분석·회원 서비스 호출을 제외한다.
+        file = file.toString().replace(
+          /<script\b[^>]*>[\s\S]*?<\/script>/gi,
+          (tag) => /\bsrc="(?:nav|inapp|home-intro|supabase-config|wonder-entry)\.js(?:\?[^"]*)?"/.test(tag) ? tag : '',
+        );
+      }
       if (isPage) {
         file = file.toString().replace(/<script[^>]*src="https:\/\/[^"]+"[^>]*><\/script>/g, '').replace(
           /<main([^>]*)>/,

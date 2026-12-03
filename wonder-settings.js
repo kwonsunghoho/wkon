@@ -4,6 +4,7 @@ import {
   field,
   h,
   isoKst,
+  isWonderCourse,
   label,
   localKst,
   media,
@@ -23,6 +24,12 @@ export function settings(host, desk, refresh) {
   host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>모집 공고 설정</h2><a href="' + h(page(g.slug)) +
     '">지원 링크 열기</a></div><p class="hint">시간은 한국 기준입니다. 접수된 지원서가 생기면 해당 기수의 문항과 운영 조건이 잠깁니다.</p>' +
     '<form id="config"><div class="wm-grid">' + field('모집 프로그램명', 'name', g.name, { required: true }) +
+    '<label class="wm-field"><span>홈페이지 교육 과정</span><select name="course">' +
+    options(
+      [['wondermonc', '원더몬크'], ['standalone', '별도 모집']],
+      isWonderCourse(g) ? 'wondermonc' : 'standalone',
+    ) +
+    '</select></label>' +
     '<label class="wm-field"><span>모집 상태</span><select name="phase">' +
     options(
       ['draft', 'open', 'closed', 'reviewing', 'finished'].map((k) => [k, k === 'draft' ? '준비 중' : label(k)]),
@@ -114,6 +121,7 @@ export function settings(host, desk, refresh) {
         'care_course',
       ]
     ) policy[k] = v(k) || null;
+    policy.course = v('course');
     policy.care_mode = v('care_mode');
     policy.care_start = policy.care_mode === 'date' ? v('care_start') || null : null;
     const services = {};

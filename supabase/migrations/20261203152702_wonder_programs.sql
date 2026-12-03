@@ -125,7 +125,7 @@ $$;
 grant execute on function wonder_private.catalog(text),public.wonder_catalog(text) to anon,authenticated;
 -- 운영자가 일정·약관·심사 기준을 채우고 공개할 때까지 외부에 노출하지 않는다.
 insert into wonder_private.programs(slug,name,policy) values ('wonder-1','원더몬크 1기',
-  '{"project":"신인감독 김몬크","series":"KE20 5기","coach":"몬크쌤","intro":"2027년 상반기 대한항공 최종합격을 목표로 훈련합니다.","min_months":12,"min_attempts":5,"seats":28,"weeks":6,"care_months":6,"entry_fee":20000,"tuition":490000,"refund":null,"training_start":null,"retention_days":null,"video_seconds":null,"video_mb":null,"methods":["file","youtube"],"questions":[],"rubric":[],"edit":false}');
+  '{"course":"wondermonc","project":"신인감독 김몬크","series":"KE20 5기","coach":"몬크쌤","intro":"2027년 상반기 대한항공 최종합격을 목표로 훈련합니다.","min_months":12,"min_attempts":5,"seats":28,"weeks":6,"care_months":6,"entry_fee":20000,"tuition":490000,"refund":null,"training_start":null,"retention_days":null,"video_seconds":null,"video_mb":null,"methods":["file","youtube"],"questions":[],"rubric":[],"edit":false}');
 insert into wonder_private.groups(program_id,kind,name,capacity)
   select g.id,'class',s||'반',7 from wonder_private.programs g cross join generate_series(1,4) s where slug='wonder-1';
 create function wonder_private.validate_policy(c jsonb, publishing boolean) returns void language plpgsql set search_path='' as $$
@@ -196,7 +196,7 @@ begin
     if ph not in ('draft','open','closed','reviewing','finished') or ph is null then raise exception '모집 상태를 확인해 주세요.'; end if;
     perform wonder_private.validate_policy(c,ph<>'draft');
     if exists(select 1 from wonder_private.applications where program_id=g.id and version>0)
-       and (jsonb_strip_nulls(g.policy - array['poster','care_course','care_mode','care_start','report_deadlines','email_enabled']) is distinct from jsonb_strip_nulls(c - array['poster','care_course','care_mode','care_start','report_deadlines','email_enabled']) or ph='draft') then raise exception '접수된 기수의 기준은 보존됩니다. 다음 기수로 복사해 주세요.'; end if;
+       and (jsonb_strip_nulls(g.policy - array['course','poster','care_course','care_mode','care_start','report_deadlines','email_enabled']) is distinct from jsonb_strip_nulls(c - array['course','poster','care_course','care_mode','care_start','report_deadlines','email_enabled']) or ph='draft') then raise exception '접수된 기수의 기준은 보존됩니다. 다음 기수로 복사해 주세요.'; end if;
     if g.policy->'report_deadlines' is distinct from c->'report_deadlines' and exists(select 1 from wonder_private.weeks w join wonder_private.applications a on a.id=w.app_id where a.program_id=g.id and w.report_at is not null) then raise exception '리포트가 제출된 뒤에는 기존 마감을 보존해 주세요.'; end if;
     if ph<>'draft' and (nullif(p->>'starts_at','') is null or nullif(p->>'closes_at','') is null) then raise exception '모집 시작과 마감 시각을 지정해 주세요.'; end if;
     update wonder_private.programs set name=p->>'name',phase=ph,policy=c,starts_at=(p->>'starts_at')::timestamptz,

@@ -19,7 +19,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
   const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
   const pg = await ctx.newPage();
   pg.on('pageerror', (e) => errors.push(e.message));
-  let actor = other, failSave = false, fakeMediaCount = 0;
+  let actor = other, failSave = false, fakeMediaCount = 0, catalogListing;
   let serial = Promise.resolve();
   const unavailable = (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' });
   const origin = 'http://wonder.test';
@@ -34,6 +34,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     async function doCall() {
       try {
         await as(actor);
+        if (name === 'wonder_catalog' && !args.p_slug && catalogListing) return catalogListing;
         if (name === 'wonder_catalog') return { data: await json('select public.wonder_catalog($1) j', [args.p_slug]) };
         if (name !== 'wonder_api') return { error: { message: '미연결', code: 'PGRST202' } };
         if (failSave && args.p_action === 'review_save') return { error: { message: '연결을 다시 확인해 주세요.' } };
@@ -138,17 +139,69 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
       return route.fulfill({ status: 404, body: '' });
     }
   });
-  async function shot(file, width) {
-    await pg.setViewportSize({ width, height: width === 375 ? 812 : 880 });
-    await pg.evaluate(() => document.fonts.ready);
-    await pg.waitForTimeout(80);
-    const overflow = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  async function shot(file, width, view = pg) {
+    await view.setViewportSize({ width, height: width === 375 ? 812 : 880 });
+    await view.evaluate(() => document.fonts.ready);
+    await view.waitForTimeout(80);
+    const overflow = await view.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, file + ' 가로 넘침 ' + overflow);
-    await pg.screenshot({ path: path.join(folder, file + '.png') });
+    await view.screenshot({ path: path.join(folder, file + '.png') });
   }
   try {
-    await pg.goto(origin + '/wonder.html?program=' + example.slug);
+    const homepage = await ctx.newPage();
+    await homepage.exposeFunction('__rpc', () => ({ data: [] }));
+    await homepage.goto(origin + '/index.html#wondermonc');
+    const card = homepage.locator('#wondermonc');
+    assert.equal(await card.getByRole('heading', { name: '원더몬크' }).count(), 1);
+    for (const width of [1280, 768, 375]) {
+      await homepage.setViewportSize({ width, height: width === 375 ? 812 : 880 });
+      await card.scrollIntoViewIfNeeded();
+      const bounds = await card.boundingBox();
+      assert.ok(bounds && bounds.x >= -1 && bounds.x + bounds.width <= width + 1, '교육 과정 카드 너비 ' + width);
+      if (width !== 375) {
+        await homepage.locator('#hamburger').click();
+        await homepage.getByRole('button', { name: '교육 과정', exact: true }).click();
+        assert.ok(await homepage.locator('#mobileMenu a[href="wonder.html"]').isVisible());
+        await homepage.locator('#menuClose').click();
+      }
+    }
+    await card.evaluate((node) =>
+      window.scrollTo({ top: window.scrollY + node.getBoundingClientRect().top - 80, behavior: 'instant' })
+    );
+    await shot('10-홈-원더몬크-375', 375, homepage);
+    await homepage.locator('#hamburger').click();
+    await homepage.getByRole('button', { name: '교육 과정', exact: true }).click();
+    const menuLink = homepage.locator('#mobileMenu').getByRole('link', { name: '원더몬크', exact: true });
+    await menuLink.scrollIntoViewIfNeeded();
+    assert.equal(await menuLink.getAttribute('href'), 'wonder.html');
+    await shot('08-교육과정-메뉴-375', 375, homepage);
+    await menuLink.click();
+    await homepage.waitForURL(origin + '/wonder.html');
+    await homepage.goBack();
+    await card.getByRole('link').click();
+    await homepage.waitForURL(origin + '/wonder.html');
+    await homepage.close();
+
+    const [cohort] = await json('select public.wonder_catalog($1) j', [example.slug]);
+    const special = { ...cohort, slug: 'special', policy: { ...cohort.policy, course: 'standalone' } };
+    catalogListing = { data: [special] };
+    await pg.goto(origin + '/wonder.html');
+    await pg.getByText('다음 기수의 모집 일정은 이곳에 안내합니다.').waitFor();
+    catalogListing = { error: { message: '검증용 연결 오류' } };
+    await pg.reload();
+    await pg.locator('#retryCatalog').waitFor();
+    catalogListing = { data: [special, cohort] };
+    await pg.locator('#retryCatalog').click();
+    const listed = pg.locator('#courseCohorts a');
+    await listed.waitFor();
+    assert.equal(await pg.locator('#mobileMenu a[href="wonder.html"]').getAttribute('aria-current'), 'page');
+    assert.equal(await listed.getAttribute('href'), 'wonder.html?program=' + example.slug);
+    await shot('09-원더몬크-375', 375);
+    catalogListing = undefined;
+    await listed.click();
     await pg.locator('#apply').waitFor();
+    assert.equal(await pg.locator('#backLink').getAttribute('href'), 'wonder.html');
+    assert.equal(await pg.locator('#mobileMenu a[href="wonder.html"]').getAttribute('aria-current'), null);
     await shot('01-모집-375', 375);
     await pg.locator('#apply').click();
     await pg.locator('#applyForm').waitFor();

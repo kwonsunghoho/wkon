@@ -2,6 +2,7 @@ import {
   byId,
   field,
   h,
+  isWonderCourse,
   label,
   media,
   notice,
@@ -19,7 +20,11 @@ let program, record, video, ticket, selectedFile, upload, objectUrl, profile;
 let saved = '', timer, writes = Promise.resolve(), editing = false, uploading = false;
 const p = () => program.policy;
 const pair = (k, v) => '<dt>' + h(k) + '</dt><dd>' + h(v) + '</dd>';
-const stateText = (s) => s === 'open' ? '접수 기간 외' : label(s);
+function stateText(g) {
+  if (g.open) return '접수 중';
+  if (g.phase === 'open') return new Date(g.starts_at).getTime() > Date.now() ? '접수 예정' : '접수 마감';
+  return label(g.phase);
+}
 function receipt() {
   editing = false;
   clearTimeout(timer);
@@ -102,8 +107,8 @@ function landing() {
     (program.open ? '지원서 작성 · 내 지원 확인' : '내 지원 현황 확인') + '</button></div>' + poster(pol.poster) +
     '</header>' +
     '<section class="wm-paper"><div class="wm-line"><h2>트라이아웃 안내</h2><span class="wm-state">' +
-    (program.open ? '접수 중' : h(stateText(program.phase))) + '</span></div><dl class="wm-data">' +
-    pair('지원 기간', when(program.starts_at) + ' ~ ' + when(program.closes_at) + ' (한국 시간)') +
+    h(stateText(program)) + '</span></div><dl class="wm-data">' +
+    pair('지원 기간', when(program.starts_at, true) + ' ~ ' + when(program.closes_at, true) + ' (한국 시간)') +
     pair('지원 자격', '준비 ' + pol.min_months + '개월 이상 · 국내 항공사 지원 ' + pol.min_attempts + '회 이상') +
     pair('선발 전형', '영상면접 → 대면면접') + pair('선발 인원', pol.seats + '명') + pair('지도자', pol.coach) +
     pair('신청비', won(pol.entry_fee)) +
@@ -383,22 +388,44 @@ async function showVideo() {
   await player(host, video);
 }
 async function init() {
-  const { data, error } = await MONC.sb.rpc('wonder_catalog', { p_slug: params.get('program') || '' });
-  if (error) throw Error('모집 공고를 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.');
-  if (!data?.length) {
-    root.innerHTML =
-      '<section class="wm-paper wm-empty"><h1>원더몬크 모집</h1><p>현재 공개된 모집 공고가 없습니다.</p></section>';
+  const slug = params.get('program') || '', back = byId('backLink');
+  const host = slug ? root : byId('courseCohorts');
+  if (slug) root.innerHTML = '<p>모집 공고를 불러오는 중입니다.</p>';
+  const { data, error } = await MONC.sb.rpc('wonder_catalog', { p_slug: slug });
+  if (error) {
+    host.innerHTML = '<p>모집 일정을 불러오지 못했습니다.</p><button id="retryCatalog">다시 시도</button>';
+    byId('retryCatalog').onclick = run(init);
     return;
   }
-  if (data.length > 1 && !params.has('program')) {
-    root.innerHTML = '<h1>모집 프로그램</h1>' +
-      data.map((g) =>
-        '<section class="wm-panel"><h2>' + h(g.name) + '</h2><a class="wm-btn" href="' + h(page(g.slug)) +
-        '">공고 보기</a></section>'
-      ).join('');
+  if (!slug) {
+    const cohorts = data.filter(isWonderCourse).sort((a, b) => Number(b.open) - Number(a.open));
+    if (params.has('apply') && cohorts.length === 1) {
+      location.replace(page(cohorts[0].slug) + '&apply=1');
+      return;
+    }
+    host.innerHTML = cohorts.length
+      ? '<ul class="wm-list">' + cohorts.map((g) =>
+        '<li><div class="wm-line"><a href="' + h(page(g.slug)) + '">' + h(g.name) + '</a><span class="wm-state">' +
+        h(stateText(g)) + '</span></div><p class="hint">접수 기간 ' +
+        h(when(g.starts_at, true)) + ' ~ ' + h(when(g.closes_at, true)) + '</p></li>'
+      ).join('') + '</ul>'
+      : '<p>다음 기수의 모집 일정은 이곳에 안내합니다.</p>';
     return;
   }
   program = data[0];
+  if (!program) {
+    root.innerHTML =
+      '<section class="wm-paper"><h1>공고를 찾을 수 없습니다</h1><a href="wonder.html">원더몬크 기수별 모집 안내</a></section>';
+    return;
+  }
+  document.title = program.name + ' | MONC';
+  if (params.has('apply')) {
+    back.href = 'mypage.html';
+    back.textContent = '← 마이페이지';
+  } else if (isWonderCourse(program)) {
+    back.href = 'wonder.html';
+    back.textContent = '← 원더몬크';
+  }
   landing();
   if (params.has('apply')) await openApplication();
 }

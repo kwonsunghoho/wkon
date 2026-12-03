@@ -2,10 +2,11 @@ const escapeChars = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'"
 export const h = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => escapeChars[c]);
 export const byId = (id) => document.getElementById(id);
 export const won = (n) => n == null ? '설정 전' : Number(n).toLocaleString('ko-KR') + '원';
-export const when = (value) =>
+export const when = (value, includeYear = false) =>
   value
     ? new Intl.DateTimeFormat('ko-KR', {
       timeZone: 'Asia/Seoul',
+      year: includeYear ? 'numeric' : undefined,
       month: 'long',
       day: 'numeric',
       hour: '2-digit',
@@ -16,6 +17,8 @@ export const when = (value) =>
 export const localKst = (iso) => iso ? new Date(new Date(iso).valueOf() + 9 * 3600000).toISOString().slice(0, 16) : '';
 export const isoKst = (value) => value ? new Date(value + ':00+09:00').toISOString() : null;
 export const page = (slug) => 'wonder.html?program=' + encodeURIComponent(slug);
+export const isWonderCourse = (g) =>
+  g.policy?.course === 'wondermonc' || (g.policy?.course == null && g.slug === 'wonder-1');
 export const labels = {
   draft: '작성 중',
   submitted: '제출 완료',

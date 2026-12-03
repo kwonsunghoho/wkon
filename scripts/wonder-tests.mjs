@@ -311,6 +311,7 @@ try {
     '기수 복제시 개인정보 제외',
   );
   yes(!cd.program.policy.report_deadlines && !cd.program.policy.email_enabled, '다음 기수 개별 일정·발송 초기화');
+  yes(cd.program.policy.course === 'wondermonc', '다음 기수 교육 과정 연결 유지');
   yes((await api('retention_preview', { program: g.id })).count === 0, '운영 중인 기수 삭제 방지');
   await api('settings', {
     ...setting,

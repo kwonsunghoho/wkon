@@ -4,7 +4,7 @@
   if (document.getElementById('navbar')) return;
   var LOGO = 'images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp';
   var groups = [
-    ['교육 과정', [['challenges.html','챌린지'],['online-courses.html','온라인 강의'],['lectures.html','특강']]],
+    ['교육 과정', [['challenges.html','챌린지'],['online-courses.html','온라인 강의'],['lectures.html','특강'],['wonder.html','원더몬크']]],
     ['승준 도구', [['sojae.html','답변 소재 발굴',true],['polish.html','답변 첨삭'],['games.html','역량검사 연습']]],
     ['자료·정보', [['lab-airline.html','면접 자료·기출'],['news.html','항공사 뉴스·산업분석']]],
     ['커뮤니티', [['community.html','커뮤니티 홈'],['community.html?view=board','게시판'],['community.html?view=experiences','합격 노하우'],['community.html?view=studies&study_category=interview','면접 스터디'],['community.html?view=studies&study_category=language','어학 스터디'],['community.html?view=studies&study_category=volunteer','봉사활동'],['community.html?view=activity','내 활동']]],
@@ -242,6 +242,8 @@
         var kind = now.get('kind');
         if (['challenge','ke20','consult'].indexOf(kind) < 0) kind = 'challenge';
         matches = url.searchParams.get('kind') === kind;
+      } else if (matches && here === 'wonder.html') {
+        matches = !now.get('program');
       } else if (matches) matches = url.hash === location.hash;
       if (matches) link.setAttribute('aria-current','page');
       else link.removeAttribute('aria-current');
