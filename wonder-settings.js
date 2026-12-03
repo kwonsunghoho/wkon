@@ -1,0 +1,284 @@
+import {
+  byId,
+  csv,
+  field,
+  h,
+  isoKst,
+  label,
+  localKst,
+  media,
+  notice,
+  options,
+  page,
+  rpc,
+  run,
+  when,
+} from './wonder-common.js';
+import { careServices } from './wonder-services.js';
+export function settings(host, desk, refresh) {
+  const g = desk.program, c = g.policy;
+  const text = (k, title, long = false) => field(title, k, c[k], { long });
+  const num = (k, title, min = 0, max = 99999999) => field(title, k, c[k], { type: 'number', min, max });
+  const dt = (k, title, val) => field(title, k, localKst(val), { type: 'datetime-local' });
+  host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>모집 공고 설정</h2><a href="' + h(page(g.slug)) +
+    '">지원 링크 열기</a></div><p class="hint">시간은 한국 기준입니다. 접수된 지원서가 생기면 해당 기수의 문항과 운영 조건이 잠깁니다.</p>' +
+    '<form id="config"><div class="wm-grid">' + field('모집 프로그램명', 'name', g.name, { required: true }) +
+    '<label class="wm-field"><span>모집 상태</span><select name="phase">' +
+    options(
+      ['draft', 'open', 'closed', 'reviewing', 'finished'].map((k) => [k, k === 'draft' ? '준비 중' : label(k)]),
+      g.phase,
+    ) + '</select></label>' +
+    dt('starts_at', '접수 시작', g.starts_at) + dt('closes_at', '접수 마감', g.closes_at) +
+    text('project', '프로젝트명') + text('series', '프로그램·기수') + text('coach', '지도자') +
+    text('intro', '모집 소개', true) + text('poster', '모집 포스터 주소 (HTTPS)') +
+    '<label class="wm-field"><span>모집 포스터 파일</span><input type="file" id="posterFile" accept="image/jpeg,image/png,image/webp"></label>' +
+    num('seats', '선발 정원', 1) + num('min_months', '최소 준비 기간 (개월)') +
+    num('min_attempts', '국내 항공사 최소 지원 횟수') +
+    num('entry_fee', '신청비 (원)') + num('tuition', '수강료 (원)') + num('refund', '조건 충족 시 환급액 (원)') +
+    text('bank', '입금 계좌·확인 안내', true) + text('consent', '심사·교육 이용 동의문', true) +
+    num('retention_days', '영상 보관 일수', 1, 9999) +
+    num('record_days', '기수·개인 활동 종료 후 지원 기록 보관 일수', 1, 9999) +
+    text('video_question', '영상면접 질문', true) + num('video_seconds', '영상 최대 길이 (초)', 1, 9999) +
+    num('video_mb', '영상 최대 용량 (MB)', 1, 9999) +
+    field('추가 필수 지원 문항 (한 줄에 한 문항)', 'questions', (c.questions || []).join('\n'), { long: true }) +
+    field(
+      '심사 항목과 배점 (한 줄에 항목명 | 배점)',
+      'rubric',
+      (c.rubric || []).map((r) => r.label + ' | ' + r.max).join('\n'),
+      { long: true },
+    ) +
+    field('교육 시작일', 'training_start', c.training_start, { type: 'date' }) + num('weeks', '교육 주수', 1, 52) +
+    num('care_months', '올케어 이용 개월', 1, 60) +
+    text('refund_rule', '환급 조건·지급 일정', true) + text('completion_rule', '완주 기준·혜택 범위', true) +
+    '<label class="wm-field"><span>완주 승인 후 올케어 시작</span><select name="care_mode">' +
+    options([['manual', '개인별 시작일 지정'], ['approval', '완주 승인 당일'], ['next', '완주 승인 다음 날'], [
+      'date',
+      '기수 지정일',
+    ]], c.care_mode || 'manual') + '</select></label>' +
+    field('올케어 기수 지정일', 'care_start', c.care_start, { type: 'date' }) +
+    field(
+      '주간 리포트 마감 (1주차부터 한 줄에 한국 시각 YYYY-MM-DDTHH:mm)',
+      'report_deadlines',
+      (c.report_deadlines || []).map(localKst).join('\n'),
+      { long: true },
+    ) +
+    '<label class="wm-field"><span>연결할 기존 정규반 올케어 수업</span><select name="care_course">' +
+    options([['', '수업 선택'], ...desk.courses.map((x) => [x.id, x.name])], c.care_course) +
+    '</select></label></div>' +
+    '<details><summary>서비스별 올케어 이용 범위</summary><p class="hint">개월 수를 비우면 전체 올케어 기간을 적용합니다. 0은 혜택 제외입니다. 개별 수업은 기존 수강 관리에서 연결할 수업을 선택하세요.</p>' +
+    careServices.map(([k, title]) =>
+      '<div class="wm-grid">' +
+      field(title + ' 이용 개월', 'months_' + k, c.care_services?.[k]?.months ?? '', {
+        type: 'number',
+        min: 0,
+        max: 60,
+      }) +
+      (!['lecture', 'challenge'].includes(k)
+        ? '<label class="wm-field"><span>' + title + ' 연결 수업</span><select name="course_' + k + '">' +
+          options([['', '기본 서비스'], ...desk.courses.map((x) => [x.id, x.name])], c.care_services?.[k]?.course) +
+          '</select></label>'
+        : '') +
+      '</div>'
+    ).join('') + '</details>' +
+    ['file', 'youtube', 'edit'].map((k, i) =>
+      '<label class="choice"><input type="checkbox" name="' + k + '" ' +
+      ((k === 'edit' ? c.edit : c.methods?.includes(k)) ? 'checked' : '') + '>' +
+      ['직접 업로드 허용', 'YouTube 일부 공개 링크 허용', '마감 전 제출본 수정 허용'][i] + '</label>'
+    ).join('') +
+    '<label class="choice"><input type="checkbox" name="email_enabled" ' + (c.email_enabled ? 'checked' : '') +
+    '>홈페이지 알림을 인증된 회원 이메일로도 발송</label><div class="wm-actions"><button class="primary">모집 설정 저장</button><button type="button" id="copyLink">지원 링크 복사</button></div></form></section>' +
+    '<section class="wm-panel"><h2>다음 기수 개설</h2><form id="clone"><div class="wm-grid">' +
+    field('새 기수 이름', 'name', '', { required: true }) +
+    field('지원 링크에 쓸 영문·숫자 이름', 'slug', '', { required: true }) +
+    '</div><button>설정 복사해 개설</button></form></section>' +
+    '<section class="wm-panel"><h2>자료 보관 관리</h2><p class="hint">종료된 기수에서 지원·전형·교육·올케어 일정과 보관 기간이 지난 기록을 확인합니다. 승인된 환급의 지급이나 완주 혜택 부여를 기다리는 기록은 계속 보관합니다.</p><div class="wm-actions"><button id="expiry">만료된 지원 기록 확인</button><button id="cleanup">만료 영상 정리</button></div><div id="expiryResult" aria-live="polite"></div></section>';
+  byId('copyLink').onclick = run(async () => {
+    await navigator.clipboard.writeText(new URL(page(g.slug), location.href).href);
+    notice('지원 링크를 복사했습니다.');
+  });
+  byId('config').onsubmit = run(async () => {
+    const d = new FormData(byId('config')), v = (k) => String(d.get(k) || '').trim(), policy = { ...c };
+    for (
+      const k of [
+        'project',
+        'series',
+        'coach',
+        'intro',
+        'poster',
+        'bank',
+        'consent',
+        'video_question',
+        'training_start',
+        'refund_rule',
+        'completion_rule',
+        'care_course',
+      ]
+    ) policy[k] = v(k) || null;
+    policy.care_mode = v('care_mode');
+    policy.care_start = policy.care_mode === 'date' ? v('care_start') || null : null;
+    const services = {};
+    for (const [k] of careServices) {
+      const months = v('months_' + k), course = v('course_' + k);
+      if (months !== '' || course) {
+        services[k] = { months: months === '' ? null : Number(months), course: course || null };
+      }
+    }
+    if (Object.keys(services).length) policy.care_services = services;
+    else delete policy.care_services;
+    for (
+      const k of [
+        'seats',
+        'min_months',
+        'min_attempts',
+        'entry_fee',
+        'tuition',
+        'refund',
+        'retention_days',
+        'record_days',
+        'video_seconds',
+        'video_mb',
+        'weeks',
+        'care_months',
+      ]
+    ) policy[k] = v(k) === '' ? null : Number(v(k));
+    policy.questions = v('questions').split('\n').map((x) => x.trim()).filter(Boolean);
+    policy.rubric = v('rubric').split('\n').map((x) => x.trim()).filter(Boolean).map((row) => {
+      const [label, score] = row.split('|');
+      if (!label.trim() || !/^[1-9]\d{0,2}$/.test((score || '').trim())) {
+        throw Error('심사 항목을 ‘전달력 | 10’ 형식으로 입력해 주세요.');
+      }
+      return { label: label.trim(), max: Number(score) };
+    });
+    policy.report_deadlines = v('report_deadlines').split('\n').map((x) => x.trim()).filter(Boolean).map(isoKst);
+    policy.methods = ['file', 'youtube'].filter((k) => d.has(k));
+    policy.edit = d.has('edit');
+    policy.email_enabled = d.has('email_enabled');
+    if (v('phase') === 'open' && !confirm('이 공고와 운영 조건을 공개할까요?')) return;
+    const poster = byId('posterFile').files[0];
+    if (poster) {
+      const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[poster.type];
+      if (!ext || poster.size > 8 * 1024 * 1024) throw Error('8MB 이하의 JPG·PNG·WebP 포스터를 선택해 주세요.');
+      const bucket = MONC.sb.storage.from('lecture-images'),
+        key = 'wonder/' + g.id + '/' + crypto.randomUUID() + '.' + ext;
+      const uploaded = await bucket.upload(key, poster, { contentType: poster.type, upsert: false });
+      if (uploaded.error) throw Error('포스터를 올리지 못했습니다. 파일을 확인해 주세요.');
+      policy.poster = bucket.getPublicUrl(key).data.publicUrl;
+      byId('config').elements.poster.value = policy.poster;
+      byId('posterFile').value = '';
+    }
+    await rpc('settings', {
+      program: g.id,
+      revision: g.revision,
+      phase: v('phase'),
+      name: v('name'),
+      policy,
+      starts_at: isoKst(v('starts_at')),
+      closes_at: isoKst(v('closes_at')),
+    });
+    await refresh();
+    notice('모집 설정을 저장했습니다.');
+  });
+  byId('clone').onsubmit = run(async () => {
+    const d = new FormData(byId('clone'));
+    const id = await rpc('clone', { program: g.id, ...Object.fromEntries(d) });
+    location.href = 'wonder-desk.html?program=' + encodeURIComponent(id) + '&tab=settings';
+  });
+  byId('cleanup').onclick = run(async () => {
+    const { removed } = await media('cleanup', {});
+    notice('만료된 영상 ' + removed + '건을 정리했습니다.');
+  });
+  byId('expiry').onclick = run(async () => {
+    const preview = await rpc('retention_preview', { program: g.id });
+    byId('expiryResult').innerHTML = '<p>보관 기간이 지난 지원 기록 ' + preview.count + '건</p>' +
+      (preview.count ? '<button id="purge">확인한 기록 삭제</button>' : '');
+    if (preview.count) {
+      byId('purge').onclick = run(async () => {
+        if (!confirm('지원 기록 ' + preview.count + '건과 연결된 원더몬크 심사·리포트를 영구 삭제할까요?')) return;
+        const result = await rpc('retention_purge', { program: g.id, check: preview.check });
+        await refresh();
+        notice(result.count + '건을 삭제했습니다.');
+      });
+    }
+  });
+}
+export function groups(host, desk, refresh) {
+  const g = desk.program;
+  const members = (x) => desk.rows.filter((a) => (x.kind === 'slot' ? a.slot_id : a.class_id) === x.id);
+  host.innerHTML = '<section class="wm-panel"><h2>심사위원 배정</h2><ul class="wm-list">' +
+    desk.reviewers.map((r) =>
+      '<li>' + h(r.name) + ' · 완료 ' + r.finished + ' / ' + r.assigned + '명 (' +
+      (r.assigned ? Math.round(r.finished * 100 / r.assigned) : 0) + '%)</li>'
+    ).join('') + '</ul>' + (!desk.reviewers.length ? '<p>지정된 심사위원이 없습니다.</p>' : '') +
+    '<form id="find" class="wm-row">' +
+    field('회원 이름 또는 이메일', 'query', '', { required: true }) +
+    '<button>회원 찾기</button></form><ul id="matches" class="wm-list"></ul><button id="distribute">미배정 지원자 균등 배정</button></section>' +
+    '<section class="wm-panel"><h2>면접 시간과 클래스</h2><ul class="wm-list">' +
+    desk.groups.map((x) =>
+      '<li><button data-group="' + h(x.id) + '">' + h(x.kind === 'class' ? '클래스' : '대면면접') + ' · ' + h(x.name) +
+      '</button> 잔여 ' + (x.capacity - members(x).length) + ' / ' + h(x.capacity) + '석 · ' + h(when(x.starts_at)) +
+      '<details><summary>배정 명단 ' + members(x).length + '명</summary>' + members(x).map((a) =>
+        '<p>WM-' + h(a.number) + ' · ' + h(a.name) + (x.kind === 'slot' ? ' · ' + h(label(a.attendance)) : '') + '</p>'
+      ).join('') + '</details></li>'
+    ).join('') +
+    '</ul><div class="wm-actions"><button id="autoSlots">1차 합격자 빈 면접 시간에 자동 배정</button><button id="groupExport">조별 면접 명단 다운로드</button></div><form id="groupForm"></form></section>';
+  byId('groupExport').onclick = () =>
+    csv('조별-대면면접-명단', [
+      ['면접 조', '시간', '지원번호', '이름', '참석 응답', '당일 출결'],
+      ...desk.groups.filter((x) => x.kind === 'slot').flatMap((x) =>
+        members(x).map(
+          (a) => [x.name, when(x.starts_at), a.number, a.name, label(a.interview_reply), label(a.attendance)],
+        )
+      ),
+    ]);
+  byId('autoSlots').onclick = run(async () => {
+    if (!confirm('미배정 합격자를 빈 면접 시간에 나눠 배정할까요?')) return;
+    const r = await rpc('auto_slots', { program: g.id });
+    await refresh();
+    notice(r.count + '명의 면접 시간을 배정했습니다.');
+  });
+  byId('find').onsubmit = run(async () => {
+    const found = await rpc('people', { query: new FormData(byId('find')).get('query') });
+    const list = byId('matches');
+    list.innerHTML = found.length
+      ? found.map((m) =>
+        '<li><button data-member="' + h(m.id) + '">' + h(m.name || '회원') + ' · ' + h(m.email) +
+        ' 심사위원 지정</button></li>'
+      ).join('')
+      : '일치하는 회원이 없습니다.';
+    list.querySelectorAll('button').forEach((b) =>
+      b.onclick = run(async () => {
+        await rpc('reviewer', { program: g.id, member: b.dataset.member });
+        await refresh();
+        notice('심사위원을 지정했습니다.');
+      })
+    );
+  });
+  byId('distribute').onclick = run(async () => {
+    const r = await rpc('distribute', { program: g.id });
+    await refresh();
+    notice('미배정 ' + r.count + '명을 나누어 배정했습니다.');
+  });
+  function edit(x = {}) {
+    const f = byId('groupForm');
+    f.innerHTML = '<h3 class="wm-gap">' + (x.id ? '배정 그룹 수정' : '배정 그룹 추가') +
+      '</h3><div class="wm-grid"><label class="wm-field"><span>종류</span><select name="kind">' +
+      options([['slot', '면접 시간'], ['class', '클래스']], x.kind) + '</select></label>' +
+      field('이름·시간대', 'name', x.name, { required: true }) +
+      field('정원', 'capacity', x.capacity, { type: 'number', min: 1, max: 1000, required: true }) +
+      field('시작 시각 (한국 시간)', 'starts_at', localKst(x.starts_at), { type: 'datetime-local' }) +
+      '<label class="wm-field"><span>담당 강사</span><select name="teacher">' +
+      options([['', '미지정'], ...desk.reviewers.map((r) => [r.id, r.name])], x.teacher) +
+      '</select></label></div><div class="wm-actions"><button>그룹 저장</button><button type="button" id="newGroup">새 그룹</button></div>';
+    byId('newGroup').onclick = () => edit();
+    f.onsubmit = run(async () => {
+      const d = Object.fromEntries(new FormData(f));
+      await rpc('group', { ...d, program: g.id, id: x.id, teacher: d.teacher || null, starts_at: isoKst(d.starts_at) });
+      await refresh();
+      notice('배정 그룹을 저장했습니다.');
+    });
+  }
+  host.querySelectorAll('[data-group]').forEach((b) =>
+    b.onclick = () => edit(desk.groups.find((x) => x.id === b.dataset.group))
+  );
+  edit();
+}

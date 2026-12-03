@@ -441,6 +441,10 @@
           <em id="foldsHint">필요할 때만 펼쳐 보세요</em>
         </div>
 
+        <div class="v2-card" id="wonderEntry" hidden>
+          <div class="v2-cs-h"><span class="v2-cs-t">모집·선발·훈련</span></div>
+          <div id="wonderEntries"></div>
+        </div>
         <div class="v2-card" id="academyEntry" hidden>
           <div class="v2-cs-h"><span class="v2-cs-t">내 수업</span></div>
           <p class="v2-cs-hint">과제를 제출하고 선생님의 피드백을 확인하세요.</p>
@@ -1553,6 +1557,7 @@
       if (!session) return;
       // 약관 동의(가입 시 1회)가 없으면 로그인 페이지의 동의 게이트로 — 동의 전엔 회원 기능 사용 불가
       if (!(await MONC.requireConsent())) return;
+      void import('./wonder-entry.js').then(m => m.myWonderEntries()).catch(() => {});
       window.MONCCourseNotes?.mountMyPage(session.user.id);
       loadTodayQuestion();
 

@@ -1,0 +1,344 @@
+// 기존 회원 환경만 대체하고 실제 페이지와 마이그레이션으로 사용자 경로를 검증한다.
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+import { deflateRawSync } from 'node:zlib';
+const require = createRequire(import.meta.url);
+export async function browserCheck({ as, api, json, admin, student, reviewer, other, program, app, example }) {
+  const { chromium } = require(process.env.WONDER_PLAYWRIGHT || 'playwright-core');
+  const folder = path.resolve(process.env.WONDER_SHOTS || '../검토화면');
+  await fs.mkdir(folder, { recursive: true });
+  const b = await chromium.launch({
+    executablePath: process.env.WONDER_CHROME,
+    headless: true,
+    args: ['--disable-background-networking', '--no-sandbox'],
+  });
+  const errors = [];
+  const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', (e) => errors.push(e.message));
+  let actor = other, failSave = false, fakeMediaCount = 0;
+  let serial = Promise.resolve();
+  const unavailable = (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' });
+  const origin = 'http://wonder.test';
+  const tusLibrary = process.env.WONDER_TUS ||
+    createRequire(
+      process.env.WONDER_PLAYWRIGHT ? path.join(process.env.WONDER_PLAYWRIGHT, 'package.json') : import.meta.url,
+    ).resolve('tus-js-client/dist/tus.min.js');
+  let totalBytes = 0, receivedBytes = 0, interruptTransfer = true;
+  const injected =
+    "window.MONC={getSession:async()=>({user:{id:window.__actor}}),requireSession:async()=>({user:{id:window.__actor}}),requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 지원자',email:'test@example.invalid',phone:'010-0000-0000'}),sb:{rpc:(name,args)=>window.__rpc(name,args),auth:{onAuthStateChange:()=>({}),getSession:async()=>({data:{session:{user:{id:window.__actor}}}})},functions:{invoke:async(name,{body})=>window.__media(body)}}};";
+  await pg.exposeFunction('__rpc', (name, args) => {
+    async function doCall() {
+      try {
+        await as(actor);
+        if (name === 'wonder_catalog') return { data: await json('select public.wonder_catalog($1) j', [args.p_slug]) };
+        if (name !== 'wonder_api') return { error: { message: '미연결', code: 'PGRST202' } };
+        if (failSave && args.p_action === 'review_save') return { error: { message: '연결을 다시 확인해 주세요.' } };
+        return { data: await api(args.p_action, args.p) };
+      } catch (e) {
+        return { error: { message: e.message, code: e.code } };
+      }
+    }
+    serial = serial.then(doCall, doCall);
+    return serial;
+  });
+  await pg.exposeFunction('__media', (body) => {
+    const handle = async () => {
+      await as(actor);
+      if (body.action === 'prepare') {
+        const t = await api('video_reserve', { app: body.app, method: 'file', bytes: body.bytes });
+        totalBytes = body.bytes;
+        await as(null, 'service_role');
+        await json("select public.wonder_video_update($1,$2,'pending',null) j", [
+          t.id,
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        ]);
+        return { data: { id: t.id, upload_url: origin + '/fixture-upload' } };
+      }
+      if (body.action === 'status') {
+        assert.ok(totalBytes > 0 && receivedBytes === totalBytes);
+        await api('video_access', { id: body.id });
+        await as(null, 'service_role');
+        await json("select public.wonder_video_update($1,$2,'ready',1) j", [
+          body.id,
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        ]);
+        return { data: { id: body.id, state: 'ready' } };
+      }
+      if (body.action === 'youtube') {
+        const t = await api('video_reserve', { app: body.app, method: 'youtube', youtube_id: body.youtube_id });
+        await as(null, 'service_role');
+        await json("select public.wonder_video_update($1,null,'ready',null) j", [t.id]);
+        fakeMediaCount++;
+        return { data: { id: t.id, youtube_id: body.youtube_id, state: 'ready' } };
+      }
+      if (body.action === 'play') {
+        await api('video_access', { id: body.id });
+        return { data: { url: origin + '/fixture-player', state: 'ready' } };
+      }
+      return { error: { message: '준비되지 않은 검증 요청' } };
+    };
+    serial = serial.then(handle, handle);
+    return serial;
+  });
+  await ctx.route('**/*', async (route) => {
+    const u = new URL(route.request().url());
+    if (u.host === 'cdn.jsdelivr.net' && u.pathname.endsWith('/dist/tus.min.js')) {
+      return route.fulfill({ body: await fs.readFile(tusLibrary), contentType: 'text/javascript' });
+    }
+    if (u.pathname === '/fixture-upload') {
+      const req = route.request();
+      const headers = {
+        'Tus-Resumable': '1.0.0',
+        'Upload-Length': String(totalBytes),
+        'Upload-Offset': String(receivedBytes),
+      };
+      if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers });
+      if (req.method() !== 'PATCH') return route.fulfill({ status: 405 });
+      if (interruptTransfer) {
+        interruptTransfer = false;
+        return route.fulfill({ status: 400 });
+      }
+      assert.equal(Number(req.headers()['upload-offset']), receivedBytes);
+      receivedBytes += req.postDataBuffer().length;
+      return route.fulfill({ status: 204, headers: { ...headers, 'Upload-Offset': String(receivedBytes) } });
+    }
+    if (u.hostname === 'www.youtube-nocookie.com' || u.pathname === '/fixture-player') {
+      return route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body:
+          '<html lang="ko"><meta charset="utf-8"><style>body{margin:0;display:grid;place-items:center;height:100vh;background:#182a44;color:#d8e6f9;font:16px sans-serif}p{text-align:center}small{display:block;font:12px sans-serif;color:#9eb8d6;margin-top:6px}</style><p>면접 영상<small>검수용 재생 화면</small></p></html>',
+      });
+    }
+    if (u.origin !== origin) return unavailable(route);
+    if (u.pathname === '/supabase-config.js') {
+      return route.fulfill({
+        contentType: 'text/javascript',
+        body: 'window.__actor=' + JSON.stringify(actor) + ';' + injected,
+      });
+    }
+    const f = path.resolve('.', '.' + decodeURIComponent(u.pathname));
+    if (!f.startsWith(path.resolve('.') + path.sep)) return route.abort();
+    const ext = path.extname(f);
+    const type = {
+      '.js': 'text/javascript',
+      '.css': 'text/css',
+      '.html': 'text/html',
+      '.woff2': 'font/woff2',
+      '.webp': 'image/webp',
+      '.svg': 'image/svg+xml',
+      '.png': 'image/png',
+    }[ext] || 'application/octet-stream';
+    try {
+      return await route.fulfill({ body: await fs.readFile(f), contentType: type });
+    } catch {
+      return route.fulfill({ status: 404, body: '' });
+    }
+  });
+  async function shot(file, width) {
+    await pg.setViewportSize({ width, height: width === 375 ? 812 : 880 });
+    await pg.evaluate(() => document.fonts.ready);
+    await pg.waitForTimeout(80);
+    const overflow = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(overflow <= 1, file + ' 가로 넘침 ' + overflow);
+    await pg.screenshot({ path: path.join(folder, file + '.png') });
+  }
+  try {
+    await pg.goto(origin + '/wonder.html?program=' + example.slug);
+    await pg.locator('#apply').waitFor();
+    await shot('01-모집-375', 375);
+    await pg.locator('#apply').click();
+    await pg.locator('#applyForm').waitFor();
+    await shot('07-지원서-375', 375);
+    await pg.goto(origin + '/wonder.html?program=wonder-1');
+    await pg.locator('#apply').waitFor();
+    await pg.locator('#apply').click();
+    await pg.locator('#applyForm').waitFor();
+    const form = pg.locator('#applyForm');
+    await form.locator('[name=months]').fill('24');
+    await form.locator('[name=returning]').selectOption('없음');
+    for (
+      const [k, val] of Object.entries({
+        payer: '검수 지원자',
+        airline: '대한항공',
+        round: '연습 회차',
+        stage: '영상면접',
+        motive: '직무 답변을 점검하려고 지원합니다.',
+        difficulty: '답변이 길어집니다.',
+        improve: '질문에 맞게 간결하게 답하기',
+        availability: 'A반 저녁',
+      })
+    ) await form.locator('[name=' + k + ']').fill(val);
+    await pg.locator('#youtube').fill('https://youtu.be/123456789ab');
+    await pg.locator('#checkLink').click();
+    await pg.locator('#videoPreview iframe').waitFor();
+    await pg.evaluate(async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 48;
+      const paint = canvas.getContext('2d'),
+        stream = canvas.captureStream(10),
+        recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      const parts = [];
+      recorder.ondataavailable = (e) => parts.push(e.data);
+      const recorded = new Promise((r) => recorder.onstop = r);
+      recorder.start();
+      for (let i = 0; i < 5; i++) {
+        paint.fillStyle = i % 2 ? '#143369' : '#e6f0fc';
+        paint.fillRect(0, 0, 64, 48);
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      recorder.stop();
+      await recorded;
+      stream.getTracks().forEach((t) => t.stop());
+      const dt = new DataTransfer();
+      dt.items.add(new File(parts, '검증.webm', { type: 'video/webm' }));
+      const input = document.querySelector('#file');
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await pg.waitForFunction(() => document.querySelector('#local').readyState >= 1);
+    await pg.locator('#sendFile').click();
+    await pg.getByRole('button', { name: '이어 올리기 · 상태 확인' }).waitFor();
+    await pg.waitForFunction(() => !document.querySelector('#sendFile').disabled);
+    await pg.locator('#sendFile').click();
+    await pg.waitForFunction(() =>
+      document.querySelector('#sendFile').hidden &&
+      document.querySelector('#videoState').textContent === '영상 연결 완료'
+    );
+    assert.ok(totalBytes > 0 && receivedBytes === totalBytes);
+    await pg.locator('#agree').check();
+    await form.locator('button[type=submit]').click();
+    await pg.locator('#preview[open]').waitFor();
+    await pg.locator('#submit').click();
+    await pg.getByRole('heading', { name: '내 지원 현황' }).waitFor();
+    assert.equal(fakeMediaCount, 1);
+    await as(admin);
+    let desk = await api('desk', { program });
+    const newApp = desk.rows.find((r) => r.name === '검수 지원자');
+    await api('assign', { app: newApp.id, member: reviewer });
+    actor = admin;
+    await pg.goto(origin + '/wonder-desk.html?program=' + program);
+    await pg.locator('[data-filter]').first().waitFor();
+    await shot('02-운영-375', 375);
+    await pg.getByRole('button', { name: '모집 설정', exact: true }).click();
+    await pg.locator('#config').waitFor();
+    assert.equal(await pg.locator('[name=tuition]').inputValue(), '490000');
+    await pg.getByRole('button', { name: '입금 대조', exact: true }).click();
+    const statement = pg.locator('#statement'),
+      sample = [['입금자명', '입금액'], ['검수 지원자', '20000'], ['검증', '19000']];
+    for (
+      const [name, buffer] of [['검증.csv', Buffer.from(sample.map((row) => row.join(',')).join('\n'))], [
+        '검증.xlsx',
+        xlsxStatement(sample),
+      ]]
+    ) {
+      await statement.setInputFiles({ name, buffer, mimeType: 'application/octet-stream' });
+      await pg.locator('#match').click();
+      await pg.getByRole('heading', { name: '일치 1건 · 확인 필요 1건' }).waitFor();
+    }
+    assert.deepEqual(
+      await pg.evaluate(async () => {
+        const { reconcile } = await import('./wonder-bank.js');
+        return reconcile(
+          [['같은이름', 20000], ['같은거래', 20000], ['같은거래', 20000]],
+          [{ payer: '같은이름', id: 1 }, { payer: '같은이름', id: 2 }, { payer: '같은거래', id: 3 }],
+          0,
+          1,
+          20000,
+        ).map((r) => r.reason);
+      }),
+      ['동명이인', '같은 이름·금액 거래 중복', '같은 이름·금액 거래 중복'],
+    );
+    pg.once('dialog', (d) => d.accept());
+    await pg.locator('#bankConfirm').click();
+    await pg.waitForFunction(() => document.querySelector('#notice')?.textContent.includes('입금 확인 1건'));
+    assert.equal((await api('desk', { program })).rows.find((r) => r.id === newApp.id).entry_pay, 'confirmed');
+    actor = reviewer;
+    await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.app);
+    await pg.locator('#score').waitFor();
+    await shot('03-심사-375', 375);
+    await shot('04-심사-768', 768);
+    await shot('05-심사-1280', 1280);
+    await pg.goto(origin + '/wonder-review.html?program=' + program + '&app=' + newApp.id);
+    await pg.locator('#score').waitFor();
+    await pg.locator('#mark0').fill('9');
+    await pg.locator('#note-question').fill('우선순위를 결정한 근거는 무엇인가요?');
+    await pg.locator('#verdict').selectOption('recommend');
+    failSave = true;
+    await pg.locator('#next').click();
+    await pg.locator('#notice.error').waitFor();
+    assert.equal(await pg.locator('#note-question').inputValue(), '우선순위를 결정한 근거는 무엇인가요?');
+    failSave = false;
+    await pg.locator('#next').click();
+    await pg.waitForFunction(() => document.querySelector('#notice')?.textContent === '평가를 저장했습니다.');
+    await as(reviewer);
+    const written = await api('review_get', { app: newApp.id, stage: 'video' });
+    assert.equal(written.review.done, true);
+    actor = student;
+    await pg.goto(origin + '/wonder-training.html?app=' + example.app);
+    await pg.locator('#week').waitFor();
+    await shot('06-훈련-375', 375);
+    await pg.goto(origin + '/wonder-training.html?app=' + app);
+    await pg.locator('#week').waitFor();
+    assert.equal(await pg.locator('#consent').isChecked(), false);
+    await pg.locator('#consent').check();
+    await pg.locator('#saveConsent').click();
+    await pg.waitForFunction(() => document.querySelector('#notice')?.textContent.includes('변경했습니다'));
+    await as(admin);
+    const reviews = await api('public_reviews', { program });
+    assert.equal(reviews[0].review, '수업 시간은 아쉬웠습니다.');
+    assert.deepEqual(errors, []);
+    console.log(
+      '브라우저 검증 통과 · 파일 전송 중단·재시도·지원 제출, 입금 파일 대조, 심사 저장 복구, 글 후기 동의, 375·768·1280px',
+    );
+  } finally {
+    await b.close();
+  }
+}
+
+// 압축된 첫 시트의 문자열과 금액 열을 브라우저에서 실제로 읽는다.
+function xlsxStatement(rows) {
+  const name = Buffer.from('xl/worksheets/sheet1.xml');
+  const content = Buffer.from(
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+      rows.map((r, i) =>
+        '<row>' + r.map((v, c) =>
+          '<c r="' + String.fromCharCode(65 + c) + (i + 1) + '" t="inlineStr"><is><t>' + v + '</t></is></c>'
+        ).join('') + '</row>'
+      ).join('') + '</sheetData></worksheet>',
+  );
+  const compressed = deflateRawSync(content);
+  let crc = 0xffffffff;
+  for (const byte of content) {
+    crc ^= byte;
+    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  crc = (crc ^ 0xffffffff) >>> 0;
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(crc, 14);
+  local.writeUInt32LE(compressed.length, 18);
+  local.writeUInt32LE(content.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt16LE(8, 10);
+  central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(compressed.length, 20);
+  central.writeUInt32LE(content.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + name.length, 12);
+  end.writeUInt32LE(local.length + name.length + compressed.length, 16);
+  return Buffer.concat([local, name, compressed, central, name, end]);
+}

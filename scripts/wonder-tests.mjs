@@ -1,0 +1,411 @@
+// 운영 호출 없이 실제 PostgreSQL 엔진에서 역할별 공개 범위와 한 기수의 전체 흐름을 확인한다.
+import fs from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import assert from 'node:assert/strict';
+const { PGlite } = await import(pathToFileURL(process.env.ACADEMY_PGLITE_MODULE).href);
+const db = new PGlite(), ids = Array.from({ length: 5 }, (_, i) => '00000000-0000-4000-8000-00000000000' + (i + 1));
+const [admin, student, other, reviewer, second] = ids;
+let checks = 0;
+const yes = (v, msg) => {
+  assert.ok(v, msg);
+  checks++;
+};
+const deny = async (fn, msg) => {
+  await assert.rejects(fn, undefined, msg);
+  checks++;
+};
+const q = async (s, p = []) => (await db.query(s, p)).rows;
+const json = async (s, p = []) => (await q(s, p))[0].j;
+const api = (a, p = {}) => json('select public.wonder_api($1,$2) j', [a, JSON.stringify(p)]);
+const as = async (id, role = 'authenticated') => {
+  await db.exec('reset role');
+  await q("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claims',$2,false)", [
+    id || '',
+    JSON.stringify({ role }),
+  ]);
+  await db.exec('set role ' + role);
+};
+try {
+  await db.exec(
+    'create role anon;create role authenticated;create role service_role;create schema auth;create schema storage;grant usage on schema auth,storage to anon,authenticated,service_role;' +
+      "create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;create function auth.role() returns text language sql as $$select current_setting('request.jwt.claims',true)::jsonb->>'role'$$;" +
+      "create table members(id uuid primary key,name text,role text,email text,agreed_at timestamptz,verified_at timestamptz,phone text);create function public.is_admin() returns boolean language sql security definer as $$select exists(select 1 from public.members where id=auth.uid() and role='admin')$$;" +
+      'create table public.applications(member_id uuid,lecture_id uuid,challenges jsonb,payment_status text);grant insert on public.applications to authenticated;' +
+      'create function public.monc_norm_phone(text) returns text language sql immutable as $$select $1$$;create table public.academy_students(phone_norm text primary key,status text,valid_until date);' +
+      'create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,metadata jsonb,created_at timestamptz default now());alter table storage.objects enable row level security;' +
+      "create function storage.foldername(text) returns text[] language sql immutable as $$select string_to_array($1,'/')$$;create function public.is_challenge_participant(text) returns boolean language sql as $$select false$$;" +
+      'create table public.challenge_submissions(id uuid primary key default gen_random_uuid(),member_id uuid,challenge text,type text,storage_path text,created_at timestamptz default now(),updated_at timestamptz default now());create table public.recordings(id uuid primary key default gen_random_uuid(),member_id uuid,storage_path text,created_at timestamptz default now());' +
+      'create function public.set_updated_at() returns trigger language plpgsql as $$begin new.updated_at:=now();return new;end$$;create trigger trg_challenge_submissions_updated_at before update on public.challenge_submissions for each row execute function public.set_updated_at();',
+  );
+  for (const [i, id] of ids.entries()) {
+    await q('insert into members values($1,$2,$3,$4,now(),now(),$5)', [
+      id,
+      '검증' + i,
+      i ? 'member' : 'admin',
+      'role' + i + '@example.invalid',
+      'test' + i,
+    ]);
+  }
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql']) {
+    const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
+    await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
+  }
+  await as(null, 'anon');
+  yes((await json("select public.wonder_catalog('') j")).length === 0, '준비 중 비공개');
+  await deny(() => api('home'), '비로그인');
+  await as(admin);
+  let g = (await api('home')).programs[0];
+  const past = new Date(Date.now() - 864e5).toISOString(), future = new Date(Date.now() + 864e5).toISOString();
+  const careCourse =
+    (await json("select public.academy_api('create_course',$1) j", [JSON.stringify({ title: '정규반 검증' })])).id;
+  const essayCourse =
+    (await json("select public.academy_api('create_course',$1) j", [JSON.stringify({ title: '첨삭 과목 검증' })])).id;
+  const pol = {
+    ...g.policy,
+    entry_fee: 20000,
+    tuition: 490000,
+    refund: 490000,
+    care_course: careCourse,
+    care_mode: 'approval',
+    training_start: '2023-01-01',
+    care_months: 6,
+    weeks: 1,
+    care_services: { lecture: { months: 0 }, essay: { months: 1, course: essayCourse } },
+    report_deadlines: [future],
+    rubric: [{ label: '전달력', max: 10 }],
+    min_attempts: 1,
+    video_question: '질문',
+    bank: '시험 입금 안내',
+    consent: '시험용 이용 동의',
+    refund_rule: '출석·과제 전부',
+    completion_rule: '담당자 완주 확인',
+    video_mb: 50,
+    video_seconds: 90,
+    retention_days: 30,
+    record_days: 30,
+  };
+  const setting = {
+    program: g.id,
+    name: g.name,
+    phase: 'open',
+    policy: pol,
+    starts_at: past,
+    closes_at: future,
+    revision: g.revision,
+  };
+  await api('settings', setting);
+  const deskBefore = await api('desk', { program: g.id });
+  await api('group', {
+    program: g.id,
+    id: deskBefore.groups[0].id,
+    kind: 'class',
+    name: 'A반',
+    capacity: 1,
+    teacher: reviewer,
+  });
+  for (const m of [reviewer, second]) await api('reviewer', { program: g.id, member: m });
+  const answers = {
+    name: '검증 회원',
+    phone: '010-0000-0000',
+    email: 'student@example.invalid',
+    months: '12',
+    payer: '검증',
+    returning: '없음',
+    availability: '저녁',
+    motive: '지원 동기',
+    difficulty: '개선점',
+    improve: '목표',
+    history: [{ airline: '대한항공', round: '검증 회차', stage: '서류' }],
+    extra: {},
+  };
+  await as(student);
+  let a = await api('start', { program: g.id });
+  const started = await api('start', { program: g.id });
+  yes(a.id === started.id, '동일 회원 기수 중복 방지');
+  a = await api('draft', { program: g.id, revision: a.revision, answers });
+  await deny(() => api('draft', { program: g.id, revision: 0, answers }), '오래된 초안 거부');
+  const movie = (await api('video_reserve', { app: a.id, method: 'youtube', youtube_id: '123456789ab' })).id;
+  await deny(
+    () => q('select public.wonder_video_update($1,null,$2,null)', [movie, 'ready']),
+    '학생이 직접 영상 승인 불가',
+  );
+  await as(null, 'service_role');
+  await q('select public.wonder_video_update($1,null,$2,null)', [movie, 'ready']);
+  await as(student);
+  const submit = { program: g.id, video: movie, expected_version: 0, revision: a.revision, consent: true, answers };
+  await deny(() => api('submit', { ...submit, consent: false }), '필수 동의');
+  a = await api('submit', submit);
+  yes(a.number && (await api('submit', submit)).number === a.number, '중복 제출 한 건');
+  await as(admin);
+  await api('reopen', { app: a.id, at: future });
+  await as(student);
+  await deny(
+    () => api('submit', { ...submit, revision: a.revision, expected_version: a.version }),
+    '이전 영상으로 보완 완료 불가',
+  );
+  await as(other);
+  await deny(() => api('video_access', { id: movie }), '타인 영상');
+  await deny(() => api('desk', { program: g.id }), '관리 목록 비공개');
+  await deny(() => q('select * from wonder_private.applications'), '직접 조회 불가');
+  await deny(() => api('retention_preview', { program: g.id }), '관리자만 보관 자료 조회');
+  await as(admin);
+  await deny(
+    () =>
+      api('payment', { app: a.id, kind: 'entry', value: 'confirmed', matched_name: '검증', matched_amount: 490000 }),
+    '은행 대조 금액 재검증',
+  );
+  await api('payment', { app: a.id, kind: 'entry', value: 'confirmed', matched_name: '검증', matched_amount: 20000 });
+  await api('distribute', { program: g.id });
+  for (const m of [reviewer, second]) await api('assign', { app: a.id, member: m });
+  await as(reviewer);
+  yes((await api('queue', { program: g.id, stage: 'video' })).length === 1, '배정 목록');
+  const rv = {
+    app: a.id,
+    version: 1,
+    stage: 'video',
+    marks: { '전달력': 7 },
+    notes: { question: '추가 질문', memo: '비공개' },
+    done: true,
+    recommendation: 'recommend',
+    flag: false,
+    revision: 0,
+  };
+  await api('review_save', rv);
+  await deny(() => api('review_save', rv), '심사 충돌');
+  await as(second);
+  const initial = await api('review_get', { app: a.id, stage: 'video' });
+  yes(!initial.review && !initial.previous, '독립 심사');
+  await api('review_save', { ...rv, marks: { '전달력': 9 }, recommendation: 'hold' });
+  await as(admin);
+  const roster = (await api('desk', { program: g.id })).rows[0];
+  yes(Number(roster.score) === 8 && roster.disagreement, '복수 심사 평균·이견');
+  await api('decide', { app: a.id, stage: 'first', value: 'passed', at: future });
+  await as(student);
+  const hidden = await api('start', { program: g.id });
+  yes(!hidden.first_result && !hidden.slot && !JSON.stringify(hidden).includes('비공개'), '발표 전 본인 응답 차단');
+  yes(!(await api('home')).notices.some((n) => n.title.includes('전형 결과')), '예약 알림 조기 노출 차단');
+  await as(admin);
+  await api('decide', { app: a.id, stage: 'first', value: 'passed', at: past });
+  await api('decide', { app: a.id, stage: 'final', value: 'passed', at: past });
+  await as(student);
+  await api('respond', { program: g.id, kind: 'registration', value: 'accepted' });
+  await as(admin);
+  await api('payment', { app: a.id, kind: 'tuition', value: 'confirmed' });
+  await api('place_class', { app: a.id, group: deskBefore.groups[0].id });
+  await api('place_class', { app: a.id, group: deskBefore.groups[0].id });
+  let t = await api('training', { app: a.id });
+  yes(t.receipt.enrolled && !t.eligible, '수강등록·조기 환급 차단');
+  await as(reviewer);
+  await api('guidance', { app: a.id, note: '답변을 먼저 요약해 보기', previous: '' });
+  await deny(() => api('guidance', { app: a.id, note: '동시 수정', previous: '' }), '지도 방향 충돌');
+  await as(student);
+  const report = { summary: '배운 점', review: '수업 시간은 아쉬웠습니다.', change: '변화 기록', goal: '다음 목표' };
+  const mine = await api('training', { app: a.id });
+  yes(
+    mine.guidance === '답변을 먼저 요약해 보기' && mine.diagnostics.length === 0 &&
+      !JSON.stringify(mine).includes('비공개'),
+    '지도 방향 공유와 내부 심사 분리',
+  );
+  await api('report', { app: a.id, week: 1, report, consent: false });
+  await as(admin);
+  yes((await api('public_reviews', { program: g.id })).length === 0, '홍보 비동의 제외');
+  await as(student);
+  await api('consent', { app: a.id, week: 1, consent: true });
+  await as(admin);
+  let pub = await api('public_reviews', { program: g.id });
+  yes(pub[0].review === report.review && !pub[0].summary && !pub[0].name, '동의한 후기 한 문항만');
+  await api('feature', { app: a.id, week: 1, value: true });
+  yes((await api('archive', { program: g.id }))[0].featured, '내부 우수 후기 보관');
+  await api('attendance', { app: a.id, week: 1, value: 'present' });
+  await deny(() => api('refund', { app: a.id, value: 'approved' }), '과제 설정 누락 시 보류');
+  const gr = (await api('desk', { program: g.id })).groups.find((x) => x.course_id);
+  const task = (await json("select public.academy_api('create_task',$1) j", [
+    JSON.stringify({ course_id: gr.course_id, title: '필수 과제', kind: 'text', due_at: '2023-01-05T00:00:00Z' }),
+  ])).id;
+  await api('task_required', { app: a.id, task, required: false });
+  yes((await api('training', { app: a.id })).tasks_total === 0, '선택 과제 환급 집계 제외');
+  await api('task_required', { app: a.id, task, required: true });
+  await api('task_exception', { app: a.id, task, reason: '보강 확인' });
+  t = await api('training', { app: a.id });
+  yes(t.eligible, '부정적 후기와 독립된 환급');
+  const oldEnrollment = (await api('desk', { program: g.id })).rows.find((x) => x.id === a.id).enrollment_id;
+  await db.exec('reset role');
+  const work = await json(
+    "insert into academy_private.work(task_id,enrollment_id,state) values($1,$2,'submitted') returning id j",
+    [task, oldEnrollment],
+  );
+  await q(
+    "insert into academy_private.versions(work_id,number,body,request_id,submitted_at,late) values($1,1,'반 이동 전에 제출',gen_random_uuid(),'2023-01-04Z',false)",
+    [work],
+  );
+  await as(admin);
+  await api('place_class', { app: a.id, group: deskBefore.groups.find((x) => x.id !== gr.id).id });
+  t = await api('training', { app: a.id });
+  yes(t.tasks_done === 1 && t.eligible && t.receipt.class !== 'A반', '반 이동 후 기존 제출·환급 인정 보존');
+  await db.exec('reset role');
+  yes(
+    (await q('select id from academy_private.versions where work_id=$1', [work])).length === 1,
+    '이전 반 제출 원본 보존',
+  );
+  await as(admin);
+  await api('refund', { app: a.id, value: 'approved' });
+  await api('refund', { app: a.id, value: 'paid', reference: '검증 이체' });
+  await api('refund', { app: a.id, value: 'paid', reference: '검증 이체' });
+  await deny(() => api('care', { app: a.id, start: past.slice(0, 10) }), '환급과 완주 독립');
+  await api('complete', { app: a.id, reason: '완주 기준 확인' });
+  yes(!!(await api('training', { app: a.id })).receipt.care, '승인일 기준 올케어 자동 연결');
+  await api('care', { app: a.id, start: past.slice(0, 10) });
+  await api('care', { app: a.id, start: past.slice(0, 10) });
+  await as(student);
+  yes(await json('select public.monc_is_student() j'), '기존 정규반 권한');
+  await api('outcome', { app: a.id, airline: '대한항공', round: '상반기', stage: '최종합격' });
+  t = await api('training', { app: a.id });
+  yes(
+    t.outcomes[0].stage === '최종합격' && t.receipt.refund_state === 'paid' && t.receipt.refund_amount === 490000,
+    '성장 기록·지급 기록',
+  );
+  yes(
+    t.services.lecture === null && t.services.essay < t.receipt.care.ends_on && t.service_courses.essay,
+    '서비스별 기간과 수업',
+  );
+  await deny(
+    () =>
+      q("insert into public.applications(member_id,lecture_id,payment_status) values($1,$2,'free')", [
+        student,
+        careCourse,
+      ]),
+    '제외된 서비스 직접 무료 신청 차단',
+  );
+  await q("insert into public.applications(member_id,challenges,payment_status) values($1,$2,'free')", [
+    student,
+    JSON.stringify([{ challenge: 'answer', round: 1 }]),
+  ]);
+  await db.exec('reset role');
+  yes(
+    (await q('select id from academy_private.enrollments where course_id=$1 and member_id=$2 and ends_on=$3', [
+      essayCourse,
+      student,
+      t.services.essay,
+    ])).length === 1,
+    '개별 과목 수강권 실제 부여',
+  );
+  await q("insert into academy_students values('test1','approved',current_date+5)");
+  await as(student);
+  await q("insert into public.applications(member_id,lecture_id,payment_status) values($1,$2,'free')", [
+    student,
+    careCourse,
+  ]);
+  const extension = new Date(Date.parse(t.receipt.care.ends_on) + 864e5 * 5).toISOString().slice(0, 10);
+  await deny(() => api('care_extend', { app: a.id, end: extension }), '학생 스스로 연장 불가');
+  await as(admin);
+  await api('care_extend', { app: a.id, end: extension });
+  yes((await api('training', { app: a.id })).receipt.care.ends_on === extension, '정규반 종료일 연장');
+  await as(student);
+  await api('consent', { app: a.id, week: 1, consent: false });
+  await as(admin);
+  yes((await api('public_reviews', { program: g.id })).length === 0, '후기 철회');
+  const copy = await api('clone', { program: g.id, slug: 'next-round', name: '다음 기수' });
+  const cd = await api('desk', { program: copy });
+  yes(
+    cd.rows.length === 0 && cd.groups.length === 4 && cd.reviewers.length === 0 && !cd.program.starts_at,
+    '기수 복제시 개인정보 제외',
+  );
+  yes(!cd.program.policy.report_deadlines && !cd.program.policy.email_enabled, '다음 기수 개별 일정·발송 초기화');
+  yes((await api('retention_preview', { program: g.id })).count === 0, '운영 중인 기수 삭제 방지');
+  await api('settings', {
+    ...setting,
+    program: copy,
+    name: cd.program.name,
+    revision: cd.program.revision,
+    phase: 'finished',
+    starts_at: '2020-01-01Z',
+    closes_at: '2020-02-01Z',
+  });
+  await db.exec('reset role');
+  const expired = await json(
+    "insert into wonder_private.applications(program_id,member_id,version,submitted_at) values($1,$2,1,'2020-01-10Z') returning id j",
+    [copy, other],
+  );
+  const expiredVideo = await json(
+    "insert into wonder_private.videos(app_id,provider_id,state,expires_at) values($1,'0123456789abcdef0123456789abcdef','ready','2020-04-01Z') returning id j",
+    [expired],
+  );
+  await q("insert into wonder_private.versions(app_id,version,answers,policy,video_id) values($1,1,'{}','{}',$2)", [
+    expired,
+    expiredVideo,
+  ]);
+  await as(admin);
+  const expiredList = await api('retention_preview', { program: copy });
+  yes(expiredList.count === 1, '종료 기수 만료 건수');
+  await deny(() => api('retention_purge', { program: copy, check: 'stale' }), '오래된 만료 목록 차단');
+  yes(
+    (await api('retention_purge', { program: copy, check: expiredList.check })).count === 1 &&
+      (await api('desk', { program: copy })).rows.length === 0,
+    '지원·연결 평가 기록 삭제',
+  );
+  await as(null, 'service_role');
+  yes(
+    (await json('select public.wonder_cleanup_queue() j')).includes('0123456789abcdef0123456789abcdef'),
+    '삭제 원본 공급자 정리 대기열',
+  );
+  yes((await json('select public.wonder_refresh_reminders() j')) === 0, '완주 및 종료된 과제 반복 알림 방지');
+  await db.exec('reset role');
+  await q(
+    "update wonder_private.programs set policy=policy||jsonb_build_object('email_enabled',true,'report_deadlines',jsonb_build_array(now()-interval '1 hour')) where id=$1",
+    [copy],
+  );
+  const currentE = await json(
+    "insert into academy_private.enrollments(course_id,member_id,display_name,starts_on,ends_on) values($1,$2,'일정 검증',current_date-2,current_date+2) returning id j",
+    [essayCourse, other],
+  );
+  const reminding = await json(
+    'insert into wonder_private.applications(program_id,member_id,enrollment_id) values($1,$2,$3) returning id j',
+    [copy, other, currentE],
+  );
+  await q(
+    "insert into academy_private.tasks(course_id,title,kind,due_at) values($1,'제출 확인','text',now()-interval '1 hour')",
+    [essayCourse],
+  );
+  await as(null, 'service_role');
+  yes(
+    await json('select public.wonder_refresh_reminders() j') === 2 &&
+      await json('select public.wonder_refresh_reminders() j') === 0,
+    '미제출 과제와 리포트 알림 각각 한 번',
+  );
+  const claimed = await json('select public.wonder_mail_claim() j');
+  yes(
+    claimed.length === 2 && claimed.every((n) => n.training_app === reminding),
+    '교육 알림 메일 발송 대기와 실제 훈련 링크',
+  );
+  yes(
+    await json('select public.wonder_mail_valid($1,$2) j', [claimed[0].id, claimed[0].lease]),
+    '발송 직전 권한 재확인',
+  );
+  await db.exec('reset role');
+  await q('update wonder_private.programs set policy=policy||\'{"email_enabled":false}\'::jsonb where id=$1', [copy]);
+  await as(null, 'service_role');
+  yes(
+    !await json('select public.wonder_mail_valid($1,$2) j', [claimed[0].id, claimed[0].lease]),
+    '발송 설정 취소 반영',
+  );
+  const context = { as, api, json, admin, student, reviewer, other, program: g.id, app: a.id };
+  let example;
+  if (process.env.WONDER_BROWSER === '1' || process.argv.includes('--preview')) {
+    const { exampleCohort } = await import('./wonder-preview-data.mjs');
+    example = await exampleCohort(context);
+  }
+  if (process.env.WONDER_BROWSER === '1') {
+    const { browserCheck } = await import('./wonder-browser-tests.mjs');
+    await browserCheck({ ...context, example });
+  }
+  console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
+  if (process.argv.includes('--preview')) {
+    const { servePreview } = await import('./wonder-preview.mjs');
+    await servePreview({ ...context, example });
+  }
+} catch (e) {
+  console.error(e.message, e.detail || '', e.where || '', e.position || '');
+  process.exitCode = 1;
+} finally {
+  await db.close();
+}

@@ -29,6 +29,7 @@
 | UI·CSS / 새 페이지·메타·뒤로가기·인앱 배너 / 공용 메뉴 | [디자인 원칙](docs/design-principles.md) · [페이지 공통](docs/notes/page-common.md) · [내비게이션](docs/notes/nav.md) |
 | 홈·챌린지 허브 / 후기·KE20·상담·연구진·챌린지 상세·오디오 / 게시판·스터디 | [홈](docs/notes/home.md) · [상세 페이지](docs/notes/pages.md) · [커뮤니티](docs/notes/community.md) |
 | 신청·결제·환불·모집·대기 / 특강 / 온라인 강의 | [신청과 결제](docs/notes/apply-and-payment.md) · [특강](docs/notes/lectures.md) · [온라인 강의](docs/notes/online-courses.md) |
+| 원더몬크 모집·영상 심사·환급·정규반 올케어 | [원더몬크 운영](docs/notes/wonder.md) |
 | 승준 코스·도구 / 역량검사 / 연구실·자료 / 뉴스 | [도구 허브](docs/notes/briefing.md) · [역량검사](docs/notes/games.md) · [연구실](docs/notes/lab.md) · [뉴스](docs/notes/news.md) |
 | AI킬러·항공사 프로필 / 답변 첨삭 / 소재 발굴 / 미니 다듬기 | [AI킬러](docs/superpowers/specs/2026-07-24-ai-killer-design.md) · [첨삭](docs/notes/polish.md) · [소재 발굴](docs/superpowers/specs/2026-07-30-sojae-v2-design.md) · [미니 다듬기](docs/notes/quickfix.md) |
 | 매일 답변 프로그램 | [제품 명세](docs/monc-answer-program/product-spec.md)의 작업 전 원칙과 같은 폴더의 관련 문서 |
