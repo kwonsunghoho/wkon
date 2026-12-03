@@ -34,4 +34,4 @@
 - ACADEMY_PGLITE_MODULE을 @electric-sql/pglite 설치 경로의 dist/index.js로 지정하고 node scripts/wonder-tests.mjs를 실행한다. 기존 수업 마이그레이션까지 적용한 메모리 DB에서 운영 단계, 권한, 환급, 정규반 연결, 기록 삭제를 확인한다.
 - WONDER_BROWSER=1, WONDER_PLAYWRIGHT, WONDER_CHROME을 지정하면 같은 테스트가 Chrome에서 파일 업로드 중단 후 재전송, 접수·입금 대조·심사·후기 동의를 점검하고 375·768·1280px 화면을 저장한다. 검증 도구에 tus-js-client 4.3.1을 함께 설치하거나 WONDER_TUS로 dist/tus.min.js 경로를 지정한다.
 - deno test --allow-env scripts/wonder-edge-tests.ts는 통신을 대체해 영상 전송 예약, 단기 재생권, 예약 발송, 재시도를 확인한다.
-- node scripts/wonder-tests.mjs --preview는 http://127.0.0.1:43863 에서 이 PC 전용 역할별 예시 화면을 연다. 미리보기는 운영 DB와 외부 영상·메일 서비스에 접속하지 않는다. 다시 시작하면 예시 데이터가 초기화된다.
+- node scripts/wonder-tests.mjs --preview는 http://127.0.0.1:43863 에서 이 PC 전용 역할별 예시 화면을 연다. 심사 화면에는 직접 만든 8초짜리 테스트 영상과 연속 심사할 지원자 두 명이 있다. 미리보기는 운영 DB와 외부 영상·메일 서비스에 접속하지 않는다. 다시 시작하면 예시 데이터가 초기화된다.

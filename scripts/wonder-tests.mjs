@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 const { PGlite } = await import(pathToFileURL(process.env.ACADEMY_PGLITE_MODULE).href);
-const db = new PGlite(), ids = Array.from({ length: 5 }, (_, i) => '00000000-0000-4000-8000-00000000000' + (i + 1));
+const db = new PGlite(), ids = Array.from({ length: 7 }, (_, i) => '00000000-0000-4000-8000-00000000000' + (i + 1));
 const [admin, student, other, reviewer, second] = ids;
 let checks = 0;
 const yes = (v, msg) => {
@@ -388,7 +388,18 @@ try {
     !await json('select public.wonder_mail_valid($1,$2) j', [claimed[0].id, claimed[0].lease]),
     '발송 설정 취소 반영',
   );
-  const context = { as, api, json, admin, student, reviewer, other, program: g.id, app: a.id };
+  const context = {
+    as,
+    api,
+    json,
+    admin,
+    student,
+    reviewer,
+    other,
+    program: g.id,
+    app: a.id,
+    exampleMembers: ids.slice(5),
+  };
   let example;
   if (process.env.WONDER_BROWSER === '1' || process.argv.includes('--preview')) {
     const { exampleCohort } = await import('./wonder-preview-data.mjs');
@@ -404,7 +415,7 @@ try {
     await servePreview({ ...context, example });
   }
 } catch (e) {
-  console.error(e.message, e.detail || '', e.where || '', e.position || '');
+  console.error(e.stack || e.message, e.detail || '', e.where || '', e.position || '');
   process.exitCode = 1;
 } finally {
   await db.close();

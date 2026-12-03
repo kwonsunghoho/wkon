@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { examplePlayer, mediaRange } from './wonder-preview-media.mjs';
 
 // 운영 회원·영상·메일을 연결하지 않는 오너 검토 서버. 실행 수명 동안만 로컬 DB를 유지한다.
 export async function servePreview({ as, api, json, admin, student, reviewer, other, example }) {
@@ -14,7 +15,7 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
       [
         '심사하기',
         '영상과 심사표',
-        '/wonder-review.html?program=' + example.program + '&app=' + example.app + '&preview_as=reviewer',
+        '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp + '&preview_as=reviewer',
       ],
       ['운영하기', '입금·선발·반 배정', '/wonder-desk.html?program=' + example.program + '&preview_as=admin'],
       ['훈련 기록 보기', '6주 리포트와 환급 현황', '/wonder-training.html?app=' + example.app + '&preview_as=student'],
@@ -38,10 +39,6 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
         '<li><a class="wm-btn primary" href="' + href + '">' + title + '</a> ' + hint + '</li>'
       ).join('') +
       '</ul><p class="hint">지원서에서 예시 링크 https://youtu.be/exampleMONC 로 제출을 연습할 수 있습니다. 실제 영상 전송과 메일 발송은 운영 연결 후 사용할 수 있습니다.</p></section>',
-  );
-  const fixturePlayer = html(
-    '검토용 영상',
-    '<p style="margin:0;background:#182a44;color:white;text-align:center;padding:16px">면접 영상 · 검토용 재생 화면</p>',
   );
   const client =
     "(()=>{const p=new URLSearchParams(location.search);if(p.get('preview_as'))sessionStorage.setItem('wonder-role',p.get('preview_as'));const role=sessionStorage.getItem('wonder-role')||'applicant',ids=" +
@@ -115,7 +112,13 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'GET');
       if (u === '/') return send(200, types['.html'], home);
-      if (u === '/preview-player') return send(200, types['.html'], fixturePlayer);
+      if (u === '/preview-player') return send(200, types['.html'], examplePlayer);
+      if (u === '/preview-media.mp4') {
+        const clip = await mediaRange(req.headers.range);
+        res.writeHead(clip.status, clip.headers);
+        res.end(clip.body);
+        return;
+      }
       if (u === '/supabase-config.js') return send(200, types['.js'], client);
       const isPage = /^\/wonder(?:-(?:desk|review|training))?\.html$/.test(u);
       if (

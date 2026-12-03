@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
+import { examplePlayer, mediaRange } from './wonder-preview-media.mjs';
 const require = createRequire(import.meta.url);
 export async function browserCheck({ as, api, json, admin, student, reviewer, other, program, app, example }) {
   const { chromium } = require(process.env.WONDER_PLAYWRIGHT || 'playwright-core');
@@ -105,11 +106,11 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
       receivedBytes += req.postDataBuffer().length;
       return route.fulfill({ status: 204, headers: { ...headers, 'Upload-Offset': String(receivedBytes) } });
     }
+    if (u.pathname === '/preview-media.mp4') return route.fulfill(await mediaRange(route.request().headers().range));
     if (u.hostname === 'www.youtube-nocookie.com' || u.pathname === '/fixture-player') {
       return route.fulfill({
         contentType: 'text/html; charset=utf-8',
-        body:
-          '<html lang="ko"><meta charset="utf-8"><style>body{margin:0;display:grid;place-items:center;height:100vh;background:#182a44;color:#d8e6f9;font:16px sans-serif}p{text-align:center}small{display:block;font:12px sans-serif;color:#9eb8d6;margin-top:6px}</style><p>면접 영상<small>검수용 재생 화면</small></p></html>',
+        body: examplePlayer,
       });
     }
     if (u.origin !== origin) return unavailable(route);
@@ -174,31 +175,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.locator('#youtube').fill('https://youtu.be/123456789ab');
     await pg.locator('#checkLink').click();
     await pg.locator('#videoPreview iframe').waitFor();
-    await pg.evaluate(async () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = 64;
-      canvas.height = 48;
-      const paint = canvas.getContext('2d'),
-        stream = canvas.captureStream(10),
-        recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
-      const parts = [];
-      recorder.ondataavailable = (e) => parts.push(e.data);
-      const recorded = new Promise((r) => recorder.onstop = r);
-      recorder.start();
-      for (let i = 0; i < 5; i++) {
-        paint.fillStyle = i % 2 ? '#143369' : '#e6f0fc';
-        paint.fillRect(0, 0, 64, 48);
-        await new Promise((r) => setTimeout(r, 100));
-      }
-      recorder.stop();
-      await recorded;
-      stream.getTracks().forEach((t) => t.stop());
-      const dt = new DataTransfer();
-      dt.items.add(new File(parts, '검증.webm', { type: 'video/webm' }));
-      const input = document.querySelector('#file');
-      input.files = dt.files;
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await pg.locator('#file').setInputFiles(path.resolve('scripts/fixtures/wonder-review-sample.mp4'));
     await pg.waitForFunction(() => document.querySelector('#local').readyState >= 1);
     await pg.locator('#sendFile').click();
     await pg.getByRole('button', { name: '이어 올리기 · 상태 확인' }).waitFor();
@@ -257,11 +234,31 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.waitForFunction(() => document.querySelector('#notice')?.textContent.includes('입금 확인 1건'));
     assert.equal((await api('desk', { program })).rows.find((r) => r.id === newApp.id).entry_pay, 'confirmed');
     actor = reviewer;
-    await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.app);
+    await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp);
     await pg.locator('#score').waitFor();
+    const reviewVideo = pg.frameLocator('#player iframe').locator('video');
+    await reviewVideo.evaluate((v) =>
+      new Promise((resolve, reject) => {
+        if (v.readyState >= 2) return resolve();
+        v.addEventListener('loadeddata', resolve, { once: true });
+        v.addEventListener('error', reject, { once: true });
+      })
+    );
+    assert.ok(await reviewVideo.evaluate((v) => v.duration >= 7.9 && v.duration < 8.2));
     await shot('03-심사-375', 375);
     await shot('04-심사-768', 768);
     await shot('05-심사-1280', 1280);
+    await reviewVideo.evaluate((v) => {
+      v.playbackRate = 1.5;
+      v.currentTime = 2;
+    });
+    assert.equal(await reviewVideo.evaluate((v) => v.playbackRate), 1.5);
+    await pg.locator('#mark0').fill('8');
+    await pg.locator('#mark1').fill('9');
+    await pg.locator('#verdict').selectOption('recommend');
+    await pg.locator('#next').click();
+    await pg.waitForFunction((id) => document.querySelector('#jump')?.value === id, example.nextReview);
+    assert.equal(await pg.locator('#mark0').inputValue(), '');
     await pg.goto(origin + '/wonder-review.html?program=' + program + '&app=' + newApp.id);
     await pg.locator('#score').waitFor();
     await pg.locator('#mark0').fill('9');
@@ -294,6 +291,15 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     console.log(
       '브라우저 검증 통과 · 파일 전송 중단·재시도·지원 제출, 입금 파일 대조, 심사 저장 복구, 글 후기 동의, 375·768·1280px',
     );
+  } catch (error) {
+    const state = await pg.evaluate(() => ({
+      page: location.pathname,
+      notice: document.querySelector('#notice')?.textContent,
+      video: document.querySelector('#videoState')?.textContent,
+      local: document.querySelector('#local')?.readyState,
+    })).catch(() => ({}));
+    console.error('브라우저 실패 화면', state);
+    throw error;
   } finally {
     await b.close();
   }

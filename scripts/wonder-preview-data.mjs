@@ -1,5 +1,5 @@
 // 오너 화면 검토용 기수를 메모리 DB에서만 만든다. 이름·날짜·입금 안내는 예시다.
-export async function exampleCohort({ as, api, json, admin, student, reviewer, program }) {
+export async function exampleCohort({ as, api, json, admin, student, reviewer, program, exampleMembers }) {
   await as(admin);
   const original = (await api('desk', { program })).program;
   const id = await api('clone', { program, slug: 'wonder-preview', name: '원더몬크 1기' });
@@ -38,8 +38,6 @@ export async function exampleCohort({ as, api, json, admin, student, reviewer, p
   await api('reviewer', { program: id, member: reviewer });
   const group = clone.groups[0];
   await api('group', { program: id, id: group.id, kind: 'class', name: 'A반', capacity: 7, teacher: reviewer });
-  await as(student);
-  let a = await api('start', { program: id });
   const answers = {
     name: '예시 수강생',
     phone: '010-0000-0000',
@@ -61,21 +59,40 @@ export async function exampleCohort({ as, api, json, admin, student, reviewer, p
     ),
     extra: {},
   };
-  const vid = await api('video_reserve', { app: a.id, method: 'youtube', youtube_id: 'exampleMONC' });
-  await as(null, 'service_role');
-  await json("select public.wonder_video_update($1,null,'ready',null) j", [vid.id]);
-  await as(student);
-  a = await api('submit', {
-    program: id,
-    video: vid.id,
-    expected_version: 0,
-    revision: a.revision,
-    answers,
-    consent: true,
+  async function applicant(member, name, improvement) {
+    await as(member);
+    const draft = await api('start', { program: id });
+    const clip = await api('video_reserve', { app: draft.id, method: 'youtube', youtube_id: 'exampleMONC' });
+    await as(null, 'service_role');
+    await json("select public.wonder_video_update($1,null,'ready',null) j", [clip.id]);
+    await as(member);
+    const submitted = await api('submit', {
+      program: id,
+      video: clip.id,
+      expected_version: 0,
+      revision: draft.revision,
+      answers: { ...answers, name, payer: name, improve: improvement },
+      consent: true,
+    });
+    await as(admin);
+    await api('payment', { app: submitted.id, kind: 'entry', value: 'confirmed' });
+    await api('assign', { app: submitted.id, member: reviewer });
+    return submitted;
+  }
+  const a = await applicant(student, answers.name, answers.improve);
+  await as(reviewer);
+  await api('review_save', {
+    app: a.id,
+    version: 1,
+    stage: 'video',
+    marks: { '답변의 구체성': 8, '전달력': 8 },
+    notes: { strength: '상황과 행동을 분명히 설명함' },
+    done: true,
+    recommendation: 'recommend',
+    flag: false,
+    revision: 0,
   });
   await as(admin);
-  await api('payment', { app: a.id, kind: 'entry', value: 'confirmed' });
-  await api('assign', { app: a.id, member: reviewer });
   await api('decide', { app: a.id, stage: 'first', value: 'passed', at: start });
   await api('decide', { app: a.id, stage: 'final', value: 'passed', at: start });
   await as(student);
@@ -83,5 +100,7 @@ export async function exampleCohort({ as, api, json, admin, student, reviewer, p
   await as(admin);
   await api('payment', { app: a.id, kind: 'tuition', value: 'confirmed' });
   await api('place_class', { app: a.id, group: group.id });
-  return { program: id, app: a.id, slug: g.slug };
+  const first = await applicant(exampleMembers[0], '예시 지원자 가', '시선을 유지하면서 짧게 답하기');
+  const next = await applicant(exampleMembers[1], '예시 지원자 나', '경험에서 배운 점을 구체적으로 설명하기');
+  return { program: id, app: a.id, reviewApp: first.id, nextReview: next.id, slug: g.slug };
 }
