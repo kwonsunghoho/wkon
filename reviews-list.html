@@ -162,10 +162,18 @@
       .rv-card, .rv-foot-btn { transition: none; }
       html { scroll-behavior: auto; }
     }
+    .class-review-page #otherReviews{display:none}
   </style>
+  <script>
+    if (new URLSearchParams(location.search).get("kind") === "ke20") {
+      document.documentElement.classList.add("class-review-page");
+      const sheet = document.createElement("link"); sheet.rel = "stylesheet"; sheet.href = "class-reviews.css?v=1"; document.head.append(sheet);
+    }
+  </script>
 </head>
 <body>
 
+  <div id="otherReviews">
   <header class="rv-hero">
     <div class="container">
       <div class="rv-eyebrow" id="rvEyebrow">REAL REVIEWS</div>
@@ -215,12 +223,44 @@
     </div>
   </div>
 
+  </div>
+  <template id="classReviewTemplate">
+<main id="main">
+  <a class="breadcrumb" href="index.html#doors"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>홈으로</a>
+  <header class="cover">
+    <img class="cover-photo" src="images/class-review-cover.webp" alt="" width="1400" height="850" fetchpriority="high">
+    <div class="cover-copy"><h1>몬크 후기</h1><p>대한항공 객실승무원 준비 과정 · 수업 후기</p></div>
+  </header>
+  <section class="archive" aria-label="수업 후기 목록">
+    <div id="filters" class="filters" role="group" aria-label="질문별로 후기 보기"></div>
+    <span id="status" role="status" class="sr-status"></span>
+    <p class="class-load" id="classLoadMessage" role="status">수업 후기를 불러오는 중입니다.</p>
+    <button type="button" id="classLoadRetry" hidden>다시 불러오기</button>
+    <ul id="review-list" class="review-list"></ul>
+  </section>
+</main>
+<dialog id="reader" class="reader" aria-labelledby="reader-title">
+  <header class="reader-bar"><div><p id="reader-byline"></p><h2 id="reader-title">수업 후기</h2></div>
+    <button type="button" class="close-reader" aria-label="원문 닫기" autofocus><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg></button>
+  </header>
+  <div class="reader-text" id="reader-text" tabindex="0" aria-label="후기 원문"></div>
+</dialog>
+  </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <!-- 후기 글 그리기(소제목·긴 글 접기) — KE20 후기가 쓴다. 쓰기 화면 미리보기와 같은 규칙 -->
   <script src="review-rich.js?v=1"></script>
   <script>
   (function () {
+    if (document.documentElement.classList.contains("class-review-page")) {
+      document.getElementById("otherReviews").replaceWith(document.getElementById("classReviewTemplate").content.cloneNode(true));
+      document.title = "몬크 후기 · MONC";
+      import("./class-reviews.js?v=1").catch(() => {
+        document.getElementById("classLoadMessage").textContent = "후기를 불러오지 못했습니다.";
+        const retry = document.getElementById("classLoadRetry"); retry.hidden = false; retry.onclick = () => location.reload();
+      });
+      return;
+    }
     /* 종류별 설정 — 이 표가 페이지의 성격을 전부 정한다.
        ⚠️ 상담 후기는 실명을 노출하지 않는다(오너 확정 2026-08-01). 챌린지 후기는
           공개 카페 글이라 이름이 나가지만, 상담은 1:1 이라 성격이 다르다.
@@ -245,24 +285,6 @@
         /* 상담 후기를 다 읽은 사람에게 붙는 행동은 상담이다(2026-08-16 오너 확정 —
            후기가 증거, 예약이 행동). 예약 주소는 consult.html 이 정본이라 직링크 금지. */
         cta: { href: 'consult.html', label: '나도 상담 받아보기 →' },
-      },
-      /* KE20 후기(2026-09-29 오너 지시) — 대한항공 대비 프로젝트. 회원이 review-write.html?ch=ke20 에서
-         쓰고 admin 승인 뒤 올라온다. 챌린지·상담과 다른 점 셋:
-         · rich — 1,500자까지 쓰고 글을 [소제목] 으로 나눈다. 본문을 review-rich.js 가 그린다
-           (소제목은 굵은 남색, 긴 글은 접고 '더 보기'). 챌린지·상담 카드는 지금 모양 그대로 둔다.
-         · fixedTag — 꼬리표는 challenge 값이 아니라 늘 'KE20' 이다(admin 이 올린 캡처 후기는
-           challenge 가 비어 있다 — 비었다고 꼬리표가 빠지면 카드만 잘라 봤을 때 무엇의 후기인지 모른다).
-         · cta 없음 — KE20 은 사이트에 신청 화면이 없다. 보낼 곳이 생기면 그때 넣는다
-           (상담 예약으로 보내지 말 것 — 상담 진입점은 3곳 고정, pages.md). */
-      ke20: {
-        eyebrow: 'CLASS REVIEWS',
-        title: '수업 후기',
-        lede: '수업에 참여한 분들이 직접 남긴 후기입니다.',
-        docTitle: '수업 후기 — MONC 몬크',
-        sumLabel: '개의 수업 후기',
-        tags: false, fixedTag: 'KE20', showName: true, showDate: false,
-        rich: true, srcLabel: '사진 보기',
-        cta: null,
       },
     };
     const params = new URLSearchParams(location.search);
@@ -466,7 +488,7 @@
    배포 전에 열어 둔 탭·기록이 있으면 옛 화면이 그대로 뜬다(2026-08-03 오너 지적).
    입력값이 없는 화면이라 통째로 다시 받는다 — lab·answers·mypage 와 같은 규칙(CLAUDE.md).
    ⚠️ 홈(index.html)은 일부러 뺀다 — 뒤로 올 때마다 히어로 애니메이션이 처음부터 다시 돌아 오너가 기각했다. */
-window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+window.addEventListener('pageshow', function (e) { if (e.persisted && !document.documentElement.classList.contains('class-review-page')) location.reload(); });
 </script>
 </body>
 </html>

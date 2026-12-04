@@ -7,10 +7,40 @@ function link(parent, title, href, className) {
 }
 const open = document.getElementById('wonderOpenEntry');
 if (open && window.MONC) {
+  const template = document.getElementById('homeProgramCard');
+  const format = new Intl.DateTimeFormat('ko-KR', {
+    timeZone:'Asia/Seoul', month:'numeric', day:'numeric', weekday:'short',
+    hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+  });
+  function dateLabel(iso, withTime) {
+    if (!iso || !Number.isFinite(Date.parse(iso))) return '';
+    const parts = Object.fromEntries(format.formatToParts(new Date(iso)).map(p => [p.type,p.value]));
+    return parts.month + '.' + parts.day + '(' + parts.weekday + ')' + (withTime ? ' ' + parts.hour + ':' + parts.minute : '');
+  }
   MONC.sb.rpc('wonder_catalog', { p_slug: '' }).then(({ data, error }) => {
     if (error) return;
     for (const g of (data || []).filter((g) => g.open)) {
-      link(open, g.name + ' · 지원하기', 'wonder.html?program=' + encodeURIComponent(g.slug), 'row');
+      const href = 'wonder.html?program=' + encodeURIComponent(g.slug);
+      if (template) {
+        const card = template.content.firstElementChild.cloneNode(true);
+        const title = card.querySelector('h1');
+        title.id = 'campaignTitle' + (open.childElementCount || '');
+        card.setAttribute('aria-labelledby', title.id);
+        const name = (g.name || '').trim().split(/\s+/);
+        title.querySelector('.team-name').textContent = name[0];
+        title.querySelector('.cohort-name').textContent = name.slice(1).concat('모집').join(' ');
+        const project = card.querySelector('.project-name');
+        project.textContent = g.policy?.project || '';
+        project.hidden = !project.textContent;
+        card.querySelector('.selection-type').hidden = !g.name?.includes('원더몬크');
+        const period = [dateLabel(g.starts_at,false), dateLabel(g.closes_at,true)].filter(Boolean).join(' ~ ');
+        card.querySelector('.dates-value').textContent = period;
+        card.querySelector('.dates-copy').hidden = !period;
+        card.querySelector('.recruit-link').href = href;
+        open.append(card);
+      } else {
+        link(open, g.name + ' · 지원하기', href, 'row');
+      }
       open.hidden = false;
       open.style.removeProperty('display');
     }

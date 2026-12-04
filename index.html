@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="home-programs-page">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -48,11 +48,14 @@
   <!-- 글꼴은 tokens.css 의 @import(SUIT) 하나가 책임진다 — 페이지별 폰트 링크 없음(2026-07-29) -->
   <link rel="stylesheet" href="index.css?v=20261204-wonder-new">
   <link rel="stylesheet" href="home-intro.css?v=20261020-restore">
+  <link rel="stylesheet" href="home-youtube.css?v=feed-2">
+  <link rel="stylesheet" href="home-programs.css?v=1">
+  <script type="module" src="home-youtube.js?v=feed-2"></script>
   <script src="home-intro.js?v=20261020-restore" defer></script>
   <link rel="stylesheet" href="community-home.css?v=20261103-active-lectures">
   <script src="community-home.js?v=20261204-study-recruitment" defer></script>
   <script src="review-rich.js?v=20261017" defer></script>
-  <script src="home-preparation.js?v=20261031-review-compact-2" defer></script>
+  <script type="module" src="home-preparation.js?v=class-cards"></script>
   <script src="researchers-data.js?v=20261126-researchers" defer></script>
   <script src="home-contact.js?v=20261031-contact-b" defer></script>
 <link rel="stylesheet" href="platform.css?v=20261124-platform">
@@ -115,38 +118,43 @@
   <p class="hero-purpose">승무원 면접 준비, 몬크와 함께.</p>
 </section>
 
-<div class="platform-surface" id="platformHome"><div class="shell">
-<section class="group" id="wonderOpenEntry" hidden style="display:none"><h2>모집 중인 프로그램</h2></section>
-<section class="hero" aria-labelledby="practiceTitle">
-  <img class="background" src="images/cd-band-voice.webp" alt="" loading="lazy">
-  <div class="heroText"><p class="meta">보이스 챌린지 · 미션 체험</p>
-    <h1 id="practiceTitle">첫 소리를 또렷하게<br>아·에·이 모음 연습</h1>
-    <a class="heroLink" data-home-action="home_shortcut" href="challenge-practice.html">미션 체험하기 <span class="arr" aria-hidden="true">→</span></a>
-  </div>
-</section>
-<section class="group" id="map"><h2>몬크 바로가기</h2><div class="grid"><a class="item" data-home-action="home_shortcut" href="challenges.html"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v4M8.5 22h7"/></svg></span>챌린지</a><a class="item" data-home-action="home_shortcut" href="community.html?view=studies"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.5c4.2-1 7-.2 9 2 2-2.2 4.8-3 9-2v14C17 17.5 14.5 18 12 20c-2.5-2-5-2.5-9-1.5zM12 6.5V20"/></svg></span>스터디</a><a class="item" data-home-action="home_shortcut" href="lectures.html"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2"/></svg></span>특강</a><a class="item" data-home-action="home_shortcut" href="online-courses.html"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v14H3zM10 8l5 3-5 3ZM8 21h8"/></svg></span>온라인 강의</a><a class="item" data-home-action="home_shortcut" href="answers.html"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h13a1 1 0 0 1 1 1v17H5zM8 3v18M11 8h5m-5 4h4"/></svg></span>승준노트</a><a class="item" data-home-action="home_shortcut" href="tools.html"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M5 12h14M5 20h14M9 2v4m6 4v4m-6 4v4"/></svg></span>승준 도구</a><a class="item" data-home-action="home_shortcut" href="lab-airline.html"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h6"/></svg></span>면접 자료</a><a class="item" data-home-action="home_shortcut" href="community.html?view=experiences"><span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H9l-5 4zM8 8h8M8 12h5"/></svg></span>합격 노하우</a></div></section>
-<section class="group lower"><h2>내 활동 이어가기</h2><a class="row" data-home-action="home_shortcut" href="community.html?view=activity"><span class="groupicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4.5c4.2-1 7-.2 9 2 2-2.2 4.8-3 9-2v14C17 17.5 14.5 18 12 20c-2.5-2-5-2.5-9-1.5zM12 6.5V20"/></svg></span><span><span class="type">내 스터디</span><span class="title">스터디 신청·참여 내역</span></span></a><a class="row" data-home-action="home_shortcut" href="mypage.html"><span class="groupicon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2"/></svg></span><span><span class="type">내 특강</span><span class="title">특강 신청 내역과 일정</span></span></a></section>
-</div></div>
+<div class="platform-surface home-programs" id="platformHome"><div class="home-feature shell">
+  <section id="wonderOpenEntry" aria-label="모집 중인 프로그램" hidden></section>
+  <template id="homeProgramCard"><article class="recruit-feature">
+    <div class="recruit-cover">
+      <img class="recruit-photo" src="images/home-handwriting.webp" alt="" width="980" height="260">
+      <div class="recruit-copy">
+        <p class="project-name"></p>
+        <h1><span class="team-name"></span> <span class="cohort-name"></span></h1>
+        <p class="selection-type">객실승무원 면접 훈련팀 선발</p>
+      </div>
+    </div>
+    <div class="recruit-dates">
+      <div class="dates-copy"><span>지원 기간</span><strong class="dates-value"></strong></div>
+      <a class="recruit-link" data-home-action="home_shortcut" href="wonder.html">선발 일정 보기 <span aria-hidden="true">→</span></a>
+    </div>
+  </article></template>
+  <section class="shortcuts" id="researchFeatures" aria-labelledby="shortcutTitle">
+    <div class="module-heading" id="learningOptions"><h2 id="shortcutTitle">교육 과정</h2></div>
+    <div class="quick-grid" id="quick-links"><a class="quick-item" id="online" data-home-action="home_online_service" href="online-courses.html" aria-labelledby="onlineLabel" aria-describedby="onlineInfo"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v14H3zM10 8l5 3-5 3ZM8 21h8"></path></svg></span><span class="course-label"><strong class="quick-label" id="onlineLabel">온라인 강의</strong><span class="quick-detail" id="onlineInfo">영상 수업</span></span></a><a class="quick-item" id="challenges" data-home-action="home_challenge_service" href="challenges.html" aria-labelledby="challengesLabel" aria-describedby="challengesInfo"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v4M8.5 22h7"></path></svg></span><span class="course-label"><strong class="quick-label" id="challengesLabel">챌린지</strong><span class="quick-detail" id="challengesInfo">미션 연습</span></span></a><a class="quick-item" id="lectures" data-home-action="home_lecture_service" href="lectures.html" aria-labelledby="lecturesLabel" aria-describedby="lecturesInfo"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4m8-4v4M4 10h16M8 14h2m4 0h2"></path></svg></span><span class="course-label"><strong class="quick-label" id="lecturesLabel">특강</strong><span class="quick-detail" id="lecturesInfo">주제별 수업</span></span></a><a class="quick-item" id="wondermonc" data-home-action="home_wonder_service" href="wonder.html" aria-labelledby="wondermoncLabel" aria-describedby="wondermoncInfo"><span class="quick-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V3m0 1c5-3 9 3 14 0v10c-5 3-9-3-14 0"></path></svg></span><span class="course-label"><strong class="quick-label" id="wondermoncLabel">원더몬크</strong><span class="quick-detail" id="wondermoncInfo">선발형 훈련</span></span></a></div>
+    <nav class="member-nav" id="map" aria-label="몬크 바로가기">
+      <button type="button" id="expand-activity" aria-controls="activity-links" aria-expanded="false">내 활동 <span aria-hidden="true">⌄</span></button>
+      <a data-home-action="home_shortcut" href="community.html?view=studies">스터디</a><a data-home-action="home_shortcut" href="tools.html">승준 도구</a>
+      <button type="button" id="expand-map" aria-expanded="false" aria-controls="extra-map">더보기 <span aria-hidden="true">＋</span></button>
+    </nav>
+    <div id="activity-links" class="quick-panel" hidden><a data-home-action="home_shortcut" href="community.html?view=activity">내 스터디 보기</a><a data-home-action="home_shortcut" href="mypage.html">내 특강 보기</a></div>
+    <div id="extra-map" class="extra-links" hidden><a data-home-action="home_shortcut" href="answers.html">승준노트</a><a data-home-action="home_shortcut" href="lab-airline.html">면접 자료</a><a data-home-action="home_shortcut" href="community.html?view=experiences">합격 노하우</a></div>
+  </section>
+  <section class="early-reviews" id="doors" aria-labelledby="reviewTitle">
+    <div class="module-heading"><h2 id="reviewTitle">몬크 후기</h2><a class="quiet-link" href="reviews-list.html?kind=ke20">수업 후기 더 보기 <span aria-hidden="true">→</span></a></div>
+    <div id="homeReviews" class="sample-cards" aria-busy="true"></div>
+    <span class="home-review-status" id="homeReviewStatus" role="status">수업 후기를 불러오는 중입니다.</span> <button type="button" class="quiet-link" id="homeReviewRetry" hidden>다시 불러오기</button>
+    <div class="review-related"><a class="challenge-reviews-link" href="reviews-list.html?kind=challenge">챌린지 참여 후기 보기 <span aria-hidden="true">→</span></a><a class="inline-consult" data-home-action="home_kakao_contact" data-home-placement="reviews" href="https://pf.kakao.com/_iajxnX/chat" target="_blank" rel="noopener noreferrer">카톡 상담 <span aria-hidden="true">↗</span></a></div>
+  </section>
+</div>
+<section class="mhv" id="homeYoutube" aria-labelledby="youtubeTitle" hidden></section>
+</div>
 <div class="home-journal">
-<section class="learning-intro shell" id="researchFeatures" aria-labelledby="learningTitle"><p class="eyebrow" id="learningOptions">교육 과정</p><h2 id="learningTitle">나에게 맞는 준비.</h2><p>내 속도로 배우거나, 팀과 함께 훈련하세요.</p></section>
-
-<section class="service-card shell journal-online" id="online" aria-labelledby="onlineTitle">
-<div class="service-picture"><img src="images/hero-expression.webp" width="1400" height="759" alt="몬크 연구진의 영상면접 컨설팅 장면" loading="lazy" decoding="async"></div>
-<div class="service-copy"><p class="service-type">영상으로 배우는 면접 준비</p><h2 id="onlineTitle">온라인 강의</h2><p class="service-description">영상으로 핵심을 익히고,<br>내 속도에 맞춰 학습하세요.</p><a class="button" data-home-action="home_shortcut" href="online-courses.html">강의 둘러보기 <span aria-hidden="true">→</span></a></div>
-</section>
-
-<div class="alternative-divider shell"><span>연습 중심으로 준비한다면</span></div>
-
-<section class="service-card shell journal-challenge" id="challenges" aria-labelledby="challengeTitle">
-<div class="service-picture"><img src="images/door-challenge.webp" width="1672" height="941" alt="여러 챌린지 참여자의 면접 연습 모습을 모은 사진" loading="lazy" decoding="async"></div>
-<div class="service-copy"><p class="service-type">함께 준비하는 면접 연습</p><h2 id="challengeTitle">챌린지</h2><p class="service-description">직접 해보며 연습을 쌓고,<br>나에게 필요한 부분을 준비하세요.</p><a class="button" data-home-action="home_challenge_hero" href="challenges.html">챌린지 둘러보기 <span aria-hidden="true">→</span></a></div>
-</section>
-
-<section class="service-card shell journal-wonder" id="wondermonc" aria-labelledby="wonderTitle">
-  <div class="service-picture"><img src="images/hero-sky-sunset.webp" alt="" loading="lazy" decoding="async"></div>
-  <div class="service-copy"><p class="service-type">선발형 면접 훈련</p><h2 id="wonderTitle">원더몬크 <span class="course-new-badge" lang="en">NEW</span></h2><p class="service-description">영상·대면면접을 거쳐 선발된 팀이<br>몬크쌤과 함께 항공사 면접을 준비합니다.</p><a class="button" data-home-action="home_shortcut" href="wonder.html">기수별 모집 안내 <span aria-hidden="true">→</span></a></div>
-</section>
-
 <section class="tools-section shell" id="tools" aria-labelledby="toolsTitle">
   <header class="section-heading"><div><p class="eyebrow">필요한 부분부터 하나씩</p><h2 id="toolsTitle">승준 도구</h2></div><a class="text-link" href="tools.html">전체 보기 <span aria-hidden="true">→</span></a></header>
   <div class="tool-grid">
@@ -158,8 +166,6 @@
     <a class="tool-card" data-home-action="home_shortcut" href="games.html"><div class="tool-top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17h7M17.5 14v7"/></svg></div><h3>역량검사 연습</h3><p>검사 유형에 맞춰 연습</p></a>
   </div>
 </section>
-
-<section class="reviews-section shell" id="doors" aria-labelledby="reviewTitle"><header class="section-heading"><div><p class="eyebrow">준비한 사람들의 이야기</p><h2 id="reviewTitle">수강·참여 후기</h2></div><p class="section-description">직접 경험하고 남긴 말.</p></header><div id="homeReviews" aria-busy="true"><p class="home-status" role="status">공개 후기를 불러오는 중입니다.</p><div class="home-review-list review-grid"></div></div><div class="home-program-links"><a class="text-link" href="reviews-list.html?kind=ke20" data-review-list="ke20">수업 후기 전체 보기 <span aria-hidden="true">→</span></a><a class="text-link" href="reviews-list.html?kind=challenge" data-review-list="challenge">챌린지 후기 전체 보기 <span aria-hidden="true">→</span></a></div></section>
 
 <section class="people-section shell" id="homeTeam" aria-labelledby="homeTeamTitle"><header class="section-heading"><div><p class="eyebrow">함께하는 사람들</p><h2 id="homeTeamTitle">몬크 연구진</h2></div><a class="text-link" href="researchers.html">연구진 소개 <span aria-hidden="true">→</span></a></header><div id="homeResearchers" class="monc-people" role="region" aria-roledescription="캐러셀" aria-label="몬크 연구진" tabindex="0"></div><div class="people-controls"><span id="homeResearcherCount" aria-live="polite"></span><div><button type="button" id="homeResearcherPrev" aria-label="이전 연구진">←</button><button type="button" id="homeResearcherNext" aria-label="다음 연구진">→</button></div></div></section>
 
@@ -196,7 +202,7 @@
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
-<script src="home-navigation.js?v=20261031-charcoal" defer></script>
-<script type="module" src="wonder-entry.js"></script>
+<script src="home-navigation.js?v=program-links" defer></script>
+<script type="module" src="wonder-entry.js?v=home-program"></script>
 </body>
 </html>

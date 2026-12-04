@@ -1,0 +1,29 @@
+.video-editor{max-width:740px;color:#233746;font-family:inherit}
+.video-editor [hidden]{display:none!important}
+.video-editor .ve-help,.video-editor .ve-status,.video-editor .ve-hint{color:#495e70;font-size:14px;line-height:1.55;margin:0 0 16px;word-break:keep-all}
+.video-editor .ve-status{margin:9px 0}.video-editor .ve-error{color:#97362d}
+.video-editor .ve-fieldset{padding:0;margin:0;border:0;min-width:0}
+.video-editor .ve-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.video-editor .ve-list{display:grid;gap:8px;list-style:none;padding:0;margin:0}
+.video-editor .ve-list li{padding:0;border:1px solid #ccd5dd;border-radius:12px;overflow:hidden;background:white}
+.video-editor button{font:inherit;cursor:pointer}.video-editor button:disabled{color:#596b79;opacity:.56;cursor:default}
+.video-editor .ve-toggle{width:100%;display:grid;grid-template-columns:21px 74px minmax(0,1fr) 20px;align-items:center;gap:12px;text-align:start;min-height:69px;border:0;padding:9px 14px;background:white;color:#1c3245}
+.video-editor .ve-position{font-size:13px;color:#617382;font-weight:650}
+.video-editor .ve-thumb{display:block;border-radius:5px;overflow:hidden;aspect-ratio:16/9;background:#dce4e8}
+.video-editor .ve-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.video-editor .ve-name{font-size:15px;font-weight:720;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
+.video-editor .ve-caret{text-align:end;font-weight:700}
+.video-editor .ve-form{display:grid;gap:10px;padding:12px 15px;border-top:1px solid #e1e6e9}
+.video-editor .ve-form label{display:grid;gap:5px;font-size:14px;font-weight:700;color:#2c4050}
+.video-editor .ve-form input{box-sizing:border-box;width:100%;min-height:44px;border:1px solid #82939f;border-radius:7px;background:#fff;color:#1c2f3e;padding:8px 10px;font:inherit;font-size:16px}
+.video-editor .ve-form input[aria-invalid=true]{border-color:#a13d30}
+.video-editor .ve-hint{margin:0}.video-editor .ve-hint:empty{display:none}
+.video-editor .ve-actions{display:flex;gap:7px;flex-wrap:wrap}
+.video-editor .ve-actions button,.video-editor .ve-add,.video-editor .ve-reload,.video-editor .ve-save{min-height:44px;border:1px solid #91a0ac;border-radius:7px;background:#fff;color:#304b5e;padding:6px 12px;font-size:14px;font-weight:700}
+.video-editor .ve-actions button:last-child{margin-left:auto;color:#7e3330}
+.video-editor .ve-add{margin-top:11px}
+.video-editor .ve-savebar{display:flex;align-items:center;justify-content:flex-end;padding-top:12px}
+.video-editor .ve-save{color:#fff;background:#1b3a55;border-color:#1b3a55;padding-inline:20px}
+.video-editor .ve-save:disabled{color:#fff;background:#536875;opacity:.76}
+.video-editor :is(button,input):focus-visible{outline:3px solid #327db0;outline-offset:-3px}
+@media(max-width:550px){.video-editor .ve-toggle{grid-template-columns:14px 59px minmax(0,1fr) 13px;gap:8px;padding:8px 10px}.video-editor .ve-form{padding:12px}.video-editor .ve-savebar{display:block}.video-editor .ve-save{width:100%}.video-editor .ve-actions button{padding-inline:8px}}

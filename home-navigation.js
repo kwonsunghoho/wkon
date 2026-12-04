@@ -75,6 +75,7 @@
       else window.addEventListener('resize', measure);
       measure();
     }
+    shortcuts();
     document.addEventListener('click', function (event) {
       var intro = event.target.closest('a[data-herocta]');
       if (intro && typeof window.moncBeacon === 'function') window.moncBeacon('hero_cta', {});
@@ -83,6 +84,44 @@
         window.moncBeacon(link.dataset.homeAction, { destination: link.getAttribute('href'), placement: link.dataset.homePlacement || '' });
       }
     });
+  }
+  function shortcuts() {
+    const byId=id=>document.getElementById(id);
+    const menu=byId('expand-map'),activity=byId('expand-activity');
+    if (!menu || !activity) return;
+    const features=document.querySelectorAll('.home-feature,#homeYoutube');
+    if('IntersectionObserver' in window){
+      const visible=new Set();
+      const observer=new IntersectionObserver(entries=>{
+        for(const entry of entries){
+          if(entry.isIntersecting)visible.add(entry.target);
+          else visible.delete(entry.target);
+        }
+        document.documentElement.classList.toggle('home-feature-visible',visible.size>0);
+      },{rootMargin:'-68px 0px 0px'});
+      features.forEach(section=>observer.observe(section));
+    }
+    const triggers=[menu,activity];
+    function setOpen(selected){
+      for(const button of triggers){
+        const open=button===selected;
+        button.setAttribute('aria-expanded',String(open));
+        byId(button.getAttribute('aria-controls')).hidden=!open;
+      }
+      const expanded=menu.getAttribute('aria-expanded')==='true';
+      menu.firstChild.textContent=expanded?'접기 ':'더보기 ';
+      menu.lastElementChild.textContent=expanded?'−':'＋';
+    }
+    for(const button of triggers){
+      button.addEventListener('click',()=>setOpen(button.getAttribute('aria-expanded')==='true'?null:button));
+    }
+    const shortcuts=document.querySelector('.shortcuts');
+    shortcuts.addEventListener('keydown',event=>{
+      if(event.key!=='Escape')return;
+      const open=triggers.find(b=>b.getAttribute('aria-expanded')==='true');
+      if(open){setOpen(null);open.focus();}
+    });
+
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();

@@ -1342,6 +1342,7 @@
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
   <link rel="stylesheet" href="admin-ui.css?v=20261015c">
+  <link rel="stylesheet" href="home-youtube-admin.css">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script></head>
 <body>
   <!-- 라인 아이콘 스프라이트(9대 원칙 3 — 이모지 혼용 금지, currentColor 리컬러) -->
@@ -1398,7 +1399,7 @@
 <details class="ad-menu-group" open><summary>운영<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ad-menu-items"><button class="tabbtn active" data-tab="today"><svg aria-hidden="true" class="ic"><use href="#i-home"/></svg>대시보드</button><button class="tabbtn" data-tab="apps"><svg aria-hidden="true" class="ic"><use href="#i-inbox"/></svg>신청자 현황</button><button class="tabbtn" data-tab="waitlist"><svg aria-hidden="true" class="ic"><use href="#i-bell"/></svg>오픈 알림</button><a class="tabbtn" href="wonder-desk.html">모집 및 선발 관리</a><a class="tabbtn" href="talent-admin.html">인재 채용 지원서</a></div></details>
 <details class="ad-menu-group" open><summary>회원·수업<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ad-menu-items"><button class="tabbtn" data-tab="members"><svg aria-hidden="true" class="ic"><use href="#i-users"/></svg>회원 관리</button><button class="tabbtn" data-tab="community"><svg aria-hidden="true" class="ic"><use href="#i-users"/></svg>커뮤니티 관리</button><a class="tabbtn" href="academy-desk.html">수업 · 과제 피드백</a><a class="tabbtn" href="operations.html">학원 일정 · 업무</a></div></details>
 <details class="ad-menu-group" open><summary>상품·결제<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ad-menu-items"><button class="tabbtn" data-tab="rounds"><svg aria-hidden="true" class="ic"><use href="#i-flag"/></svg>챌린지</button><button class="tabbtn" data-tab="onlinecourses"><svg aria-hidden="true" class="ic"><use href="#i-screen"/></svg>온라인 강의</button><button class="tabbtn" data-tab="lectures"><svg aria-hidden="true" class="ic"><use href="#i-screen"/></svg>특강</button><button class="tabbtn" data-tab="approgram"><svg aria-hidden="true" class="ic"><use href="#i-pen"/></svg>일문일답</button><button class="tabbtn" data-tab="credits"><svg aria-hidden="true" class="ic"><use href="#i-coin"/></svg>크레딧</button></div></details>
-<details class="ad-menu-group" open><summary>콘텐츠<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ad-menu-items"><button class="tabbtn" data-tab="labfiles"><svg aria-hidden="true" class="ic"><use href="#i-folder"/></svg>연구실 자료</button><button class="tabbtn" data-tab="reviews"><svg aria-hidden="true" class="ic"><use href="#i-star"/></svg>후기 관리</button><button class="tabbtn" data-tab="terms"><svg aria-hidden="true" class="ic"><use href="#i-book"/></svg>AI킬러</button><button class="tabbtn" data-tab="questions"><svg aria-hidden="true" class="ic"><use href="#i-q"/></svg>소재 문제</button><button class="tabbtn" data-tab="reccal"><svg aria-hidden="true" class="ic"><use href="#i-flag"/></svg>채용 캘린더</button></div></details>
+<details class="ad-menu-group" open><summary>콘텐츠<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ad-menu-items"><button class="tabbtn" data-tab="labfiles"><svg aria-hidden="true" class="ic"><use href="#i-folder"/></svg>연구실 자료</button><button class="tabbtn" data-tab="reviews"><svg aria-hidden="true" class="ic"><use href="#i-star"/></svg>후기 관리</button><button class="tabbtn" data-tab="homevideos"><svg aria-hidden="true" class="ic"><use href="#i-screen"/></svg>홈 유튜브</button><button class="tabbtn" data-tab="terms"><svg aria-hidden="true" class="ic"><use href="#i-book"/></svg>AI킬러</button><button class="tabbtn" data-tab="questions"><svg aria-hidden="true" class="ic"><use href="#i-q"/></svg>소재 문제</button><button class="tabbtn" data-tab="reccal"><svg aria-hidden="true" class="ic"><use href="#i-flag"/></svg>채용 캘린더</button></div></details>
     <div class="sn-me">
       <span class="sn-who" id="snWho">관리자</span>
       <button class="logout" id="logoutBtn">로그아웃</button>
@@ -2440,6 +2441,10 @@
           화면에 뜨는 글자는 `name` 이다 — 항공사 표기를 그대로 적는다.
        ⚠️ 발표(result)는 하나뿐이고 '무엇의 발표인가'는 **차례**가 말한다. 그래서 ↑↓ 가 있다.
        ⚠️ 값을 붙이지 않는다 — 무료 공개 확정(오너 2026-08-04). 가격 칸을 만들지 말 것. -->
+  <div class="tab-panel" id="panel-homevideos">
+    <div class="rounds-wrap"><h2>홈 유튜브</h2><div id="homeVideoEditor"></div></div>
+  </div>
+
   <div class="tab-panel" id="panel-reccal">
     <div class="rounds-wrap">
       <!-- ⚠️ 채용 캘린더 잠시 내림(2026-09-22 오너 지시) — 다시 열 때 이 고지를 지운다.
@@ -4511,6 +4516,7 @@
       questions: ['questions'],
       terms:     ['terms'],
       labfiles:  ['labfiles'],
+      homevideos: ['homevideos'],
       reccal:    ['reccal'],
       approgram: ['approgram'],
     };
@@ -4523,6 +4529,10 @@
       questions: () => loadQuestions(),
       terms:     async () => { await loadTerms(); loadKfb(); },   // 사전 + 판정 피드백 계기판
       labfiles:  () => loadLabFiles(),
+      homevideos: async () => {
+        const {initVideoEditor} = await import('./home-youtube-admin.js');
+        await initVideoEditor(document.getElementById('homeVideoEditor'));
+      },
       reccal:    () => loadRecCal(),
       approgram: () => loadApProgram(),
     };
@@ -10278,7 +10288,7 @@
       const upload = isChallengeUploadRoute(url);
       const SK = window.moncScrollKeep;
       const state = history.state || {};
-      if (['community','onlinecourses'].includes(requestedTab)) {
+      if (['community','onlinecourses','homevideos'].includes(requestedTab)) {
         url.searchParams.delete('tab');
         state.moncAdminView = {tab:requestedTab};
       } else if (!state.moncAdminView) {
