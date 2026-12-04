@@ -674,6 +674,16 @@
 .wm-table th {
   background: #eef3f9;
 }
+.wm-roster-label {
+  display: none;
+}
+.wm-table [data-delete-test] {
+  display: flex;
+  width: fit-content;
+  margin-top: 6px;
+  color: #962533;
+  border-color: #b65f67;
+}
 .wm-review {
   display: grid;
   grid-template-columns: minmax(0,1.15fr) minmax(0,.85fr);
@@ -746,6 +756,76 @@
 .wm dialog::backdrop {
   background: #071a3780;
 }
+@media (max-width:960px) {
+  .wm-desk #rows {
+    overflow: visible;
+  }
+  .wm-roster,
+  .wm-roster tbody {
+    display: grid;
+    min-width: 0;
+  }
+  .wm-roster thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wm-roster tbody {
+    gap: 12px;
+  }
+  .wm-roster tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .wm-table .wm-roster td {
+    display: block;
+    grid-column: span 2;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .wm-table .wm-roster td:first-child {
+    grid-column: 1;
+  }
+  .wm-table .wm-roster td:nth-child(2) {
+    grid-column: 2/-1;
+  }
+  .wm-roster td:first-child:empty {
+    display: none;
+  }
+  .wm-table .wm-roster td:empty + td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .wm-roster-label {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    margin-bottom: 2px;
+  }
+  .wm-roster-select {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .wm .wm-roster-select input {
+    width: 24px;
+    height: 24px;
+    margin: 0;
+  }
+  .wm-roster td button {
+    max-width: 100%;
+    text-align: left;
+  }
+}
 @media (max-width:760px) {
   .wm-review {
     grid-template-columns: 1fr;
@@ -774,6 +854,15 @@
   }
   .wm-row .wm-field {
     flex-basis: 96px;
+  }
+  .wm-desk .wm-heading label {
+    display: grid;
+    gap: 5px;
+    width: 100%;
+  }
+  .wm-desk :is(.wm-roster-filters, #person .wm-row) .wm-field {
+    flex-basis: 100%;
+    margin: 3px 0;
   }
 }
 @media (max-width:480px) {

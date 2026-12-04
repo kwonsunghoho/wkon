@@ -54,6 +54,7 @@ const tabs = [
   ['quotes', '홍보용 글 후기'],
   ['settings', '모집 설정'],
 ];
+const rosterFields = ['선택', '지원자', '입금', '영상', '준비 기간', '지원 횟수', '최고 전형', '담당 강사', '평가', '최종 결과'];
 function list() {
   const rule = metrics.find((x) => x[0] === filter)?.[2] || metrics[0][2];
   return desk.rows.filter((r) =>
@@ -243,7 +244,7 @@ function overview() {
       desk.rows.filter(rule).length + '</strong></button>'
     ).join('') + '</div>' +
     '<p class="hint" id="totals">' + h(totals()) + '</p>' +
-    '<section class="wm-panel"><div class="wm-line"><h2>지원자 목록</h2><button id="reload">새로고침</button></div><div class="wm-row"><label class="wm-field"><span>이름·지원번호·입금자명</span><input id="search" type="search" value="' +
+    '<section class="wm-panel"><div class="wm-line"><h2>지원자 목록</h2><button id="reload">새로고침</button></div><div class="wm-row wm-roster-filters"><label class="wm-field"><span>이름·지원번호·입금자명</span><input id="search" type="search" value="' +
     h(term) + '"></label>' +
     '<label class="wm-field"><span>상태</span><select id="filter">' +
     options(metrics.map((x) => [x[0], x[1]]), filter) +
@@ -315,23 +316,42 @@ function table() {
     box.innerHTML = '<p class="wm-empty">조건에 맞는 지원자가 없습니다.</p>';
     return;
   }
-  box.innerHTML =
-    '<table><thead><tr><th>선택</th><th>지원자</th><th>입금</th><th>영상</th><th>준비 기간</th><th>지원 횟수</th><th>최고 전형</th><th>담당 강사</th><th>평가</th><th>최종 결과</th></tr></thead><tbody>' +
-    rows.map((r) =>
-      '<tr><td>' +
-      (r.version ? '<input type="checkbox" data-check="' + h(r.id) + '" aria-label="' + h(r.name) + ' 선택">' : '') +
-      '</td><td>' + (r.version
-        ? '<button data-app="' + h(r.id) + '">WM-' + h(r.number) + ' · ' + h(r.name) + '</button>'
-        : '작성 중') +
-      '</td><td>' + h(label(r.entry_pay)) + '</td><td>' + (r.version
-        ? '<a href="' + h(reviewUrl('video', r.id)) + '">' + h(label(r.video_state)) + '</a>'
-        : h(label(r.video_state))) +
-      '</td><td>' + h(r.prep_years > 0 ? r.prep_years + '년 차' : r.months ? r.months + '개월' : '미입력') +
-      '</td><td>' + h(r.attempts) + '회</td><td>' + h(r.furthest || '미입력') +
-      '</td><td>' + h((r.reviewers || []).join(', ') || '미배정') + '</td><td>' + h(r.score ?? '미심사') +
-      (r.disagreement ? ' · 재검토' : '') + '</td><td>' + h(label(r.final_result)) + '</td></tr>'
-    ).join('') + '</tbody></table>';
+  box.innerHTML = '<table class="wm-roster" role="table" aria-label="지원자 목록"><thead role="rowgroup"><tr role="row">' +
+    rosterFields.map((title) => '<th scope="col" role="columnheader">' + title + '</th>').join('') +
+    '</tr></thead><tbody role="rowgroup">' +
+    rows.map((r) => {
+      const controls = [
+        r.version
+          ? '<label class="wm-roster-select"><input type="checkbox" data-check="' + h(r.id) + '" aria-label="' + h(r.name) + ' 선택"></label>'
+          : '',
+        (r.version ? '<button data-app="' + h(r.id) + '">WM-' + h(r.number) + ' · ' + h(r.name) + '</button>' : '작성 중') +
+          (r.removable_test ? '<button type="button" data-delete-test="' + h(r.id) + '">테스트 지원 삭제</button>' : ''),
+        h(label(r.entry_pay)),
+        r.version ? '<a href="' + h(reviewUrl('video', r.id)) + '">' + h(label(r.video_state)) + '</a>' : h(label(r.video_state)),
+        h(r.prep_years > 0 ? r.prep_years + '년 차' : r.months ? r.months + '개월' : '미입력'),
+        h(r.attempts) + '회',
+        h(r.furthest || '미입력'),
+        h((r.reviewers || []).join(', ') || '미배정'),
+        h(r.score ?? '미심사') + (r.disagreement ? ' · 재검토' : ''),
+        h(label(r.final_result)),
+      ];
+      return '<tr role="row">' + controls.map((content, i) =>
+        '<td role="cell">' + (i > 1 ? '<span class="wm-roster-label" aria-hidden="true">' + rosterFields[i] + '</span>' : '') +
+        content + '</td>'
+      ).join('') + '</tr>';
+    }).join('') + '</tbody></table>';
   box.querySelectorAll('[data-app]').forEach((b) => b.onclick = run(() => person(b.dataset.app)));
+  box.querySelectorAll('[data-delete-test]').forEach((button) => {
+    button.onclick = run(async () => {
+      const row = rows.find((r) => r.id === button.dataset.deleteTest);
+      const title = [row.number ? 'WM-' + row.number : '작성 중인 지원서', row.name].filter(Boolean).join(' · ');
+      if (!confirm(title + '\n이 테스트 지원서와 연결된 영상·심사 기록을 삭제할까요? 삭제하면 복구할 수 없습니다.')) return;
+      await rpc('delete_test_application', { program: desk.program.id, app: row.id });
+      await render();
+      byId('search')?.focus();
+      notice('테스트 지원을 삭제했습니다.');
+    });
+  });
 }
 function person(id) {
   const r = desk.rows.find((x) => x.id === id), box = byId('person');

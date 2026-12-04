@@ -6,15 +6,17 @@ import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { examplePlayer, mediaRange } from './wonder-preview-media.mjs';
 const require = createRequire(import.meta.url);
-export async function browserCheck({ as, api, json, admin, student, reviewer, other, program, app, example }) {
-  const { chromium } = require(process.env.WONDER_PLAYWRIGHT || 'playwright-core');
+export async function browserCheck({ as, api, json, admin, student, reviewer, other, program, app, example, testProgram }) {
+  const { chromium, webkit } = require(process.env.WONDER_PLAYWRIGHT || 'playwright-core');
   const folder = path.resolve(process.env.WONDER_SHOTS || '../검토화면');
   await fs.mkdir(folder, { recursive: true });
-  const b = await chromium.launch({
-    executablePath: process.env.WONDER_CHROME,
-    headless: true,
-    args: ['--disable-background-networking', '--no-sandbox'],
-  });
+  const b = process.env.WONDER_WEBKIT === '1'
+    ? await webkit.launch()
+    : await chromium.launch({
+      executablePath: process.env.WONDER_CHROME,
+      headless: true,
+      args: ['--disable-background-networking', '--no-sandbox'],
+    });
   const errors = [];
   const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
   const pg = await ctx.newPage();
@@ -158,6 +160,65 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await view.screenshot({ path: path.join(folder, file + '.png') });
   }
   try {
+    if (testProgram) {
+      actor = admin;
+      await pg.goto(origin + '/wonder-desk.html?program=' + testProgram);
+      const removeTest = pg.getByRole('button', { name: '테스트 지원 삭제', exact: true });
+      await removeTest.scrollIntoViewIfNeeded();
+      for (const width of [320, 375, 768, 1280]) {
+        await pg.setViewportSize({ width, height: 812 });
+        const clipped = await pg.evaluate(() => {
+          const list = document.querySelector('#rows');
+          const result = [];
+          if (document.documentElement.scrollWidth > innerWidth + 1 || list.scrollWidth > list.clientWidth + 1) {
+            result.push('지원자 목록 가로 넘침');
+          }
+          const measurer = document.createElement('canvas').getContext('2d');
+          for (const select of document.querySelectorAll('.wm-roster-filters select')) {
+            const css = getComputedStyle(select);
+            measurer.font = css.fontWeight + ' ' + css.fontSize + ' ' + css.fontFamily;
+            const available = select.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - 20;
+            for (const option of select.options) {
+              if (measurer.measureText(option.textContent).width > available) result.push(option.textContent);
+            }
+          }
+          for (const cell of list.querySelectorAll('td')) {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const rightEdge = Math.min(cell.getBoundingClientRect().right, list.getBoundingClientRect().right);
+            if ([...range.getClientRects()].some((rect) => rect.right > rightEdge + 1)) {
+              result.push(cell.textContent);
+            }
+          }
+          return result;
+        });
+        assert.deepEqual(clipped, [], width + 'px 글자 잘림');
+        assert.equal(await pg.locator('.wm-roster-label').first().isVisible(), width < 960);
+      }
+      await pg.setViewportSize({ width: 375, height: 812 });
+      await pg.getByRole('heading', { name: '지원자 목록', exact: true }).evaluate((title) => title.scrollIntoView());
+      await shot('22-테스트-지원-삭제-375', 375);
+      let confirmation;
+      pg.once('dialog', (dialog) => {
+        confirmation = dialog.message();
+        return dialog.dismiss();
+      });
+      await removeTest.click();
+      assert.match(confirmation, /WM-90001.*검수 지원자[\s\S]*복구할 수 없습니다/);
+      assert.equal(await removeTest.count(), 1, '취소한 테스트 지원은 목록 유지');
+      pg.once('dialog', (dialog) => dialog.accept());
+      await removeTest.click();
+      await pg.getByText('테스트 지원을 삭제했습니다.', { exact: true }).waitFor();
+      assert.equal(await removeTest.count(), 0);
+      assert.ok((await api('desk', { program: testProgram })).rows.length === 0, '테스트 지원 삭제 후 빈 목록');
+      await pg.goto(origin + '/wonder-desk.html?program=' + program);
+      await pg.locator('[data-filter]').first().waitFor();
+      assert.equal(await removeTest.count(), 0, '실제 지원자 목록에는 삭제 버튼이 없음');
+      assert.deepEqual(errors, []);
+      console.log('320·375·768·1280px 지원자 목록 글자와 테스트 삭제·취소 검증 통과');
+      actor = other;
+      if (process.env.WONDER_BROWSER === 'test-delete') return;
+    }
     const homepage = await ctx.newPage();
     await homepage.exposeFunction('__rpc', () => ({ data: [] }));
     await homepage.goto(origin + '/index.html#wondermonc');

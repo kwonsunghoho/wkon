@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -410,6 +410,46 @@ try {
     (await json('select public.wonder_cleanup_queue() j')).includes('0123456789abcdef0123456789abcdef'),
     '삭제 원본 공급자 정리 대기열',
   );
+  await db.exec('reset role');
+  const testProgram = await json(
+    "insert into wonder_private.programs(slug,name,phase,policy) select 'wonder-qa-0123456789abcdef01234567','접수 검증','closed'," +
+      " policy||'{\"course\":\"standalone\",\"share_preview\":false,\"email_enabled\":false,\"entry_fee\":0}'" +
+      ' from wonder_private.programs where id=$1 returning id j',
+    [g.id],
+  );
+  const testApp = await json(
+    "insert into wonder_private.applications(program_id,member_id,number,version,entry_pay,draft) values($1,$2,90001,1,'confirmed','{\"name\":\"검수 지원자\"}') returning id j",
+    [testProgram, other],
+  );
+  const removable = { program: testProgram, app: testApp };
+  const testVideo = await json(
+    "insert into wonder_private.videos(app_id,provider_id,state,expires_at) values($1,'storage:10000000-0000-4000-8000-000000000001','ready',now()+interval '10 days') returning id j",
+    [testApp],
+  );
+  await q("insert into wonder_private.versions(app_id,version,answers,policy,video_id) values($1,1,'{}','{}',$2)", [testApp, testVideo]);
+  await q("insert into wonder_private.reviews(app_id,version,member_id,stage,marks,notes,revision) values($1,1,$2,'video','{}','{}',1)", [testApp, reviewer]);
+  const ownTest = await json('insert into wonder_private.applications(program_id,member_id) values($1,$2) returning id j', [g.id, admin]);
+  await as(reviewer);
+  await deny(() => api('delete_test_application', removable), '심사위원은 테스트 지원도 삭제할 수 없음');
+  await as(admin);
+  await deny(() => api('delete_test_application', { program: g.id, app: testApp }), '다른 기수의 지원서 삭제 방지');
+  await deny(() => api('delete_test_application', { program: g.id, app: a.id }), '실제 지원서 삭제 방지');
+  yes((await api('desk', { program: g.id })).rows.find((r) => r.id === ownTest).removable_test, '운영자 계정의 테스트 임시 저장 삭제 가능');
+  yes((await api('delete_test_application', { program: g.id, app: ownTest })).ok, '정규 모집에서 운영자 테스트 지원만 삭제');
+  yes((await api('desk', { program: testProgram })).rows[0].removable_test, '전용 검증 기수에 테스트 삭제 표시');
+  await db.exec('reset role');
+  await q('update wonder_private.applications set first_at=now() where id=$1', [testApp]);
+  await as(admin);
+  await deny(() => api('delete_test_application', removable), '발표 시각 기록이 생긴 뒤에는 삭제 차단');
+  await db.exec('reset role');
+  await q('update wonder_private.applications set first_at=null where id=$1', [testApp]);
+  await as(admin);
+  const browserTest = ['1', 'test-delete'].includes(process.env.WONDER_BROWSER);
+  if (!browserTest) {
+    yes((await api('delete_test_application', removable)).ok, '테스트 지원 삭제');
+    yes(!(await api('desk', { program: testProgram })).rows.length, '삭제한 지원이 목록에서 사라짐');
+  }
+  await as(null, 'service_role');
   yes((await json('select public.wonder_refresh_reminders() j')) === 0, '완주 및 종료된 과제 반복 알림 방지');
   await db.exec('reset role');
   await q(
@@ -486,10 +526,18 @@ try {
         '영상 상태를 다시 조회해도 보관 기간 미연장');
     }
   }
-  if (process.env.WONDER_BROWSER === '1') {
+  if (browserTest) {
     const { browserCheck } = await import('./wonder-browser-tests.mjs');
-    await browserCheck({ ...context, example });
+    await browserCheck({ ...context, example, testProgram });
   }
+  await db.exec('reset role');
+  yes(await json(
+    "select not exists(select 1 from wonder_private.reviews where app_id=$1)" +
+      " and exists(select 1 from wonder_private.video_deletions where provider_id='storage:10000000-0000-4000-8000-000000000001')" +
+      " and exists(select 1 from wonder_private.events where program_id=$2 and actor=$3 and action='delete_test_application' and detail->>'number'='90001')" +
+      ' and exists(select 1 from public.members where id=$4) j',
+    [testApp, testProgram, admin, other],
+  ), '연결 평가 삭제·파일 정리 예약·삭제 이력·회원 계정 유지');
   const { checkIntake } = await import('./wonder-intake-tests.mjs');
   await checkIntake({ db, q, as, api, admin, reviewer, second, setting, answers });
   console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
