@@ -6,9 +6,20 @@ const base=opt('--url','http://127.0.0.1:5511'),root=path.resolve(__dirname,'..'
 const actions=['studies','posts','lectures'],ids={studies:'homeCommunityStudies',posts:'homeCommunityPosts',lectures:'homeCommunityLectures'};
 const stub=`window.__feeds=Object.fromEntries(['studies','posts','lectures'].map(action=>[action,Array.from({length:3},(_,i)=>({id:action+'-old-'+i,title:'검증용 기존 소식 '+i,visible:true,status:'open',members:1,capacity:4,created_at:new Date(Date.now()-30*86400000).toISOString()}))]));window.__fail=[];window.__counts={};window.__query=[];
 window.__slots=[];
-async function feed(action){window.__counts[action]=(window.__counts[action]||0)+1;if(window.__fail.includes(action))return {error:{message:'검증용 실패'}};return{data:action==='lectures'?window.__feeds[action]:{ok:true,items:window.__feeds[action]}};}
+async function feed(action,params={}){
+  window.__counts[action]=(window.__counts[action]||0)+1;
+  if(window.__fail.includes(action))return {error:{message:'검증용 실패'}};
+  let items=window.__feeds[action];
+  if(action==='studies'){
+    const {limit=20,recruitment='open',before_id}=params;
+    items=items.filter(row=>['open','closed','ended'].includes(row.status)&&(recruitment==='all'||recruitment===row.status));
+    if(before_id)items=items.slice(items.findIndex(row=>row.id===before_id)+1);
+    items=items.slice(0,limit+1);
+  }
+  return{data:action==='lectures'?items:{ok:true,items}};
+}
 function query(table){var q={select:()=>q,in:()=>q,eq:(key,value)=>{window.__query.push([table,key,value]);return q},order:(key,value)=>{window.__query.push([table,key,value]);return q},limit:value=>{window.__query.push([table,'limit',value]);return q},then:(resolve,reject)=>(table==='special_lectures'?feed('lectures'):Promise.resolve(window.__fail.includes('slots')?{error:{message:'일정 조회 실패'}}:{data:table==='lecture_slots'?window.__slots:[]})).then(resolve,reject)};return q;}
-window.MONC={getSession:async()=>null,getMyProfile:async()=>null,sb:{from:query,rpc:async(name,args)=>feed(args.p_action)}};window.moncBeacon=()=>{};`;
+window.MONC={getSession:async()=>null,getMyProfile:async()=>null,sb:{from:query,rpc:async(name,args)=>feed(args.p_action,args.p_data)}};window.moncBeacon=()=>{};`;
 fs.mkdirSync(output,{recursive:true});
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'});
@@ -53,7 +64,7 @@ fs.mkdirSync(output,{recursive:true});
    await page.locator('#'+ids[action]+'>article a').click();assert.equal(new URL(page.url()).pathname+new URL(page.url()).search,'/'+href);await page.locator('h1').waitFor();await page.goBack();await settle(page);
   }
   await context.close();
-  const second=await make(`for(const action of ['studies','posts','lectures'])__feeds[action]=[{id:action+'-recent',title:'최근 등록 소식 검증',visible:true,created_at:new Date().toISOString()}];Object.defineProperty(Storage.prototype,'getItem',{value:()=>{throw Error('검증용 저장 차단')}});Object.defineProperty(Storage.prototype,'setItem',{value:()=>{throw Error('검증용 저장 차단')}});`);
+  const second=await make(`for(const action of ['studies','posts','lectures'])__feeds[action]=[{id:action+'-recent',title:'최근 등록 소식 검증',visible:true,status:'open',created_at:new Date().toISOString()}];Object.defineProperty(Storage.prototype,'getItem',{value:()=>{throw Error('검증용 저장 차단')}});Object.defineProperty(Storage.prototype,'setItem',{value:()=>{throw Error('검증용 저장 차단')}});`);
   await settle(second.page);assert.equal(await second.page.locator('.new-indicator:visible').count(),3,'첫 방문 최근 7일 글과 특강 NEW, 저장 차단에도 정상');
   await second.page.clock.fastForward(7*86400000+1000);await settle(second.page);assert.equal(await second.page.locator('.new-indicator:visible').count(),0,'7일 뒤 NEW 만료');
   await second.context.close();assert.deepEqual(errors,[]);
@@ -83,7 +94,30 @@ fs.mkdirSync(output,{recursive:true});
   assert.equal(await third.page.locator('#homeCommunityLectures a[data-feed-item]').count(),0,'일정 조회 실패 중에도 이미 끝난 이전 특강 제거');
   assert.equal(await third.page.locator('#homeCommunityLectures .home-community-retry').isVisible(),true,'실패를 빈 목록으로 숨기지 않음');
   await third.context.close();assert.deepEqual(errors,[]);
-  fs.writeFileSync(path.join(output,'report.json'),JSON.stringify({checks:['세 종류 실제 조회 경로·30초 갱신','처음 방문한 과거 글은 NEW 제외·새로 공개된 특강 NEW','최신 제목 상시 노출·더보기와 초점 유지','읽음 해제·새로고침 유지·저장 차단','갱신 실패·재시도·숨은 탭 중지·7일 만료','스터디·게시글·특강 상세 이동·제목 HTML 무해화','끝난 일정·모집/정원 마감 제외·여러 일정의 다음 날짜·한국 날짜/종료시각 경계·없으면 소식만 숨김·새 특강 자동 표시'],errors},null,2));
-  console.log('홈 소식 3종: 갱신·NEW·읽음·오류·저장 차단·상세 이동 통과');
+  const study=await make(`__feeds.studies=[
+    {id:'hidden',title:'숨김 스터디',status:'hidden'},
+    {id:'ended-new',title:'활동 종료 스터디',status:'ended'},
+    {id:'current',title:'목요일 면접 스터디',status:'open'},
+    {id:'ended-old',title:'이전 종료 스터디',status:'ended'},
+    {id:'closed',title:'토요일 면접 스터디',status:'closed'},
+    {id:'closed-old',title:'금요일 면접 스터디',status:'closed'},
+  ].map((row,i)=>({...row,created_at:new Date(Date.now()-i*86400000).toISOString()}));`);
+  await settle(study.page);
+  const studyFeed=study.page.locator('#homeCommunityStudies');
+  assert.deepEqual(await studyFeed.locator('a').evaluateAll(links=>links.map(link=>link.dataset.feedItem)),['current','closed','closed-old'],'활동 종료를 건너뛰고 다음 페이지의 마감 모집글까지 최신순으로 표시');
+  assert.equal(await studyFeed.locator(':scope > article .home-community-tag').textContent(),'모집 중');
+  await studyFeed.locator('summary').click();
+  assert.equal(await studyFeed.locator('article').filter({hasText:'토요일 면접 스터디'}).locator('.home-community-tag').textContent(),'모집 마감');
+  await study.page.evaluate(()=>{__feeds.studies.find(row=>row.id==='current').status='closed';});
+  await tick(study.page);
+  assert.equal(await studyFeed.locator(':scope > article .home-community-tag').textContent(),'모집 마감','모집 중인 글이 마감되면 자리를 유지하고 상태를 갱신');
+  assert.equal(await studyFeed.locator(':scope > article a').getAttribute('href'),'community.html?view=study&id=current');
+  assert.equal(await study.page.evaluate(()=>innerWidth),375);
+  const studyCard=study.page.locator('[aria-labelledby="homeStudiesTitle"]');
+  await studyCard.evaluate(card=>window.scrollBy({top:card.getBoundingClientRect().top-75,behavior:'instant'}));
+  await studyCard.screenshot({path:path.join(output,'study-recruitment-375.png')});
+  await study.context.close();assert.deepEqual(errors,[]);
+  fs.writeFileSync(path.join(output,'report.json'),JSON.stringify({checks:['세 종류 실제 조회 경로·30초 갱신','처음 방문한 과거 글은 NEW 제외·새로 공개된 특강 NEW','최신 제목 상시 노출·더보기와 초점 유지','읽음 해제·새로고침 유지·저장 차단','갱신 실패·재시도·숨은 탭 중지·7일 만료','스터디·게시글·특강 상세 이동·제목 HTML 무해화','끝난 일정·모집/정원 마감 제외·여러 일정의 다음 날짜·한국 날짜/종료시각 경계·없으면 소식만 숨김·새 특강 자동 표시','스터디 마감 후 목록·상세 링크 유지, 활동 종료를 건너뛰고 최신 3건 표시'],errors},null,2));
+  console.log('홈 소식 3종: 갱신·NEW·읽음·오류·저장 차단·상세 이동·스터디 마감 표시 통과');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1});

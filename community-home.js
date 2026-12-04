@@ -5,14 +5,16 @@
   if(!section)return;
   const nodes={posts:document.getElementById('homeCommunityPosts'),studies:document.getElementById('homeCommunityStudies'),lectures:document.getElementById('homeCommunityLectures')};
   const labels={posts:'게시글 소식',studies:'모집 소식',lectures:'특강 소식'};
-  const empty={posts:'아직 등록된 글이 없습니다.',studies:'아직 모집 중인 글이 없습니다.',lectures:'아직 공개된 특강이 없습니다.'};
+  const empty={posts:'아직 등록된 글이 없습니다.',studies:'아직 공개된 스터디 모집글이 없습니다.',lectures:'아직 공개된 특강이 없습니다.'};
   const actions=Object.keys(nodes).filter(action=>nodes[action]);
   const busy={},rendered={},lastAttempt={},current={},states={};
   const WEEK=7*24*60*60*1000;
+  const FEED_LIMIT=3;
   let visible=false,timer=null;
   const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const key=action=>'monc_home_news_v1_'+action;
   const validId=value=>typeof value==='string'&&value.length>0&&value.length<=200;
+  const validRow=row=>row&&validId(row.id)&&typeof row.title==='string'&&row.title.trim();
   function readState(action){
     let value;
     try{value=JSON.parse(localStorage.getItem(key(action)));}catch(_){}
@@ -74,10 +76,27 @@
     if(slots.error||!Array.isArray(slots.data))throw new Error('특강 일정 조회 실패');
     return {data:result.data.map(row=>({...row,_slots:slots.data.filter(slot=>slot.lecture_id===row.id)}))};
   }
+  async function studyRequest(signal){
+    const rows=[];
+    const filters={limit:FEED_LIMIT,recruitment:'all'};
+    // 서버의 최신순을 유지하고 활동 종료 글 때문에 모집 소식이 밀리면 다음 페이지를 읽는다.
+    while(rows.length<FEED_LIMIT){
+      if(signal.aborted)throw new Error('시간 초과');
+      const {data,error}=await MONC.sb.rpc('community_read',{p_action:'studies',p_data:filters});
+      if(error||!data?.ok||!Array.isArray(data.items))throw new Error('스터디 목록 오류');
+      const page=data.items.slice(0,FEED_LIMIT);
+      rows.push(...page.filter(row=>validRow(row)&&['open','closed'].includes(row.status)));
+      if(data.items.length<=FEED_LIMIT)break;
+      const last=page.at(-1);
+      filters.before=last.created_at;
+      filters.before_id=last.id;
+    }
+    return {data:{ok:true,items:rows}};
+  }
   function rowHtml(row,action){
     let status='',date=dateHtml(row.created_at);
     if(action==='studies'){
-      if(row.status==='closed')status='모집 종료';
+      if(row.status==='closed')status='모집 마감';
       else if(row.status==='open')status=row.members!=null&&row.capacity!=null&&Number.isFinite(Number(row.members))&&Number.isFinite(Number(row.capacity))&&Number(row.members)>=Number(row.capacity)?'정원 마감':'모집 중';
     }
     if(action==='lectures'){date=dateHtml(row._home_date||row.lecture_date);status=date?'일정':'일정은 상세에서 확인';}
@@ -105,14 +124,15 @@
     if(busy[action])return;
     const node=nodes[action];busy[action]=true;lastAttempt[action]=Date.now();node.setAttribute('aria-busy','true');
     node.querySelectorAll('button').forEach(button=>button.disabled=true);
+    const controller=new AbortController();
     let timeout;
     try{
       if(!window.MONC?.sb)throw new Error('연결 없음');
-      const request=action==='lectures'?lectureRequest():MONC.sb.rpc('community_read',{p_action:action,p_data:action==='posts'?{limit:3,topic:'prep'}:{limit:3}});
-      const result=await Promise.race([request,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(new Error('시간 초과')),12000);})]);
+      const request=action==='lectures'?lectureRequest():action==='studies'?studyRequest(controller.signal):MONC.sb.rpc('community_read',{p_action:'posts',p_data:{limit:FEED_LIMIT,topic:'prep'}});
+      const result=await Promise.race([request,new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(new Error('시간 초과'));},12000);})]);
       if(result.error||(action==='lectures'?!Array.isArray(result.data):!result.data?.ok||!Array.isArray(result.data.items)))throw new Error('목록 오류');
-      let rows=(action==='lectures'?result.data:result.data.items).filter(row=>row&&validId(row.id)&&typeof row.title==='string'&&row.title.trim());
-      rows=(action==='lectures'?activeLectures(rows):rows).slice(0,3);
+      let rows=(action==='lectures'?result.data:result.data.items).filter(validRow);
+      rows=(action==='lectures'?activeLectures(rows):rows).slice(0,FEED_LIMIT);
       const hadData=rendered[action]!==undefined,arrivals=notice(action,rows);current[action]=rows;render(action,rows);
       if(hadData&&arrivals)node.closest('.choice-feed-shell').querySelector('.feed-announcement').textContent='새 '+labels[action]+'이 도착했습니다.';
     }catch(_){
