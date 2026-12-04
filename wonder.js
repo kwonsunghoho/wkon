@@ -19,9 +19,9 @@ import {
   when,
   won,
   ytId,
-} from './wonder-common.js?v=20261204-simple-intake';
+} from './wonder-common.js?v=20261204-video-storage';
 const root = byId('content'), params = new URLSearchParams(location.search);
-let program, record, video, videosByMethod, videoMethod, ticket, selectedFile, upload, objectUrl, profile;
+let program, record, video, videosByMethod, videoMethod, ticket, selectedFile, preparedFile, upload, uploadFinished, objectUrl, profile;
 let saved = '', lastRead = '', timer, writes = Promise.resolve(), editing = false, uploading = false;
 const p = () => program.policy;
 const simple = () => p().min_years != null;
@@ -448,13 +448,13 @@ function form(onlyVideo) {
     '<div id="videoStep" hidden><section class="wm-panel"><h2 tabindex="-1">' +
     (simple() ? '영상 제출' : '영상면접') + '</h2><p class="prose">' +
     h(pol.video_question || (simple() ? '직전 항공사 지원 영상도 제출할 수 있습니다.' : '')) +
-    '</p><p class="hint">최대 ' + h(videoLength(pol.video_seconds)) + ' · ' + h(pol.video_mb) + 'MB</p>' +
+    '</p><p class="hint">최대 ' + h(videoLength(pol.video_seconds)) + ' · ' + h(Math.min(pol.video_mb, 50)) + 'MB</p>' +
     (methods.length > 1 ? '<fieldset class="wm-time-slots wm-gap"><legend>영상 제출 방식</legend>' +
       '<p class="hint">한 가지 방식으로 영상 1개를 제출해주세요.</p><div class="wm-grid">' +
       methods.map(([value, title]) => '<label class="choice"><input type="radio" name="video_method" value="' + value +
         '" required' + (videoMethod === value ? ' checked' : '') + '>' + title + '</label>').join('') + '</div></fieldset>' : '') +
     (pol.methods.includes('file')
-      ? '<div id="fileMethod" class="wm-gap"><label class="wm-field"><span>영상 파일</span><input type="file" id="file" accept="video/*,.mov,.mp4,.webm"></label><video class="wm-local" id="local" controls playsinline hidden></video><progress id="progress" max="100" value="0" hidden></progress><button type="button" id="sendFile" hidden>영상 업로드</button></div>'
+      ? '<div id="fileMethod" class="wm-gap"><label class="wm-field"><span>영상 파일</span><input type="file" id="file" accept="video/mp4,video/quicktime,video/webm,.mov,.mp4,.webm"></label><video class="wm-local" id="local" controls playsinline hidden></video><progress id="progress" aria-label="영상 처리 진행률" max="100" value="0" hidden></progress><button type="button" id="sendFile" hidden>영상 업로드</button></div>'
       : '') +
     (pol.methods.includes('youtube')
       ? '<div id="youtubeMethod" class="wm-gap"><label class="wm-field"><span>YouTube 일부 공개 링크</span><input id="youtube" type="url" placeholder="https://youtu.be/…"></label><button type="button" id="checkLink">링크 등록</button></div>'
@@ -568,6 +568,8 @@ function form(onlyVideo) {
     byId('file').onchange = run(async () => {
       if (uploading || videoMethod !== 'file') return;
       selectedFile = byId('file').files[0];
+      preparedFile = null;
+      uploadFinished = false;
       ticket = null;
       upload = null;
       const local = byId('local');
@@ -722,25 +724,44 @@ async function sendFile() {
   syncVideoFields();
   try {
     if (!window.tus) throw Error('업로드 도구를 불러오지 못했습니다. 새로고침해 주세요.');
-    if (!ticket) ticket = await media('prepare', { app: record.id, bytes: f.size, mime: f.type });
     progress.hidden = false;
-    await new Promise((resolve, reject) => {
-      if (!upload) {
-        upload = new tus.Upload(f, {
-          uploadUrl: ticket.upload_url,
-          chunkSize: 12 * 1024 * 1024,
-          retryDelays: [0, 1000, 3000, 5000],
-          storeFingerprintForResuming: false,
-          onProgress: (n, total) => {
-            progress.value = Math.round(n / total * 100);
-            byId('videoState').textContent = '업로드 ' + progress.value + '%';
-          },
-        });
+    if (!preparedFile) {
+      progress.value = 0;
+      byId('videoState').textContent = '영상 압축 준비 중';
+      const { prepareInterviewFile } = await import('./wonder-video-file.js?v=20261204');
+      preparedFile = await prepareInterviewFile(f, p().video_seconds, p().video_mb, (share) => {
+        progress.value = Math.round(share * 100);
+        byId('videoState').textContent = '영상 압축 ' + progress.value + '%';
+      });
+    }
+    if (!ticket) ticket = await media('prepare', { app: record.id, bytes: preparedFile.size, mime: preparedFile.type });
+    if (!upload) {
+      let transport = { uploadUrl: ticket.upload_url };
+      if (ticket.provider === 'storage') {
+        const { data: { session } } = await MONC.sb.auth.getSession();
+        if (!session) throw Error('로그인이 만료됐습니다. 다시 로그인해 주세요.');
+        transport = { endpoint: ticket.endpoint, headers: { 'x-signature': ticket.token, authorization: 'Bearer ' + session.access_token },
+          uploadDataDuringCreation: true, metadata: { bucketName: ticket.bucket, objectName: ticket.path,
+            contentType: preparedFile.type, cacheControl: '0' } };
       }
-      upload.options.onError = () => reject(Error('전송이 중단됐습니다. 이어 올리기를 눌러 주세요.'));
-      upload.options.onSuccess = resolve;
-      upload.start();
-    });
+      upload = new tus.Upload(preparedFile, {
+        ...transport, chunkSize: 6 * 1024 * 1024, retryDelays: [0, 1000, 3000, 5000],
+        storeFingerprintForResuming: false,
+        onProgress: (n, total) => {
+          progress.value = Math.round(n / total * 100);
+          byId('videoState').textContent = '업로드 ' + progress.value + '%';
+        },
+      });
+    }
+    if (!uploadFinished) {
+      await new Promise((resolve, reject) => {
+        upload.options.onError = () => reject(Error('전송이 중단됐습니다. 이어 올리기를 눌러 주세요.'));
+        upload.options.onSuccess = resolve;
+        upload.start();
+      });
+      uploadFinished = true;
+    }
+    byId('videoState').textContent = '업로드한 영상 확인 중';
     const clip = await media('status', { id: ticket.id });
     if (!['ready', 'processing'].includes(clip.state)) {
       throw Error(
@@ -753,7 +774,7 @@ async function sendFile() {
     b.hidden = true;
     await showVideo();
   } catch (e) {
-    b.textContent = '이어 올리기 · 상태 확인';
+    b.textContent = upload ? '이어 올리기 · 상태 확인' : '영상 업로드';
     throw e;
   } finally {
     uploading = false;

@@ -46,10 +46,18 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
+  yes(await json("select not public and file_size_limit=52428800 j from storage.buckets where id='wonder-applications'"),
+    '지원 영상 버킷은 비공개이며 50MB까지만 저장');
+  await db.exec('grant insert on storage.objects to authenticated; create policy fixture_storage_upload on storage.objects for insert to authenticated with check (true)');
+  await as(student);
+  await deny(() => q("insert into storage.objects(bucket_id,name) values('wonder-applications','unapproved.mp4')"),
+    '서명 없는 지원 영상 저장 차단');
+  await q("insert into storage.objects(bucket_id,name) values('test-other-bucket','fixture.mp4')");
+  await db.exec('reset role; drop policy fixture_storage_upload on storage.objects; revoke insert on storage.objects from authenticated');
   await as(null, 'anon');
   const preview = await json("select public.wonder_catalog('wonder-1') j");
   assert.deepEqual(preview, [{ slug: 'wonder-1', name: '원더몬크 1기', phase: 'draft', open: false }]);

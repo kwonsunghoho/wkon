@@ -1,5 +1,7 @@
 // 지원 영상은 직접 이어 올리고, 재생할 때마다 지원자·심사위원의 권한을 확인한다.
-export const FN_VERSION = '2026-12-04.3';
+import { storageId, storageLimit, videoStorage } from './storage.ts';
+
+export const FN_VERSION = '2026-12-04.4';
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
@@ -22,7 +24,7 @@ export async function handler(req: Request): Promise<Response> {
       return json({
         version: FN_VERSION,
         youtube_verification: Deno.env.get('WONDER_YOUTUBE_API_KEY') ? 'automatic' : 'manual',
-        file_upload: !!(Deno.env.get('WONDER_STREAM_ACCOUNT_ID') && Deno.env.get('WONDER_STREAM_API_TOKEN')),
+        file_upload: 'private_storage',
       });
     }
     const jwt = req.headers.get('authorization') || '';
@@ -49,6 +51,7 @@ export async function handler(req: Request): Promise<Response> {
     const call = (p_action: string, p: object) => rpc('wonder_api', { p_action, p });
     const set = (id: string, provider: string | null, state: string, duration: number | null = null) =>
       rpc('wonder_video_update', { p_id: id, p_provider: provider, p_state: state, p_duration: duration }, true);
+    const storage = () => videoStorage(base, service);
     const account = Deno.env.get('WONDER_STREAM_ACCOUNT_ID');
     const secret = Deno.env.get('WONDER_STREAM_API_TOKEN');
     function stream(suffix: string, init: RequestInit = {}) {
@@ -65,13 +68,20 @@ export async function handler(req: Request): Promise<Response> {
       const jobs = await rpc('wonder_cleanup_queue', {});
       let removed = 0;
       for (const id of jobs) {
-        if (!clip.test(id)) continue;
-        const result = await stream('/' + id, { method: 'DELETE' });
-        if (!result.ok && result.status !== 404) continue;
-        await rpc('wonder_cleanup_done', { p_provider: id }, true);
-        removed++;
+        try {
+          const object = storageId.exec(id)?.[1];
+          if (object) {
+            if (!await storage().remove(object)) continue;
+          } else {
+            if (!clip.test(id)) continue;
+            const result = await stream('/' + id, { method: 'DELETE' });
+            if (!result.ok && result.status !== 404) continue;
+          }
+          await rpc('wonder_cleanup_done', { p_provider: id }, true);
+          removed++;
+        } catch { /* 정리에 실패한 영상은 다음 예약 실행에서 다시 시도한다. */ }
       }
-      return json({ removed });
+      return json({ removed, file_upload: true });
     }
     if (b.action === 'youtube' || b.action === 'prepare') {
       if (!uid.test(b.app)) return json({ error: '지원번호를 확인해 주세요.' }, 400);
@@ -120,38 +130,30 @@ export async function handler(req: Request): Promise<Response> {
         await set(ticket.id, null, 'ready', seconds);
         return json({ id: ticket.id, youtube_id: b.youtube_id, state: 'ready', duration: seconds });
       }
-      if (!Number.isSafeInteger(b.bytes) || b.bytes <= 0) return json({ error: '영상 파일을 선택해 주세요.' }, 400);
-      if (!account || !secret) return json({ error: '직접 업로드를 준비 중입니다. 운영자에게 문의해 주세요.' }, 503);
+      if (!Number.isSafeInteger(b.bytes) || b.bytes <= 0 || b.bytes > storageLimit || b.mime !== 'video/mp4') {
+        return json({ error: '압축한 MP4 영상은 50MB 이내로 올려 주세요.' }, 400);
+      }
       const ticket = await call('video_reserve', { app: b.app, method: 'file', bytes: b.bytes });
-      const deadline = new Date(Math.min(new Date(ticket.expires_at).valueOf(), Date.now() + 3600000)).toISOString();
-      const meta = [
-        'requiresignedurls',
-        'maxdurationseconds ' + btoa(String(ticket.seconds)),
-        'expiry ' + btoa(deadline),
-      ];
-      const days = (Date.parse(ticket.expires_at) - Date.now()) / 86400000;
-      if (days > 30 && days < 1096) meta.push('scheduleddeletion ' + btoa(ticket.expires_at));
-      const upload = await stream('?direct_user=true', {
-        method: 'POST',
-        headers: { 'Tus-Resumable': '1.0.0', 'Upload-Length': String(b.bytes), 'Upload-Metadata': meta.join(',') },
-      });
-      const id = upload.headers.get('stream-media-id') || '';
-      const url = upload.headers.get('Location');
-      if (!upload.ok || !url || !clip.test(id)) {
-        throw Error('업로드를 시작하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      }
-      try {
-        await set(ticket.id, id, 'pending');
-      } catch (e) {
-        await stream('/' + id, { method: 'DELETE' });
-        throw e;
-      }
-      return json({ id: ticket.id, upload_url: url });
+      const signed = await storage().prepare(ticket.id);
+      await set(ticket.id, 'storage:' + ticket.id, 'pending');
+      return json({ id: ticket.id, provider: 'storage', ...signed });
     }
     if (!uid.test(b.id) || !['status', 'play'].includes(b.action)) {
       return json({ error: '영상 요청을 확인해 주세요.' }, 400);
     }
     const item = await call('video_access', { id: b.id });
+    if (item.provider_id === 'storage:' + item.id) {
+      const files = storage();
+      if (item.state === 'pending') {
+        const checked = await files.inspect(item.id);
+        if (checked.state !== 'pending') await set(item.id, item.provider_id, checked.state, checked.duration);
+        item.state = (await call('video_access', { id: b.id })).state;
+      }
+      if (b.action !== 'play' || item.state !== 'ready') return json({ id: item.id, state: item.state });
+      const seconds = Math.min(600, Math.floor((Date.parse(item.expires_at) - Date.now()) / 1000));
+      if (seconds < 1) throw Error('영상 보관 기간이 끝났습니다.');
+      return json({ id: item.id, state: 'ready', kind: 'file', url: await files.sign(item.id, seconds) });
+    }
     if (!clip.test(item.provider_id || '')) throw Error('업로드한 영상을 찾을 수 없습니다.');
     const info = await stream('/' + item.provider_id);
     if (!info.ok) throw Error('영상 상태를 확인하지 못했습니다. 다시 시도해 주세요.');

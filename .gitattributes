@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# The generated browser codec includes WebAssembly bytes in its JS bundle.
+vendor/wonder-video-codecs.mjs binary

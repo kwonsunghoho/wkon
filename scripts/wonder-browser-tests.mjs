@@ -29,7 +29,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     ).resolve('tus-js-client/dist/tus.min.js');
   let totalBytes = 0, receivedBytes = 0, interruptTransfer = true;
   const injected =
-    "window.MONC={getSession:async()=>({user:{id:window.__actor}}),requireSession:async()=>({user:{id:window.__actor}}),requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 지원자',email:'test@example.invalid',phone:'010-0000-0000'}),sb:{rpc:(name,args)=>window.__rpc(name,args),auth:{onAuthStateChange:()=>({}),getSession:async()=>({data:{session:{user:{id:window.__actor}}}})},functions:{invoke:async(name,{body})=>window.__media(body)}}};";
+    "window.MONC={getSession:async()=>({user:{id:window.__actor}}),requireSession:async()=>({user:{id:window.__actor}}),requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 지원자',email:'test@example.invalid',phone:'010-0000-0000'}),sb:{rpc:(name,args)=>window.__rpc(name,args),auth:{onAuthStateChange:()=>({}),getSession:async()=>({data:{session:{user:{id:window.__actor},access_token:'fixture-authorization'}}})},functions:{invoke:async(name,{body})=>window.__media(body)}}};";
   await pg.exposeFunction('__rpc', (name, args) => {
     async function doCall() {
       try {
@@ -52,14 +52,16 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     const handle = async () => {
       await as(actor);
       if (body.action === 'prepare') {
+        assert.equal(body.mime, 'video/mp4');
         const t = await api('video_reserve', { app: body.app, method: 'file', bytes: body.bytes });
         totalBytes = body.bytes;
         await as(null, 'service_role');
         await json("select public.wonder_video_update($1,$2,'pending',null) j", [
           t.id,
-          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          'storage:' + t.id,
         ]);
-        return { data: { id: t.id, upload_url: origin + '/fixture-upload' } };
+        return { data: { id: t.id, provider: 'storage', endpoint: origin + '/fixture-upload',
+          bucket: 'wonder-applications', path: t.id + '.mp4', token: 'fixture-signature' } };
       }
       if (body.action === 'status') {
         assert.ok(totalBytes > 0 && receivedBytes === totalBytes);
@@ -67,7 +69,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
         await as(null, 'service_role');
         await json("select public.wonder_video_update($1,$2,'ready',1) j", [
           body.id,
-          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          'storage:' + body.id,
         ]);
         return { data: { id: body.id, state: 'ready' } };
       }
@@ -80,7 +82,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
       }
       if (body.action === 'play') {
         await api('video_access', { id: body.id });
-        return { data: { url: origin + '/fixture-player', state: 'ready' } };
+        return { data: { url: origin + '/preview-media.mp4', state: 'ready', kind: 'file' } };
       }
       return { error: { message: '준비되지 않은 검증 요청' } };
     };
@@ -94,11 +96,16 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     }
     if (u.pathname === '/fixture-upload') {
       const req = route.request();
+      assert.equal(req.headers()['x-signature'], 'fixture-signature');
       const headers = {
         'Tus-Resumable': '1.0.0',
         'Upload-Length': String(totalBytes),
         'Upload-Offset': String(receivedBytes),
       };
+      if (req.method() === 'POST') {
+        assert.match(req.headers()['upload-metadata'], /bucketName /);
+        return route.fulfill({ status: 201, headers: { ...headers, Location: origin + '/fixture-upload' } });
+      }
       if (req.method() === 'HEAD') return route.fulfill({ status: 200, headers });
       if (req.method() !== 'PATCH') return route.fulfill({ status: 405 });
       if (interruptTransfer) {
@@ -128,6 +135,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     const ext = path.extname(f);
     const type = {
       '.js': 'text/javascript',
+      '.mjs': 'text/javascript',
       '.css': 'text/css',
       '.html': 'text/html',
       '.woff2': 'font/woff2',

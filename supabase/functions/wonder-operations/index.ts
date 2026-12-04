@@ -1,5 +1,5 @@
 // 운영 예약에서만 호출한다. 결과는 홈페이지에서 확인하고 메일에는 영상·평가를 넣지 않는다.
-export const FN_VERSION = '2026-12-04.4';
+export const FN_VERSION = '2026-12-04.5';
 const reply = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), {
     status,
@@ -84,7 +84,7 @@ export async function handler(req: Request): Promise<Response> {
       removed: cleanup.removed,
       email_configured: !!(apiKey && from),
       video_methods_configured: {
-        file: !!(Deno.env.get('WONDER_STREAM_ACCOUNT_ID') && Deno.env.get('WONDER_STREAM_API_TOKEN')),
+        file: cleanup.file_upload === true || !!(Deno.env.get('WONDER_STREAM_ACCOUNT_ID') && Deno.env.get('WONDER_STREAM_API_TOKEN')),
         youtube: !!Deno.env.get('WONDER_YOUTUBE_API_KEY'),
       },
     });

@@ -29,6 +29,7 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
+    '.mjs': 'text/javascript; charset=utf-8',
     '.woff2': 'font/woff2',
     '.ico': 'image/x-icon',
     '.webp': 'image/webp',
@@ -117,7 +118,7 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy':
-          "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'self'",
+          "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; form-action 'self'; frame-ancestors 'self'",
       });
       res.end(content);
     };

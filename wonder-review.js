@@ -1,4 +1,4 @@
-import { airlineHistory, applicantDetails, byId, field, h, label, notice, options, player, preparation, rpc, run } from './wonder-common.js?v=20261204-simple-intake';
+import { airlineHistory, applicantDetails, byId, field, h, label, notice, options, player, preparation, rpc, run } from './wonder-common.js?v=20261204-video-storage';
 const route = new URLSearchParams(location.search),
   gid = route.get('program'),
   stage = route.get('stage') === 'interview' ? 'interview' : 'video',

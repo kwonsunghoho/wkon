@@ -24,7 +24,7 @@
 1기는 준비 중에도 홈페이지 교육 과정 → 원더몬크의 기수 목록과 고유 링크에서 찾을 수 있다. 이때 기수 이름, 지원 전 준비할 내용과 선발 절차를 안내한다. 모집을 열면 같은 주소에서 지원서를 작성한다. 다음 기수는 비공개로 생성된다. 모집 설정의 ‘모집 준비 중 공개 범위’에서 지원 링크만 공유하거나 교육과정 목록에도 표시할 수 있다.
 
 1. [데이터베이스 마이그레이션](../../supabase/migrations/20261203152702_wonder_programs.sql)을 적용한다. 기존 회원, 재학생 승인, 재학생 수업·제출·피드백 스키마를 사용한다. 첫 기수는 준비 중으로 생성된다.
-2. Supabase에 [wonder-video](../../supabase/functions/wonder-video/index.ts)와 [wonder-operations](../../supabase/functions/wonder-operations/index.ts)를 배포한다. 두 함수 모두 JWT 검증을 켠다. 직접 업로드는 Cloudflare Stream 계정의 영상 쓰기 권한 토큰을 WONDER_STREAM_API_TOKEN, 계정 ID를 WONDER_STREAM_ACCOUNT_ID로 설정한다. 홈페이지는 서명된 단기 주소로 직접 제출 영상을 재생한다. YouTube 링크는 키 없이 접수할 수 있으며, 심사자가 원본의 재생 여부와 일부 공개 설정, 길이를 확인한다. 자동 검사가 필요한 경우 WONDER_YOUTUBE_API_KEY에 YouTube Data API v3 키를 설정한다. [YouTube 동영상 정보](https://developers.google.com/youtube/v3/docs/videos)
+2. [원더몬크 비공개 영상 저장소](../../supabase/migrations/20261204121730_wonder_private_video_storage.sql)를 적용한 후 Supabase에 [wonder-video](../../supabase/functions/wonder-video/index.ts)와 [wonder-operations](../../supabase/functions/wonder-operations/index.ts)를 배포한다. 두 함수 모두 JWT 검증을 켠다. 브라우저에서 영상을 H.264·AAC MP4로 압축하거나 변환한 뒤, 50MB 이내 파일을 전용 비공개 버킷에 이어 올린다. 서버에서 포맷과 길이를 확인하고 권한이 있는 사람에게만 단기 재생 주소를 발급한다. YouTube 링크는 키 없이 접수할 수 있으며, 심사자가 원본의 재생 여부와 일부 공개 설정, 길이를 확인한다. 자동 검사가 필요한 경우 WONDER_YOUTUBE_API_KEY에 YouTube Data API v3 키를 설정한다. [YouTube 동영상 정보](https://developers.google.com/youtube/v3/docs/videos)
 3. 메일을 쓸 기수는 Resend의 인증 발신자 WONDER_MAIL_FROM과 RESEND_API_KEY를 설정하고 해당 기수의 이메일 발송을 켠다. 기존 발신 설정 ONLINE_FEEDBACK_MAIL_FROM도 사용할 수 있다. [운영 예약 SQL](../../supabase/wonder-operations.sql)은 기존 Vault 운영 인증과 연결해 5분마다 발송 대기, 미제출 알림, 만료 영상 정리를 실행한다. 기수의 발표 시각은 한국 시간 기준이며 홈페이지 결과는 발표 시각부터 열린다.
 4. 관리자에서 실제 모집 일정, 심사·교육 이용 안내와 보관 기간, 입금 안내, 영상 질문·제한, 평가 항목, 환급액·기준, 완주 기준을 입력한다. 공개 포스터는 기존 관리자 이미지 저장소를 이용한다. 기수의 주간 마감, 클래스별 일정, 담당 강사진, 올케어 정규 수업을 연결한다. 기수 복사에서는 지원자, 심사, 개인 일정, 발송 및 기존 수강 연결을 제외한다.
 5. 운영 반영 전 지정 계정으로 iPhone MOV와 MP4 실제 업로드, 중단 후 재시도, 다른 기기에서 영상·음성 재생, 테스트 주소 메일 수신을 확인한다. 첫 기수는 설정 확인 후 관리자가 직접 공개한다.
@@ -42,6 +42,8 @@
 - 영상 보관 일수와 지원 기록 보관 일수는 별도다. 보관 기간이 지난 원더몬크 지원·심사·리포트 기록은 운영자가 대상 건수를 확인한 후 삭제한다. 기존 MONC 수업 제출물은 기존 수강 시스템의 보관 정책을 따른다.
 
 ## 검증과 로컬 미리보기
+
+- 브라우저 영상 변환은 [Mediabunny 1.66.5](https://github.com/Vanilagy/mediabunny/tree/v1.66.5)와 같은 버전의 AAC 확장을 사용한다. MPL 2.0 원본은 링크에서 확인할 수 있다. [번들 입력](../../scripts/wonder-video-codecs.ts)에 재생성 명령이 있다. 브라우저에 AAC 인코더가 없으면 번들의 로컬 워커를 사용한다.
 
 - ACADEMY_PGLITE_MODULE을 @electric-sql/pglite 설치 경로의 dist/index.js로 지정하고 node scripts/wonder-tests.mjs를 실행한다. 기존 수업 마이그레이션까지 적용한 메모리 DB에서 운영 단계, 권한, 환급, 정규반 연결, 기록 삭제를 확인한다.
 - WONDER_BROWSER=1, WONDER_PLAYWRIGHT, WONDER_CHROME을 지정하면 같은 테스트가 Chrome에서 파일 업로드 중단 후 재전송, 접수·입금 대조·심사·후기 동의를 점검하고 375·768·1280px 화면을 저장한다. 검증 도구에 tus-js-client 4.3.1을 함께 설치하거나 WONDER_TUS로 dist/tus.min.js 경로를 지정한다.

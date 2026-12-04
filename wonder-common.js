@@ -177,6 +177,15 @@ export async function player(host, video) {
       : '영상 변환 중입니다. 잠시 후 다시 재생해 주세요.';
     return;
   }
+  if (result.kind === 'file') {
+    const media = document.createElement('video');
+    media.controls = true;
+    media.playsInline = true;
+    media.preload = 'none';
+    media.src = result.url;
+    host.replaceChildren(media);
+    return;
+  }
   frame.src = result.url;
   host.replaceChildren(frame);
 }

@@ -13,7 +13,7 @@ import {
   run,
   when,
   won,
-} from './wonder-common.js';
+} from './wonder-common.js?v=20261204-video-storage';
 import { groups, settings } from './wonder-settings.js?v=20261204-simple-intake';
 import { bankPage } from './wonder-bank.js';
 const params = new URLSearchParams(location.search), host = byId('content');

@@ -1,4 +1,4 @@
-import { byId, field, h, label, notice, options, player, rpc, run, when, won } from './wonder-common.js';
+import { byId, field, h, label, notice, options, player, rpc, run, when, won } from './wonder-common.js?v=20261204-video-storage';
 import { careServices } from './wonder-services.js';
 const app = new URLSearchParams(location.search).get('app'), host = byId('content');
 let data, week = 1;
