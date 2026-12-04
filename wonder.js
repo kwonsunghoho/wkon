@@ -111,7 +111,8 @@ function landing() {
     h(stateText(program)) + '</span></div><dl class="wm-data">' +
     pair('지원 기간', when(program.starts_at, true) + ' ~ ' + when(program.closes_at, true) + ' (한국 시간)') +
     pair('지원 자격', '준비 ' + pol.min_months + '개월 이상 · 국내 항공사 지원 ' + pol.min_attempts + '회 이상') +
-    pair('선발 전형', '영상면접 → 대면면접') + pair('선발 인원', pol.seats + '명') + pair('지도자', pol.coach) +
+    pair('선발 전형', '영상면접 → 대면면접') + pair('최종 선발 인원', pol.seats ? pol.seats + '명' : '심사 후 결정') +
+    pair('지도자', pol.coach) +
     pair('신청비', won(pol.entry_fee)) +
     pair('교육', (pol.training_start || '일정 미정') + ' 시작 · ' + pol.weeks + '주') +
     pair('수강료', won(pol.tuition)) +
@@ -218,7 +219,7 @@ function form(onlyVideo) {
     field('원더몬크 지원 동기', 'motive', a.motive, { required: true, long: true }) +
     field('반복 탈락 원인으로 생각하는 점', 'difficulty', a.difficulty, { required: true, long: true }) +
     field('가장 개선하고 싶은 부분', 'improve', a.improve, { required: true, long: true }) +
-    field('참여 가능한 반과 시간대', 'availability', a.availability, { required: true }) +
+    field('참여 가능한 요일·시간대', 'availability', a.availability, { required: true }) +
     (pol.questions || []).map((q, i) => field(q, 'q' + i, a.extra?.[q], { long: true, required: true })).join('') +
     '</div></fieldset>' +
     '<section class="wm-panel"><h2>영상면접</h2><p class="prose">' + h(pol.video_question) +
@@ -424,6 +425,11 @@ async function init() {
     return;
   }
   document.title = program.name + ' | MONC';
+  if (program.phase === 'draft') {
+    root.innerHTML = '<header class="wm-hero"><p class="wm-kicker">모집 준비 중</p><h1>' + h(program.name) +
+      '</h1><p class="prose">접수가 시작되면 이 페이지에서 지원서와 면접 영상을 함께 제출할 수 있습니다.</p></header>';
+    return;
+  }
   if (params.has('apply')) {
     back.href = 'mypage.html';
     back.textContent = '← 마이페이지';

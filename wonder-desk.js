@@ -344,7 +344,7 @@ function person(id) {
     actual,
   ) => [
     ['', '선택'],
-    ...desk.groups.filter((x) => x.kind === kind).map((x) => [
+    ...desk.groups.filter((x) => x.kind === kind && x.capacity > 0).map((x) => [
       x.id,
       x.name + ' · ' + desk.rows.filter((r) => (kind === 'slot' ? r.slot_id : r.class_id) === x.id).length + '/' +
       x.capacity + '명',

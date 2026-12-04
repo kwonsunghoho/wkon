@@ -8,12 +8,14 @@
 
 | 대상 | 홈페이지 화면 |
 |---|---|
-| 지원자 | [모집·지원](../../wonder.html) |
+| 지원자 | [원더몬크 1기 지원 링크](../../wonder.html?program=wonder-1) · [기수별 모집 안내](../../wonder.html) |
 | 관리자 | [기수 운영](../../wonder-desk.html) |
 | 심사위원 | [영상·대면 심사](../../wonder-review.html) |
 | 수강생과 담당 강사 | [교육·환급·올케어](../../wonder-training.html) |
 
 ## 첫 운영에 필요한 설정
+
+1기 지원 링크는 준비 중에도 공유할 수 있다. 이때 기수 이름과 접수 예정 안내만 표시한다. 모집을 열면 같은 주소에서 지원서를 작성한다. 다음 기수는 모집 설정에서 준비 중 링크 공개를 선택할 수 있다.
 
 1. [데이터베이스 마이그레이션](../../supabase/migrations/20261203152702_wonder_programs.sql)을 적용한다. 기존 회원, 재학생 승인, 재학생 수업·제출·피드백 스키마를 사용한다. 첫 기수는 준비 중으로 생성된다.
 2. Supabase에 [wonder-video](../../supabase/functions/wonder-video/index.ts)와 [wonder-operations](../../supabase/functions/wonder-operations/index.ts)를 배포한다. 두 함수 모두 JWT 검증을 켠다. Cloudflare Stream 계정의 영상 쓰기 권한 토큰을 WONDER_STREAM_API_TOKEN, 계정 ID를 WONDER_STREAM_ACCOUNT_ID로 설정한다. 홈페이지는 서명된 단기 주소로 직접 제출 영상을 재생한다. YouTube 제출을 열 기수는 YouTube Data API v3 키를 WONDER_YOUTUBE_API_KEY에 설정한다. 링크 확인 시 일부 공개, 퍼가기, 국내 재생, 제한 시간을 검사한다. [YouTube 동영상 정보](https://developers.google.com/youtube/v3/docs/videos)
@@ -22,6 +24,8 @@
 5. 운영 반영 전 지정 계정으로 iPhone MOV와 MP4 실제 업로드, 중단 후 재시도, 다른 기기에서 영상·음성 재생, 테스트 주소 메일 수신을 확인한다. 첫 기수는 설정 확인 후 관리자가 직접 공개한다.
 
 ## 선발과 교육 운영
+
+지원 수에는 선발 정원을 적용하지 않는다. 모집 설정에서 최종 선발 인원을 비워 두고 영상을 심사한 뒤 확정할 수 있다. 면접·반·강사 배정에서 클래스별 정원을 정한 뒤 최종 등록자를 배정한다. 이미 선발하거나 배정한 인원보다 정원을 줄일 수 없다.
 
 - 입금 대조는 관리자 브라우저에서 XLSX의 첫 시트 또는 CSV를 읽는다. 동명이인, 같은 이름·금액의 복수 거래, 금액 차이는 개별 확인한다. 신청비와 수강료는 별도로 집계한다.
 - 지원서와 영상은 최종 제출 때 버전으로 묶인다. 마감 후 보완은 대상자 한 명에게 영상만 다시 연다. 수정 전 점수는 이전 버전에 보존한다. 미배정 심사위원과 지원자는 내부 기록을 열 수 없다. 홈페이지 검토용 로컬 데이터에는 예시 지원자가 들어 있다.

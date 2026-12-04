@@ -46,15 +46,20 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
   await as(null, 'anon');
   yes((await json("select public.wonder_catalog('') j")).length === 0, '준비 중 비공개');
+  const preview = await json("select public.wonder_catalog('wonder-1') j");
+  assert.deepEqual(preview, [{ slug: 'wonder-1', name: '원더몬크 1기', phase: 'draft', open: false }]);
+  yes(!(await json("select public.wonder_catalog('없는-기수') j")).length, '초대 링크에는 지정한 준비 기수만 표시');
   await deny(() => api('home'), '비로그인');
   await as(admin);
   let g = (await api('home')).programs[0];
+  yes(g.policy.seats === null && (await api('desk', { program: g.id })).groups.every((x) => x.capacity === 0),
+    '1기는 최종 선발 및 반 정원 미정');
   const past = new Date(Date.now() - 864e5).toISOString(), future = new Date(Date.now() + 864e5).toISOString();
   const careCourse =
     (await json("select public.academy_api('create_course',$1) j", [JSON.stringify({ title: '정규반 검증' })])).id;
@@ -239,7 +244,10 @@ try {
     [work],
   );
   await as(admin);
-  await api('place_class', { app: a.id, group: deskBefore.groups.find((x) => x.id !== gr.id).id });
+  const nextGroup = deskBefore.groups.find((x) => x.id !== gr.id);
+  await deny(() => api('place_class', { app: a.id, group: nextGroup.id }), '정원 미정인 반에 배정 방지');
+  await api('group', { program: g.id, id: nextGroup.id, kind: 'class', name: nextGroup.name, capacity: 2 });
+  await api('place_class', { app: a.id, group: nextGroup.id });
   t = await api('training', { app: a.id });
   yes(t.tasks_done === 1 && t.eligible && t.receipt.class !== 'A반', '반 이동 후 기존 제출·환급 인정 보존');
   await db.exec('reset role');
@@ -432,6 +440,8 @@ try {
     const { browserCheck } = await import('./wonder-browser-tests.mjs');
     await browserCheck({ ...context, example });
   }
+  const { checkIntake } = await import('./wonder-intake-tests.mjs');
+  await checkIntake({ db, q, as, api, admin, reviewer, second, setting, answers });
   console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
   if (process.argv.includes('--preview')) {
     const { servePreview } = await import('./wonder-preview.mjs');

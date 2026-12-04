@@ -21,8 +21,9 @@ export function settings(host, desk, refresh) {
   const text = (k, title, long = false) => field(title, k, c[k], { long });
   const num = (k, title, min = 0, max = 99999999) => field(title, k, c[k], { type: 'number', min, max });
   const dt = (k, title, val) => field(title, k, localKst(val), { type: 'datetime-local' });
-  host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>모집 공고 설정</h2><a href="' + h(page(g.slug)) +
-    '">지원 링크 열기</a></div><p class="hint">시간은 한국 기준입니다. 접수된 지원서가 생기면 해당 기수의 문항과 운영 조건이 잠깁니다.</p>' +
+  host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>모집 공고 설정</h2><div class="wm-actions"><a href="' +
+    h(page(g.slug)) + '">지원 링크 열기</a><button type="button" id="copyLink">지원 링크 복사</button></div></div>' +
+    '<p class="hint">접수 기간 동안 인원 제한 없이 지원서를 받습니다. 최종 선발 인원과 반별 정원은 심사 후 정할 수 있습니다. 일정은 한국 시간 기준입니다.</p>' +
     '<form id="config"><div class="wm-grid">' + field('모집 프로그램명', 'name', g.name, { required: true }) +
     '<label class="wm-field"><span>홈페이지 교육 과정</span><select name="course">' +
     options(
@@ -39,7 +40,7 @@ export function settings(host, desk, refresh) {
     text('project', '프로젝트명') + text('series', '프로그램·기수') + text('coach', '지도자') +
     text('intro', '모집 소개', true) + text('poster', '모집 포스터 주소 (HTTPS)') +
     '<label class="wm-field"><span>모집 포스터 파일</span><input type="file" id="posterFile" accept="image/jpeg,image/png,image/webp"></label>' +
-    num('seats', '선발 정원', 1) + num('min_months', '최소 준비 기간 (개월)') +
+    num('seats', '최종 선발 인원 (미정이면 비워 두세요)', 1) + num('min_months', '최소 준비 기간 (개월)') +
     num('min_attempts', '국내 항공사 최소 지원 횟수') +
     num('entry_fee', '신청비 (원)') + num('tuition', '수강료 (원)') + num('refund', '조건 충족 시 환급액 (원)') +
     text('bank', '입금 계좌·확인 안내', true) + text('consent', '심사·교육 이용 동의문', true) +
@@ -95,8 +96,10 @@ export function settings(host, desk, refresh) {
       ((k === 'edit' ? c.edit : c.methods?.includes(k)) ? 'checked' : '') + '>' +
       ['직접 업로드 허용', 'YouTube 일부 공개 링크 허용', '마감 전 제출본 수정 허용'][i] + '</label>'
     ).join('') +
+    '<label class="choice"><input type="checkbox" name="share_preview" ' + (c.share_preview ? 'checked' : '') +
+    '>준비 중에도 지원 링크에 기수 이름과 접수 예정 안내 표시</label>' +
     '<label class="choice"><input type="checkbox" name="email_enabled" ' + (c.email_enabled ? 'checked' : '') +
-    '>홈페이지 알림을 인증된 회원 이메일로도 발송</label><div class="wm-actions"><button class="primary">모집 설정 저장</button><button type="button" id="copyLink">지원 링크 복사</button></div></form></section>' +
+    '>홈페이지 알림을 인증된 회원 이메일로도 발송</label><div class="wm-actions"><button class="primary">모집 설정 저장</button></div></form></section>' +
     '<section class="wm-panel"><h2>다음 기수 개설</h2><form id="clone"><div class="wm-grid">' +
     field('새 기수 이름', 'name', '', { required: true }) +
     field('지원 링크에 쓸 영문·숫자 이름', 'slug', '', { required: true }) +
@@ -163,6 +166,7 @@ export function settings(host, desk, refresh) {
     policy.report_deadlines = v('report_deadlines').split('\n').map((x) => x.trim()).filter(Boolean).map(isoKst);
     policy.methods = ['file', 'youtube'].filter((k) => d.has(k));
     policy.edit = d.has('edit');
+    policy.share_preview = d.has('share_preview');
     policy.email_enabled = d.has('email_enabled');
     if (v('phase') === 'open' && !confirm('이 공고와 운영 조건을 공개할까요?')) return;
     const poster = byId('posterFile').files[0];
@@ -226,7 +230,8 @@ export function groups(host, desk, refresh) {
     '<section class="wm-panel"><h2>면접 시간과 클래스</h2><ul class="wm-list">' +
     desk.groups.map((x) =>
       '<li><button data-group="' + h(x.id) + '">' + h(x.kind === 'class' ? '클래스' : '대면면접') + ' · ' + h(x.name) +
-      '</button> 잔여 ' + (x.capacity - members(x).length) + ' / ' + h(x.capacity) + '석 · ' + h(when(x.starts_at)) +
+      '</button> ' + (x.capacity ? '잔여 ' + (x.capacity - members(x).length) + ' / ' + h(x.capacity) + '석' : '정원 미정') +
+      ' · ' + h(when(x.starts_at)) +
       '<details><summary>배정 명단 ' + members(x).length + '명</summary>' + members(x).map((a) =>
         '<p>WM-' + h(a.number) + ' · ' + h(a.name) + (x.kind === 'slot' ? ' · ' + h(label(a.attendance)) : '') + '</p>'
       ).join('') + '</details></li>'
@@ -275,14 +280,21 @@ export function groups(host, desk, refresh) {
       '</h3><div class="wm-grid"><label class="wm-field"><span>종류</span><select name="kind">' +
       options([['slot', '면접 시간'], ['class', '클래스']], x.kind) + '</select></label>' +
       field('이름·시간대', 'name', x.name, { required: true }) +
-      field('정원', 'capacity', x.capacity, { type: 'number', min: 1, max: 1000, required: true }) +
+      field('정원', 'capacity', x.capacity || '', { type: 'number', min: 1, max: 1000 }) +
       field('시작 시각 (한국 시간)', 'starts_at', localKst(x.starts_at), { type: 'datetime-local' }) +
       '<label class="wm-field"><span>담당 강사</span><select name="teacher">' +
       options([['', '미지정'], ...desk.reviewers.map((r) => [r.id, r.name])], x.teacher) +
       '</select></label></div><div class="wm-actions"><button>그룹 저장</button><button type="button" id="newGroup">새 그룹</button></div>';
     byId('newGroup').onclick = () => edit();
+    const setRequired = () => {
+      f.elements.capacity.required = f.elements.kind.value === 'slot';
+      f.elements.capacity.placeholder = f.elements.capacity.required ? '' : '미정';
+    };
+    f.elements.kind.onchange = setRequired;
+    setRequired();
     f.onsubmit = run(async () => {
       const d = Object.fromEntries(new FormData(f));
+      if (d.kind === 'class' && !d.capacity) d.capacity = 0;
       await rpc('group', { ...d, program: g.id, id: x.id, teacher: d.teacher || null, starts_at: isoKst(d.starts_at) });
       await refresh();
       notice('배정 그룹을 저장했습니다.');

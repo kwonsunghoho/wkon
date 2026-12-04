@@ -186,6 +186,21 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await homepage.waitForURL(origin + '/wonder.html');
     await homepage.close();
 
+    await as(admin);
+    const draftId = await api('clone', { program, slug: 'preview-link', name: '링크 검증 기수' });
+    const { program: draft } = await api('desk', { program: draftId });
+    const previewLink = origin + '/wonder.html?program=preview-link&apply=1';
+    await pg.goto(previewLink);
+    await pg.getByRole('heading', { name: '공고를 찾을 수 없습니다' }).waitFor();
+    await as(admin);
+    await api('settings', { program: draftId, name: draft.name, phase: 'draft', revision: draft.revision,
+      policy: { ...draft.policy, share_preview: true } });
+    await pg.reload();
+    await pg.getByRole('heading', { name: draft.name }).waitFor();
+    await pg.getByText('모집 준비 중', { exact: true }).waitFor();
+    assert.equal(await pg.locator('#apply, #applyForm').count(), 0);
+    await shot('12-지원-링크-375', 375);
+
     const [cohort] = await json('select public.wonder_catalog($1) j', [example.slug]);
     const special = { ...cohort, slug: 'special', policy: { ...cohort.policy, course: 'standalone' } };
     catalogListing = { data: [special] };
