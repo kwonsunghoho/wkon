@@ -11,7 +11,7 @@ const pkg=path.resolve(deps,'node_modules/@electric-sql/pglite/dist');
 const {PGlite}=await import(pathToFileURL(path.join(pkg,'index.js')));
 const {pg_trgm}=await import(pathToFileURL(path.join(pkg,'contrib/pg_trgm.js')));
 const db=new PGlite({extensions:{pg_trgm}});
-const [leader,student,peer,outside,room,other,t1,t2,answer,note,attach]=Array.from({length:11},()=>randomUUID());
+const [leader,student,peer,outside,admin,room,other,existing,deleted,newStudy,ended,t1,t2,answer,note,attach]=Array.from({length:16},()=>randomUUID());
 await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
 create schema auth;create schema storage;create schema extensions;
 create table auth.users(id uuid primary key);
@@ -19,19 +19,32 @@ create table public.members(id uuid primary key references auth.users,name text,
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema auth to authenticated,anon,service_role;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint);`);
-for(const file of ['20261013090000_community.sql','20261103130738_community_study_reopen.sql','20261124191000_study_room.sql','20261124200000_my_study_feedback.sql']){
-  await db.exec(await fs.readFile(path.join(root,'supabase/migrations',file),'utf8'));
+const applyMigration=async name=>db.exec(await fs.readFile(path.join(root,'supabase/migrations',name),'utf8'));
+for(const file of [
+  '20261013090000_community.sql',
+  '20261103102312_community_study_custom_fields.sql',
+  '20261103115108_community_optional_application_message.sql',
+  '20261103130738_community_study_reopen.sql',
+  '20261103131442_community_study_contact_consent.sql',
+  '20261105062252_community_study_management.sql',
+  '20261110102840_community_activity_categories.sql',
+  '20261111131238_volunteer_companions.sql',
+  '20261124191000_study_room.sql',
+  '20261124200000_my_study_feedback.sql',
+  '20261128095100_study_room_admin_entries.sql',
+]){
+  await applyMigration(file);
 }
-for(const [i,user] of [leader,student,peer,outside].entries()){
+for(const [i,user] of [leader,student,peer,outside,admin].entries()){
   await db.query('insert into auth.users values($1)',[user]);
-  await db.query("insert into public.members values($1,'테스트 회원','01000000000',now(),'2026-10-05','member')",[user]);
-  await db.query('insert into monc_community.profiles(user_id,nickname) values($1,$2)',[user,['조장','팀원가','팀원나','다른팀'][i]]);
+  await db.query("insert into public.members values($1,'테스트 회원','01000000000',now(),'2026-10-05',$2)",[user,user===admin?'admin':'member']);
+  await db.query('insert into monc_community.profiles(user_id,nickname) values($1,$2)',[user,['조장','팀원가','팀원나','다른팀','관리 계정'][i]]);
 }
-for(const [r,owner] of [[room,leader],[other,outside]]){
+for(const [r,owner] of [[room,leader],[other,outside],[existing,leader],[deleted,leader],[newStudy,leader],[ended,leader]]){
   await db.query("insert into monc_community.studies(id,owner_id,title,mode,schedule,description,capacity) values($1,$2,'검증용 스터디','online','토요일','승인된 팀원 과제 검증용',4)",[r,owner]);
-  await db.query('insert into monc_community.study_rooms values($1)',[r]);
   await db.query("insert into monc_community.study_members(study_id,user_id,role) values($1,$2,'owner')",[r,owner]);
 }
+for(const r of [room,other,deleted])await db.query('insert into monc_community.study_rooms values($1)',[r]);
 for(const u of [student,peer])await db.query("insert into monc_community.study_members(study_id,user_id,role) values($1,$2,'member')",[room,u]);
 async function call(u,action,data={},r=room,role='authenticated'){
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[u||'']);
@@ -51,6 +64,39 @@ async function logs(user,role='authenticated'){
   finally{await db.exec('reset role');}
 }
 const q=(id,question)=>({id,question,due:'2099-12-20T21:00:00+09:00',notice:'모임 안내'});
+async function studyAction(user,action,data){
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);
+  await db.exec('set role authenticated');
+  try{return (await db.query('select public.community_member($1,$2::jsonb) result',[action,JSON.stringify(data)])).rows[0].result;}
+  finally{await db.exec('reset role');}
+}
+await studyAction(leader,'study-close',{id:existing});
+await studyAction(leader,'study-close',{id:deleted});
+await call(admin,'delete-unrecruited',{},deleted);
+const migration='20261204063226_study_room_on_close.sql';
+await applyMigration(migration);
+assert.equal(await call(leader,'available',{},existing),true,'이미 마감된 방 복구');
+assert.equal(await call(leader,'available',{},deleted),false,'운영자가 삭제한 방은 복구 대상에서 제외');
+assert.equal(await call(leader,'available',{},newStudy),false,'모집 중에는 새 방을 연결하지 않음');
+await assert.rejects(()=>studyAction(student,'study-close',{id:newStudy}),/forbidden/);
+await assert.rejects(()=>studyAction(admin,'apply',{id:newStudy,message:'',contact_owner:leader}),/contact_consent_required/);
+const application=await studyAction(admin,'apply',{id:newStudy,message:'',contact_consent:true,contact_owner:leader});
+assert.equal((await studyAction(admin,'study-state',{id:newStudy})).application.status,'pending');
+await studyAction(leader,'application-decide',{id:application.id,decision:'accept'});
+await studyAction(admin,'study-close',{id:newStudy,note:'관리자 모집 마감 검증'});
+assert.equal(await call(admin,'available',{},newStudy),true,'관리자 마감 후 새 방 입장');
+assert.equal(await call(leader,'available',{},newStudy),true);
+assert.equal(await call(outside,'available',{},newStudy),false);
+const retainedTask=randomUUID();
+await call(leader,'create-task',q(retainedTask,'보존할 과제'),newStudy);
+await studyAction(leader,'study-reopen',{id:newStudy});
+await studyAction(leader,'study-close',{id:newStudy});
+await applyMigration(migration);
+assert.equal((await call(leader,'read',{},newStudy)).tasks[0].id,retainedTask,'재마감·마이그레이션 재실행 이후 과제 보존');
+assert.equal(await call(leader,'available',{},deleted),false);
+await studyAction(leader,'study-end',{id:ended});
+assert.equal(await call(leader,'available',{},ended),false,'활동 종료 때 새 방을 개설하지 않음');
+
 await assert.rejects(()=>call(null,'read',{},room,'anon'));
 assert.equal(await call(outside,'available'),false);
 await assert.rejects(()=>call(outside,'read'));
@@ -100,5 +146,5 @@ assert.deepEqual(await logs(student),[]);
 await db.query('update monc_community.profiles set blocked=false where user_id=$1',[student]);
 await db.query("update public.members set terms_version='previous' where id=$1",[student]);
 await assert.rejects(()=>call(student,'read'));assert.deepEqual(await logs(student),[]);
-console.log('통과: 두 주차 · 조장/팀원/다른 팀 · 저장/피드백/재조회 · 첨부 권한 · 마감/종료/탈퇴/동의 · 중복 재시도');
+console.log('통과: 조장·관리자 마감 시 방 개설 · 기존 누락 복구 · 삭제 보존 · 관리자 지원·동의 · 과제·피드백·첨부 권한 · 중복 재시도');
 await db.close();

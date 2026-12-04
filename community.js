@@ -587,7 +587,7 @@
     if(action==='assessment-info') { open('몬크 실력검증 안내',`<p>수업 평가나 레벨테스트로 확인한 실력 레벨과 면접 역량을 프로필에 표시해요. 면접 경험 인증과는 별개예요.</p><p>Lv.1 기본 준비<br>Lv.2 실전 대응<br>Lv.3 스터디 리딩</p><p class="cm-help">수강 이력만으로 자동 부여되지는 않습니다. 평가 일정은 운영진에게 문의해 주세요.</p>`);return; }
     if(action==='study-login') { render();return; }
     if(action==='comment-create'||action==='reply') { form(action==='reply'?'답글 쓰기':'댓글 쓰기','comment',`<input type="hidden" name="parent_id" value="${action==='reply'?esc(id):''}">`+field('body','댓글 내용','','textarea',3000,true)+`<p class="cm-help">댓글은 비회원도 읽을 수 있습니다.</p>`,'댓글 남기기');return; }
-    if(action==='apply'||action==='contact-consent') { if(!me)return;await contactForm(action==='apply');return; }
+    if(action==='apply'||action==='contact-consent') { if(!me){editProfile(null,true);return;}await contactForm(action==='apply');return; }
     if(action==='report') { form('신고하기','report',`<input type="hidden" name="id" value="${esc(id)}"><input type="hidden" name="type" value="${esc(node.dataset.type)}">`+field('reason','신고 사유','','textarea',1000,true),'신고 접수');return; }
     if(action==='bookmark') { await rpc('member','bookmark',{id,saved:!ownState.saved});toast(ownState.saved?'저장을 해제했어요.':'글을 저장했어요.');render();return; }
     if(action==='notices') { const data=await rpc('member','notices');open('내 알림',data.items.map(n=>`<div class="cm-list-row"><b>${esc(n.title)}</b><p class="cm-caption">${date(n.created_at)}${n.read_at?' · 읽음':''}</p>${n.target_id&&n.kind==='thread'?btn('thread','글 보기',n.target_id,true):n.target_id&&n.kind==='study'?btn('study','스터디 보기',n.target_id,true):btn('activity','내 활동 보기','',true)}</div>`).join('')||'<p class="cm-muted">새 알림이 없습니다.</p>');await rpc('member','notice-read');return; }

@@ -44,6 +44,13 @@
   function roomEntry(id, secondary='') {
     return `<div class="sm-room-actions"><a class="sm-room-link" href="study-room.html?id=${encodeURIComponent(id)}">스터디룸 열기<span aria-hidden="true">→</span></a>${secondary}</div>`;
   }
+  function adminApplication(s,st){
+    if(!st.administrator||st.owner||st.joined||s.status!=='open')return '';
+    const application=st.application?.status==='pending'
+      ? `<span class="cm-detail-state">참여 승인 대기 중</span>${button('application-withdraw','지원 철회',st.application.id)}`
+      : s.members<s.capacity?button('apply','스터디 지원하기',s.id):'';
+    return application?`<div class="sm-setting-actions sm-admin-application">${application}</div>`:'';
+  }
   function render(s,st){
     const room=st.room_available;
     const pending=(st.applications||[]).length;
@@ -72,6 +79,7 @@
       ${st.administrator&&!room?'<p class="sm-admin-label">운영 관리자 · 전체 스터디 관리 권한</p>':''}
       <div class="sm-summary"><strong>${e(status[s.status]||s.status)}</strong><span>참여 ${s.members} / ${s.capacity}명</span>${room?'':`<span>승인 대기 ${pending}명</span>`}</div>
       ${room?roomEntry(s.id,secondary):''}
+      ${adminApplication(s,st)}
       <nav class="sm-tabs" aria-label="스터디 관리 메뉴">${tabs.map(([k,label])=>button('sm-tab',label,k,`aria-pressed="${tab===k}"`)).join('')}</nav>
       <div id="sm-content">${s.study_category==='volunteer'&&(s.meetup_time||s.meetup_place)?'<p class="sm-meta">집결 · '+e((s.meetup_time||'').slice(0,5))+' '+e(s.meetup_place||'')+'</p>':''}${content}</div>
       ${room?`<footer class="sm-room-settings">${st.administrator?'<span class="sm-meta">운영 관리자</span>':''}${settingButton}</footer>`:''}

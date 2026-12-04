@@ -59,6 +59,7 @@
 .sm-member-actions summary,.sm-end summary { min-height:44px; padding:12px; cursor:pointer; font-size:14px; }
 .sm-member-actions details > div { display:flex; flex-direction:column; gap:8px; }
 .sm-setting-actions { display:flex; flex-wrap:wrap; gap:12px; margin:24px 0; }
+.sm-admin-application { align-items:center; margin:0 0 16px; }
 .sm-settings,.sm-guide { max-width:760px; }
 .sm-guide h3 { margin-top:28px; }
 .sm-end { border-top:1px solid var(--border); padding-top:16px; margin-top:36px; }
@@ -241,7 +242,7 @@
 }
 @media(max-width:700px) {
   .sm-room-manage .sm-section-head { flex-wrap:wrap; gap:4px 12px; }
-  .sm-detail-active > .sm-room-actions,.sm-detail-active > .sm-room-settings { display:none; }
+  .sm-detail-active > .sm-room-actions,.sm-detail-active > .sm-room-settings,.sm-detail-active > .sm-admin-application { display:none; }
 }
 
 .cm-activity-body .sm-room-actions { margin:12px 0 0; }
