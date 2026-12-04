@@ -40,15 +40,18 @@
     return `<div class="sm-workspace ${detailOpen?'has-detail':''}"><section class="sm-master" aria-label="지원자 목록"><div class="sm-section-head"><h2>지원자</h2><span class="sm-meta">최근 신청순</span></div><div class="sm-list-head" aria-hidden="true"><span>지원자</span><span>목표 · 준비 상태</span><span>신청일</span></div><div class="sm-applicants">${rows.map(v=>`<button type="button" class="sm-applicant ${v.id===selected?'is-selected':''}" data-action="sm-select" data-id="${e(v.id)}" aria-pressed="${v.id===selected}" aria-controls="sm-applicant-detail"><strong>${e(v.profile?.nickname||'프로필 확인 불가')}</strong><span class="sm-applicant-info"><b>${e(v.profile?.goals||'목표 미입력')}</b><span>${e(skillText(v.profile))}</span><small>${e(proof(v.profile))}</small></span><time datetime="${e(v.created_at)}">${day(v.created_at)}</time></button>`).join('')}</div><p class="sm-meta sm-list-help">지원자를 선택하면 상세 내용을 확인할 수 있어요.</p></section><section id="sm-applicant-detail" class="sm-detail" aria-label="선택한 지원자 상세"><div class="sm-desktop-detail">${applicantDetail(a,s,st)}</div>${mobileDetail(a,s,st)}</section></div>`;
   }
   function members(s,st){return `<section class="sm-members"><div class="sm-section-head"><h2>참여자 ${s.members}명</h2><span class="sm-meta">조장 포함</span></div>${(st.members||[]).map(v=>`<article class="sm-member"><div><h3>${e(v.profile?.nickname||'프로필 확인 불가')}${v.role==='owner'?'<span class="sm-owner-label">조장</span>':''}</h3><p class="sm-meta">${e(v.profile?.goals||'목표 미입력')} · ${e(proof(v.profile))}</p>${v.contact?`<p class="sm-member-contact">${e(v.contact.name)} · ${e(v.contact.phone)}</p>`:v.role!=='owner'?'<p class="sm-meta">실명·연락처 제공 동의 전</p>':''}</div><div class="sm-member-actions">${v.profile?button('sm-profile','프로필 보기',v.profile.id):''}${v.role!=='owner'&&v.profile&&['open','closed'].includes(s.status)?`<details><summary>참여 관리</summary><div>${button('study-transfer','조장 인계',v.profile.id)}${button('study-remove-member','내보내기',v.profile.id)}</div></details>`:''}</div></article>`).join('')}</section>`;}
-  function settings(s,st){return `<section class="sm-settings"><h2>모집 설정</h2><p>${s.status==='open'?`현재 ${Math.max(0,s.capacity-s.members)}명이 더 참여할 수 있어요.`:s.status==='closed'?'모집은 마감됐지만 기존 참여자와 안내는 유지됩니다.':s.status==='hidden'?'숨김 상태입니다. 관리자 콘텐츠 관리에서 숨김을 해제할 수 있습니다.':'스터디 활동이 종료됐습니다. 기존 기록은 보관됩니다.'}</p><div class="sm-setting-actions">${['open','closed'].includes(s.status)?button('study-edit','모집글 수정',s.id):''}${s.status==='open'?button('study-close','모집 마감',s.id):''}</div>${['open','closed'].includes(s.status)?`<details class="sm-end"><summary>활동 종료 관리</summary><p>모집 마감과 달리 실제 스터디 활동을 종료합니다. 종료 후에는 다시 모집할 수 없습니다.</p>${button('study-end','스터디 활동 종료',s.id)}</details>`:''}${st.room_deletable?button('delete-empty-room','미모집 스터디룸 삭제',s.id):''}${st.administrator?'<p class="sm-meta">운영 관리자 변경 작업은 처리 사유와 함께 기록됩니다.</p>':''}</section>`;}
-  function roomEntry(id, secondary='') {
-    return `<div class="sm-room-actions"><a class="sm-room-link" href="study-room.html?id=${encodeURIComponent(id)}">스터디룸 열기<span aria-hidden="true">→</span></a>${secondary}</div>`;
+  function settings(s,st){return `<section class="sm-settings"><h2>모집 설정</h2><p>${s.status==='open'?`현재 ${Math.max(0,s.capacity-s.members)}명이 더 참여할 수 있어요.`:s.status==='closed'?'모집은 마감됐지만 기존 참여자와 안내는 유지됩니다.':s.status==='hidden'?'숨김 상태입니다. 관리자 콘텐츠 관리에서 숨김을 해제할 수 있습니다.':'스터디 활동이 종료됐습니다. 기존 기록은 보관됩니다.'}</p><div class="sm-setting-actions">${['open','closed'].includes(s.status)?button('study-edit','모집글 수정',s.id):''}${s.status==='open'?button('study-close','모집 마감',s.id):''}</div>${['open','closed'].includes(s.status)?`<details class="sm-end"><summary>활동 종료 관리</summary><p>모집 마감과 달리 실제 스터디 활동을 종료합니다. 종료 후에는 다시 모집할 수 없습니다.</p>${button('study-end','스터디 활동 종료',s.id)}</details>`:''}${st.room_deletable?button('delete-empty-room','미모집 스터디룸 삭제',s.id):''}${st.administrator?'<p class="sm-meta">작업 내용과 작업자는 관리 이력에 자동으로 기록됩니다.</p>':''}</section>`;}
+  function roomEntry(id, secondary='', observer=false) {
+    return `<div class="sm-room-actions"><a class="sm-room-link" href="study-room.html?id=${encodeURIComponent(id)}">${observer?'스터디룸 열람':'스터디룸 열기'}<span aria-hidden="true">→</span></a>${secondary}</div>`;
   }
   function adminApplication(s,st){
-    if(!st.administrator||st.owner||st.joined||s.status!=='open')return '';
-    const application=st.application?.status==='pending'
-      ? `<span class="cm-detail-state">참여 승인 대기 중</span>${button('application-withdraw','지원 철회',st.application.id)}`
-      : s.members<s.capacity?button('apply','스터디 지원하기',s.id):'';
+    if(!st.administrator||st.owner)return '';
+    let application='';
+    if(st.joined) application='<span class="cm-detail-state">참여 중인 스터디</span>';
+    else if(s.status==='open'){
+      if(st.application?.status==='pending') application=`<span class="cm-detail-state">참여 승인 대기 중</span>${button('application-withdraw','지원 철회',st.application.id)}`;
+      else if(s.members<s.capacity) application=button('apply','스터디 지원하기',s.id);
+    }
     return application?`<div class="sm-setting-actions sm-admin-application">${application}</div>`:'';
   }
   function render(s,st){
@@ -74,7 +77,7 @@
       <header class="sm-header"><div><p class="sm-meta">${e(window.MONCActivity?.categories[s.study_category]||'면접 준비')}</p><h2>${e(s.title)}</h2><p>${e(s.schedule)}${s.location?' · '+e(s.location):''}</p></div>${room?'':settingButton}</header>
       ${st.administrator&&!room?'<p class="sm-admin-label">운영 관리자 · 전체 스터디 관리 권한</p>':''}
       <div class="sm-summary"><strong>${e(status[s.status]||s.status)}</strong><span>참여 ${s.members} / ${s.capacity}명</span>${room?'':`<span>승인 대기 ${pending}명</span>`}</div>
-      ${room?roomEntry(s.id,secondary):reopen?`<div class="sm-setting-actions">${reopen}</div>`:''}
+      ${room?roomEntry(s.id,secondary,st.administrator&&!st.owner&&!st.joined):reopen?`<div class="sm-setting-actions">${reopen}</div>`:''}
       ${adminApplication(s,st)}
       <nav class="sm-tabs" aria-label="스터디 관리 메뉴">${tabs.map(([k,label])=>button('sm-tab',label,k,`aria-pressed="${tab===k}"`)).join('')}</nav>
       <div id="sm-content">${s.study_category==='volunteer'&&(s.meetup_time||s.meetup_place)?'<p class="sm-meta">집결 · '+e((s.meetup_time||'').slice(0,5))+' '+e(s.meetup_place||'')+'</p>':''}${content}</div>

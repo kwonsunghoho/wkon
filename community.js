@@ -28,6 +28,17 @@
   const statuses = { pending:'확인 중', approved:'승인', rejected:'반려', withdrawn:'철회', accepted:'참여 승인', removed:'참여 종료', closed:'모집 마감', ended:'스터디 종료', published:'공개', hidden:'숨김', open:'모집 중' };
   const scopes = { private:'나만 보기', organizer:'내가 지원한 스터디 모집자·몬크 운영 관리자', members:'몬크 회원' };
   const studyTagSuggestions = ['자기소개','영상면접','영어면접','초보환영'];
+  const studyAdminNotes = {
+    'study-save-companion':'스터디 모집글 수정',
+    'study-guide':'스터디 참여 안내 수정',
+    'study-close':'스터디 모집 마감',
+    'study-reopen':'스터디 재모집',
+    'study-end':'스터디 활동 종료',
+    'study-transfer':'스터디 조장 인계',
+    'study-remove-member':'스터디 참여자 내보내기',
+    'application-accept':'스터디 참여 승인',
+    'application-reject':'스터디 지원 제외'
+  };
   let conditionSequence = 0;
   let ownedStudies=new Set();
   let operator=false, adminQuery='', adminStatus='', adminOffset=0, adminNext=false, pendingOperation=null;
@@ -64,6 +75,11 @@
     return '처리하지 못했습니다. 입력 내용은 그대로 두고 다시 시도해 주세요.';
   };
   async function rpc(group,action,data={}) {
+    if(group==='member'&&operator){
+      const operation=action==='application-decide'?(data.decision==='accept'?'application-accept':'application-reject'):action;
+      const note=studyAdminNotes[operation];
+      if(note&&(operation!=='study-save-companion'||data.id))data={...data,note};
+    }
     const result=await MONC.sb.rpc('community_'+group,{p_action:action,p_data:data});
     if(result.error) throw result.error;
     if(!result.data?.ok) throw new Error('요청 실패');
@@ -437,7 +453,6 @@
   function studyEdit(s,minCapacity) {
     studyForm(s);
     const formNode=body.querySelector('[data-form=study]');
-    if(ownState.administrator)formNode.querySelector('[type=submit]').insertAdjacentHTML('beforebegin',field('note','처리 사유 (관리 이력에 기록)','','textarea',500,true));
     if(!minCapacity)return;
     formNode.dataset.minCapacity=String(minCapacity);
     title.textContent='재모집 정원 조정';
@@ -458,7 +473,7 @@
       studyEdit(s,s.members+1);
       return;
     }
-    form('다시 모집하기','study-reopen',`<input type="hidden" name="id" value="${esc(s.id)}"><p>현재 빈자리 ${s.capacity-s.members}명의 모집을 시작할까요? 기존 참여자와 스터디룸은 유지됩니다.</p>`+(ownState.administrator?field('note','처리 사유 (관리 이력에 기록)','','textarea',500,true):''),'다시 모집하기');
+    form('다시 모집하기','study-reopen',`<input type="hidden" name="id" value="${esc(s.id)}"><p>${s.capacity-s.members}명을 더 모집할까요? 기존 참여자와 스터디룸은 유지됩니다.</p>`,'다시 모집하기');
   }
   function studyErrors(f) {
     const errors=[],value=name=>f.elements.namedItem(name)?.value?.trim()||'';
@@ -505,7 +520,9 @@
   }
   function fileForm(proof=false) { form(proof?'면접 진출 경험 인증':'샘플 첨부',proof?'proof':'sample',(proof?field('airline','항공사','','text',40,true)+field('year','채용 연도',new Date().getFullYear(),'number',4,true)+field('stage','진출 전형','','text',60,true):field('title','샘플 제목','','text',100,true)+select('kind','파일 종류',{text:'답변 텍스트 (.txt)',audio:'음성 (.mp3, .wav, .m4a, .webm)',video:'영상 (.mp4, .webm)'},'text')+select('scope','공개 범위',scopes,me?.sample_scope||'organizer'))+`<div class="cm-field"><label class="cm-label" for="f-file">${proof?'합격 메일·합격증 (PDF, PNG, JPG, 8MB 이하)':'샘플 파일 (텍스트 40KB · 음성 20MB · 영상 40MB 이하)'}</label><input id="f-file" name="file" type="file" ${proof?'accept=".pdf,.png,.jpg,.jpeg"':''} required></div><label class="cm-check"><input type="checkbox" name="file_confirm" required>${proof?'본인·항공사·전형을 확인할 수 있는 자료이며 불필요한 개인정보를 가렸습니다.':'직접 작성·녹음한 자료이며 다른 사람의 개인정보와 몬크 비공개 교재가 포함되어 있지 않습니다.'}</label>${proof?'<p class="cm-help">몬크가 서류를 확인한 뒤 승인하면 인증이 반영됩니다. 승인·반려 후 원본은 30일 보관하고 삭제하며, 인증 결과는 유지합니다.</p>':''}`,proof?'인증 신청하기':'첨부하기'); }
   async function contactForm(apply) {
+    const turn=sequence;
     const d=await rpc('member','study-contact-self',{id:current.id}),c=d.contact||{};
+    if(turn!==sequence)return;
     form(apply?'스터디 지원하기':'조장에게 연락처 제공',apply?'apply':'contact',
       '<p class="cm-help">공개 화면에서는 닉네임으로 표시됩니다. 몬크 운영 관리자는 스터디 운영·문의 처리를 위해 신청·참여 정보와 실명·연락처를 확인할 수 있습니다.</p><section class="cm-private-contact"><h3>조장에게 전달할 정보</h3><dl><dt>실명</dt><dd>'+esc(c.name||'미등록')+'</dd><dt>휴대폰 번호</dt><dd>'+esc(c.phone||'미등록')+'</dd></dl><a class="cm-text-link" href="mypage.html">정보가 다르면 마이페이지에서 수정</a></section>'+
       (apply?field('message','지원 이유 (선택)','','textarea',1500,false):'')+
@@ -624,19 +641,27 @@
     if(action==='study-create') { studyForm({study_category:filters.study_category||'interview'});return; }
     if(action==='study-edit') { studyEdit(current);return; }
     if(action==='study-reopen') { if(ownState.can_manage&&current?.id===id&&current.status==='closed')studyReopenForm(current);return; }
-    if(action==='study-guide') { form('참여자 안내','guide',field('guide','승인된 참여자에게만 보이는 시간·장소·연락 방법',ownState.member_guide,'textarea',1500)+(ownState.administrator?field('note','처리 사유 (관리 이력에 기록)','','textarea',500,true):''));return; }
+    if(action==='study-guide') { form('참여자 안내','guide',field('guide','승인된 참여자에게만 보이는 시간·장소·연락 방법',ownState.member_guide,'textarea',1500));return; }
     if(action==='sample-create'||action==='proof-create') { fileForm(action==='proof-create');return; }
     if(action==='assessment-info') { open('몬크 실력검증 안내',`<p>수업 평가나 레벨테스트로 확인한 실력 레벨과 면접 역량을 프로필에 표시해요. 면접 경험 인증과는 별개예요.</p><p>Lv.1 기본 준비<br>Lv.2 실전 대응<br>Lv.3 스터디 리딩</p><p class="cm-help">수강 이력만으로 자동 부여되지는 않습니다. 평가 일정은 운영진에게 문의해 주세요.</p>`);return; }
     if(action==='study-login') { render();return; }
     if(action==='comment-create'||action==='reply') { form(action==='reply'?'답글 쓰기':'댓글 쓰기','comment',`<input type="hidden" name="parent_id" value="${action==='reply'?esc(id):''}">`+field('body','댓글 내용','','textarea',3000,true)+`<p class="cm-help">댓글은 비회원도 읽을 수 있습니다.</p>`,'댓글 남기기');return; }
-    if(action==='apply'||action==='contact-consent') { if(!me){editProfile(null,true);return;}await contactForm(action==='apply');return; }
+    if(action==='apply'||action==='contact-consent') {
+      if(!me){
+        editProfile(null,true);
+        if(action==='apply')body.querySelector('[data-form=profile]').dataset.applyStudy=current.id;
+        return;
+      }
+      await contactForm(action==='apply');
+      return;
+    }
     if(action==='report') { form('신고하기','report',`<input type="hidden" name="id" value="${esc(id)}"><input type="hidden" name="type" value="${esc(node.dataset.type)}">`+field('reason','신고 사유','','textarea',1000,true),'신고 접수');return; }
     if(action==='bookmark') { await rpc('member','bookmark',{id,saved:!ownState.saved});toast(ownState.saved?'저장을 해제했어요.':'글을 저장했어요.');render();return; }
     if(action==='notices') { const data=await rpc('member','notices');open('내 알림',data.items.map(n=>`<div class="cm-list-row"><b>${esc(n.title)}</b><p class="cm-caption">${date(n.created_at)}${n.read_at?' · 읽음':''}</p>${n.target_id&&n.kind==='thread'?btn('thread','글 보기',n.target_id,true):n.target_id&&n.kind==='study'?btn('study','스터디 보기',n.target_id,true):btn('activity','내 활동 보기','',true)}</div>`).join('')||'<p class="cm-muted">새 알림이 없습니다.</p>');await rpc('member','notice-read');return; }
     if(action==='asset-scope') { const sample=current.samples.find(s=>s.id===id);form('샘플 공개 범위','scope',`<input type="hidden" name="id" value="${id}">`+select('scope','누가 볼 수 있나요?',scopes,sample.scope));return; }
     if(action==='asset-read') { const data=await file('read',{id});const url=new URL(data.url);if(url.protocol!=='https:'&&url.origin!==location.origin)throw new Error('파일 URL 오류');let html;if(data.kind==='text') { const r=await fetch(data.url);if(!r.ok)throw new Error('파일 오류');html=`<div class="cm-thread-body">${esc(await r.text())}</div>`; }else if(data.mime.startsWith('audio/'))html=`<audio controls class="cm-file-view" src="${esc(data.url)}"></audio>`;else if(data.mime.startsWith('video/'))html=`<video controls playsinline class="cm-file-view" src="${esc(data.url)}"></video>`;else if(data.mime.startsWith('image/'))html=`<img class="cm-file-view" src="${esc(data.url)}" alt="인증 원본">`;else html=`<a class="cm-btn cm-full" href="${esc(data.url)}">인증 원본 열기</a>`;open(data.title,html+`<p class="cm-help">접근 링크는 60초 후 만료됩니다.</p>`);return; }
     const operations={ 'post-delete':['post-delete',{id},'글을 삭제할까요?'], 'comment-delete':['comment-delete',{id},'댓글을 삭제할까요?'], 'application-withdraw':['application-withdraw',{id},'지원을 철회할까요?'], 'proof-withdraw':['proof-withdraw',{id},'인증 신청을 철회하고 원본을 삭제할까요?'], 'study-close':['study-close',{id},'모집을 마감할까요? 기존 참여자는 유지되고, 대기 중인 지원은 마감 처리됩니다.'], 'study-end':['study-end',{id},'스터디 활동을 종료할까요? 기존 기록과 안내는 보관되지만 이 스터디는 다시 모집할 수 없습니다.'], 'study-leave':['study-leave',{id},'스터디에서 나갈까요?'], 'study-remove-member':['study-remove-member',{id:current.id,profile_id:id},'이 참여자를 스터디에서 내보낼까요? 참여자 안내를 더 이상 볼 수 없고, 참여 종료 알림이 전달됩니다.'], 'study-transfer':['study-transfer',{id:current.id,profile_id:id},'이 회원에게 모집자 역할을 인계할까요?'], 'application-accept':['application-decide',{id,decision:'accept'},'이 지원자의 참여를 승인할까요?'], 'application-reject':['application-decide',{id,decision:'reject'},'이 지원자를 대기 목록에서 제외할까요? 지원자는 결과를 확인할 수 있습니다.'] };
-    if(operations[action]) { const [a,d,q]=operations[action];if(ownState.administrator&&['application-decide','study-remove-member','study-transfer','study-close','study-end'].includes(a)){const approving=a==='application-decide'&&d.decision==='accept';pendingOperation={action:a,data:d,studyId:current.id};form(approving?'스터디 참여 승인':'관리자 처리 확인','admin-operation',`<p>${esc(q)}</p>`+(approving?'':field('note','처리 사유 (관리 이력에 기록)','','textarea',500,true)),approving?'참여 승인':'확인하고 처리');return;}if(!confirm(q))return;await rpc('member',a,d);toast('반영했어요.');if(action==='post-delete')navigate(currentExperience?'experiences':'board');else render();return; }
+    if(operations[action]) { const [a,d,q]=operations[action];if(ownState.administrator&&['application-decide','study-remove-member','study-transfer','study-close','study-end'].includes(a)){const approving=a==='application-decide'&&d.decision==='accept';pendingOperation={action:a,data:d,studyId:current.id};form(approving?'스터디 참여 승인':'관리자 처리 확인','admin-operation',`<p>${esc(q)}</p>`,approving?'참여 승인':'확인하고 처리');return;}if(!confirm(q))return;await rpc('member',a,d);toast('반영했어요.');if(action==='post-delete')navigate(currentExperience?'experiences':'board');else render();return; }
     if(action==='asset-delete') { if(!confirm('첨부한 파일을 삭제할까요?'))return;await file('delete',{id});toast('파일을 삭제했어요.');render();return; }
   }
   document.addEventListener('click',async e=>{
@@ -697,16 +722,20 @@
       }
       if(!(await member()))return;
       switch(f.dataset.form) {
-        case 'profile': d.skills=fd.getAll('skills');me=(await rpc('member','profile-save',d)).item;break;
+        case 'profile':
+          d.skills=fd.getAll('skills');
+          me=(await rpc('member','profile-save',d)).item;
+          if(f.dataset.applyStudy&&f.dataset.applyStudy===current?.id)after=()=>contactForm(true).catch(err=>toast(errorText(err)));
+          break;
         case 'post': if(!d.id)delete d.id;if(!d.year)delete d.year;else d.year=Number(d.year);if(d.title.trim().length<2||d.body.trim().length<2)throw new Error('check constraint');{const r=await rpc('member','post-save',d);after=()=>navigate('thread',r.id);}break;
         case 'experience': {const r=await experience.save(d);after=()=>navigate('thread',r.id,true);break;}
         case 'comment': if(!d.parent_id)delete d.parent_id;d.post_id=current.id;await rpc('member','comment-save',d);break;
-        case 'guide': await rpc('member','study-guide',{id:current.id,guide:d.guide,note:d.note});break;
+        case 'guide': await rpc('member','study-guide',{id:current.id,guide:d.guide});break;
         case 'study-reopen':
           if(!ownState.can_manage||current?.id!==d.id||current.status!=='closed')throw new Error('community:already_processed');
-          await rpc('member','study-reopen',{id:d.id,note:d.note});
+          await rpc('member','study-reopen',{id:d.id});
           break;
-        case 'admin-operation': if(!pendingOperation||pendingOperation.studyId!==current.id)throw new Error('community:already_processed');await rpc('member',pendingOperation.action,{...pendingOperation.data,note:pendingOperation.action==='application-decide'&&pendingOperation.data.decision==='accept'?'스터디 참여 승인':d.note});pendingOperation=null;break;
+        case 'admin-operation': if(!pendingOperation||pendingOperation.studyId!==current?.id)throw new Error('community:already_processed');await rpc('member',pendingOperation.action,pendingOperation.data);pendingOperation=null;break;
         case 'study': if(!d.id)delete d.id;d.required_skills=d.study_category==='interview'?fd.getAll('required_skills'):[];d.require_experience=d.study_category==='interview'&&fd.has('require_experience');d.capacity=Number(d.capacity);d.min_level=d.study_category==='interview'?Number(d.min_level):0;d.recruitment_conditions=fd.getAll('recruitment_conditions').map(v=>v.trim()).filter(Boolean);d.tags=fd.getAll('tags');{const pending=f.querySelector('#f-study-tag').value.trim().replace(/^#+/,'').trim();if(pending&&!d.tags.some(v=>v.toLocaleLowerCase()===pending.toLocaleLowerCase()))d.tags.push(pending);if(d.tags.length>5||d.tags.some(v=>v.length>20))throw new Error('bad_study_texts');const r=await rpc('member','study-save-companion',d);after=()=>navigate('study',r.id);}break;
         case 'apply': case 'contact': await rpc('member',f.dataset.form==='apply'?'apply':'study-contact-consent',{id:current.id,message:(d.message||'').trim(),contact_consent:fd.has('contact_consent'),contact_owner:d.contact_owner});break;
         case 'report': await rpc('member','report',d);break;

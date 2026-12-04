@@ -17,6 +17,7 @@ create schema auth;create schema storage;create schema extensions;
 create table auth.users(id uuid primary key);
 create table public.members(id uuid primary key references auth.users,name text,phone text,agreed_at timestamptz,terms_version text,role text);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+create function public.monc_norm_phone(p text) returns text language sql immutable as $$ select nullif(regexp_replace(coalesce(p,''),'[^0-9]','','g'),'') $$;
 grant usage on schema auth to authenticated,anon,service_role;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint);`);
 const applyMigration=async name=>db.exec(await fs.readFile(path.join(root,'supabase/migrations',name),'utf8'));
@@ -32,12 +33,13 @@ for(const file of [
   '20261124191000_study_room.sql',
   '20261124200000_my_study_feedback.sql',
   '20261128095100_study_room_admin_entries.sql',
+  '20261204074116_study_contact_mobile_format.sql',
 ]){
   await applyMigration(file);
 }
 for(const [i,user] of [leader,student,peer,outside,admin].entries()){
   await db.query('insert into auth.users values($1)',[user]);
-  await db.query("insert into public.members values($1,'테스트 회원','01000000000',now(),'2026-10-05',$2)",[user,user===admin?'admin':'member']);
+  await db.query("insert into public.members values($1,'테스트 회원',$2,now(),'2026-10-05',$3)",[user,user===admin?'+82 10-0000-0000':'01000000000',user===admin?'admin':'member']);
   await db.query('insert into monc_community.profiles(user_id,nickname) values($1,$2)',[user,['조장','팀원가','팀원나','다른팀','관리 계정'][i]]);
 }
 for(const [r,owner] of [[room,leader],[other,outside],[existing,leader],[deleted,leader],[newStudy,leader],[ended,leader]]){
@@ -80,9 +82,15 @@ assert.equal(await call(leader,'available',{},deleted),false,'운영자가 삭�
 assert.equal(await call(leader,'available',{},newStudy),false,'모집 중에는 새 방을 연결하지 않음');
 await assert.rejects(()=>studyAction(student,'study-close',{id:newStudy}),/forbidden/);
 await assert.rejects(()=>studyAction(admin,'apply',{id:newStudy,message:'',contact_owner:leader}),/contact_consent_required/);
+await db.query("update public.members set phone='02-000-0000' where id=$1",[admin]);
+await assert.rejects(()=>studyAction(admin,'apply',{id:newStudy,message:'',contact_consent:true,contact_owner:leader}),/contact_incomplete/);
+await db.query("update public.members set phone='+82 10-0000-0000' where id=$1",[admin]);
+await studyAction(student,'apply',{id:newStudy,message:'',contact_consent:true,contact_owner:leader});
 const application=await studyAction(admin,'apply',{id:newStudy,message:'',contact_consent:true,contact_owner:leader});
 assert.equal((await studyAction(admin,'study-state',{id:newStudy})).application.status,'pending');
 await studyAction(leader,'application-decide',{id:application.id,decision:'accept'});
+const contact=await studyAction(admin,'study-contact-consent',{id:newStudy,contact_consent:true,contact_owner:leader});
+assert.equal(contact.contact.phone,'+82 10-0000-0000','회원 전화번호 원본과 동의 절차를 유지');
 await studyAction(admin,'study-close',{id:newStudy,note:'관리자 모집 마감 검증'});
 assert.equal(await call(admin,'available',{},newStudy),true,'관리자 마감 후 새 방 입장');
 assert.equal(await call(leader,'available',{},newStudy),true);
@@ -92,6 +100,7 @@ await call(leader,'create-task',q(retainedTask,'보존할 과제'),newStudy);
 await studyAction(leader,'study-reopen',{id:newStudy});
 await studyAction(leader,'study-close',{id:newStudy});
 await applyMigration(migration);
+await applyMigration('20261204074116_study_contact_mobile_format.sql');
 assert.equal((await call(leader,'read',{},newStudy)).tasks[0].id,retainedTask,'재마감·마이그레이션 재실행 이후 과제 보존');
 assert.equal(await call(leader,'available',{},deleted),false);
 await studyAction(leader,'study-end',{id:ended});
