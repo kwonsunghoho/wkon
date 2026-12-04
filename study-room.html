@@ -20,13 +20,14 @@
   <script src="inapp.js?v=20260827" defer></script>
 <title>우리 스터디 — MONC 몬크</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="study-room.css?v=20261204-board-feed">
-<script defer src="study-room-board.js?v=20261204-board-feed"></script>
-<script defer src="study-room.js?v=20261204-board-feed"></script>
+<link rel="stylesheet" href="study-room.css?v=20261204-assignments">
+<script defer src="study-room-board.js?v=20261204-assignments"></script>
+<script defer src="study-room.js?v=20261204-assignments"></script>
 </head><body data-nav-offset>
 <main id="main" tabindex="-1"><div id="room"><div class="wrap"><p role="status">스터디를 불러오는 중입니다.</p></div></div></main>
-<dialog id="editor"><form id="task-form"><h2>주차 과제</h2>
-<label>연습 질문<textarea name="question" required maxlength="200"></textarea></label>
+<dialog id="editor" aria-labelledby="task-editor-title"><form id="task-form"><h2 id="task-editor-title">과제 올리기</h2>
+<label>과제 제목<input name="title" maxlength="100" placeholder="예: 자기소개·지원동기 답변 연습"></label>
+<label>과제 내용<textarea name="question" required maxlength="10000" rows="5" placeholder="안내와 질문을 한 번에 적어주세요. 여러 질문은 한 줄씩 적어도 됩니다."></textarea></label>
 <label>제출 마감 (한국 시간)<input type="datetime-local" name="due" required></label>
 <label>모임 안내·공지<textarea name="notice" maxlength="600"></textarea></label>
 <p data-error role="alert"></p><div class="actions"><button type="button" data-cmd="close">취소</button><button class="primary">저장</button></div></form></dialog>
@@ -35,6 +36,7 @@
   <label for="board-post-body">내용</label>
   <textarea id="board-post-body" name="body" rows="5" maxlength="5000" placeholder="연습한 내용이나 팀원에게 물어볼 것을 적어보세요." autofocus></textarea>
   <div data-board-files>
+    <ul class="board-editor-files" data-board-existing aria-label="기존 첨부" hidden></ul>
     <label for="board-file-input">파일 첨부 <span>최대 3개 · 합계 40MB</span></label>
     <p id="board-formats">사진, 영상, 녹음, 문서를 올릴 수 있습니다.</p>
     <input type="file" id="board-file-input" name="files" multiple aria-describedby="board-formats" accept="audio/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.pdf,.docx,.hwp,.hwpx,.txt">

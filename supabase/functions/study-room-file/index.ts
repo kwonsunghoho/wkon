@@ -1,7 +1,7 @@
 // 과제와 팀 게시판 첨부는 비공개 버킷에서만 다룬다.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.117.3';
 
-const FN_VERSION = '2026-12-04-board';
+const FN_VERSION = '2026-12-04-assignments';
 const bucket = 'study-room-private';
 const limit = 40 * 1024 * 1024;
 const headers = {
@@ -41,25 +41,41 @@ function mimeOf(bytes: Uint8Array, name: string, type: string) {
 }
 
 const fileName = (file: File) => file.name.replace(/[\\/\x00-\x1f]/g,'_').slice(0,255)||'첨부';
+const playable = (mime: string) => /^(audio|video)\//.test(mime);
 
-async function uploadBoard(svc: SupabaseClient, actor: string, form: FormData) {
+async function prepare(file: File, directory: string) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const name = fileName(file), mime = mimeOf(bytes,name,file.type), id = crypto.randomUUID();
+  return mime ? {bytes, meta:{id,name,mime,path:`${directory}/${id}`,size:file.size}} : null;
+}
+
+function saveError(error: {code?: string; message?: string}) {
+  if (/changed/.test(error.message || '')) return reply({ok:false,code:'changed'},409);
+  if (/deadline/.test(error.message || '')) return reply({ok:false,code:'deadline'},409);
+  if (/board_size/.test(error.message || '')) return reply({ok:false,code:'size'},413);
+  return error.code === '42501' ? reply({ok:false,code:'permission'},403) : reply({ok:false,code:'save'},409);
+}
+
+async function uploadBoard(svc: SupabaseClient, actor: string, form: FormData, editing: boolean) {
   const room = form.get('room'), id = form.get('id'), body = form.get('body');
+  const change = form.get('change'), revision = form.get('revision'), keep = form.getAll('keep');
   const files = form.getAll('files').filter((entry): entry is File => entry instanceof File);
   if (!uuid(room) || !uuid(id) || typeof body !== 'string' || body.length > 5000) return reply({ok:false,code:'request'},400);
-  if (!files.length || files.length > 3 || files.some(file => !file.size)
+  if (editing && (!uuid(change) || (revision !== null && typeof revision !== 'string') || !keep.every(uuid))) return reply({ok:false,code:'request'},400);
+  if ((!editing && !files.length) || files.length + keep.length > 3 || files.some(file => !file.size)
       || files.reduce((size,file) => size + file.size,0) > limit) return reply({ok:false,code:'size'},400);
 
   const args = {p_actor:actor,p_room:room};
-  const grant = await svc.rpc('study_room_board_file',{...args,p_action:'upload-check',p_data:{id}});
-  if (grant.error) return reply({ok:false,code:'permission'},403);
+  const changeData = editing ? {id,body,change,revision,keep} : {id,body};
+  const grant = await svc.rpc('study_room_board_file',{...args,p_action:editing?'edit-check':'upload-check',p_data:changeData});
+  if (grant.error) return saveError(grant.error);
   if (grant.data?.saved) return reply({ok:true,id});
 
   const prepared = [];
   for (const file of files) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const name = fileName(file), mime = mimeOf(bytes,name,file.type), fileId = crypto.randomUUID();
-    if (!mime) return reply({ok:false,code:'format'},415);
-    prepared.push({bytes, meta:{id:fileId,name,mime,path:`${room}/board/${id}/${fileId}`}});
+    const attachment = await prepare(file,`${room}/board/${id}`);
+    if (!attachment) return reply({ok:false,code:'format'},415);
+    prepared.push(attachment);
   }
 
   const storage = svc.storage.from(bucket);
@@ -73,15 +89,41 @@ async function uploadBoard(svc: SupabaseClient, actor: string, form: FormData) {
     paths.push(meta.path);
   }
   const saved = await svc.rpc('study_room_board_file',{
-    ...args,p_action:'create',p_data:{id,body,files:prepared.map(file => file.meta)},
+    ...args,p_action:editing?'edit':'create',p_data:{...changeData,files:prepared.map(file => file.meta)},
   });
   if (saved.error) {
     // 서버가 저장 실패를 확정한 때만 제거한다. 결과가 불분명하면 정리 일정에서 확인한다.
-    if (/^[0-9A-Z]{5}$/.test(saved.error.code||'')) await storage.remove(paths);
-    return reply({ok:false,code:'save'},409);
+    if (paths.length && /^[0-9A-Z]{5}$/.test(saved.error.code||'')) await storage.remove(paths);
+    return saveError(saved.error);
   }
   const duplicates = paths.filter(path => !saved.data.paths.includes(path));
   if (duplicates.length) await storage.remove(duplicates);
+  return reply({ok:true,id});
+}
+
+async function uploadAnswer(svc: SupabaseClient, actor: string, form: FormData) {
+  const room = form.get('room'), task = form.get('task'), id = form.get('id'), change = form.get('change');
+  const body = form.get('body'), revision = form.get('revision'), file = form.get('file');
+  if (!uuid(room)||!uuid(task)||!uuid(id)||!uuid(change)||typeof body!=='string'||body.length>10000
+      || (revision!==null && typeof revision!=='string')) return reply({ok:false,code:'request'},400);
+  if (!(file instanceof File)||!file.size||file.size>limit) return reply({ok:false,code:'size'},400);
+  const args = {p_actor:actor,p_room:room};
+  const data = {id,task,body,change,revision};
+  const grant = await svc.rpc('study_room_file',{...args,p_action:'upload-answer-check',p_data:data});
+  if (grant.error) return saveError(grant.error);
+  if (grant.data?.saved) return reply({ok:true,id});
+  const attachment = await prepare(file,`${room}/${task}`);
+  if (!attachment) return reply({ok:false,code:'format'},415);
+  const {path,mime} = attachment.meta;
+  const storage = svc.storage.from(bucket);
+  const uploaded = await storage.upload(path,attachment.bytes,{contentType:mime,upsert:false});
+  if (uploaded.error) return reply({ok:false,code:'upload'},503);
+  const saved = await svc.rpc('study_room_file',{...args,p_action:'save-answer',p_data:{...data,file:attachment.meta}});
+  if (saved.error) {
+    if (/^[0-9A-Z]{5}$/.test(saved.error.code||'')) await storage.remove([path]);
+    return saveError(saved.error);
+  }
+  if (saved.data.path !== path) await storage.remove([path]);
   return reply({ok:true,id});
 }
 
@@ -106,12 +148,15 @@ Deno.serve(async req=>{
         p_actor:user.id,p_room:json.room,p_action:'read',p_data:{id:json.id},
       });
       if(access.error||!access.data) return reply({ok:false},403);
+      if(json.download && (!access.data.mime || playable(access.data.mime))) return reply({ok:false,code:'download_forbidden'},403);
       const signed=await storage.createSignedUrl(access.data.path,60,json.download?{download:access.data.name}:undefined);
       return signed.error?reply({ok:false},503):reply({ok:true,url:signed.data.signedUrl});
     }
     if(Number(req.headers.get('content-length')||0)>limit+65536) return reply({ok:false,code:'size'},413);
     const form=await req.formData();
-    if(form.get('action')==='board-create') return await uploadBoard(svc,user.id,form);
+    const action = form.get('action');
+    if(action==='board-create'||action==='board-edit') return await uploadBoard(svc,user.id,form,action==='board-edit');
+    if(action==='answer-save') return await uploadAnswer(svc,user.id,form);
     const room=form.get('room'), task=form.get('task'), id=form.get('id'), file=form.get('file');
     if(!uuid(room)||!uuid(task)||!uuid(id)||!(file instanceof File)||!file.size||file.size>limit) return reply({ok:false,code:'size'},400);
     const grant=await member.rpc('study_room',{p_room:room,p_action:'upload-check',p_data:{task,id}});

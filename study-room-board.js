@@ -11,6 +11,7 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
   const chevron = icon('M9 18l6-6-6-6');
   const playIcon = icon('M9 5l11 7-11 7z');
   const commentIcon = icon('M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.2-.7L5 20l.9-4A7.5 7.5 0 1 1 20 11.5Z');
+  const likeIcon = icon('M20.8 8.4c0 4.3-8.8 9.1-8.8 9.1s-8.8-4.8-8.8-9.1A4.4 4.4 0 0 1 12 7.5a4.4 4.4 0 0 1 8.8.9z');
   const refreshIcon = icon('M20 7v5h-5M4 17v-5h5m10.8 1a8 8 0 0 1-13.5 4.7M4.2 11a8 8 0 0 1 13.5-4.7L20 9');
   const optionsIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>';
   const clock = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'numeric',minute:'2-digit',hour12:true});
@@ -21,6 +22,7 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
   const media = new Map();
   const writable = () => room.status !== 'ended' && room.role !== 'observer';
   const currentPost = (id) => posts?.find(post => post.id === id);
+  const playable = (mime) => /^(audio|video)\//.test(mime);
   const uuid = () => crypto.randomUUID();
   const button = (cmd, label, attributes = '') => `<button type="button" data-board="${cmd}" ${attributes}>${label}</button>`;
   const idAttr = (id) => `data-id="${esc(id)}"`;
@@ -44,6 +46,8 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
     if (failure.code === '42501' || failure.code === 'permission') return '현재 승인된 팀원만 이용할 수 있습니다.';
     if (failure.code === 'format') return '지원하지 않는 파일입니다. 사진, 영상, 녹음 또는 문서를 선택해 주세요.';
     if (failure.code === 'size') return '파일은 3개까지, 합계 40MB 이내로 첨부할 수 있습니다.';
+    if (failure.code === 'changed') return '다른 화면에서 글을 변경했습니다. 이 창을 닫고 게시판을 새로고침해 주세요.';
+    if (failure.code === 'download_forbidden') return '영상과 녹음은 스터디룸에서 재생할 수 있습니다.';
     if (failure.code === 'board_file' || failure.code === 'upload') return '첨부를 열거나 저장하지 못했습니다. 다시 시도해 주세요.';
     if (/board_missing/.test(failure.message || '')) return '이 글이나 댓글을 찾을 수 없습니다. 게시판을 새로고침해 주세요.';
     return failure.userMessage || '처리하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.';
@@ -59,7 +63,7 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
 
   function attachment(file) {
     return `<div class="board-attachment" data-board-media="${esc(file.id)}">
-      ${button('file',`<span class="board-file-icon">${/^(video|audio)\//.test(file.mime) ? playIcon : fileIcon}</span><span class="board-file-name">${esc(file.name)}</span>${chevron}`,`${idAttr(file.id)} title="첨부 열기"`)}
+      ${button('file',`<span class="board-file-icon">${playable(file.mime) ? playIcon : fileIcon}</span><span class="board-file-name">${esc(file.name)}</span>${chevron}`,`${idAttr(file.id)} title="첨부 열기"`)}
       <div class="board-preview"></div></div>`;
   }
 
@@ -83,11 +87,13 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
       writable() && room.role === 'owner' ? button('pin',post.pinned ? '고정 해제' : '상단 고정',idAttr(post.id)) : '',
     ].join('');
     const body = showTitle ? post.body : post.body.split('\n').slice(1).join('\n').trim();
+    const likes = `${likeIcon}<span>좋아요 ${post.like_count || 0}개</span>`;
     return `<article class="board-post" data-board-post="${esc(post.id)}">
       <div class="board-post-head">${author(post)}${options ? `<details class="board-post-menu"><summary aria-label="글 옵션">${optionsIcon}</summary><div>${options}</div></details>` : ''}</div>
       ${body ? `<p class="board-body">${esc(body)}</p>` : ''}
       ${post.files.length ? `<div class="board-files">${post.files.map(attachment).join('')}</div>` : ''}
-      ${button('comments',`${commentIcon}<span>댓글 ${post.comment_count}개</span>`,`${idAttr(post.id)} aria-expanded="${expanded}"${expanded ? ` aria-controls="board-comments-${esc(post.id)}"` : ''}`)}
+      <div class="board-reactions">${writable() ? button('like',likes,`${idAttr(post.id)} aria-pressed="${!!post.liked}"`) : post.like_count ? `<span>${likes}</span>` : ''}
+      ${button('comments',`${commentIcon}<span>댓글 ${post.comment_count}개</span>`,`${idAttr(post.id)} aria-expanded="${expanded}"${expanded ? ` aria-controls="board-comments-${esc(post.id)}"` : ''}`)}</div>
       ${comments(post)}</article>`;
   }
 
@@ -164,25 +170,41 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
   }
 
   function showEditor(post) {
-    editor = {id:post?.id || uuid(),post};
+    editor = {id:post?.id || uuid(),change:uuid(),post,removed:new Set()};
     form.reset();
     form.elements.body.value = post?.body || '';
     form.querySelector('[data-board-title]').textContent = post ? '글 수정' : '팀 게시판 글쓰기';
     form.querySelector('[data-board-save]').textContent = post ? '변경 저장' : '글 올리기';
-    form.querySelector('[data-board-files]').hidden = !!post;
+    renderExistingFiles();
     form.elements.files.onchange();
     form.querySelector('[role=alert]').textContent = '';
     form.querySelector('[role=status]').textContent = '';
     dialog.showModal();
   }
 
-  async function createPost(content, files) {
-    if (!files.length) return rpc('create-post',{id:editor.id,body:content});
+  function renderExistingFiles() {
+    const list = form.querySelector('[data-board-existing]');
+    const files = editor.post?.files || [];
+    list.hidden = files.length === 0;
+    list.innerHTML = files.map(file => {
+      const removed = editor.removed.has(file.id);
+      const action = removed ? '복구' : '제거';
+      return `<li><span${removed ? ' class="file-removed"' : ''}>${esc(file.name)}</span><button type="button" data-existing-file="${esc(file.id)}" aria-label="${esc(file.name)} ${action}">${action}</button></li>`;
+    }).join('');
+  }
+
+  async function savePost(editing, content, files, retained) {
+    if (!editing.post && !files.length) return rpc('create-post',{id:editing.id,body:content});
     const data = new FormData();
-    data.set('action','board-create');
+    data.set('action',editing.post ? 'board-edit' : 'board-create');
     data.set('room',roomId);
-    data.set('id',editor.id);
+    data.set('id',editing.id);
     data.set('body',content);
+    if (editing.post) {
+      data.set('change',editing.change);
+      if (editing.post.revision) data.set('revision',editing.post.revision);
+      retained.forEach(file => data.append('keep',file.id));
+    }
     files.forEach(file => data.append('files',file));
     return fileRequest(data);
   }
@@ -201,16 +223,21 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
     if (tag) {
       const element = document.createElement(tag);
       if (tag === 'img') {element.alt = file.name;element.loading = 'lazy';}
-      else {element.controls = true;element.preload = 'none';}
+      else {
+        element.controls = true;element.preload = 'none';element.setAttribute('controlslist','nodownload');
+        element.addEventListener('contextmenu',event => event.preventDefault());
+      }
       element.src = preview.url;
       shown.append(element);
     }
-    const download = document.createElement('button');
-    download.type = 'button';
-    download.textContent = '파일 다운로드';
-    download.dataset.board = 'download';
-    download.dataset.id = id;
-    shown.append(download);
+    if (!playable(file.mime)) {
+      const download = document.createElement('button');
+      download.type = 'button';
+      download.textContent = '파일 다운로드';
+      download.dataset.board = 'download';
+      download.dataset.id = id;
+      shown.append(download);
+    }
     media.set(id,shown);
     control.closest('[data-board-media]').querySelector('.board-preview').replaceChildren(shown);
   }
@@ -260,6 +287,12 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
         else host?.querySelector('.board-pinned > summary')?.focus();
       }
       if (cmd === 'file') await openFile(control);
+      if (cmd === 'like' && post) {
+        const result = await rpc('set-like',{id,liked:!post.liked});
+        post.liked = result.liked;post.like_count = result.like_count;
+        control.setAttribute('aria-pressed',String(post.liked));
+        control.querySelector('span').textContent = `좋아요 ${post.like_count}개`;
+      }
       if (cmd === 'download') {
         const {url} = await fileRequest({action:'board-read',room:roomId,id,download:true});
         const link = document.createElement('a');link.href = url;link.click();
@@ -314,6 +347,15 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
     form.elements.files.value = '';
     form.elements.files.onchange();
   };
+  form.querySelector('[data-board-existing]').onclick = event => {
+    const control = event.target.closest('[data-existing-file]');
+    if (!control || !editor || busy) return;
+    const id = control.dataset.existingFile;
+    if (editor.removed.has(id)) editor.removed.delete(id);
+    else editor.removed.add(id);
+    renderExistingFiles();
+    form.querySelector(`[data-existing-file="${CSS.escape(id)}"]`)?.focus();
+  };
   form.onsubmit = event => {
     event.preventDefault();
     const content = form.elements.body.value.trim();
@@ -321,17 +363,17 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
     const save = form.querySelector('[data-board-save]');
     const progress = form.querySelector('[role=status]');
     const editing = editor;
+    const retained = editing.post?.files.filter(file => !editing.removed.has(file.id)) || [];
     run(async () => {
-      if (!content && !(files.length || editing.post?.files.length)) {
+      if (!content && !(files.length || retained.length)) {
         form.elements.body.focus();
         throw {userMessage:'내용을 쓰거나 파일을 첨부해 주세요.'};
       }
-      if (files.length > 3 || files.some(file => !file.size) || files.reduce((size,file) => size + file.size,0) > limit) throw {code:'size'};
+      if (files.length + retained.length > 3 || files.some(file => !file.size) || files.reduce((size,file) => size + file.size,0) > limit) throw {code:'size'};
       save.disabled = true;
       progress.textContent = files.length ? '첨부를 올리고 있습니다.' : '글을 저장하고 있습니다.';
       try {
-        if (editing.post) await rpc('edit-post',{id:editing.id,body:content});
-        else await createPost(content,files);
+        await savePost(editing,content,files,retained);
         if (editor !== editing) return;
         dialog.close();
         message = editing.post ? '글을 수정했습니다.' : '팀 게시판에 글을 올렸습니다.';

@@ -10,8 +10,7 @@
   const back = fromLog ? '<a class="back" href="mypage.html#sec-study-log">마이페이지 · 내 기록</a>' : `<a class="back" href="community.html?view=study&amp;id=${encodeURIComponent(roomId||'')}">${backIcon}모집글</a>`;
   const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const id = () => crypto.randomUUID();
-  const modes = {text:'글쓰기', record:'직접 녹음', file:'파일 첨부'};
-  const tabs = {board:'팀 게시판',task:'이번 과제',team:'팀원 답변',log:'내 성장일지'};
+  const tabs = {board:'팀 게시판',task:'이번 과제',team:'팀원 답변',log:'받은 피드백'};
   const fmt = s => new Date(s).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
   const board = window.createStudyRoomBoard({roomId,esc,fmt});
   const button = (cmd,label,attrs='') => `<button type="button" data-cmd="${cmd}" ${attrs}>${label}</button>`;
@@ -21,7 +20,10 @@
   const task = () => room.tasks.find(t=>t.id===taskId);
   const mine = t => t?.answers.find(a=>a.mine);
   function draft(){
-    if(!drafts.has(taskId)) drafts.set(taskId,{mode:'text',text:'',file:null,url:null,id:id()});
+    if(!drafts.has(taskId)) {
+      const answer = mine(task());
+      drafts.set(taskId,{text:answer?.body||'',file:null,url:null,id:answer?.id||id(),change:id(),revision:answer?.revision||null,removeFile:false,editing:false});
+    }
     return drafts.get(taskId);
   }
   function clearDraft(d){if(d?.url) URL.revokeObjectURL(d.url);}
@@ -36,10 +38,13 @@
     return res.data;
   }
   function human(e){
-    const s=String(e?.message||'');
+    const s=`${e?.message||''} ${e?.code||''}`;
     if(/forbidden|login_required|42501/.test(s))return '이 스터디의 승인된 참여자만 이용할 수 있습니다.';
     if(/deadline/.test(s))return '제출 마감 시간이 지났습니다.';
     if(/already_submitted|duplicate key/.test(s))return '제출된 답변이 있습니다. 새로고침해서 확인해 주세요.';
+    if(/changed/.test(s))return '다른 화면에서 제출을 변경했습니다. 새로고침해서 확인해 주세요.';
+    if(/format/.test(s))return '지원하는 사진, 영상, 녹음 또는 문서 파일을 선택해 주세요.';
+    if(/size/.test(s))return '40MB 이하의 파일을 선택해 주세요.';
     return e?.userMessage||'처리하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.';
   }
   async function refresh(){
@@ -62,32 +67,38 @@
     return list.map(n=>`<div class="note"><b>${esc(n.name)}</b>${n.week?` · ${n.week}주차`:''}<p>${esc(n.body)}</p></div>`).join('');
   }
   function asset(a){
-    if(a.body!=null)return `<p class="answer">${esc(a.body)}</p>`;
-    return `<div data-asset="${esc(a.id)}"><p>${esc(a.file_name)}</p><div class="actions">${button('file-open','첨부 열기',`data-id="${esc(a.id)}"`)}</div><div class="media"></div></div>`;
+    const text = a.body ? `<p class="answer">${esc(a.body)}</p>` : '';
+    const file = a.file_name ? `<div data-asset="${esc(a.id)}"><p>${esc(a.file_name)}</p><div class="actions">${button('file-open','첨부 열기',`data-id="${esc(a.id)}"`)}</div><div class="media"></div></div>` : '';
+    return text+file;
   }
   function homework(t){
     if(room.role==='observer')return notice('관리자 열람 중입니다. 팀원 답변에서 제출물과 피드백을 확인할 수 있습니다.');
-    const a=mine(t);
-    if(a)return `<h3>내가 제출한 답변</h3>${asset(a)}<hr><h3>받은 피드백</h3>${notes(a.notes)||notice('팀원의 첫 피드백을 기다리고 있어요.')}`;
-    if(room.status==='ended'||Date.parse(t.due)<=Date.now())return notice('제출이 마감되었습니다.');
+    const a=mine(t), open=room.status!=='ended' && Date.parse(t.due)>Date.now();
+    if(a && (!open || !drafts.get(t.id)?.editing))return `<h3>내 제출물</h3>${asset(a)}
+      ${open?`<div class="actions">${button('edit-answer','제출 수정')}</div>`:notice('제출 수정 기간이 지났습니다.')}
+      <hr><h3>받은 피드백</h3>${notes(a.notes)||notice('팀원의 첫 피드백을 기다리고 있어요.')}`;
+    if(!open)return notice('제출이 마감되었습니다.');
     const d=draft(),previous=history(t.week).at(-1);
-    const tip=previous?`<blockquote><b>지난 ${previous.week}주차에 받은 피드백</b><p>${esc(previous.body)}</p></blockquote>`:'';
-    let input;
-    if(d.mode==='text')input=`<label>답변 또는 키워드<textarea id="body" maxlength="10000" placeholder="답변 방향이나 핵심 키워드를 적어주세요.">${esc(d.text)}</textarea></label>`;
-    else if(d.mode==='record')input=`<div class="actions">${button(recorder?'stop':'record',recorder?'녹음 마치기':'녹음 시작')}</div>`;
-    else input=`<label>사진·영상·녹음·문서 (최대 40MB)<input id="upload" type="file" accept="audio/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.pdf,.docx,.hwp,.hwpx,.txt"></label>`;
-    const file=d.mode==='text'?null:d.file;
-    return `${tip}<h3>내 과제 제출</h3><div class="modes">${Object.entries(modes).map(([k,v])=>button('mode',v,`data-mode="${k}" aria-pressed="${k===d.mode}"`)).join('')}</div>${input}
-      ${file?`<p>${esc(file.name)}</p>${file.type.startsWith('audio/')?`<audio controls src="${esc(d.url)}"></audio>`:''}`:''}
-      <div class="actions">${button('send',d.mode==='text'?'글 제출':'답변 제출',`class="primary" ${d.mode!=='text'&&(!file||recorder)?'disabled':''}`)}</div>`;
+    const tip=previous&&!a?`<blockquote><b>지난 ${previous.week}주차에 받은 피드백</b><p>${esc(previous.body)}</p></blockquote>`:'';
+    const filename=d.file?.name||(!d.removeFile?a?.file_name:null);
+    return `${tip}<h3>${a?'제출 수정':'과제 제출'}</h3>
+      <label>답변<textarea id="body" maxlength="10000" rows="4" placeholder="답변을 적거나 영상·녹음을 첨부해 주세요.">${esc(d.text)}</textarea></label>
+      <div class="actions answer-tools"><label>${filename?'파일 바꾸기':'파일 첨부'}<input id="upload" type="file" ${recorder?'disabled':''}
+        aria-describedby="answer-file-limit" accept="audio/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.pdf,.docx,.hwp,.hwpx,.txt"></label>
+        ${button(recorder?'stop':'record',recorder?'녹음 마치기':'직접 녹음')}</div>
+      <p id="answer-file-limit" class="muted">사진·영상·녹음·문서, 최대 40MB</p>
+      ${filename?`<div class="answer-file"><span>${esc(filename)}</span>${button('remove-answer-file','첨부 제거',recorder?'disabled':'')}</div>`:''}
+      ${d.file?.type.startsWith('audio/')?`<audio controls controlslist="nodownload" src="${esc(d.url)}"></audio>`:''}
+      <p id="submit-progress" role="status" hidden></p>
+      <div class="actions">${a?button('cancel-answer','취소'):''}${button('send',a?'변경 저장':'과제 제출',`class="primary" ${recorder?'disabled':''}`)}</div>`;
   }
   function panel(t){
-    if(!t)return notice(room.role==='owner'?'첫 과제를 등록해 주세요.':'조장이 첫 과제를 올리면 여기에 표시됩니다.');
-    if(tab==='task')return `<p class="meta">${t.week}주차 면접 연습 질문</p><h2>${esc(t.question)}</h2><p class="muted">${esc(fmt(t.due))} 마감</p><hr>${homework(t)}`;
     if(tab==='log'){
-      const list=history(t.week+1);
-      return `<p class="meta">나만 보기</p><h2>내 성장일지</h2><p>${t.week}주차까지 받은 피드백 ${list.length}개</p>${notes(list)||notice('내 제출물에 달린 피드백이 여기에 모입니다.')}`;
+      const list=t?history(t.week+1):[];
+      return `<h2>받은 피드백</h2>${list.length?`<p>${t.week}주차까지 ${list.length}개</p>${notes(list)}`:notice('내 과제에 팀원이 남긴 피드백을 모아 볼 수 있습니다.')}`;
     }
+    if(!t)return notice(room.role==='owner'?'첫 과제를 등록해 주세요.':'조장이 첫 과제를 올리면 여기에 표시됩니다.');
+    if(tab==='task')return `<h2>${esc(t.title||`${t.week}주차 과제`)}</h2><p class="muted">${esc(fmt(t.due))} 마감</p><p class="task-content">${esc(t.question)}</p><hr>${homework(t)}`;
     const a=t.answers.find(a=>a.id===peerId)||t.answers.find(a=>!a.mine)||t.answers[0];
     if(!a)return '<h2>팀원 답변</h2>'+notice('이번 주에 제출한 답변이 없습니다.');
     peerId=a.id;
@@ -109,8 +120,9 @@
     if(tab==='board')board.mount(document.getElementById('study-board'),room);
   }
   function pickFile(file){
-    if(!file||!file.size||file.size>41943040)throw {userMessage:'1바이트 이상 40MB 이하의 파일을 선택해 주세요.'};
-    const d=draft();clearDraft(d);d.file=file;d.url=URL.createObjectURL(file);render();
+    if(!file)return;
+    if(!file.size||file.size>41943040)throw {userMessage:'1바이트 이상 40MB 이하의 파일을 선택해 주세요.'};
+    const d=draft();clearDraft(d);d.file=file;d.url=URL.createObjectURL(file);d.removeFile=false;render();
   }
   async function record(){
     if(!window.MediaRecorder||!navigator.mediaDevices?.getUserMedia)throw {userMessage:'이 브라우저에서 직접 녹음할 수 없습니다. 파일 첨부를 이용해 주세요.'};
@@ -128,23 +140,31 @@
   }
   async function fileCall(body){
     const {data,error:fail}=await MONC.sb.functions.invoke('study-room-file',{body});
-    if(fail||!data?.ok)throw {userMessage:'첨부를 처리하지 못했습니다. 파일 형식과 마감 시간을 확인한 뒤 다시 시도해 주세요.'};
+    if(fail||!data?.ok){
+      const detail=await fail?.context?.json?.().catch(()=>null);
+      throw {code:detail?.code,userMessage:'첨부를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'};
+    }
     return data;
   }
-  async function saveAnswer(){
-    const d=draft(),t=task();
-    if(d.mode==='text'){
-      if(!d.text.trim())throw {userMessage:'답변이나 키워드를 입력해 주세요.'};
-      await rpc('text',{id:d.id,task:t.id,body:d.text.trim()});
-    }else{
-      if(!d.file)throw {userMessage:'제출할 파일을 선택해 주세요.'};
-      const fd=new FormData();fd.set('room',roomId);fd.set('task',t.id);fd.set('id',d.id);fd.set('file',d.file);await fileCall(fd);
-    }
-    clearDraft(d);drafts.delete(t.id);message='답변을 제출했습니다.';await refresh();
+  async function saveAnswer(control){
+    const d=draft(),t=task(),body=d.text.trim(),existing=mine(t);
+    if(!body&&!d.file&&(d.removeFile||!existing?.file_name))throw {userMessage:'답변을 입력하거나 파일을 첨부해 주세요.'};
+    const payload={id:d.id,task:t.id,body,revision:d.revision,change:d.change};
+    const progress=root.querySelector('#submit-progress');
+    control.disabled=true;progress.hidden=false;progress.textContent='제출물을 저장하고 있습니다.';
+    try{
+      if(d.file){
+        const fd=new FormData();fd.set('action','answer-save');fd.set('room',roomId);fd.set('file',d.file);
+        for(const [key,value] of Object.entries(payload))if(value!==null)fd.set(key,value);
+        await fileCall(fd);
+      }else await rpc('save-answer',{...payload,remove_file:d.removeFile});
+      clearDraft(d);drafts.delete(t.id);message=existing?'제출물을 수정했습니다.':'과제를 제출했습니다.';await refresh();
+    }finally{control.disabled=false;progress.hidden=true;}
   }
   function showEditor(edit){
     const t=edit?task():null;editId=t?.id;requestId=editId||id();
-    form.elements.question.value=t?.question||'';form.elements.notice.value=t?.notice||'';
+    form.querySelector('h2').textContent=edit?'과제 수정':'과제 올리기';
+    form.elements.title.value=t?.title||'';form.elements.question.value=t?.question||'';form.elements.notice.value=t?.notice||'';
     form.elements.due.value=t?new Date(Date.parse(t.due)+9*3600000).toISOString().slice(0,16):'';
     form.querySelector('[data-error]').textContent='';editor.showModal();
   }
@@ -157,23 +177,36 @@
     const b=e.target.closest('[data-cmd]');if(!b||!room)return;
     run(async()=>{
       const cmd=b.dataset.cmd;
-      if(['week','tab','mode'].includes(cmd)){
+      if(cmd==='week'||cmd==='tab'){
         stopMic();
         if(cmd==='week'){taskId=b.dataset.id;peerId=null;}
         if(cmd==='tab')tab=b.dataset.tab;
-        if(cmd==='mode')draft().mode=b.dataset.mode;
         render();if(cmd==='tab')root.querySelector('[aria-current=page]')?.focus();return;
       }
       if(cmd==='record')await record();
       if(cmd==='stop'&&recorder?.state==='recording')recorder.stop();
-      if(cmd==='send')await saveAnswer();
+      if(cmd==='edit-answer'){draft().editing=true;render();root.querySelector('#body')?.focus();}
+      if(cmd==='cancel-answer'){stopMic();clearDraft(drafts.get(taskId));drafts.delete(taskId);render();}
+      if(cmd==='remove-answer-file'){
+        const d=draft();clearDraft(d);d.file=d.url=null;d.removeFile=true;render();
+      }
+      if(cmd==='send')await saveAnswer(b);
       if(cmd==='add'||cmd==='edit')showEditor(cmd==='edit');
       if(cmd==='file-open'){
         const a=task().answers.find(a=>a.id===b.dataset.id);
-        const {url}=await fileCall({action:'read',room:roomId,id:a.id});
         const box=b.closest('[data-asset]').querySelector('.media');
         const media=a.mime.startsWith('audio/')?'audio':a.mime.startsWith('video/')?'video':a.mime.startsWith('image/')?'img':null;
-        if(media){const node=document.createElement(media);node.src=url;if(media==='img'){node.className='asset-image';node.alt='제출한 사진';}else node.controls=true;box.replaceChildren(node);}
+        if(media){
+          const {url}=await fileCall({action:'read',room:roomId,id:a.id});
+          const node=document.createElement(media);node.src=url;
+          if(media==='img'){node.className='asset-image';node.alt=a.file_name;}
+          else{
+            node.controls=true;node.preload='none';node.setAttribute('controlslist','nodownload');
+            node.addEventListener('contextmenu',event=>event.preventDefault());
+          }
+          box.replaceChildren(node);
+          if(media!=='img')return;
+        }
         const signed=await fileCall({action:'read',room:roomId,id:a.id,download:true});
         const link=document.createElement('a');link.href=signed.url;link.textContent='파일 다운로드';if(!media)box.replaceChildren();box.append(link);
       }
@@ -192,8 +225,8 @@
   });
   editor.querySelector('[data-cmd=close]').onclick=()=>{if(!busy)editor.close()};
   form.onsubmit=e=>{e.preventDefault();run(async()=>{
-    const question=form.elements.question.value.trim();if(!question)throw {userMessage:'연습 질문을 입력해 주세요.'};
-    await rpc(editId?'edit-task':'create-task',{id:requestId,question,due:form.elements.due.value+':00+09:00',notice:form.elements.notice.value.trim()});
+    const question=form.elements.question.value.trim();if(!question)throw {userMessage:'과제 내용을 입력해 주세요.'};
+    await rpc(editId?'edit-task':'create-task',{id:requestId,title:form.elements.title.value.trim(),question,due:form.elements.due.value+':00+09:00',notice:form.elements.notice.value.trim()});
     taskId=requestId;editor.close();message='과제를 저장했습니다.';await refresh();
   });};
   function lock(){
