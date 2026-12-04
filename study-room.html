@@ -2,15 +2,15 @@
 <html lang="ko"><head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="우리 스터디의 주차별 과제와 팀원 피드백을 확인하세요.">
+  <meta name="description" content="팀 게시판에서 연습과 자료를 공유하고 주차별 과제를 확인하세요.">
   <meta property="og:title" content="우리 스터디 — MONC 몬크">
-  <meta property="og:description" content="우리 스터디의 주차별 과제와 팀원 피드백을 확인하세요.">
+  <meta property="og:description" content="팀 게시판에서 연습과 자료를 공유하고 주차별 과제를 확인하세요.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://monc.ai.kr/study-room.html">
   <meta property="og:image" content="https://monc.ai.kr/images/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="우리 스터디 — MONC 몬크">
-  <meta name="twitter:description" content="우리 스터디의 주차별 과제와 팀원 피드백을 확인하세요.">
+  <meta name="twitter:description" content="팀 게시판에서 연습과 자료를 공유하고 주차별 과제를 확인하세요.">
   <meta name="twitter:image" content="https://monc.ai.kr/images/og-image.png">
   <link rel="icon" href="images/MONC_Logo_Full_Package/assets/favicon/favicon.ico">
   <link rel="stylesheet" href="nav.css?v=20261121-board-news">
@@ -20,8 +20,9 @@
   <script src="inapp.js?v=20260827" defer></script>
 <title>우리 스터디 — MONC 몬크</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="study-room.css?v=20261124-room-alignment">
-<script defer src="study-room.js?v=20261128-room-access"></script>
+<link rel="stylesheet" href="study-room.css?v=20261204-board">
+<script defer src="study-room-board.js?v=20261204-board"></script>
+<script defer src="study-room.js?v=20261204-board"></script>
 </head><body data-nav-offset>
 <main id="main" tabindex="-1"><div id="room"><div class="wrap"><p role="status">스터디를 불러오는 중입니다.</p></div></div></main>
 <dialog id="editor"><form id="task-form"><h2>주차 과제</h2>
@@ -29,4 +30,21 @@
 <label>제출 마감 (한국 시간)<input type="datetime-local" name="due" required></label>
 <label>모임 안내·공지<textarea name="notice" maxlength="600"></textarea></label>
 <p data-error role="alert"></p><div class="actions"><button type="button" data-cmd="close">취소</button><button class="primary">저장</button></div></form></dialog>
+<dialog id="board-editor" class="board-dialog" aria-labelledby="board-editor-title"><form>
+  <h2 id="board-editor-title" data-board-title>팀 게시판 글쓰기</h2>
+  <label for="board-post-body">내용</label>
+  <textarea id="board-post-body" name="body" rows="5" maxlength="5000" placeholder="연습한 내용이나 팀원에게 물어볼 것을 적어보세요." autofocus></textarea>
+  <div data-board-files>
+    <label for="board-file-input">파일 첨부 <span>최대 3개 · 합계 40MB</span></label>
+    <p id="board-formats">사진, 영상, 녹음, 문서를 올릴 수 있습니다.</p>
+    <input type="file" id="board-file-input" name="files" multiple aria-describedby="board-formats" accept="audio/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.pdf,.docx,.hwp,.hwpx,.txt">
+    <p data-board-selected></p><button type="button" data-board-clear hidden>첨부 비우기</button>
+  </div>
+  <p role="alert"></p><p role="status"></p>
+  <div class="board-dialog-actions"><button type="button" data-board-cancel>취소</button><button class="primary" data-board-save>글 올리기</button></div>
+</form></dialog>
+<dialog id="board-confirm" class="board-dialog" aria-labelledby="board-confirm-title"><form>
+  <h2 id="board-confirm-title">삭제 확인</h2><p></p><div role="alert"></div>
+  <div class="board-dialog-actions"><button type="button" data-board-cancel autofocus>취소</button><button class="primary">삭제</button></div>
+</form></dialog>
 <noscript>스터디를 이용하려면 JavaScript를 켜 주세요.</noscript></body></html>

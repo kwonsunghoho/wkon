@@ -10,11 +10,12 @@
   const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const id = () => crypto.randomUUID();
   const modes = {text:'글쓰기', record:'직접 녹음', file:'파일 첨부'};
-  const tabs = {task:'이번 과제',team:'팀원 답변',log:'내 성장일지'};
+  const tabs = {board:'팀 게시판',task:'이번 과제',team:'팀원 답변',log:'내 성장일지'};
   const fmt = s => new Date(s).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+  const board = window.createStudyRoomBoard({roomId,esc,fmt});
   const button = (cmd,label,attrs='') => `<button type="button" data-cmd="${cmd}" ${attrs}>${label}</button>`;
   const drafts = new Map();
-  let uid, room, taskId, tab=fromLog?'log':'task', peerId, editId, requestId, busy=false, recorder, mic, micTicket=0;
+  let uid, room, taskId, tab=fromLog?'log':'board', peerId, editId, requestId, busy=false, recorder, mic, micTicket=0;
   let message='', error='', started=false;
   const task = () => room.tasks.find(t=>t.id===taskId);
   const mine = t => t?.answers.find(a=>a.mine);
@@ -98,12 +99,13 @@
     const t=task(),canEdit=room.role==='owner'&&room.status!=='ended';
     root.innerHTML=`<header><div class="wrap">${back}<p class="meta">우리 스터디</p><h1>${esc(room.title)}</h1>
       <p class="muted">${room.members.length}명 참여 · ${esc(room.schedule)}</p>
-      ${t?`<div class="picker" role="group" aria-label="주차 선택"><b>주차 선택</b>${room.tasks.map(v=>button('week',`${v.id===taskId?'✓ ':''}${v.week}주차`,`data-id="${esc(v.id)}" aria-pressed="${v.id===taskId}"`)).join('')}</div>`:''}
       <nav class="tabs" aria-label="스터디 메뉴">${Object.entries(tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
-      <div class="wrap content"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
+      ${tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
+      ${t?`<div class="picker" role="group" aria-label="주차 선택"><b>주차 선택</b>${room.tasks.map(v=>button('week',`${v.id===taskId?'✓ ':''}${v.week}주차`,`data-id="${esc(v.id)}" aria-pressed="${v.id===taskId}"`)).join('')}</div>`:''}
       ${canEdit&&tab==='task'?`<div class="actions">${button('add','과제 올리기')}${t?button('edit','이번 과제 수정'):''}</div>`:''}${panel(t)}</section>
       <aside><h3>모임 안내</h3><p>${esc(t?.notice||'등록된 공지가 없습니다.')}</p>${t?`<hr><h3>팀 제출 현황</h3><p>${t.answers.filter(a=>room.members.some(m=>m.id===a.member)).length} / ${room.members.length}명</p>
-      ${canEdit?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside></div>`;
+      ${canEdit?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside></div>`}`;
+    if(tab==='board')board.mount(document.getElementById('study-board'),room);
   }
   function pickFile(file){
     if(!file||!file.size||file.size>41943040)throw {userMessage:'1바이트 이상 40MB 이하의 파일을 선택해 주세요.'};
@@ -159,7 +161,7 @@
         if(cmd==='week'){taskId=b.dataset.id;peerId=null;}
         if(cmd==='tab')tab=b.dataset.tab;
         if(cmd==='mode')draft().mode=b.dataset.mode;
-        render();return;
+        render();if(cmd==='tab')root.querySelector('[aria-current=page]')?.focus();return;
       }
       if(cmd==='record')await record();
       if(cmd==='stop'&&recorder?.state==='recording')recorder.stop();
@@ -194,7 +196,7 @@
     taskId=requestId;editor.close();message='과제를 저장했습니다.';await refresh();
   });};
   function lock(){
-    stopMic();for(const d of drafts.values())clearDraft(d);drafts.clear();started=false;room=null;editor.close();root.innerHTML='';
+    stopMic();for(const d of drafts.values())clearDraft(d);drafts.clear();started=false;room=null;editor.close();board.lock();root.innerHTML='';
   }
   window.addEventListener('pagehide',lock);
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});

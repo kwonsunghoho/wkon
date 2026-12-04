@@ -1,0 +1,365 @@
+'use strict';
+window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) {
+  const dialog = document.getElementById('board-editor');
+  const form = dialog.querySelector('form');
+  const confirmDialog = document.getElementById('board-confirm');
+  const limit = 40 * 1024 * 1024;
+  const icon = (path) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  const pinIcon = icon('M15 4l5 5-2 2-2-1-3 3v3l-2 2-5-5 2-2h3l3-3-1-2zM9 16l-5 5');
+  const writeIcon = icon('M12 20h8M5 16l-1 4 4-1L20 7l-3-3zM14 7l3 3');
+  const fileIcon = icon('M9 12l6-6a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7l9-9m3 7-6 6a1.5 1.5 0 0 1-2-2l6-6');
+
+  let host, room, posts, more, thread, editor, pending, busy, generation = 0;
+  let message = '', error = '';
+  const drafts = new Map();
+  const media = new Map();
+  const writable = () => room.status !== 'ended' && room.role !== 'observer';
+  const currentPost = (id) => posts?.find(post => post.id === id);
+  const uuid = () => crypto.randomUUID();
+  const button = (cmd, label, attributes = '') => `<button type="button" data-board="${cmd}" ${attributes}>${label}</button>`;
+  const idAttr = (id) => `data-id="${esc(id)}"`;
+  const paged = (last) => last ? {before_time:last.created_at,before_id:last.id} : {};
+
+  async function rpc(action, data = {}) {
+    const result = await MONC.sb.rpc('study_room_board',{p_room:roomId,p_action:action,p_data:data});
+    if (result.error) throw result.error;
+    return result.data;
+  }
+
+  async function fileRequest(body) {
+    const result = await MONC.sb.functions.invoke('study-room-file',{body});
+    if (result.data?.ok) return result.data;
+    const detail = await result.error?.context?.json?.().catch(() => null);
+    throw {code:detail?.code || 'board_file'};
+  }
+
+  function errorText(failure) {
+    if (['PGRST202','42883'].includes(failure.code)) return '게시판을 준비 중입니다. 잠시 뒤 다시 열어 주세요.';
+    if (failure.code === '42501' || failure.code === 'permission') return '현재 승인된 팀원만 이용할 수 있습니다.';
+    if (failure.code === 'format') return '지원하지 않는 파일입니다. 사진, 영상, 녹음 또는 문서를 선택해 주세요.';
+    if (failure.code === 'size') return '파일은 3개까지, 합계 40MB 이내로 첨부할 수 있습니다.';
+    if (failure.code === 'board_file' || failure.code === 'upload') return '첨부를 열거나 저장하지 못했습니다. 다시 시도해 주세요.';
+    if (/board_missing/.test(failure.message || '')) return '이 글이나 댓글을 찾을 수 없습니다. 게시판을 새로고침해 주세요.';
+    return failure.userMessage || '처리하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.';
+  }
+
+  function author(item) {
+    return `<div class="board-author"><span class="board-avatar" aria-hidden="true">${esc(Array.from(item.author)[0] || '팀')}</span>
+      <div><b>${esc(item.author)}</b><p><time datetime="${esc(item.created_at)}">${esc(fmt(item.created_at))}</time>${item.edited ? ' · 수정됨' : ''}</p></div></div>`;
+  }
+
+  function attachment(file) {
+    return `<div class="board-attachment" data-board-media="${esc(file.id)}">
+      ${button('file',fileIcon + `<span>${esc(file.name)}</span>`,`${idAttr(file.id)} title="첨부 열기"`)}
+      <div class="board-preview"></div></div>`;
+  }
+
+  function comments(post) {
+    if (thread?.id !== post.id) return '';
+    const state = thread;
+    const items = state.items?.map(item => `<li>${author(item)}<p class="board-body">${esc(item.body)}</p>
+      ${writable() && item.mine ? `<div class="board-links">${button('edit-comment','수정',idAttr(item.id))}${button('delete-comment','삭제',idAttr(item.id))}</div>` : ''}</li>`).join('');
+    return `<section class="board-comments" aria-label="댓글" id="board-comments-${esc(post.id)}">
+      ${state.error ? `<p role="alert">${esc(state.error)}</p>${button('retry-comments','댓글 다시 불러오기',idAttr(post.id))}` : ''}
+      ${state.items ? `${state.more ? button('older-comments','이전 댓글 보기') : ''}${items ? `<ul>${items}</ul>` : '<p class="muted">아직 댓글이 없습니다.</p>'}` : state.error ? '' : '<p role="status">댓글을 불러오는 중입니다.</p>'}
+      ${writable() && state.items ? `<form id="board-comment-form"><label for="board-comment">${state.edit ? '댓글 수정' : '댓글 쓰기'}</label>
+        <textarea id="board-comment" name="body" maxlength="1000" rows="2" required placeholder="팀원에게 의견을 남겨보세요.">${esc(drafts.get(post.id) || '')}</textarea>
+        <div class="board-links">${state.edit ? button('cancel-comment-edit','취소') : ''}<button>${state.edit ? '댓글 저장' : '댓글 등록'}</button></div></form>` : ''}</section>`;
+  }
+
+  function postCard(post) {
+    const expanded = thread?.id === post.id;
+    const options = [
+      writable() && post.mine ? button('edit','글 수정',idAttr(post.id)) + button('delete','글 삭제',idAttr(post.id)) : '',
+      writable() && room.role === 'owner' ? button('pin',post.pinned ? '고정 해제' : '상단 고정',idAttr(post.id)) : '',
+    ].join('');
+    return `<article class="board-post${post.pinned ? ' board-pinned' : ''}" data-board-post="${esc(post.id)}">
+      ${post.pinned ? `<p class="board-pin-label">${pinIcon} 고정 공지</p>` : ''}
+      <div class="board-post-head">${author(post)}</div>
+      ${post.body ? `<p class="board-body">${esc(post.body)}</p>` : ''}
+      ${post.files.length ? `<div class="board-files">${post.files.map(attachment).join('')}</div>` : ''}
+      <div class="board-post-actions"><div class="board-links">${button('comments',`댓글 ${post.comment_count}개`,`${idAttr(post.id)} aria-expanded="${expanded}"${expanded ? ` aria-controls="board-comments-${esc(post.id)}"` : ''}`)}</div>
+      ${options ? `<div class="board-links">${options}</div>` : ''}</div>${comments(post)}</article>`;
+  }
+
+  function render() {
+    if (!host?.isConnected) return;
+    const focus = document.activeElement;
+    const focusKey = host.contains(focus) && focus.dataset.board ? [focus.dataset.board,focus.dataset.id] : null;
+    const canRead = room.role !== 'observer';
+    const empty = posts?.length === 0;
+    host.innerHTML = `<div class="board-heading"><h2>팀 게시판</h2><div class="board-links">
+      ${canRead && posts ? button('refresh','새로고침') : ''}
+      ${writable() && posts ? button('write',writeIcon + ' 글쓰기','class="primary"') : ''}</div></div>
+      ${!canRead ? '<p class="board-state">팀원으로 승인되면 게시판을 이용할 수 있습니다.</p>' : ''}
+      ${canRead && room.status === 'ended' ? '<p class="board-state">활동이 끝난 스터디입니다. 지난 게시글과 댓글을 볼 수 있습니다.</p>' : ''}
+      <p class="board-feedback" role="status">${esc(message)}</p><p class="board-feedback" role="alert">${esc(error)}</p>
+      ${canRead && !posts ? (error ? button('refresh','다시 불러오기') : '<p class="board-state" role="status">게시판을 불러오는 중입니다.</p>') : ''}
+      ${empty ? '<div class="board-empty"><h3>아직 올라온 글이 없습니다.</h3><p>연습 영상이나 팀원에게 묻고 싶은 질문을 올려보세요.</p></div>' : ''}
+      ${posts?.map(postCard).join('') || ''}${more ? button('more','게시글 더 보기','class="board-more"') : ''}`;
+    for (const slot of host.querySelectorAll('[data-board-media]')) {
+      const preview = media.get(slot.dataset.boardMedia);
+      if (preview) slot.querySelector('.board-preview').append(preview);
+    }
+    if (focusKey) focusButton(...focusKey);
+  }
+
+  function focusButton(cmd, id) {
+    const controls = host?.querySelectorAll(`[data-board="${cmd}"]`) || [];
+    Array.from(controls).find(control => !id || control.dataset.id === id)?.focus({preventScroll:true});
+  }
+
+  async function list(append = false) {
+    const last = append ? posts.filter(post => !post.pinned).at(-1) : null;
+    const snapshot = generation;
+    const result = await rpc('list',paged(last));
+    if (snapshot !== generation) return;
+    if (!append) {
+      posts = result.posts;
+      media.clear();
+      if (thread && !currentPost(thread.id)) thread = null;
+    } else {
+      posts = [...new Map([...posts,...result.posts].map(post => [post.id,post])).values()];
+    }
+    more = result.more;
+    render();
+  }
+
+  async function loadComments(older = false) {
+    const state = thread;
+    const last = older ? state.items[0] : null;
+    try {
+      const result = await rpc('comments',{post:state.id,...paged(last)});
+      if (thread !== state) return;
+      state.items = older ? [...new Map([...result.comments,...state.items].map(item => [item.id,item])).values()] : result.comments;
+      state.more = result.more;
+      state.error = '';
+      const post = currentPost(state.id);
+      if (post) post.comment_count = result.total;
+    } catch (failure) {
+      state.error = errorText(failure);
+    }
+    render();
+  }
+
+  function showEditor(post) {
+    editor = {id:post?.id || uuid(),post};
+    form.reset();
+    form.elements.body.value = post?.body || '';
+    form.querySelector('[data-board-title]').textContent = post ? '글 수정' : '팀 게시판 글쓰기';
+    form.querySelector('[data-board-save]').textContent = post ? '변경 저장' : '글 올리기';
+    form.querySelector('[data-board-files]').hidden = !!post;
+    form.elements.files.onchange();
+    form.querySelector('[role=alert]').textContent = '';
+    form.querySelector('[role=status]').textContent = '';
+    dialog.showModal();
+  }
+
+  async function createPost(content, files) {
+    if (!files.length) return rpc('create-post',{id:editor.id,body:content});
+    const data = new FormData();
+    data.set('action','board-create');
+    data.set('room',roomId);
+    data.set('id',editor.id);
+    data.set('body',content);
+    files.forEach(file => data.append('files',file));
+    return fileRequest(data);
+  }
+
+  async function openFile(control) {
+    const id = control.dataset.id;
+    const file = posts.flatMap(post => post.files).find(file => file.id === id);
+    if (!file) return;
+    const snapshot = generation;
+    const args = {action:'board-read',room:roomId,id};
+    const tag = file.mime.startsWith('video/') ? 'video' : file.mime.startsWith('audio/') ? 'audio' : file.mime.startsWith('image/') ? 'img' : '';
+    const preview = tag ? await fileRequest(args) : null;
+    if (snapshot !== generation || !control.isConnected) return;
+
+    const shown = document.createElement('div');
+    if (tag) {
+      const element = document.createElement(tag);
+      if (tag === 'img') {element.alt = file.name;element.loading = 'lazy';}
+      else {element.controls = true;element.preload = 'none';}
+      element.src = preview.url;
+      shown.append(element);
+    }
+    const download = document.createElement('button');
+    download.type = 'button';
+    download.textContent = '파일 다운로드';
+    download.dataset.board = 'download';
+    download.dataset.id = id;
+    shown.append(download);
+    media.set(id,shown);
+    control.closest('[data-board-media]').querySelector('.board-preview').replaceChildren(shown);
+  }
+
+  function confirmDelete(kind, id) {
+    pending = {kind,id,post:thread?.id};
+    confirmDialog.querySelector('p').textContent = kind === 'post' ? '이 글을 삭제하면 첨부와 댓글도 함께 삭제됩니다.' : '이 댓글을 삭제할까요?';
+    confirmDialog.querySelector('[role=alert]').textContent = '';
+    confirmDialog.showModal();
+  }
+
+  async function run(action, report = null) {
+    if (busy) return;
+    busy = true;
+    const snapshot = generation;
+    error = '';
+    message = '';
+    if (report) report.textContent = '';
+    try {await action();}
+    catch (failure) {
+      if (snapshot !== generation) return;
+      if (report?.isConnected) report.textContent = errorText(failure);
+      else {error = errorText(failure);render();}
+    } finally {
+      if (snapshot === generation) busy = false;
+    }
+  }
+
+  function click(event) {
+    const control = event.target.closest('[data-board]');
+    if (!control) return;
+    const {board:cmd,id} = control.dataset;
+    const post = currentPost(id);
+    run(async () => {
+      if (cmd === 'write' || cmd === 'edit') showEditor(post);
+      if (cmd === 'delete' || cmd === 'delete-comment') confirmDelete(cmd === 'delete' ? 'post' : 'comment',id);
+      if (cmd === 'refresh') {await list();if (thread) await loadComments();}
+      if (cmd === 'more') await list(true);
+      if (cmd === 'pin' && post) {
+        await rpc('pin',{id,pinned:!post.pinned});
+        message = post.pinned ? '상단 고정을 해제했습니다.' : '팀 게시판 맨 위에 공지를 고정했습니다.';
+        await list();
+        focusButton('pin',id);
+      }
+      if (cmd === 'file') await openFile(control);
+      if (cmd === 'download') {
+        const {url} = await fileRequest({action:'board-read',room:roomId,id,download:true});
+        const link = document.createElement('a');link.href = url;link.click();
+      }
+      if (cmd === 'comments') {
+        thread = thread?.id === id ? null : {id};
+        render();
+        if (thread) await loadComments();
+      }
+      if (cmd === 'retry-comments' || cmd === 'older-comments') await loadComments(cmd === 'older-comments');
+      if (cmd === 'edit-comment' || cmd === 'cancel-comment-edit') {
+        const row = cmd === 'edit-comment' ? thread.items.find(item => item.id === id) : null;
+        thread.edit = row?.id;
+        drafts.set(thread.id,row?.body || '');
+        render();
+        host.querySelector('#board-comment')?.focus();
+      }
+    });
+  }
+
+  function submitComment(event) {
+    if (event.target.id !== 'board-comment-form') return;
+    event.preventDefault();
+    const textarea = event.target.elements.body;
+    const body = textarea.value.trim();
+    if (!body) {textarea.focus();return;}
+    const state = thread;
+    const button = event.submitter;
+    run(async () => {
+      if (button) button.disabled = true;
+      try {
+        state.request ||= uuid();
+        await rpc(state.edit ? 'edit-comment' : 'create-comment',{id:state.edit || state.request,post:state.id,body});
+        if (!thread || thread !== state) return;
+        drafts.delete(state.id);
+        state.edit = state.request = null;
+        message = '댓글을 저장했습니다.';
+        await loadComments();
+        host?.querySelector('#board-comment')?.focus({preventScroll:true});
+      } finally {if (button) button.disabled = false;}
+    });
+  }
+
+  form.elements.files.onchange = () => {
+    const files = Array.from(form.elements.files.files);
+    const note = form.querySelector('[data-board-selected]');
+    note.textContent = files.length > 1 ? files.map(file => file.name).join(' · ') : '';
+    form.querySelector('[data-board-clear]').hidden = files.length === 0;
+    form.querySelector('[role=alert]').textContent = '';
+  };
+  form.querySelector('[data-board-clear]').onclick = () => {
+    form.elements.files.value = '';
+    form.elements.files.onchange();
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    const content = form.elements.body.value.trim();
+    const files = Array.from(form.elements.files.files);
+    const save = form.querySelector('[data-board-save]');
+    const progress = form.querySelector('[role=status]');
+    const editing = editor;
+    run(async () => {
+      if (!content && !(files.length || editing.post?.files.length)) {
+        form.elements.body.focus();
+        throw {userMessage:'내용을 쓰거나 파일을 첨부해 주세요.'};
+      }
+      if (files.length > 3 || files.some(file => !file.size) || files.reduce((size,file) => size + file.size,0) > limit) throw {code:'size'};
+      save.disabled = true;
+      progress.textContent = files.length ? '첨부를 올리고 있습니다.' : '글을 저장하고 있습니다.';
+      try {
+        if (editing.post) await rpc('edit-post',{id:editing.id,body:content});
+        else await createPost(content,files);
+        if (editor !== editing) return;
+        dialog.close();
+        message = editing.post ? '글을 수정했습니다.' : '팀 게시판에 글을 올렸습니다.';
+        await list().catch(failure => {error = errorText(failure);render();});
+        focusButton(editing.post ? 'edit' : 'write',editing.post?.id);
+      } finally {save.disabled = false;progress.textContent = '';}
+    },form.querySelector('[role=alert]'));
+  };
+
+  confirmDialog.querySelector('form').onsubmit = event => {
+    event.preventDefault();
+    const target = pending;
+    run(async () => {
+      await rpc(`delete-${target.kind}`,{id:target.id,post:target.post});
+      if (pending !== target) return;
+      confirmDialog.close();
+      message = target.kind === 'post' ? '글을 삭제했습니다.' : '댓글을 삭제했습니다.';
+      if (target.kind === 'post') {
+        drafts.delete(target.id);
+        await list().catch(failure => {error = errorText(failure);render();});
+        focusButton('write');
+      } else if (thread?.id === target.post) {
+        if (thread.edit === target.id) {thread.edit = null;drafts.delete(target.post);}
+        await loadComments();
+        focusButton('comments',target.post);
+      }
+    },confirmDialog.querySelector('[role=alert]'));
+  };
+
+  for (const modal of [dialog,confirmDialog]) {
+    modal.querySelector('[data-board-cancel]').onclick = () => {if (!busy) modal.close();};
+    modal.addEventListener('cancel',event => {if (busy) event.preventDefault();});
+  }
+
+  return {
+    mount(element, state) {
+      host = element;
+      room = state;
+      host.addEventListener('click',click);
+      host.addEventListener('submit',submitComment);
+      host.addEventListener('input',event => {
+        if (event.target.id === 'board-comment' && thread) drafts.set(thread.id,event.target.value);
+      });
+      render();
+      if (room.role !== 'observer' && !posts && !error) run(() => list());
+    },
+    lock() {
+      generation++;
+      dialog.close();confirmDialog.close();form.reset();
+      drafts.clear();media.clear();
+      host = room = posts = thread = editor = pending = null;
+      more = busy = false;
+      message = error = '';
+    },
+  };
+};

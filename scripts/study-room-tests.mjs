@@ -19,7 +19,14 @@ create table public.members(id uuid primary key references auth.users,name text,
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create function public.monc_norm_phone(p text) returns text language sql immutable as $$ select nullif(regexp_replace(coalesce(p,''),'[^0-9]','','g'),'') $$;
 grant usage on schema auth to authenticated,anon,service_role;
-create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint);`);
+create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint);
+create table storage.objects(bucket_id text,name text,created_at timestamptz);
+create schema vault;create schema net;
+create table vault.decrypted_secrets(name text,decrypted_secret text);
+insert into vault.decrypted_secrets values('monc_lab_cleanup_service_role','격리된 가상 키');
+create table net.cleanup_calls(body jsonb);
+create function net.http_delete(url text,params jsonb,headers jsonb,timeout_milliseconds int,body jsonb)
+returns bigint language sql as $$ insert into net.cleanup_calls values(body) returning 1::bigint $$;`);
 const applyMigration=async name=>db.exec(await fs.readFile(path.join(root,'supabase/migrations',name),'utf8'));
 for(const file of [
   '20261013090000_community.sql',
@@ -34,6 +41,7 @@ for(const file of [
   '20261124200000_my_study_feedback.sql',
   '20261128095100_study_room_admin_entries.sql',
   '20261204074116_study_contact_mobile_format.sql',
+  '20261204083647_study_room_board.sql',
 ]){
   await applyMigration(file);
 }
@@ -48,17 +56,19 @@ for(const [r,owner] of [[room,leader],[other,outside],[existing,leader],[deleted
 }
 for(const r of [room,other,deleted])await db.query('insert into monc_community.study_rooms values($1)',[r]);
 for(const u of [student,peer])await db.query("insert into monc_community.study_members(study_id,user_id,role) values($1,$2,'member')",[room,u]);
-async function call(u,action,data={},r=room,role='authenticated'){
+async function call(u,action,data={},r=room,role='authenticated',fn='study_room'){
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[u||'']);
   await db.exec('set role '+role);
-  try{return(await db.query('select public.study_room($1,$2,$3::jsonb) result',[r,action,JSON.stringify(data)])).rows[0].result;}
+  try{return(await db.query(`select public.${fn}($1,$2,$3::jsonb) result`,[r,action,JSON.stringify(data)])).rows[0].result;}
   finally{await db.exec('reset role');}
 }
-async function file(u,action,data,r=room){
+async function file(u,action,data,r=room,fn='study_room_file'){
   await db.exec('set role service_role');
-  try{return(await db.query('select public.study_room_file($1,$2,$3,$4::jsonb) result',[u,r,action,JSON.stringify(data)])).rows[0].result;}
+  try{return(await db.query(`select public.${fn}($1,$2,$3,$4::jsonb) result`,[u,r,action,JSON.stringify(data)])).rows[0].result;}
   finally{await db.exec('reset role');}
 }
+const board=(user,action,body={},r=room,role='authenticated')=>call(user,action,body,r,role,'study_room_board');
+const boardFile=(user,action,data,r=room)=>file(user,action,data,r,'study_room_board_file');
 async function logs(user,role='authenticated'){
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user||'']);
   await db.exec('set role '+role);
@@ -96,12 +106,15 @@ assert.equal(await call(admin,'available',{},newStudy),true,'관리자 마감 �
 assert.equal(await call(leader,'available',{},newStudy),true);
 assert.equal(await call(outside,'available',{},newStudy),false);
 const retainedTask=randomUUID();
+const retainedPost=randomUUID();
 await call(leader,'create-task',q(retainedTask,'보존할 과제'),newStudy);
+await board(admin,'create-post',{id:retainedPost,body:'재모집 뒤에도 남을 팀 약속'},newStudy);
 await studyAction(leader,'study-reopen',{id:newStudy});
 await studyAction(leader,'study-close',{id:newStudy});
 await applyMigration(migration);
 await applyMigration('20261204074116_study_contact_mobile_format.sql');
 assert.equal((await call(leader,'read',{},newStudy)).tasks[0].id,retainedTask,'재마감·마이그레이션 재실행 이후 과제 보존');
+assert.equal((await board(leader,'list',{},newStudy)).posts[0].id,retainedPost,'이전 방의 게시글 보존');
 assert.equal(await call(leader,'available',{},deleted),false);
 await studyAction(leader,'study-end',{id:ended});
 assert.equal(await call(leader,'available',{},ended),false,'활동 종료 때 새 방을 개설하지 않음');
@@ -110,6 +123,80 @@ await assert.rejects(()=>call(null,'read',{},room,'anon'));
 assert.equal(await call(outside,'available'),false);
 await assert.rejects(()=>call(outside,'read'));
 await assert.rejects(()=>call(student,'create-task',q(t1,'잘못된 등록')));
+
+const [post,notice,comment,movie] = Array.from({length:4},()=>randomUUID());
+const filePath=`${room}/board/${post}/${movie}`;
+const metadata={id:movie,name:'면접 연습.mp4',mime:'video/mp4',path:filePath};
+assert.deepEqual((await call(student,'read')).tasks,[],'과제 없이 게시판 이용');
+assert.deepEqual(await boardFile(student,'upload-check',{id:post}),{saved:false});
+await assert.rejects(()=>boardFile(outside,'upload-check',{id:post}),/forbidden/);
+await assert.rejects(()=>boardFile(student,'create',{id:post,body:'',files:Array(4).fill(metadata)}),/board_invalid/);
+await assert.rejects(()=>board(student,'create-post',{id:post,body:'  '}),/board_invalid/);
+assert.deepEqual(await boardFile(student,'create',{id:post,body:'면접 답변 피드백 부탁드려요.',files:[metadata]}),{id:post,paths:[filePath]});
+assert.deepEqual(await boardFile(student,'create',{id:post,body:'재시도',files:[{...metadata,path:'다른 경로'}]}),{id:post,paths:[filePath]});
+assert.deepEqual(await boardFile(student,'upload-check',{id:post}),{saved:true});
+assert.equal((await boardFile(peer,'read',{id:movie})).path,filePath);
+await assert.rejects(()=>boardFile(leader,'read',{id:movie},newStudy),/board_missing/);
+await assert.rejects(()=>boardFile(outside,'read',{id:movie}),/forbidden/);
+await assert.rejects(()=>boardFile(admin,'read',{id:movie}),/forbidden/);
+await assert.rejects(()=>board(outside,'list'),/forbidden/);
+await assert.rejects(()=>board(admin,'list'),/forbidden/);
+await assert.rejects(()=>board(null,'list',{},room,'anon'));
+assert.equal(await db.query("select has_table_privilege('authenticated','monc_community.room_board_posts','select') ok").then(x=>x.rows[0].ok),false);
+assert.equal(await db.query("select has_function_privilege('authenticated','public.study_room_board_file(uuid,uuid,text,jsonb)','execute') ok").then(x=>x.rows[0].ok),false);
+const posts=await board(peer,'list');
+assert.deepEqual(posts.posts[0].files,[{id:movie,name:metadata.name,mime:metadata.mime}]);
+assert.equal(posts.posts[0].author,'팀원가');
+assert(!JSON.stringify(posts).includes(student) && !JSON.stringify(posts).includes(filePath));
+await assert.rejects(()=>board(peer,'edit-post',{id:post,body:'타인 수정'}),/board_missing/);
+await assert.rejects(()=>board(peer,'delete-post',{id:post}),/forbidden/);
+await board(student,'edit-post',{id:post,body:'두 번째 문장 중심으로 봐 주세요.'});
+await board(peer,'create-comment',{id:comment,post,body:'마지막 문장을 천천히 읽어보세요.'});
+await board(peer,'create-comment',{id:comment,post,body:'중복 요청'});
+await assert.rejects(()=>board(student,'edit-comment',{id:comment,post,body:'타인 댓글 수정'}),/board_missing/);
+await assert.rejects(()=>board(student,'delete-comment',{id:comment,post}),/forbidden/);
+assert.equal((await board(student,'list')).posts[0].comment_count,1);
+assert.equal((await board(student,'comments',{post})).comments[0].body,'마지막 문장을 천천히 읽어보세요.');
+await board(peer,'edit-comment',{id:comment,post,body:'마지막 단어까지 천천히 읽어보세요.'});
+assert.equal((await board(student,'comments',{post})).comments[0].edited,true);
+await board(peer,'delete-comment',{id:comment,post});
+assert.deepEqual(await board(student,'comments',{post}),{comments:[],more:false,total:0});
+await board(leader,'create-post',{id:notice,body:'늦거나 못 오는 날엔 미리 알려주세요.'});
+await assert.rejects(()=>board(student,'pin',{id:post,pinned:true}),/forbidden/);
+await board(leader,'pin',{id:post,pinned:true});
+await board(leader,'pin',{id:notice,pinned:true});
+assert.deepEqual((await board(peer,'list')).posts.map(item=>[item.id,item.pinned]),[[notice,true],[post,false]]);
+await board(leader,'pin',{id:notice,pinned:false});
+await board(leader,'pin',{id:notice,pinned:true});
+for(let i=0;i<20;i++) await board(peer,'create-post',{id:randomUUID(),body:`페이지 검증 ${i}`});
+const first=await board(peer,'list');
+const edge=first.posts.at(-1);
+const second=await board(peer,'list',{before_time:edge.created_at,before_id:edge.id});
+assert.equal(first.posts[0].id,notice);
+assert.equal(first.posts.length,21);
+assert.equal(first.more,true);
+assert.deepEqual(second.posts.map(item=>item.id),[post]);
+assert.equal(second.more,false);
+for(let i=0;i<30;i++) await board(peer,'create-comment',{id:randomUUID(),post,body:`이전 댓글 ${i}`});
+await board(student,'create-comment',{id:randomUUID(),post,body:'가장 최근 댓글'});
+const commentPage=await board(peer,'comments',{post});
+const start=commentPage.comments[0];
+assert.equal(commentPage.more,true);
+assert.equal(commentPage.comments.at(-1).body,'가장 최근 댓글');
+assert.equal((await board(peer,'comments',{post,before_time:start.created_at,before_id:start.id})).comments[0].body,'이전 댓글 0');
+const orphan=`${room}/board/${post}/${randomUUID()}`;
+const recent=`${room}/board/${post}/${randomUUID()}`;
+await db.query("insert into storage.objects values('study-room-private',$1,now()-interval '2 hours'),('study-room-private',$2,now()-interval '2 hours'),('study-room-private',$3,now())",[filePath,orphan,recent]);
+await db.exec('select monc_community.purge_deleted_study_files()');
+assert.deepEqual((await db.query('select body from net.cleanup_calls')).rows[0].body.prefixes,[orphan]);
+await board(student,'delete-post',{id:post});
+await assert.rejects(()=>boardFile(peer,'read',{id:movie}),/board_missing/);
+await db.exec('select monc_community.purge_deleted_study_files()');
+assert.deepEqual(new Set((await db.query('select body from net.cleanup_calls')).rows.at(-1).body.prefixes),new Set([orphan,filePath]));
+assert.equal((await db.query('select count(*)::int as n from monc_community.room_board_comments where post_id=$1',[post])).rows[0].n,0);
+await board(leader,'create-post',{id:randomUUID(),body:'먼저 올린 팀 약속'},existing);
+await assert.rejects(()=>call(admin,'delete-unrecruited',{},existing),/has_recruits/);
+
 await call(leader,'create-task',q(t1,'첫 질문'));await call(leader,'create-task',q(t1,'첫 질문'));
 await call(leader,'create-task',q(t2,'두 번째 질문'));
 await call(student,'text',{id:answer,task:t1,body:'안내판을 옮기자고 제안했습니다.'});
@@ -139,8 +226,11 @@ await db.query("update monc_community.room_tasks set due_at=now()-interval '1 mi
 await assert.rejects(()=>call(peer,'text',{id:randomUUID(),task:t2,body:'마감 후'}));
 await db.query('delete from monc_community.study_members where study_id=$1 and user_id=$2',[room,peer]);
 await assert.rejects(()=>file(peer,'read',{id:attach}));await assert.rejects(()=>call(peer,'read'));
+await assert.rejects(()=>board(peer,'list'),/forbidden/);
 await db.query("update monc_community.studies set status='ended' where id=$1",[room]);
 assert.equal((await call(student,'read')).tasks.length,2);await assert.rejects(()=>call(leader,'create-task',q(randomUUID(),'종료 후')));
+assert.equal((await board(student,'list')).posts[0].id,notice);
+await assert.rejects(()=>board(leader,'create-post',{id:randomUUID(),body:'종료 후 게시'}),/forbidden/);
 assert.deepEqual(await logs(student),[{room_id:room,count:1}]);
 await db.query("insert into monc_community.study_members(study_id,user_id,role) values($1,$2,'member')",[other,student]);
 const otherTask=randomUUID(),otherAnswer=randomUUID();
@@ -155,5 +245,5 @@ assert.deepEqual(await logs(student),[]);
 await db.query('update monc_community.profiles set blocked=false where user_id=$1',[student]);
 await db.query("update public.members set terms_version='previous' where id=$1",[student]);
 await assert.rejects(()=>call(student,'read'));assert.deepEqual(await logs(student),[]);
-console.log('통과: 조장·관리자 마감 시 방 개설 · 기존 누락 복구 · 삭제 보존 · 관리자 지원·동의 · 과제·피드백·첨부 권한 · 중복 재시도');
+console.log('통과: 과제·피드백·첨부 권한 · 마감과 재모집 · 팀 게시판 게시·댓글·상단 고정·중복 재시도·페이지 이동·접근 회수·파일 정리');
 await db.close();
