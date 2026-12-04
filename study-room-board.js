@@ -8,8 +8,14 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
   const pinIcon = icon('M15 4l5 5-2 2-2-1-3 3v3l-2 2-5-5 2-2h3l3-3-1-2zM9 16l-5 5');
   const writeIcon = icon('M12 20h8M5 16l-1 4 4-1L20 7l-3-3zM14 7l3 3');
   const fileIcon = icon('M9 12l6-6a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7l9-9m3 7-6 6a1.5 1.5 0 0 1-2-2l6-6');
+  const chevron = icon('M9 18l6-6-6-6');
+  const playIcon = icon('M9 5l11 7-11 7z');
+  const commentIcon = icon('M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8 8 0 0 1-3.2-.7L5 20l.9-4A7.5 7.5 0 1 1 20 11.5Z');
+  const refreshIcon = icon('M20 7v5h-5M4 17v-5h5m10.8 1a8 8 0 0 1-13.5 4.7M4.2 11a8 8 0 0 1 13.5-4.7L20 9');
+  const optionsIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>';
+  const clock = new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'numeric',minute:'2-digit',hour12:true});
 
-  let host, room, posts, more, thread, editor, pending, busy, generation = 0;
+  let host, room, posts, more, thread, editor, pending, busy, openedPin, generation = 0;
   let message = '', error = '';
   const drafts = new Map();
   const media = new Map();
@@ -44,13 +50,16 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
   }
 
   function author(item) {
-    return `<div class="board-author"><span class="board-avatar" aria-hidden="true">${esc(Array.from(item.author)[0] || '팀')}</span>
-      <div><b>${esc(item.author)}</b><p><time datetime="${esc(item.created_at)}">${esc(fmt(item.created_at))}</time>${item.edited ? ' · 수정됨' : ''}</p></div></div>`;
+    const stamp = new Date(item.created_at);
+    const day = date => date.toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'});
+    const shown = day(stamp) === day(new Date()) ? clock.format(stamp) : fmt(stamp);
+    return `<div class="board-author"><b>${esc(item.author)}</b>
+      <time datetime="${esc(item.created_at)}">${esc(shown)}</time>${item.edited ? '<span>수정됨</span>' : ''}</div>`;
   }
 
   function attachment(file) {
     return `<div class="board-attachment" data-board-media="${esc(file.id)}">
-      ${button('file',fileIcon + `<span>${esc(file.name)}</span>`,`${idAttr(file.id)} title="첨부 열기"`)}
+      ${button('file',`<span class="board-file-icon">${/^(video|audio)\//.test(file.mime) ? playIcon : fileIcon}</span><span class="board-file-name">${esc(file.name)}</span>${chevron}`,`${idAttr(file.id)} title="첨부 열기"`)}
       <div class="board-preview"></div></div>`;
   }
 
@@ -62,24 +71,32 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
     return `<section class="board-comments" aria-label="댓글" id="board-comments-${esc(post.id)}">
       ${state.error ? `<p role="alert">${esc(state.error)}</p>${button('retry-comments','댓글 다시 불러오기',idAttr(post.id))}` : ''}
       ${state.items ? `${state.more ? button('older-comments','이전 댓글 보기') : ''}${items ? `<ul>${items}</ul>` : '<p class="muted">아직 댓글이 없습니다.</p>'}` : state.error ? '' : '<p role="status">댓글을 불러오는 중입니다.</p>'}
-      ${writable() && state.items ? `<form id="board-comment-form"><label for="board-comment">${state.edit ? '댓글 수정' : '댓글 쓰기'}</label>
-        <textarea id="board-comment" name="body" maxlength="1000" rows="2" required placeholder="팀원에게 의견을 남겨보세요.">${esc(drafts.get(post.id) || '')}</textarea>
-        <div class="board-links">${state.edit ? button('cancel-comment-edit','취소') : ''}<button>${state.edit ? '댓글 저장' : '댓글 등록'}</button></div></form>` : ''}</section>`;
+      ${writable() && state.items ? `<form id="board-comment-form">${state.edit ? '<label for="board-comment">댓글 수정</label>' : ''}
+        <textarea id="board-comment" name="body" maxlength="1000" rows="1" required aria-label="${state.edit ? '댓글 수정' : '댓글 쓰기'}" placeholder="댓글 쓰기">${esc(drafts.get(post.id) || '')}</textarea>
+        <div class="board-links">${state.edit ? button('cancel-comment-edit','취소') : ''}<button aria-label="${state.edit ? '댓글 저장' : '댓글 등록'}">${state.edit ? '저장' : '등록'}</button></div></form>` : ''}</section>`;
   }
 
-  function postCard(post) {
+  function postCard(post, showTitle = true) {
     const expanded = thread?.id === post.id;
     const options = [
       writable() && post.mine ? button('edit','글 수정',idAttr(post.id)) + button('delete','글 삭제',idAttr(post.id)) : '',
       writable() && room.role === 'owner' ? button('pin',post.pinned ? '고정 해제' : '상단 고정',idAttr(post.id)) : '',
     ].join('');
-    return `<article class="board-post${post.pinned ? ' board-pinned' : ''}" data-board-post="${esc(post.id)}">
-      ${post.pinned ? `<p class="board-pin-label">${pinIcon} 고정 공지</p>` : ''}
-      <div class="board-post-head">${author(post)}</div>
-      ${post.body ? `<p class="board-body">${esc(post.body)}</p>` : ''}
+    const body = showTitle ? post.body : post.body.split('\n').slice(1).join('\n').trim();
+    return `<article class="board-post" data-board-post="${esc(post.id)}">
+      <div class="board-post-head">${author(post)}${options ? `<details class="board-post-menu"><summary aria-label="글 옵션">${optionsIcon}</summary><div>${options}</div></details>` : ''}</div>
+      ${body ? `<p class="board-body">${esc(body)}</p>` : ''}
       ${post.files.length ? `<div class="board-files">${post.files.map(attachment).join('')}</div>` : ''}
-      <div class="board-post-actions"><div class="board-links">${button('comments',`댓글 ${post.comment_count}개`,`${idAttr(post.id)} aria-expanded="${expanded}"${expanded ? ` aria-controls="board-comments-${esc(post.id)}"` : ''}`)}</div>
-      ${options ? `<div class="board-links">${options}</div>` : ''}</div>${comments(post)}</article>`;
+      ${button('comments',`${commentIcon}<span>댓글 ${post.comment_count}개</span>`,`${idAttr(post.id)} aria-expanded="${expanded}"${expanded ? ` aria-controls="board-comments-${esc(post.id)}"` : ''}`)}
+      ${comments(post)}</article>`;
+  }
+
+  function pinnedPost(post) {
+    const firstLine = post.body.split('\n')[0].trim();
+    const title = firstLine || post.files[0]?.name || '고정 공지';
+    return `<details class="board-pinned" data-pin-id="${esc(post.id)}" ${openedPin === post.id ? 'open' : ''}>
+      <summary>${pinIcon}<span class="board-pin-title">${esc(title)}</span><span class="board-pin-label">고정 공지</span>${chevron}</summary>
+      ${postCard(post,!firstLine || firstLine.length > 24)}</details>`;
   }
 
   function render() {
@@ -88,15 +105,16 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
     const focusKey = host.contains(focus) && focus.dataset.board ? [focus.dataset.board,focus.dataset.id] : null;
     const canRead = room.role !== 'observer';
     const empty = posts?.length === 0;
-    host.innerHTML = `<div class="board-heading"><h2>팀 게시판</h2><div class="board-links">
-      ${canRead && posts ? button('refresh','새로고침') : ''}
+    const pinned = posts?.find(post => post.pinned);
+    host.innerHTML = `${pinned ? pinnedPost(pinned) : ''}<div class="board-heading"><h2>게시글</h2><div class="board-links">
+      ${canRead && posts ? button('refresh',refreshIcon,'aria-label="새로고침" title="게시글 새로고침"') : ''}
       ${writable() && posts ? button('write',writeIcon + ' 글쓰기','class="primary"') : ''}</div></div>
       ${!canRead ? '<p class="board-state">팀원으로 승인되면 게시판을 이용할 수 있습니다.</p>' : ''}
       ${canRead && room.status === 'ended' ? '<p class="board-state">활동이 끝난 스터디입니다. 지난 게시글과 댓글을 볼 수 있습니다.</p>' : ''}
       <p class="board-feedback" role="status">${esc(message)}</p><p class="board-feedback" role="alert">${esc(error)}</p>
       ${canRead && !posts ? (error ? button('refresh','다시 불러오기') : '<p class="board-state" role="status">게시판을 불러오는 중입니다.</p>') : ''}
       ${empty ? '<div class="board-empty"><h3>아직 올라온 글이 없습니다.</h3><p>연습 영상이나 팀원에게 묻고 싶은 질문을 올려보세요.</p></div>' : ''}
-      ${posts?.map(postCard).join('') || ''}${more ? button('more','게시글 더 보기','class="board-more"') : ''}`;
+      ${posts?.filter(post => !post.pinned).map(post => postCard(post)).join('') || ''}${more ? button('more','게시글 더 보기','class="board-more"') : ''}`;
     for (const slot of host.querySelectorAll('[data-board-media]')) {
       const preview = media.get(slot.dataset.boardMedia);
       if (preview) slot.querySelector('.board-preview').append(preview);
@@ -106,7 +124,10 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
 
   function focusButton(cmd, id) {
     const controls = host?.querySelectorAll(`[data-board="${cmd}"]`) || [];
-    Array.from(controls).find(control => !id || control.dataset.id === id)?.focus({preventScroll:true});
+    const control = Array.from(controls).find(control => !id || control.dataset.id === id);
+    const menu = control?.closest('.board-post-menu');
+    if (menu) menu.open = true;
+    control?.focus({preventScroll:true});
   }
 
   async function list(append = false) {
@@ -219,6 +240,8 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
   }
 
   function click(event) {
+    const menu = event.target.closest('.board-post-menu');
+    for (const other of host.querySelectorAll('.board-post-menu[open]')) if (other !== menu) other.open = false;
     const control = event.target.closest('[data-board]');
     if (!control) return;
     const {board:cmd,id} = control.dataset;
@@ -230,9 +253,11 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
       if (cmd === 'more') await list(true);
       if (cmd === 'pin' && post) {
         await rpc('pin',{id,pinned:!post.pinned});
+        openedPin = null;
         message = post.pinned ? '상단 고정을 해제했습니다.' : '팀 게시판 맨 위에 공지를 고정했습니다.';
         await list();
-        focusButton('pin',id);
+        if (post.pinned) focusButton('pin',id);
+        else host?.querySelector('.board-pinned > summary')?.focus();
       }
       if (cmd === 'file') await openFile(control);
       if (cmd === 'download') {
@@ -347,6 +372,10 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
       room = state;
       host.addEventListener('click',click);
       host.addEventListener('submit',submitComment);
+      host.addEventListener('toggle',event => {
+        if (!event.target.matches('.board-pinned') || !host.contains(event.target)) return;
+        openedPin = event.target.open ? event.target.dataset.pinId : null;
+      },true);
       host.addEventListener('input',event => {
         if (event.target.id === 'board-comment' && thread) drafts.set(thread.id,event.target.value);
       });
@@ -357,7 +386,7 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt}) 
       generation++;
       dialog.close();confirmDialog.close();form.reset();
       drafts.clear();media.clear();
-      host = room = posts = thread = editor = pending = null;
+      host = room = posts = thread = editor = pending = openedPin = null;
       more = busy = false;
       message = error = '';
     },

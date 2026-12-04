@@ -6,7 +6,8 @@
   const params = new URLSearchParams(location.search);
   const roomId = params.get('id');
   const fromLog = params.get('tab') === 'log';
-  const back = fromLog ? '<a class="back" href="mypage.html#sec-study-log">마이페이지 · 내 기록</a>' : `<a class="back" href="community.html?view=study&amp;id=${encodeURIComponent(roomId||'')}">스터디 모집글</a>`;
+  const backIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 18-6-6 6-6"/></svg>';
+  const back = fromLog ? '<a class="back" href="mypage.html#sec-study-log">마이페이지 · 내 기록</a>' : `<a class="back" href="community.html?view=study&amp;id=${encodeURIComponent(roomId||'')}">${backIcon}모집글</a>`;
   const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const id = () => crypto.randomUUID();
   const modes = {text:'글쓰기', record:'직접 녹음', file:'파일 첨부'};
@@ -97,7 +98,7 @@
   function render(){
     if(!room)return;
     const t=task(),canEdit=room.role==='owner'&&room.status!=='ended';
-    root.innerHTML=`<header><div class="wrap">${back}<p class="meta">우리 스터디</p><h1>${esc(room.title)}</h1>
+    root.innerHTML=`<header${tab==='board'?' class="room-board-header"':''}><div class="wrap">${back}<h1>${esc(room.title)}</h1>
       <p class="muted">${room.members.length}명 참여 · ${esc(room.schedule)}</p>
       <nav class="tabs" aria-label="스터디 메뉴">${Object.entries(tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
       ${tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
