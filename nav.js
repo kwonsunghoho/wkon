@@ -4,8 +4,8 @@
   if (document.getElementById('navbar')) return;
   var LOGO = 'images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp';
   var groups = [
-    ['교육 과정', [['challenges.html','챌린지'],['online-courses.html','온라인 강의'],['lectures.html','특강'],['wonder.html','원더몬크']]],
-    ['승준 도구', [['sojae.html','답변 소재 발굴',true],['polish.html','답변 첨삭'],['games.html','역량검사 연습']]],
+    ['교육 과정', [['challenges.html','챌린지'],['online-courses.html','온라인 강의'],['lectures.html','특강'],['wonder.html','원더몬크','new']]],
+    ['승준 도구', [['sojae.html','답변 소재 발굴','hot'],['polish.html','답변 첨삭'],['games.html','역량검사 연습']]],
     ['자료·정보', [['lab-airline.html','면접 자료·기출'],['news.html','항공사 뉴스·산업분석']]],
     ['커뮤니티', [['community.html','커뮤니티 홈'],['community.html?view=board','게시판'],['community.html?view=experiences','합격 노하우'],['community.html?view=studies&study_category=interview','면접 스터디'],['community.html?view=studies&study_category=language','어학 스터디'],['community.html?view=studies&study_category=volunteer','봉사활동'],['community.html?view=activity','내 활동']]],
     ['수강 후기', [['reviews-list.html?kind=challenge','챌린지 후기'],['reviews-list.html?kind=ke20','수업 후기']]]
@@ -178,7 +178,7 @@
     var hotBadge = '<span class="tool-hot-badge" aria-hidden="true">HOT</span>';
     return groups.map(function (group,index) {
       var heading = esc(group[0]);
-      if (group[1].some(function (item) { return item[2]; })) {
+      if (group[1].some(function (item) { return item[2] === 'hot'; })) {
         heading = '<span class="mm-tool-group-label">' + heading + ' ' + hotBadge + '</span>';
       }
       return '<section class="mm-group"' + (group[0] === '커뮤니티' ? ' data-community-menu' : '') + '><h2><button type="button" class="mm-group-toggle" aria-expanded="false" aria-controls="menuGroup' + index + '">' + heading + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2><ul id="menuGroup' + index + '" hidden>' + group[1].map(function (item) {
@@ -187,8 +187,10 @@
         if (Object.hasOwn(newsTopics,item[0])) {
           label += '<span class="board-news-badge" data-board-news data-topic="' + newsTopics[item[0]] + '" hidden>NEW</span>';
         }
-        if (item[2]) label = '<span class="mm-feature-label">' + label + '</span>' + hotBadge;
-        return '<li><a href="' + esc(item[0]) + '"' + (item[2] ? ' class="mm-feature-link"' : '') + ' data-menu-destination>' + label + '</a></li>';
+        var isHot = item[2] === 'hot';
+        if (isHot) label = '<span class="mm-feature-label">' + label + '</span>' + hotBadge;
+        if (item[2] === 'new') label += ' <span class="course-new-badge" lang="en">NEW</span>';
+        return '<li><a href="' + esc(item[0]) + '"' + (isHot ? ' class="mm-feature-link"' : '') + ' data-menu-destination>' + label + '</a></li>';
       }).join('') + '</ul></section>';
     }).join('');
   }

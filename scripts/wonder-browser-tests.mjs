@@ -152,16 +152,18 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await homepage.exposeFunction('__rpc', () => ({ data: [] }));
     await homepage.goto(origin + '/index.html#wondermonc');
     const card = homepage.locator('#wondermonc');
-    assert.equal(await card.getByRole('heading', { name: '원더몬크' }).count(), 1);
+    const courseTitle = card.getByRole('heading', { name: '원더몬크 NEW', exact: true });
+    const menuLink = homepage.locator('#mobileMenu').getByRole('link', { name: '원더몬크 NEW', exact: true });
     for (const width of [1280, 768, 375]) {
       await homepage.setViewportSize({ width, height: width === 375 ? 812 : 880 });
       await card.scrollIntoViewIfNeeded();
+      assert.ok(await courseTitle.getByText('NEW', { exact: true }).isVisible());
       const bounds = await card.boundingBox();
       assert.ok(bounds && bounds.x >= -1 && bounds.x + bounds.width <= width + 1, '교육 과정 카드 너비 ' + width);
       if (width !== 375) {
         await homepage.locator('#hamburger').click();
         await homepage.getByRole('button', { name: '교육 과정', exact: true }).click();
-        assert.ok(await homepage.locator('#mobileMenu a[href="wonder.html"]').isVisible());
+        assert.ok(await menuLink.getByText('NEW', { exact: true }).isVisible());
         await homepage.locator('#menuClose').click();
       }
     }
@@ -171,8 +173,8 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await shot('10-홈-원더몬크-375', 375, homepage);
     await homepage.locator('#hamburger').click();
     await homepage.getByRole('button', { name: '교육 과정', exact: true }).click();
-    const menuLink = homepage.locator('#mobileMenu').getByRole('link', { name: '원더몬크', exact: true });
     await menuLink.scrollIntoViewIfNeeded();
+    assert.ok(await menuLink.getByText('NEW', { exact: true }).isVisible());
     assert.equal(await menuLink.getAttribute('href'), 'wonder.html');
     await shot('08-교육과정-메뉴-375', 375, homepage);
     await menuLink.click();

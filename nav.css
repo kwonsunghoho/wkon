@@ -95,8 +95,9 @@ footer > #moncSocial { justify-content:center; margin-top:14px; }
 #mobileMenu .mm-account{border-bottom:0;margin-bottom:0;padding-bottom:0}
 #mobileMenu .mm-group a[aria-current=page]{background:var(--bg2);border-radius:4px;text-decoration:none}
 
-/* 게시판의 새 공개 글을 공용 메뉴와 커뮤니티 탭에 표시한다. */
-.board-news-badge { display:inline-flex; align-items:center; justify-content:center; flex:none; padding:1px 4px; border-radius:4px; background:var(--action-tint,#E7EEF8); color:var(--action,#1B3A6B); font:800 12px/1.15 system-ui,sans-serif; text-decoration:none; }
+/* 신규 교육 과정과 게시판의 새 글에 쓰는 표시. */
+.course-new-badge, .board-news-badge { display:inline-flex; align-items:center; justify-content:center; flex:none; padding:1px 4px; border-radius:4px; background:var(--action-tint,#E7EEF8); color:var(--action,#1B3A6B); font:800 12px/1.15 system-ui,sans-serif; text-decoration:none; }
+.course-new-badge { letter-spacing:.025em; }
 .board-news-badge[hidden] { display:none; }
 #mobileMenu [data-community-menu] .board-news-badge { margin-inline-start:7px; }
 
