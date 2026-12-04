@@ -10,17 +10,25 @@ export async function exampleCohort({ as, api, json, admin, student, reviewer, p
     ...original.policy,
     weeks: 6,
     min_months: 12,
-    min_attempts: 5,
+    min_years: 1,
+    min_attempts: 3,
+    entry_fee: 0,
+    video_seconds: 180,
+    retention_days: 10,
+    record_days: 30,
+    care_months: 3,
+    coach: '몬크 수석·책임 연구원',
+    curriculum: ['보이스&스피치', '영상 표현력', '답변', '기업분석', '이미지', '모의면접'],
     training_start: '2027-01-04',
     email_enabled: false,
     care_services: {},
-    video_question: '승무원을 준비하면서 가장 크게 달라진 점을 한 가지 경험과 함께 들려주세요.',
-    intro: '대한항공 최종합격을 목표로 몬크쌤과 6주 동안 영상면접과 대면면접을 훈련합니다.',
+    video_question: null,
+    intro: '항공사에 세 번 이상 지원했다면, 이번엔 원더몬크에 도전해보세요. 2027년 상반기 대한항공 최종합격을 목표로 몬크쌤과 6주 동안 면접을 준비합니다.',
     rubric: [{ label: '답변의 구체성', max: 10 }, { label: '전달력', max: 10 }],
     bank: '화면 검토용 기수입니다. 실제 입금은 받지 않습니다.',
     consent: '제출한 지원서와 영상은 선발 심사와 선발 이후 개인별 훈련에 활용합니다.',
-    refund_rule: '출석과 필수 과제를 모두 마치면 관리자가 지급 대상을 확인합니다.',
-    completion_rule: '완주 승인 후 MONC 정규반 올케어 6개월 이용',
+    refund_rule: '6주간 지정된 수업에 출석하고 필수 과제를 모두 제출하면 완주로 인정합니다.',
+    completion_rule: '완주 승인 후 몬크 케어 3개월 이용권 제공',
     report_deadlines: Array.from(
       { length: 6 },
       (_, i) => new Date(Date.UTC(2027, 0, 10 + i * 7, 14, 59)).toISOString(),
@@ -42,21 +50,20 @@ export async function exampleCohort({ as, api, json, admin, student, reviewer, p
     name: '예시 수강생',
     phone: '010-0000-0000',
     email: 'member@example.invalid',
-    months: '18',
+    started_year: String(new Date().getUTCFullYear()),
+    age: '25',
+    school: '예시 학교',
+    major: '경영학',
+    gpa: '3.7 / 4.5',
+    language: '토익 850',
     returning: '없음',
     payer: '예시 수강생',
     availability: '평일 저녁',
+    time_slots: ['평일 저녁'],
     motive: '실제 면접에서 질문에 맞는 근거를 짧게 전달하고 싶습니다.',
     difficulty: '답변이 길어 핵심을 전달하기 어렵습니다.',
     improve: '첫 문장에서 답을 명확하게 말하기',
-    history: Array.from(
-      { length: 5 },
-      (_, i) => ({
-        airline: i % 2 ? '국내 항공사' : '대한항공',
-        round: '예시 ' + (i + 1) + '회차',
-        stage: i % 2 ? '서류' : '영상면접',
-      }),
-    ),
+    history: [{ airline: '대한항공', count: '3' }],
     extra: {},
   };
   async function applicant(member, name, improvement) {
@@ -102,5 +109,17 @@ export async function exampleCohort({ as, api, json, admin, student, reviewer, p
   await api('place_class', { app: a.id, group: group.id });
   const first = await applicant(exampleMembers[0], '예시 지원자 가', '시선을 유지하면서 짧게 답하기');
   const next = await applicant(exampleMembers[1], '예시 지원자 나', '경험에서 배운 점을 구체적으로 설명하기');
-  return { program: id, app: a.id, reviewApp: first.id, nextReview: next.id, slug: g.slug };
+  const passedMember = exampleMembers[2];
+  const passed = await applicant(passedMember, '예시 1차 합격자', '질문 의도를 먼저 파악하기');
+  await api('group', {
+    program: id,
+    kind: 'slot',
+    name: '예시 트라이아웃 A조',
+    capacity: 7,
+    starts_at: new Date(Date.parse(close) + 2 * 86400000).toISOString(),
+  });
+  const slot = (await api('desk', { program: id })).groups.find((row) => row.kind === 'slot');
+  await api('decide', { app: passed.id, stage: 'first', value: 'passed', at: start });
+  await api('place_slot', { app: passed.id, group: slot.id });
+  return { program: id, app: a.id, reviewApp: first.id, nextReview: next.id, slug: g.slug, passedMember };
 }

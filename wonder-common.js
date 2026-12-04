@@ -19,6 +19,20 @@ export const isoKst = (value) => value ? new Date(value + ':00+09:00').toISOStri
 export const page = (slug) => 'wonder.html?program=' + encodeURIComponent(slug);
 export const isWonderCourse = (g) =>
   g.policy?.course === 'wondermonc' || (g.policy?.course == null && g.slug === 'wonder-1');
+export const currentKoreaYear = () => Number(new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Seoul' }).format());
+export const preparation = (a) => a.started_year ? a.started_year + '년 시작' : (a.months ? a.months + '개월' : '');
+export const airlineHistory = (a) => (a.history || []).map((x) =>
+  [x.airline, ...(x.count ? [x.count + '회'] : [x.round, x.stage])].filter(Boolean).join(' · ')
+);
+export const applicantDetails = (a) => ({
+  '만 나이': a.age ? '만 ' + a.age + '세' : '',
+  '학교': a.school,
+  '전공': a.major,
+  '학점': a.gpa,
+  '어학성적': Array.isArray(a.language_exams)
+    ? a.language_exams.map(({ exam, score }) => [exam, score].filter(Boolean).join(' ')).join(' · ')
+    : a.language,
+});
 export const labels = {
   draft: '작성 중',
   submitted: '제출 완료',

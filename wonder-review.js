@@ -1,4 +1,4 @@
-import { byId, field, h, label, notice, options, player, rpc, run } from './wonder-common.js';
+import { airlineHistory, applicantDetails, byId, field, h, label, notice, options, player, preparation, rpc, run } from './wonder-common.js?v=20261204-simple-intake';
 const route = new URLSearchParams(location.search),
   gid = route.get('program'),
   stage = route.get('stage') === 'interview' ? 'interview' : 'video',
@@ -85,16 +85,17 @@ async function display(id) {
   dirty = false;
   localStorage.setItem(cursorKey(), id);
   const a = found.answers, r = found.review || {}, entries = filtered(), index = entries.findIndex((x) => x.id === id);
+  const attempts = (a.history || []).reduce((total, x) => total + (Number(x.count) || 1), 0);
   root.innerHTML = '<div class="wm-line"><p class="wm-kicker">' + (index + 1) + ' / ' + entries.length +
     '번째 · 미심사 ' + rows.filter((x) => !x.done).length + '명</p><label>지원자 이동 <select id="jump">' +
     options(entries.map((x) => [x.id, 'WM-' + x.number + ' · ' + x.name]), id) + '</select></label></div>' +
     '<div class="wm-review wm-gap"><section><div class="wm-player" id="player" aria-live="polite">영상을 불러오는 중입니다.</div><button id="playAgain" class="wm-gap">영상 다시 열기</button><div class="wm-panel"><h2>' +
-    h(a.name) + '</h2><p class="hint">WM-' + h(found.number) + ' · 준비 ' + h(a.months) + '개월 · 국내 지원 ' +
-    h(a.history?.length || 0) + '회</p><dl class="wm-data">' +
-    detailsList({ '지원 동기': a.motive, '반복 탈락 원인': a.difficulty, '개선 목표': a.improve }) +
+    h(a.name) + '</h2><p class="hint">WM-' + h(found.number) + ' · 준비 ' + h(preparation(a)) + ' · 국내 지원 ' +
+    h(attempts) + '회</p><dl class="wm-data">' +
+    detailsList(a.started_year ? applicantDetails(a) : { '지원 동기': a.motive, '반복 탈락 원인': a.difficulty, '개선 목표': a.improve }) +
     '</dl><details><summary>전체 지원 답변</summary><dl class="wm-data">' +
     detailsList({
-      '지원 이력': (a.history || []).map((x) => [x.airline, x.round, x.stage].join(' · ')).join('\n'),
+      '지원 이력': airlineHistory(a).join('\n'),
       '참여 시간대': a.availability,
       '수강 경험': a.returning,
       ...(a.extra || {}),

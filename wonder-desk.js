@@ -14,7 +14,7 @@ import {
   when,
   won,
 } from './wonder-common.js';
-import { groups, settings } from './wonder-settings.js?v=20261204-form-steps';
+import { groups, settings } from './wonder-settings.js?v=20261204-simple-intake';
 import { bankPage } from './wonder-bank.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
@@ -326,7 +326,8 @@ function table() {
       '</td><td>' + h(label(r.entry_pay)) + '</td><td>' + (r.version
         ? '<a href="' + h(reviewUrl('video', r.id)) + '">' + h(label(r.video_state)) + '</a>'
         : h(label(r.video_state))) +
-      '</td><td>' + h(r.months || 0) + '개월</td><td>' + h(r.attempts) + '회</td><td>' + h(r.furthest || '미입력') +
+      '</td><td>' + h(r.prep_years > 0 ? r.prep_years + '년 차' : r.months ? r.months + '개월' : '미입력') +
+      '</td><td>' + h(r.attempts) + '회</td><td>' + h(r.furthest || '미입력') +
       '</td><td>' + h((r.reviewers || []).join(', ') || '미배정') + '</td><td>' + h(r.score ?? '미심사') +
       (r.disagreement ? ' · 재검토' : '') + '</td><td>' + h(label(r.final_result)) + '</td></tr>'
     ).join('') + '</tbody></table>';

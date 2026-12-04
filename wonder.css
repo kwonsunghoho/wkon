@@ -134,6 +134,157 @@
 .wm-hero .wm-actions {
   margin-top: 24px;
 }
+.wm-recruitment-hero {
+  --recruitment-tint: #c7defb;
+  background: var(--navy);
+  padding: clamp(24px, 5vw, 46px);
+}
+.wm-recruitment-hero::after {
+  content: none;
+}
+.wm-recruitment-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 16px;
+}
+.wm .wm-recruitment-heading h1 {
+  margin: 0;
+  font-size: clamp(34px, 6.6vw, 64px);
+  letter-spacing: -.04em;
+  font-weight: 820;
+}
+.wm-recruitment-heading .wm-state {
+  border: 1px solid #54749d;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  white-space: nowrap;
+  padding: 3px 10px;
+}
+.wm .wm-hero-benefit {
+  max-width: none;
+  margin-bottom: 9px;
+  font-size: clamp(18px, 3.1vw, 26px);
+  font-weight: 650;
+  letter-spacing: -.035em;
+  line-height: 1.34;
+}
+.wm-hero-benefit strong {
+  color: var(--recruitment-tint);
+  font-weight: 830;
+  white-space: nowrap;
+}
+.wm-recruitment-hero .prose {
+  color: #dbe9fa;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.wm-recruitment-hero .prose:empty {
+  display: none;
+}
+.wm-recruitment-action {
+  display: grid;
+  gap: 8px;
+  margin-top: 19px;
+}
+.wm .wm-recruitment-deadline {
+  color: var(--recruitment-tint);
+  font-size: 13px;
+}
+.wm-recruitment-deadline time {
+  margin-inline-start: 5px;
+  color: #fff;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.wm .wm-recruitment-action .primary {
+  min-height: 48px;
+  padding-inline: 23px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.wm .wm-recruitment-action .primary:hover {
+  border-color: var(--blue);
+  background: var(--blue);
+}
+.wm .wm-recruitment-action .primary:focus-visible {
+  outline-color: var(--recruitment-tint);
+}
+.wm-paper.wm-recruitment-details {
+  border-top-width: 1px;
+  border-radius: 20px;
+  padding: clamp(20px, 5vw, 38px);
+}
+.wm .wm-recruitment-details h2 {
+  margin: 0;
+  font-size: clamp(24px, 4vw, 33px);
+  font-weight: 850;
+  color: var(--navy);
+}
+.wm-recruitment-details .wm-data {
+  grid-template-columns: minmax(94px, .55fr) minmax(0, 2fr);
+  margin-bottom: 0;
+}
+.wm-recruitment-details .wm-data dt,
+.wm-recruitment-details .wm-data dd {
+  padding-block: 11px;
+}
+.wm-recruitment-details .wm-data dt:last-of-type,
+.wm-recruitment-details .wm-data dd:last-of-type {
+  border-bottom: 0;
+}
+.wm-recruitment-group {
+  border-top: 1px solid var(--line);
+  margin-top: 19px;
+  padding-top: 20px;
+}
+.wm-recruitment-group h3 {
+  color: var(--navy);
+  font-weight: 800;
+  letter-spacing: -.03em;
+}
+.wm-paper.wm-tryout-note {
+  border-radius: 20px;
+  padding: clamp(20px, 5vw, 34px);
+}
+.wm .wm-tryout-note p {
+  font-size: 15px;
+}
+.wm-tryout-note strong {
+  color: var(--navy);
+  font-weight: 800;
+}
+@media (min-width: 560px) {
+  .wm-recruitment-action {
+    justify-items: start;
+  }
+}
+.wm-time-slots {
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.wm-time-slots legend {
+  font-weight: 700;
+}
+.wm .wm-time-slots .wm-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.wm-time-slots .choice {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 8px;
+}
+.wm-time-slots .choice:has(:checked) {
+  background: #edf4fd;
+  border-color: var(--navy);
+}
 .wm-hero img {
   max-width: 100%;
   max-height: 360px;
@@ -395,6 +546,22 @@
 .wm-application #history .wm-row + .wm-row {
   border-top: 1px solid var(--line);
 }
+.wm-pick {
+  min-width: 0;
+}
+.wm-pick-detail {
+  margin-top: 8px;
+}
+.wm-history-picks > :is(.wm-pick, .wm-field) {
+  flex: 1 1 120px;
+  align-self: start;
+}
+.wm-exams .wm-row + .wm-row {
+  border-top: 1px solid var(--line);
+}
+.wm-exams > button {
+  margin-top: 8px;
+}
 #rubricRows .wm-row {
   align-items: end;
 }
@@ -577,6 +744,14 @@
   .wm .wm-row:has([data-remove]) > button {
     align-self: end;
     margin-bottom: 7px;
+  }
+  .wm .wm-history-picks:has([data-remove]) {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .wm .wm-history-picks:has([data-remove]) > button {
+    grid-column: 2;
+    justify-self: end;
+    margin: 0;
   }
   .wm-bar button {
     flex: 1 1 39%;

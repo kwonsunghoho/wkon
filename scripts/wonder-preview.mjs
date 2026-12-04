@@ -1,18 +1,22 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { examplePlayer, mediaRange } from './wonder-preview-media.mjs';
 
 // 운영 회원·영상·메일을 연결하지 않는 오너 검토 서버. 실행 수명 동안만 로컬 DB를 유지한다.
 export async function servePreview({ as, api, json, admin, student, reviewer, other, example }) {
   const port = Number(process.env.WONDER_PREVIEW_PORT || 43863), origin = 'http://127.0.0.1:' + port;
+  const tusSource = process.env.WONDER_TUS || path.resolve('../.wonder-tools/node_modules/tus-js-client/dist/tus.min.js');
+  const clips = new Map();
   await as(admin);
   const setup = (await api('home')).programs.filter((g) => g.id !== example.program);
   const hiddenIds = new Set(setup.map((g) => g.id)), hiddenSlugs = new Set(setup.map((g) => g.slug));
-  const actors = { applicant: other, student, reviewer, admin },
+  const actors = { applicant: other, passed: example.passedMember, student, reviewer, admin },
     routes = [
       ['홈페이지에서 찾기', '교육 과정 → 원더몬크', '/index.html#learningOptions'],
       ['지원하기', '모집 공고와 지원서', '/wonder.html?program=' + example.slug + '&preview_as=applicant'],
+      ['합격자 안내 보기', '내 지원 현황의 트라이아웃 안내', '/wonder.html?program=' + example.slug + '&apply=1&preview_as=passed'],
       [
         '심사하기',
         '영상과 심사표',
@@ -39,7 +43,7 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
       routes.map(([title, hint, href]) =>
         '<li><a class="wm-btn primary" href="' + href + '">' + title + '</a> ' + hint + '</li>'
       ).join('') +
-      '</ul><p class="hint">지원서에서 예시 링크 https://youtu.be/exampleMONC 로 제출을 연습할 수 있습니다. 실제 영상 전송과 메일 발송은 운영 연결 후 사용할 수 있습니다.</p></section>',
+      '</ul><p class="hint">파일이 있으면 이 PC에서 올려볼 수 있습니다. 영상과 지원 내용은 검토 서버를 종료할 때 초기화됩니다.</p></section>',
   );
   const client =
     "(()=>{const p=new URLSearchParams(location.search);if(p.get('preview_as'))sessionStorage.setItem('wonder-role',p.get('preview_as'));const role=sessionStorage.getItem('wonder-role')||'applicant',ids=" +
@@ -78,9 +82,31 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
       await json("select public.wonder_video_update($1,null,'ready',null) j", [t.id]);
       return { id: t.id, youtube_id: args.youtube_id, state: 'ready' };
     }
-    if (name === 'wonder-video' && args.action === 'play') {
-      await api('video_access', { id: args.id });
-      return { url: '/preview-player', state: 'ready' };
+    if (name === 'wonder-video' && args.action === 'prepare') {
+      const bytes = Number(args.bytes);
+      const mime = ['video/mp4', 'video/webm', 'video/quicktime'].includes(args.mime) ? args.mime : 'video/mp4';
+      if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > 50 * 1024 * 1024) {
+        throw Error('미리보기에서는 50MB 이하 영상으로 시험해 주세요.');
+      }
+      const previous = [...clips.values()].filter((clip) => clip.actor === actor);
+      if (previous.reduce((sum, clip) => sum + clip.bytes, 0) + bytes > 100 * 1024 * 1024) {
+        throw Error('미리보기 용량에 도달했습니다. 검토 서버를 다시 시작해 주세요.');
+      }
+      const t = await api('video_reserve', { app: args.app, method: 'file', bytes });
+      const key = randomUUID();
+      clips.set(t.id, { key, actor, mime, bytes, offset: 0, parts: [] });
+      return { id: t.id, upload_url: origin + '/preview-upload/' + key };
+    }
+    if (name === 'wonder-video' && ['status', 'play'].includes(args.action)) {
+      const item = await api('video_access', { id: args.id });
+      const clip = clips.get(args.id);
+      if (args.action === 'play') {
+        return { url: clip?.file ? '/preview-player?file=' + clip.key : '/preview-player', state: item.state };
+      }
+      if (!clip?.file || clip.actor !== actor) return { id: args.id, state: 'pending' };
+      await as(null, 'service_role');
+      await json("select public.wonder_video_update($1,$2,'ready',null) j", [args.id, clip.key]);
+      return { id: args.id, state: 'ready' };
     }
     throw Error('로컬 검토에서 영상 제출은 예시 YouTube 링크를 이용해 주세요.');
   }
@@ -111,15 +137,61 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
           return send(200, 'application/json', JSON.stringify({ error: { code: e.code, message: e.message } }));
         }
       }
+      if (u.startsWith('/preview-upload/')) {
+        const clip = [...clips.values()].find((v) => u === '/preview-upload/' + v.key);
+        if (!clip) return send(404, 'text/plain', 'Not found');
+        function tusReply(status) {
+          res.writeHead(status, {
+            'Tus-Resumable': '1.0.0',
+            'Upload-Length': String(clip.bytes),
+            'Upload-Offset': String(clip.offset),
+            'Cache-Control': 'no-store',
+          });
+          res.end();
+        }
+        if (req.method === 'HEAD') return tusReply(200);
+        if (req.method !== 'PATCH') return tusReply(405);
+        if (req.headers.origin !== origin || clip.writing || clip.file ||
+            Number(req.headers['upload-offset']) !== clip.offset) return tusReply(409);
+        clip.writing = true;
+        try {
+          const parts = [];
+          let received = 0;
+          for await (const chunk of req) {
+            received += chunk.length;
+            if (clip.offset + received > clip.bytes) return tusReply(413);
+            parts.push(chunk);
+          }
+          clip.parts.push(...parts);
+          clip.offset += received;
+          if (clip.offset === clip.bytes) {
+            clip.file = Buffer.concat(clip.parts, clip.bytes);
+            clip.parts = [];
+          }
+          return tusReply(204);
+        } finally {
+          clip.writing = false;
+        }
+      }
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'text/plain', 'GET');
       if (u === '/') return send(200, types['.html'], home);
-      if (u === '/preview-player') return send(200, types['.html'], examplePlayer);
+      if (u === '/preview-player') {
+        const key = url.searchParams.get('file');
+        const player = key && /^[a-f0-9-]{36}$/.test(key)
+          ? examplePlayer.replace('/preview-media.mp4', '/preview-media.mp4?file=' + key).replace('8초 검토용 영상', '업로드한 검토 영상')
+          : examplePlayer;
+        return send(200, types['.html'], player);
+      }
       if (u === '/preview-media.mp4') {
-        const clip = await mediaRange(req.headers.range);
+        const key = url.searchParams.get('file');
+        const uploaded = key && [...clips.values()].find((v) => v.key === key);
+        if (key && !uploaded?.file) return send(404, 'text/plain', 'Not found');
+        const clip = await mediaRange(req.headers.range, uploaded?.file, uploaded?.mime);
         res.writeHead(clip.status, clip.headers);
         res.end(clip.body);
         return;
       }
+      if (u === '/preview-tus.js') return send(200, types['.js'], await fs.readFile(tusSource));
       if (u === '/supabase-config.js') return send(200, types['.js'], client);
       const isHome = u === '/index.html';
       const isHomeAsset =
@@ -152,7 +224,9 @@ export async function servePreview({ as, api, json, admin, student, reviewer, ot
         );
       }
       if (isPage) {
-        file = file.toString().replace(/<script[^>]*src="https:\/\/[^"]+"[^>]*><\/script>/g, '').replace(
+        file = file.toString().replace(/<script[^>]*src="https:\/\/[^"]+"[^>]*><\/script>/g, (tag) =>
+          tag.includes('tus-js-client') ? '<script defer src="/preview-tus.js"></script>' : ''
+        ).replace(
           /<main([^>]*)>/,
           '<main$1><p style="margin:0 0 10px"><a href="/">← 검토 역할 선택</a></p>',
         );

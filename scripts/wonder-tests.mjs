@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 const { PGlite } = await import(pathToFileURL(process.env.ACADEMY_PGLITE_MODULE).href);
-const db = new PGlite(), ids = Array.from({ length: 7 }, (_, i) => '00000000-0000-4000-8000-00000000000' + (i + 1));
+const db = new PGlite(), ids = Array.from({ length: 8 }, (_, i) => '00000000-0000-4000-8000-00000000000' + (i + 1));
 const [admin, student, other, reviewer, second] = ids;
 let checks = 0;
 const yes = (v, msg) => {
@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -110,7 +110,13 @@ try {
     revision: g.revision,
   };
   await api('settings', setting);
+  await as(null, 'anon');
+  const [listing] = await json("select public.wonder_catalog('wonder-1') j");
+  yes(!Object.hasOwn(listing.policy, 'coach') && !Object.hasOwn(listing.policy, 'seats'), '공개 공고에 트라이아웃 정보 누락');
+  await as(admin);
   const deskBefore = await api('desk', { program: g.id });
+  await api('group', { program: g.id, kind: 'slot', name: '검증 트라이아웃', starts_at: future, capacity: 7 });
+  const slot = (await api('desk', { program: g.id })).groups.find((row) => row.kind === 'slot');
   await api('group', {
     program: g.id,
     id: deskBefore.groups[0].id,
@@ -196,12 +202,18 @@ try {
   const roster = (await api('desk', { program: g.id })).rows[0];
   yes(Number(roster.score) === 8 && roster.disagreement, '복수 심사 평균·이견');
   await api('decide', { app: a.id, stage: 'first', value: 'passed', at: future });
+  await api('place_slot', { app: a.id, group: slot.id });
   await as(student);
   const hidden = await api('start', { program: g.id });
-  yes(!hidden.first_result && !hidden.slot && !JSON.stringify(hidden).includes('비공개'), '발표 전 본인 응답 차단');
+  yes(!hidden.first_result && !hidden.slot && !hidden.tryout && !JSON.stringify(hidden).includes('비공개'), '배정 후 발표 전에도 트라이아웃 안내 차단');
   yes(!(await api('home')).notices.some((n) => n.title.includes('전형 결과')), '예약 알림 조기 노출 차단');
   await as(admin);
   await api('decide', { app: a.id, stage: 'first', value: 'passed', at: past });
+  await as(student);
+  const firstResult = await api('start', { program: g.id });
+  yes(firstResult.first_result === 'passed' && firstResult.tryout?.coach === pol.coach && firstResult.slot?.name === slot.name,
+    '1차 합격 발표 후 본인에게 트라이아웃 안내와 일정 표시');
+  await as(admin);
   await api('decide', { app: a.id, stage: 'final', value: 'passed', at: past });
   await as(student);
   await api('respond', { program: g.id, kind: 'registration', value: 'accepted' });
@@ -446,6 +458,25 @@ try {
   if (process.env.WONDER_BROWSER === '1' || process.argv.includes('--preview')) {
     const { exampleCohort } = await import('./wonder-preview-data.mjs');
     example = await exampleCohort(context);
+    await db.exec('reset role');
+    yes(await json("select count(v.uploaded_at)=4 and bool_and(v.expires_at-v.uploaded_at=interval '10 days') j" +
+      " from wonder_private.videos v join wonder_private.applications a on a.id=v.app_id where a.program_id=$1",
+    [example.program]), '검토 기수 영상은 업로드 확인 후 10일 보관');
+    if (process.env.WONDER_BROWSER === '1') {
+      const provider = '0123456789abcdef0123456789abcde0';
+      const uploaded = await json(
+        "insert into wonder_private.videos(app_id,provider_id,state,created_at,expires_at,uploaded_at)" +
+        " values($1,$2,'ready',now()-interval '2 days',now()+interval '8 days',now()-interval '2 days') returning id j",
+        [example.app, provider],
+      );
+      const before = await json('select expires_at::text j from wonder_private.videos where id=$1', [uploaded]);
+      await as(null, 'service_role');
+      await json("select public.wonder_video_update($1,$2,'ready',8) j", [uploaded, provider]);
+      yes(!(await json('select public.wonder_cleanup_queue() j')).includes(provider), '업로드 완료 영상은 하루 뒤에도 보관');
+      await db.exec('reset role');
+      yes(await json('select expires_at::text j from wonder_private.videos where id=$1', [uploaded]) === before,
+        '영상 상태를 다시 조회해도 보관 기간 미연장');
+    }
   }
   if (process.env.WONDER_BROWSER === '1') {
     const { browserCheck } = await import('./wonder-browser-tests.mjs');

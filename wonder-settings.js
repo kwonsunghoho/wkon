@@ -17,7 +17,7 @@ import {
 } from './wonder-common.js';
 import { careServices } from './wonder-services.js';
 export function settings(host, desk, refresh) {
-  const g = desk.program, c = g.policy;
+  const g = desk.program, c = g.policy, compact = c.min_years != null;
   const text = (k, title, long = false) => field(title, k, c[k], { long });
   const num = (k, title, min = 0, max = 99999999) => field(title, k, c[k], { type: 'number', min, max });
   const dt = (k, title, val) => field(title, k, localKst(val), { type: 'datetime-local' });
@@ -36,11 +36,17 @@ export function settings(host, desk, refresh) {
     text('intro', '모집 소개', true)
   );
   const intake = grid(
-    num('min_months', '최소 준비 기간 (개월)') + num('min_attempts', '국내 항공사 최소 지원 횟수') +
+    '<label class="wm-field"><span>지원서 방식</span><select name="intake_type">' +
+    options([['months', '개월 수와 채용 회차'], ['years', '준비 햇수와 항공사별 횟수']], c.min_years != null ? 'years' : 'months') +
+    '</select></label>' +
+    '<div id="intakeMonths">' + num('min_months', '최소 준비 기간 (개월)') + '</div>' +
+    '<div id="intakeYears">' + field('최소 준비 햇수', 'min_years', c.min_years ?? 1, { type: 'number', min: 1, max: 99 }) + '</div>' +
+    num('min_attempts', '국내 항공사 최소 지원 횟수') +
     num('entry_fee', '신청비 (원)') + text('bank', '입금 계좌·확인 안내', true)
   ) + choice('edit', '마감 전 제출본 수정 허용', c.edit);
   const videoReview = grid(
-    text('video_question', '영상면접 질문', true) + num('video_seconds', '영상 최대 길이 (초)', 1, 9999) +
+    text('video_question', compact ? '영상 제출 추가 안내 (선택)' : '영상면접 질문', true) +
+    num('video_seconds', '영상 최대 길이 (초)', 1, 9999) +
     num('video_mb', '영상 최대 용량 (MB)', 1, 9999)
   ) + choice('file', '직접 업로드 허용', c.methods?.includes('file')) +
     choice('youtube', 'YouTube 일부 공개 링크 허용', c.methods?.includes('youtube')) +
@@ -52,8 +58,10 @@ export function settings(host, desk, refresh) {
   );
   const training = grid(
     field('교육 시작일', 'training_start', c.training_start, { type: 'date' }) + num('weeks', '교육 주수', 1, 52) +
-    num('tuition', '수강료 (원)') + num('refund', '조건 충족 시 환급액 (원)') +
-    text('refund_rule', '환급 조건·지급 일정', true) + num('care_months', '올케어 이용 개월', 1, 60) +
+    field('커리큘럼 (한 줄에 한 항목)', 'curriculum', Array.isArray(c.curriculum) ? c.curriculum.join('\n') : '', { long: true }) +
+    num('tuition', compact ? '참가비 (원)' : '수강료 (원)') + num('refund', '조건 충족 시 환급액 (원)') +
+    text('refund_rule', compact ? '완주 기준·지급 일정' : '환급 조건·지급 일정', true) +
+    num('care_months', compact ? '몬크 케어 이용 개월' : '올케어 이용 개월', 1, 60) +
     text('completion_rule', '완주 기준·혜택 범위', true)
   );
   const extras = grid(
@@ -63,7 +71,7 @@ export function settings(host, desk, refresh) {
     '<label class="wm-field"><span>모집 준비 중 공개 범위</span><select name="share_preview">' +
     options([['hidden', '비공개'], ['link', '지원 링크로만 공개'], ['course', '원더몬크 교육과정 목록과 지원 링크에 공개']],
       c.share_preview === true ? 'link' : c.share_preview === 'course' ? 'course' : 'hidden') + '</select></label>' +
-    text('project', '프로젝트명') + text('series', '프로그램·기수') + text('coach', '지도자') +
+    text('project', '프로젝트명') + text('series', '프로그램·기수') + text('coach', compact ? '면접관' : '지도자') +
     text('poster', '모집 포스터 주소 (HTTPS)') +
     '<label class="wm-field"><span>모집 포스터 파일</span><input type="file" id="posterFile" accept="image/jpeg,image/png,image/webp"></label>' +
     num('seats', '최종 선발 인원 (심사 후 결정 가능)', 1) +
@@ -118,6 +126,16 @@ export function settings(host, desk, refresh) {
     '</div><button>설정 복사해 개설</button></form></details>' +
     '<details class="wm-panel wm-setting"><summary>자료 보관 관리</summary><p class="hint">종료된 기수의 보관 기간이 지난 기록을 확인합니다.</p><div class="wm-actions"><button id="expiry">만료된 지원 기록 확인</button><button id="cleanup">만료 영상 정리</button></div><div id="expiryResult" aria-live="polite"></div></details>';
   const config = byId('config');
+  const intakeType = config.elements.intake_type;
+  function renderIntakeType() {
+    const years = intakeType.value === 'years';
+    byId('intakeYears').hidden = !years;
+    byId('intakeMonths').hidden = years;
+    config.elements.min_years.disabled = !years;
+    config.elements.min_months.disabled = years;
+  }
+  intakeType.onchange = renderIntakeType;
+  renderIntakeType();
   const reveal = (input) => {
     for (let detail = input.closest('details'); detail; detail = detail.parentElement.closest('details')) detail.open = true;
   };
@@ -146,7 +164,8 @@ export function settings(host, desk, refresh) {
     const d = new FormData(config), v = (k) => String(d.get(k) || '').trim(), policy = { ...c };
     if (v('phase') === 'open') {
       const missing = [
-        'starts_at', 'closes_at', 'bank', 'video_question', 'video_seconds', 'video_mb',
+        'starts_at', 'closes_at', ...(v('intake_type') !== 'years' || Number(v('entry_fee')) ? ['bank'] : []),
+        ...(v('intake_type') !== 'years' ? ['video_question'] : []), 'video_seconds', 'video_mb',
         'consent', 'retention_days', 'record_days', 'training_start', 'refund', 'refund_rule', 'completion_rule',
       ].find((name) => !v(name));
       if (missing) {
@@ -208,7 +227,21 @@ export function settings(host, desk, refresh) {
         'care_months',
       ]
     ) policy[k] = v(k) === '' ? null : Number(v(k));
+    if (v('intake_type') === 'years') {
+      if (!v('min_years')) {
+        reveal(config.elements.min_years);
+        config.elements.min_years.focus();
+        throw Error('최소 준비 햇수를 입력해 주세요.');
+      }
+      policy.min_years = Number(v('min_years'));
+      policy.min_months = c.min_months;
+    } else {
+      delete policy.min_years;
+    }
     policy.questions = v('questions').split('\n').map((x) => x.trim()).filter(Boolean);
+    const curriculum = v('curriculum').split('\n').map((x) => x.trim()).filter(Boolean);
+    if (curriculum.length) policy.curriculum = curriculum;
+    else delete policy.curriculum;
     policy.rubric = [];
     const names = new Set();
     for (const row of rubricRows.children) {
