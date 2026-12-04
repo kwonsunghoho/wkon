@@ -208,7 +208,7 @@
     var anchor = document.body.firstChild;
     while (holder.firstChild) document.body.insertBefore(holder.firstChild,anchor);
     markMain();
-    initToolBadges();
+    initEntryBadges();
     mountFooterSocial();
     upgradeLoginLinks();
     syncCurrent();
@@ -380,9 +380,9 @@
     return observer;
   }
 
-  function initToolBadges() {
+  function initEntryBadges() {
     var observer = createBadgeObserver();
-    if (observer) document.querySelectorAll('.tool-hot-badge').forEach(function (badge) { observer.observe(badge); });
+    if (observer) document.querySelectorAll('.tool-hot-badge, .course-new-badge').forEach(function (badge) { observer.observe(badge); });
   }
 
   function markMain() {

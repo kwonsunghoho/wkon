@@ -101,8 +101,12 @@ footer > #moncSocial { justify-content:center; margin-top:14px; }
 .board-news-badge[hidden] { display:none; }
 #mobileMenu [data-community-menu] .board-news-badge { margin-inline-start:7px; }
 
-/* 새 글 배지는 처음 화면에 들어올 때 배경색만 한 번 강조한다. */
+/* NEW 배지는 처음 화면에 들어올 때 배경색만 한 번 강조한다. */
 @media (prefers-reduced-motion: no-preference) {
+  .course-new-badge.is-pulsing { animation:course-new-light .9s ease-in-out 1; }
+  @keyframes course-new-light {
+    50% { background-color:color-mix(in srgb,var(--action-tint,#E7EEF8) 45%,white); }
+  }
   .board-news-badge.is-pulsing { animation:board-news-pulse .9s ease-in-out 1; }
   @keyframes board-news-pulse {
     50% { background-color:color-mix(in srgb,var(--action,#1B3A6B) 18%,var(--action-tint,#E7EEF8)); }
