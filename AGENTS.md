@@ -17,7 +17,7 @@
 ## 공통 안전 기준
 
 - 개인정보, 합격 자소서 원문, 교재 기출·가이던스, 소재 노하우, 오픈챗 주소·참여코드는 공개 레포·공개 테이블에 올리지 않는다. 데이터 입력 SQL은 대화창으로 준다. 출처는 본문으로 확인하고, 합격자 문장을 AI 프롬프트 예시로 쓰지 않는다.
-- 학생이 주지 않은 경험·성과·감정·결과는 추가로 묻는다. 답변 프로그램의 `apValidateSentences` 근거 검증을 유지한다.
+- 학생이 주지 않은 경험·성과·감정·결과는 추가로 묻는다.
 - 회원 화면은 [동의·본인인증 기준](docs/notes/auth-consent.md)을 따르고, 전화번호로 타인의 신청·관심 여부를 조회하지 않는다. 금액·지급 대상·잔여석·중복·크레딧·참가 권한은 서버/DB가 판단한다. 답변 저장은 무료·무제한이다.
 
 ## 필요한 문서만 읽기
@@ -32,7 +32,6 @@
 | 원더몬크 모집·영상 심사·환급·정규반 올케어 | [원더몬크 운영](docs/notes/wonder.md) |
 | 승준 코스·도구 / 역량검사 / 연구실·자료 / 뉴스 | [도구 허브](docs/notes/briefing.md) · [역량검사](docs/notes/games.md) · [연구실](docs/notes/lab.md) · [뉴스](docs/notes/news.md) |
 | AI킬러·항공사 프로필 / 답변 첨삭 / 소재 발굴 / 미니 다듬기 | [AI킬러](docs/superpowers/specs/2026-07-24-ai-killer-design.md) · [첨삭](docs/notes/polish.md) · [소재 발굴](docs/superpowers/specs/2026-07-30-sojae-v2-design.md) · [미니 다듬기](docs/notes/quickfix.md) |
-| 매일 답변 프로그램 | [제품 명세](docs/monc-answer-program/product-spec.md)의 작업 전 원칙과 같은 폴더의 관련 문서 |
 | 답변 저장소·크레딧·충전 / 마이페이지·제출 / 로그인·동의·본인인증 | [저장소와 크레딧](docs/notes/credits.md) · [마이페이지](docs/notes/mypage.md) · [회원 정책](docs/notes/auth-consent.md) |
 | 재학생 수업·피드백·미디어 / 직원 일정·업무 / 강사 채용 | [재학생 수업](docs/notes/academy.md) · [직원 운영](docs/notes/operations.md) · [채용](docs/notes/careers.md) |
 | 관리자 / DB·Edge Function / 운영 적용 여부·버전 | [관리자](docs/notes/admin.md)와 변경할 기능의 문서 · [Supabase](docs/notes/supabase.md) · [적용 현황](docs/notes/implementation-status.md) |
@@ -45,6 +44,5 @@
 | UI | 375px 실제 렌더로 줄바꿈·잘림·정렬과 클릭 후 성공·실패 상태를 본다. 순서·배치 변경은 1280·768·375px 좌표로 확인한다. |
 | 회원·결제 화면 | 운영 호출을 차단한 스텁을 쓴다. [회원 화면 검증](docs/notes/working-rules.md#회원-화면-검증) |
 | 항공사 문항 매칭 임계값·유사도 | `node scripts/ai-killer-qmatch.mjs` |
-| 답변 프로그램 | `node scripts/answer-program-tests.mjs`, `deno check supabase/functions/answer-program/index.ts`, 375px 렌더. Deno 미설치 시 미실행을 알린다. |
 | 환불 항목 | `node scripts/refund-details-tests.cjs`, 항목 선택·확인·처리 후 내역 렌더 |
 | 문서 | 참조 경로·중복·충돌·필수 규칙 누락 확인 |
