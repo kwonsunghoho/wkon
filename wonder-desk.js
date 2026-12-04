@@ -145,9 +145,12 @@ async function studentsPage() {
     ).join('') + '</ul>' +
     (!items.length ? '<p>등록된 수강생이 없습니다.</p>' : '') +
     (me.admin
-      ? '<button id="refundExport">환급 명단 다운로드</button><form id="bulkCare" class="wm-row">' +
-        field('올케어 시작일', 'start', '', { type: 'date', required: true }) +
-        '<button>완주 승인자 일괄 연결</button></form>'
+      ? '<button id="refundExport">환급 명단 다운로드</button>' +
+        (desk.allcare_available === false
+          ? '<p class="hint">완주 승인을 기록할 수 있습니다. 정규반 올케어 권한 연결은 준비 중입니다.</p>'
+          : '<form id="bulkCare" class="wm-row">' +
+            field('올케어 시작일', 'start', '', { type: 'date', required: true }) +
+            '<button>완주 승인자 일괄 연결</button></form>')
       : '') +
     '</section>';
   if (me.admin) {
@@ -158,6 +161,7 @@ async function studentsPage() {
           (s) => [s.class, s.name, s.eligible ? '충족' : '미충족', label(s.refund), s.amount],
         ),
       ]);
+    if (!byId('bulkCare')) return;
     byId('bulkCare').onsubmit = run(async () => {
       const start = new FormData(byId('bulkCare')).get('start'), todo = items.filter((s) => s.completed && !s.care);
       if (!todo.length) {

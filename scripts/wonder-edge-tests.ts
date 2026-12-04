@@ -120,8 +120,14 @@ Deno.test('일부 공개 링크 검증 실패 및 공급자 만료 파일 정리
     const u = new URL(req.url);
     if (u.hostname === 'www.youtube.com') return new Response(null, { status: 404 });
     if (u.pathname.endsWith('/wonder_api')) return payload({ id });
-    if (u.pathname.endsWith('/wonder_cleanup_queue')) return payload([clip, 'invalid']);
+    if (u.pathname.endsWith('/wonder_cleanup_queue')) {
+      eq(req.headers.get('apikey'), 'scheduler-key');
+      eq(req.headers.get('Authorization'), 'Bearer scheduler-key');
+      return payload([clip, 'invalid']);
+    }
     if (u.pathname.endsWith('/wonder_cleanup_done')) {
+      eq(req.headers.get('apikey'), 'sb_secret_fixture');
+      eq(req.headers.get('Authorization'), null);
       eq((await req.json()).p_provider, clip);
       confirmed++;
       return payload(null);
@@ -134,13 +140,20 @@ Deno.test('일부 공개 링크 검증 실패 및 공급자 만료 파일 정리
   }, async () => {
     eq((await post(video, { action: 'youtube', app: id, youtube_id: '123456789ab' })).status, 422);
     eq((await post(video, { action: 'youtube', app: id, youtube_id: 'bad' })).status, 400);
-    eq(await (await post(video, { action: 'cleanup' }, 'test-service')).json(), { removed: 1 });
+    Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_fixture');
+    const cleanup = await video(new Request('https://local.invalid', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer scheduler-key', apikey: 'scheduler-key' },
+      body: JSON.stringify({ action: 'cleanup' }),
+    }));
+    eq(await cleanup.json(), { removed: 1 });
     eq(confirmed, 1);
     eq(deleted, 1);
   });
 });
 Deno.test('예약 알림은 인증된 주소로만 발송하고 같은 작업 키로 응답을 기록', async () => {
   const deliveries: string[] = [], results: boolean[] = [];
+  let schedulerKey = 'test-service';
   await isolated(async (req) => {
     const u = new URL(req.url);
     if (u.hostname === 'api.resend.com') {
@@ -152,8 +165,15 @@ Deno.test('예약 알림은 인증된 주소로만 발송하고 같은 작업 �
       return payload({ id: 'receipt' });
     }
     eq(u.hostname, 'db.invalid');
-    eq(req.headers.get('Authorization'), 'Bearer test-service');
-    if (u.pathname.endsWith('/wonder_refresh_reminders')) return payload(0);
+    if (u.pathname.endsWith('/wonder_refresh_reminders')) {
+      const claimed = req.headers.get('apikey');
+      eq(req.headers.get('Authorization'), 'Bearer ' + claimed);
+      return ['test-service', 'rotated-scheduler'].includes(claimed || '')
+        ? payload(0)
+        : new Response(null, { status: 403 });
+    }
+    eq(req.headers.get('Authorization'), 'Bearer ' + schedulerKey);
+    eq(req.headers.get('apikey'), schedulerKey);
     if (u.pathname.endsWith('/wonder_mail_valid')) return payload(true);
     if (u.pathname.endsWith('/wonder_mail_claim')) {
       return payload(
@@ -182,12 +202,23 @@ Deno.test('예약 알림은 인증된 주소로만 발송하고 같은 작업 �
   }, async () => {
     eq((await post(operations, { action: 'scheduled' })).status, 403);
     const first = await (await post(operations, { action: 'scheduled' }, 'test-service')).json();
-    eq(first, { ok: true, sent: 1, failed: 1, removed: 2, email_configured: true });
+    eq(first, {
+      ok: true,
+      sent: 1,
+      failed: 1,
+      removed: 2,
+      email_configured: true,
+      video_methods_configured: { file: true, youtube: true },
+    });
     eq(deliveries.length, 1);
     eq(results, [true, false]);
     Deno.env.delete('RESEND_API_KEY');
-    const second = await (await post(operations, { action: 'scheduled' }, 'test-service')).json();
+    Deno.env.delete('WONDER_STREAM_API_TOKEN');
+    Deno.env.delete('WONDER_YOUTUBE_API_KEY');
+    schedulerKey = 'rotated-scheduler';
+    const second = await (await post(operations, { action: 'scheduled' }, schedulerKey)).json();
     eq(second.email_configured, false);
+    eq(second.video_methods_configured, { file: false, youtube: false });
     eq(second.removed, 2);
     eq(deliveries.length, 1);
   });

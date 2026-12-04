@@ -19,7 +19,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
   const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
   const pg = await ctx.newPage();
   pg.on('pageerror', (e) => errors.push(e.message));
-  let actor = other, failSave = false, fakeMediaCount = 0, catalogListing;
+  let actor = other, failSave = false, fakeMediaCount = 0, catalogListing, standaloneDesk = false;
   let serial = Promise.resolve();
   const unavailable = (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' });
   const origin = 'http://wonder.test';
@@ -38,7 +38,9 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
         if (name === 'wonder_catalog') return { data: await json('select public.wonder_catalog($1) j', [args.p_slug]) };
         if (name !== 'wonder_api') return { error: { message: '미연결', code: 'PGRST202' } };
         if (failSave && args.p_action === 'review_save') return { error: { message: '연결을 다시 확인해 주세요.' } };
-        return { data: await api(args.p_action, args.p) };
+        const data = await api(args.p_action, args.p);
+        if (standaloneDesk && args.p_action === 'desk') data.allcare_available = false;
+        return { data };
       } catch (e) {
         return { error: { message: e.message, code: e.code } };
       }
@@ -255,12 +257,18 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     const newApp = desk.rows.find((r) => r.name === '검수 지원자');
     await api('assign', { app: newApp.id, member: reviewer });
     actor = admin;
+    standaloneDesk = true;
     await pg.goto(origin + '/wonder-desk.html?program=' + program);
     await pg.locator('[data-filter]').first().waitFor();
     await shot('02-운영-375', 375);
     await pg.getByRole('button', { name: '모집 설정', exact: true }).click();
     await pg.locator('#config').waitFor();
     assert.equal(await pg.locator('[name=tuition]').inputValue(), '490000');
+    await pg.getByText('정규반 권한 연결 준비 중입니다.', { exact: false }).waitFor();
+    await pg.getByRole('button', { name: '교육·환급', exact: true }).click();
+    await pg.getByRole('button', { name: '환급 명단 다운로드', exact: true }).waitFor();
+    assert.equal(await pg.locator('#bulkCare').count(), 0);
+    standaloneDesk = false;
     await pg.getByRole('button', { name: '입금 대조', exact: true }).click();
     const statement = pg.locator('#statement'),
       sample = [['입금자명', '입금액'], ['검수 지원자', '20000'], ['검증', '19000']];

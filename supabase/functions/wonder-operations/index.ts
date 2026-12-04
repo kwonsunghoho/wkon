@@ -1,5 +1,5 @@
 // 운영 예약에서만 호출한다. 결과는 홈페이지에서 확인하고 메일에는 영상·평가를 넣지 않는다.
-export const FN_VERSION = '2026-12-04.1';
+export const FN_VERSION = '2026-12-04.4';
 const reply = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), {
     status,
@@ -10,11 +10,22 @@ export async function handler(req: Request): Promise<Response> {
   try {
     const body = await req.json();
     if (body.probe === true) return reply({ version: FN_VERSION });
-    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), url = Deno.env.get('SUPABASE_URL');
-    if (!key || !url || req.headers.get('Authorization') !== 'Bearer ' + key || body.action !== 'scheduled') {
+    const url = Deno.env.get('SUPABASE_URL');
+    const authorization = req.headers.get('Authorization') || '';
+    if (!url || !/^Bearer \S+$/.test(authorization) || body.action !== 'scheduled') {
       return reply({ error: 'forbidden' }, 403);
     }
-    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, apikey: key };
+    // 예약 인증으로 DB의 service_role 전용 권한을 확인하고 같은 프로젝트의 후속 호출에도 그 자격을 쓴다.
+    const headers = { 'Content-Type': 'application/json', Authorization: authorization, apikey: authorization.slice(7) };
+    const refresh = await fetch(url + '/rest/v1/rpc/wonder_refresh_reminders', {
+      method: 'POST',
+      headers,
+      body: '{}',
+      signal: AbortSignal.timeout(18000),
+    });
+    await refresh.body?.cancel();
+    if (refresh.status === 401 || refresh.status === 403) return reply({ error: 'forbidden' }, 403);
+    if (!refresh.ok) throw Error('operation_failed');
     async function request(path: string, data?: object) {
       const r = await fetch(url + path, {
         method: data ? 'POST' : 'GET',
@@ -28,7 +39,6 @@ export async function handler(req: Request): Promise<Response> {
     }
     const apiKey = Deno.env.get('RESEND_API_KEY'),
       from = Deno.env.get('WONDER_MAIL_FROM') || Deno.env.get('ONLINE_FEEDBACK_MAIL_FROM');
-    await request('/rest/v1/rpc/wonder_refresh_reminders', {});
     let sent = 0, failed = 0;
     if (apiKey && from) {
       const jobs = await request('/rest/v1/rpc/wonder_mail_claim', {});
@@ -67,7 +77,17 @@ export async function handler(req: Request): Promise<Response> {
       }
     }
     const cleanup = await request('/functions/v1/wonder-video', { action: 'cleanup' });
-    return reply({ ok: true, sent, failed, removed: cleanup.removed, email_configured: !!(apiKey && from) });
+    return reply({
+      ok: true,
+      sent,
+      failed,
+      removed: cleanup.removed,
+      email_configured: !!(apiKey && from),
+      video_methods_configured: {
+        file: !!(Deno.env.get('WONDER_STREAM_ACCOUNT_ID') && Deno.env.get('WONDER_STREAM_API_TOKEN')),
+        youtube: !!Deno.env.get('WONDER_YOUTUBE_API_KEY'),
+      },
+    });
   } catch {
     return reply({ error: 'operation_failed' }, 502);
   }

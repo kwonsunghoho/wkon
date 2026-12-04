@@ -1,5 +1,5 @@
 // 지원 영상은 직접 이어 올리고, 재생할 때마다 지원자·심사위원의 권한을 확인한다.
-export const FN_VERSION = '2026-12-04.1';
+export const FN_VERSION = '2026-12-04.2';
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
@@ -22,16 +22,15 @@ export async function handler(req: Request): Promise<Response> {
     const jwt = req.headers.get('authorization') || '';
     if (!jwt.startsWith('Bearer ')) return json({ error: '로그인이 필요합니다.' }, 401);
     const base = Deno.env.get('SUPABASE_URL')!;
-    const anon = Deno.env.get('SUPABASE_ANON_KEY')!;
+    const callerApiKey = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY')!;
     const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     async function rpc(name: string, args: object, internal = false) {
+      const headers = new Headers({ apikey: internal ? service : callerApiKey, 'Content-Type': 'application/json' });
+      if (!internal) headers.set('Authorization', jwt);
+      else if (!service.startsWith('sb_secret_')) headers.set('Authorization', 'Bearer ' + service);
       const r = await fetch(base + '/rest/v1/rpc/' + name, {
         method: 'POST',
-        headers: {
-          apikey: internal ? service : anon,
-          Authorization: internal ? 'Bearer ' + service : jwt,
-          'Content-Type': 'application/json',
-        },
+        headers,
         body: JSON.stringify(args),
       });
       if (!r.ok) {

@@ -85,6 +85,8 @@ async function refresh() {
               Math.max(Date.now(), Date.parse(r.care.starts_on + 'T00:00:00+09:00'))) / 86400000,
           ),
         ) + '일'
+      : d.allcare_available === false && r.completed
+      ? '정규반 연결 준비 중'
       : '부여 전') +
     '</dd></dl>' +
     (r.care
@@ -102,7 +104,9 @@ async function refresh() {
         field('실제 이체 확인번호', 'reference', '', { required: true }) +
         '<button>지급 완료 기록</button></form><form id="complete" class="wm-row">' +
         field('완주 확인 근거', 'reason', '', { required: true }) + '<button>완주 승인</button></form>' +
-        (r.care
+        (d.allcare_available === false
+          ? '<p class="hint">정규반 올케어 권한 연결을 준비 중입니다.</p>'
+          : r.care
           ? '<form id="extend" class="wm-row">' +
             field('연장 종료일', 'end', r.care.ends_on, { type: 'date', required: true, min: r.care.ends_on }) +
             '<button>올케어 연장</button></form>'

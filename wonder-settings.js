@@ -57,6 +57,9 @@ export function settings(host, desk, refresh) {
     field('교육 시작일', 'training_start', c.training_start, { type: 'date' }) + num('weeks', '교육 주수', 1, 52) +
     num('care_months', '올케어 이용 개월', 1, 60) +
     text('refund_rule', '환급 조건·지급 일정', true) + text('completion_rule', '완주 기준·혜택 범위', true) +
+    (desk.allcare_available === false
+      ? '<p class="hint">정규반 권한 연결 준비 중입니다. 아래 설정을 저장하고 수강생의 완주를 기록할 수 있습니다.</p>'
+      : '') +
     '<label class="wm-field"><span>완주 승인 후 올케어 시작</span><select name="care_mode">' +
     options([['manual', '개인별 시작일 지정'], ['approval', '완주 승인 당일'], ['next', '완주 승인 다음 날'], [
       'date',

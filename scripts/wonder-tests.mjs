@@ -251,6 +251,28 @@ try {
   await api('refund', { app: a.id, value: 'approved' });
   await api('refund', { app: a.id, value: 'paid', reference: '검증 이체' });
   await api('refund', { app: a.id, value: 'paid', reference: '검증 이체' });
+  await api('complete', { app: a.id, reason: '독립 운영에서 완주 확인' });
+  const coreTraining = await api('training', { app: a.id });
+  yes(
+    coreTraining.receipt.completed && !coreTraining.receipt.care && coreTraining.allcare_available === false,
+    '정규반 권한 연동 없이 완주와 환급 보존',
+  );
+  await assert.rejects(
+    () => api('care', { app: a.id, start: past.slice(0, 10) }),
+    /올케어 권한 연결을 준비 중/,
+  );
+  await db.exec('reset role');
+  yes(
+    !await json(
+      "select exists(select 1 from pg_trigger where tgrelid='public.applications'::regclass and tgname='wonder_service_check') j",
+    ),
+    '모집·교육 설치가 기존 무료 신청 규칙을 변경하지 않음',
+  );
+  yes(!(await q('select * from wonder_private.care')).length, '독립 운영에서 정규반 권한 생성 차단');
+  // 공용 권한에 영향을 주는 결합 검증은 이 메모리 DB에서만 수행한다.
+  await db.exec(await fs.readFile('scripts/fixtures/wonder-shared-access.sql', 'utf8'));
+  await q('update wonder_private.applications set completed_at=null where id=$1', [a.id]);
+  await as(admin);
   await deny(() => api('care', { app: a.id, start: past.slice(0, 10) }), '환급과 완주 독립');
   await api('complete', { app: a.id, reason: '완주 기준 확인' });
   yes(!!(await api('training', { app: a.id })).receipt.care, '승인일 기준 올케어 자동 연결');
