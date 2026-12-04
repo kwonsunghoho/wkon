@@ -168,7 +168,10 @@ export async function player(host, video) {
 }
 export function field(title, key, val = '', opts = {}) {
   const attr = (opts.required ? ' required' : '') + (opts.min != null ? ' min="' + h(opts.min) + '"' : '') +
-    (opts.max != null ? ' max="' + h(opts.max) + '"' : '');
+    (opts.max != null ? ' max="' + h(opts.max) + '"' : '') +
+    (opts.placeholder ? ' placeholder="' + h(opts.placeholder) + '"' : '') +
+    (opts.list ? ' list="' + h(opts.list) + '"' : '') +
+    (opts.autocomplete ? ' autocomplete="' + h(opts.autocomplete) + '"' : '');
   const input = opts.long
     ? '<textarea name="' + h(key) + '" rows="3"' + attr + '>' + h(val) + '</textarea>'
     : '<input name="' + h(key) + '" type="' + h(opts.type || 'text') + '" value="' + h(val) + '"' + attr + '>';

@@ -15,10 +15,10 @@ import {
   when,
   won,
   ytId,
-} from './wonder-common.js';
+} from './wonder-common.js?v=20261204-form-steps';
 const root = byId('content'), params = new URLSearchParams(location.search);
 let program, record, video, ticket, selectedFile, upload, objectUrl, profile;
-let saved = '', timer, writes = Promise.resolve(), editing = false, uploading = false;
+let saved = '', lastRead = '', timer, writes = Promise.resolve(), editing = false, uploading = false;
 const p = () => program.policy;
 const pair = (k, v) => '<dt>' + h(k) + '</dt><dd>' + h(v) + '</dd>';
 function stateText(g) {
@@ -106,7 +106,7 @@ function landing() {
   root.innerHTML = '<header class="wm-hero"><p class="wm-kicker">' +
     h([pol.project, pol.series].filter(Boolean).join(' · ')) + '</p><h1>' + h(program.name) + '</h1><p class="prose">' +
     h(pol.intro) + '</p><div class="wm-actions"><button class="primary" id="apply">' +
-    (program.open ? '지원서 작성 · 내 지원 확인' : '내 지원 현황 확인') + '</button></div>' + poster(pol.poster) +
+    (program.open ? '지원서 작성하기' : '내 지원 현황 확인') + '</button></div>' + poster(pol.poster) +
     '</header>' +
     '<section class="wm-paper"><div class="wm-line"><h2>트라이아웃 안내</h2><span class="wm-state">' +
     h(stateText(program)) + '</span></div><dl class="wm-data">' +
@@ -140,13 +140,15 @@ async function openApplication() {
 function historyRow(x = {}) {
   const row = document.createElement('div');
   row.className = 'wm-row';
-  row.innerHTML = field('국내 항공사', 'airline', x.airline, { required: true }) +
-    field('채용 회차', 'round', x.round, { required: true }) +
-    field('최종 도달 전형', 'stage', x.stage, { required: true }) +
-    '<button type="button" data-remove>이력 삭제</button>';
+  row.innerHTML = field('국내 항공사', 'airline', x.airline, { placeholder: '예: 대한항공', list: 'pastAirlines' }) +
+    field('채용 회차', 'round', x.round, { placeholder: '예: 2026년 상반기' }) +
+    field('최종 도달 전형', 'stage', x.stage, { list: 'interviewStages' }) +
+    '<button type="button" data-remove>삭제</button>';
   row.querySelector('button').onclick = () => {
+    const next = row.nextElementSibling || row.previousElementSibling;
     row.remove();
     changed();
+    (next?.querySelector('input') || byId('addHistory')).focus();
   };
   return row;
 }
@@ -171,32 +173,43 @@ function answers() {
   ) a[k] = String(raw[k] ?? '').trim();
   a.history = [...byId('history').children].map((row) =>
     Object.fromEntries([...row.querySelectorAll('input')].map((el) => [el.name, el.value.trim()]))
-  );
+  ).filter((x) => x.airline || x.round || x.stage);
   a.extra = Object.fromEntries((p().questions || []).map((q, i) => [q, String(raw['q' + i] || '').trim()]));
   return a;
 }
 function queueDraft() {
+  clearTimeout(timer);
   if (record.number || !editing) return writes;
   const data = answers(), str = JSON.stringify(data);
-  if (str === saved) return writes;
   writes = writes.catch(() => {}).then(async () => {
-    if (str === saved) return;
-    const res = await rpc('draft', { program: program.id, revision: record.revision, answers: data });
-    saved = str;
-    record.revision = res.revision;
-    if (byId('saveStatus')) byId('saveStatus').textContent = '임시 저장 완료';
+    if (str !== saved) {
+      const res = await rpc('draft', { program: program.id, revision: record.revision, answers: data });
+      saved = str;
+      record.revision = res.revision;
+    }
+    if (byId('saveStatus') && JSON.stringify(answers()) === str) byId('saveStatus').textContent = '임시 저장 완료';
   });
   return writes;
 }
-function changed() {
+function draftError(error) {
+  if (byId('saveStatus')) byId('saveStatus').textContent = '저장 실패 · 임시 저장을 눌러 다시 시도해 주세요.';
+  notice(error.message, true);
+}
+function changed(updateDraft = true) {
   if (!editing) return;
   const v = answers();
-  byId('eligibility').textContent = '국내 ' + v.history.filter((x) => x.airline && x.round).length + '회 · 대한항공 ' +
-    v.history.filter((x) => x.airline === '대한항공' && x.round).length + '회 / 기준 ' + p().min_attempts + '회';
-  if (record.number) return;
-  byId('saveStatus').textContent = '저장 대기';
+  const complete = v.history.filter((x) => x.airline && x.round && x.stage);
+  const count = new Set(complete.map((x) => JSON.stringify([x.airline.toLowerCase(), x.round.toLowerCase()]))).size;
+  byId('eligibility').textContent = '작성한 지원 이력 ' + count + '건 · 지원 기준 ' + p().min_attempts + '건';
+  byId('pastAirlines').innerHTML = [...new Set(v.history.map((x) => x.airline).filter(Boolean))]
+    .map((airline) => '<option value="' + h(airline) + '"></option>').join('');
+  if (record.number || !updateDraft) return;
+  const current = JSON.stringify(v);
+  if (current === lastRead) return;
+  lastRead = current;
+  byId('saveStatus').textContent = '저장 중…';
   clearTimeout(timer);
-  timer = setTimeout(() => queueDraft().catch((e) => notice(e.message, true)), 800);
+  timer = setTimeout(() => queueDraft().catch(draftError), 800);
 }
 function form(onlyVideo) {
   editing = true;
@@ -206,24 +219,38 @@ function form(onlyVideo) {
   upload = null;
   uploading = false;
   const a = record.answers || {}, pol = p();
-  root.innerHTML = '<p class="wm-kicker">' + h(program.name) + '</p><h1>' +
-    (onlyVideo ? '영상 보완 제출' : '트라이아웃 지원서') +
-    '</h1><form id="applyForm"><fieldset class="wm-panel" id="details"><legend>지원자 정보</legend><div class="wm-grid">' +
-    field('이름', 'name', a.name || profile?.name, { required: true }) +
-    field('연락처', 'phone', a.phone || profile?.phone, { required: true, type: 'tel' }) +
-    field('이메일', 'email', a.email || profile?.email, { required: true, type: 'email' }) +
+  const steps = ['지원 자격', '지원서 작성', '영상 및 제출'];
+  const contact = [
+    ['이름', 'name', 'text', 'name'],
+    ['연락처', 'phone', 'tel', 'tel'],
+    ['이메일', 'email', 'email', 'email'],
+  ];
+  root.innerHTML = '<h1>' + h(program.name) + (onlyVideo ? ' 영상 보완' : ' 지원서') +
+    '</h1>' + (onlyVideo ? '' : '<ol class="wm-steps" aria-label="지원서 진행 단계">' +
+    steps.map((title, i) => '<li id="applyStep' + i + '">' + (i + 1) + '. ' + title + '</li>').join('') + '</ol>') +
+    '<form id="applyForm" class="wm-application" novalidate>' +
+    '<section class="wm-panel" id="eligibilityStep" hidden><h2 tabindex="-1">지원 자격</h2>' +
+    '<p class="hint">준비 ' + h(pol.min_months) + '개월 이상 · 국내 항공사 ' + h(pol.min_attempts) + '회 이상 지원</p>' +
+    '<div class="wm-grid wm-gap">' +
     field('승무원 준비 기간 (개월)', 'months', a.months, { required: true, type: 'number', min: 0, max: 999 }) +
-    '<label class="wm-field"><span>MONC 수강 경험</span><select name="returning" required>' +
-    options([['', '선택'], ['있음', '있음'], ['없음', '없음']], a.returning) + '</select></label>' +
-    field('신청비 입금자명', 'payer', a.payer, { required: true }) +
-    '</div><h3 class="wm-gap">국내 항공사 지원 이력</h3><div id="history"></div><button type="button" id="addHistory">지원 이력 추가</button><p class="hint" id="eligibility"></p><div class="wm-grid wm-gap">' +
+    '</div><h3 class="wm-gap">국내 항공사 지원 이력</h3><p class="hint" id="eligibility"></p>' +
+    '<div id="history"></div><datalist id="pastAirlines"></datalist>' +
+    '<datalist id="interviewStages"><option value="서류"><option value="영상면접"><option value="대면면접"><option value="최종면접"></datalist>' +
+    '<button type="button" id="addHistory">지원 이력 추가</button></section>' +
+    '<section class="wm-panel" id="details" hidden><h2 tabindex="-1">지원서 작성</h2><div class="wm-grid">' +
     field('원더몬크 지원 동기', 'motive', a.motive, { required: true, long: true }) +
     field('반복 탈락 원인으로 생각하는 점', 'difficulty', a.difficulty, { required: true, long: true }) +
     field('가장 개선하고 싶은 부분', 'improve', a.improve, { required: true, long: true }) +
-    field('참여 가능한 요일·시간대', 'availability', a.availability, { required: true }) +
+    field('참여 가능한 요일·시간대', 'availability', a.availability, { required: true, placeholder: '예: 평일 저녁, 토요일 오전' }) +
     (pol.questions || []).map((q, i) => field(q, 'q' + i, a.extra?.[q], { long: true, required: true })).join('') +
-    '</div></fieldset>' +
-    '<section class="wm-panel"><h2>영상면접</h2><p class="prose">' + h(pol.video_question) +
+    '<label class="wm-field"><span>MONC 수강 경험</span><select name="returning" required>' +
+    options([['', '선택'], ['있음', '있음'], ['없음', '없음']], a.returning) + '</select></label>' +
+    '</div><details class="wm-setting"' + (contact.every(([, k]) => a[k] || profile?.[k]) ? '' : ' open') +
+    '><summary>이름·연락처·이메일</summary><div class="wm-grid">' +
+    contact.map(([title, key, type, autocomplete]) =>
+      field(title, key, a[key] || profile?.[key], { required: true, type, autocomplete })).join('') +
+    '</div></details></section>' +
+    '<div id="videoStep" hidden><section class="wm-panel"><h2 tabindex="-1">영상면접</h2><p class="prose">' + h(pol.video_question) +
     '</p><p class="hint">최대 ' + h(pol.video_seconds) + '초 · ' + h(pol.video_mb) + 'MB</p>' +
     (pol.methods.includes('file')
       ? '<label class="wm-field"><span>영상 파일</span><input type="file" id="file" accept="video/*,.mov,.mp4,.webm"></label><video class="wm-local" id="local" controls playsinline hidden></video><progress id="progress" max="100" value="0" hidden></progress><button type="button" id="sendFile" hidden>영상 업로드</button>'
@@ -232,25 +259,70 @@ function form(onlyVideo) {
       ? '<label class="wm-field"><span>YouTube 일부 공개 링크</span><input id="youtube" type="url" placeholder="https://youtu.be/…"></label><button type="button" id="checkLink">링크 확인</button>'
       : '') +
     '<p id="videoState" class="hint" role="status"></p><div id="videoPreview" hidden></div></section>' +
-    '<section class="wm-panel"><h2>제출 확인</h2><p class="prose">' + h(pol.consent) +
+    '<section class="wm-panel"><h2>제출 확인</h2>' +
+    (onlyVideo ? '' : field('신청비 입금자명', 'payer', a.payer, { required: true }) + '<p class="prose">' + h(pol.bank) + '</p>') +
+    '<p class="prose">' + h(pol.consent) +
     '</p><p class="hint">영상은 업로드 후 ' + h(pol.retention_days) + '일, 지원 기록은 기수·개인 활동 종료 후 ' +
     h(pol.record_days) +
-    '일 동안 보관합니다.</p><label class="choice"><input type="checkbox" id="agree" required>개인정보와 영상의 심사·교육 이용에 동의합니다.</label></section>' +
-    '<div class="wm-bar"><button type="button" id="draft">임시 저장</button><button type="submit" class="primary">제출 전 확인</button><span id="saveStatus" class="hint" role="status"></span></div></form><dialog id="preview"><h2>제출 전 확인</h2><div id="summary"></div><div class="wm-actions"><button id="back">다시 작성</button><button class="primary" id="submit">최종 제출</button></div><p id="submitError" role="alert"></p></dialog>';
+    '일 동안 보관합니다.</p><label class="choice"><input type="checkbox" id="agree" required>개인정보와 영상의 심사·교육 이용에 동의합니다.</label></section></div>' +
+    '<p id="stepError" role="alert"></p><div class="wm-bar"><button type="button" id="stepBack">이전</button>' +
+    '<button type="submit" id="stepNext" class="primary">다음</button><button type="button" id="draft">임시 저장</button>' +
+    '<span id="saveStatus" class="hint" role="status"></span></div></form><dialog id="preview"><h2>제출 전 확인</h2><div id="summary"></div><div class="wm-actions"><button id="back">다시 작성</button><button class="primary" id="submit">최종 제출</button></div><p id="submitError" role="alert"></p></dialog>';
   const list = byId('history');
-  for (const x of (a.history?.length ? a.history : [{}])) list.append(historyRow(x));
-  byId('details').disabled = onlyVideo;
-  byId('details').hidden = onlyVideo;
+  const panels = ['eligibilityStep', 'details', 'videoStep'].map(byId);
+  const stepError = byId('stepError');
+  let step = 0;
+  function showStep(next, focus = true) {
+    step = next;
+    stepError.textContent = '';
+    panels.forEach((panel, i) => {
+      panel.hidden = i !== step;
+      const item = byId('applyStep' + i);
+      if (i === step) item?.setAttribute('aria-current', 'step');
+      else item?.removeAttribute('aria-current');
+    });
+    byId('stepBack').hidden = onlyVideo || step === 0;
+    byId('stepNext').textContent = step === 2 ? '제출 전 확인' : '다음';
+    if (focus) {
+      panels[step].querySelector('h2').focus({ preventScroll: true });
+      root.scrollIntoView({ block: 'start' });
+    }
+  }
+  function stepProblem(i, data) {
+    if (i === 0) {
+      if (Number(data.months) < pol.min_months) return '승무원 준비 기간은 ' + pol.min_months + '개월 이상이어야 합니다.';
+      if (data.history.some((x) => !x.airline || !x.round || !x.stage)) return '입력한 지원 이력의 빈칸을 채워 주세요.';
+      const unique = new Set(data.history.map((x) => JSON.stringify([x.airline.toLowerCase(), x.round.toLowerCase()])));
+      if (unique.size !== data.history.length) return '같은 항공사의 같은 채용 회차는 한 번만 적어 주세요.';
+      if (unique.size < pol.min_attempts) return '지원 이력을 ' + pol.min_attempts + '건 이상 작성해 주세요.';
+    }
+    if (i === 1 && (!/^[0-9+() -]{8,22}$/.test(data.phone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))) {
+      byId('details').querySelector('details').open = true;
+      return '연락처와 이메일을 확인해 주세요.';
+    }
+    return '';
+  }
+  function stepInputs(i) {
+    return [...panels[i].querySelectorAll('input, select, textarea')];
+  }
+  byId('stepBack').onclick = () => showStep(step - 1);
+  for (const x of (a.history?.length ? a.history : pol.min_attempts ? [{}] : [])) list.append(historyRow(x));
   byId('addHistory').onclick = () => {
-    list.append(historyRow());
+    const row = historyRow();
+    list.append(row);
+    row.querySelector('input').focus();
     changed();
   };
   byId('applyForm').oninput = changed;
   byId('applyForm').onchange = changed;
   byId('draft').hidden = !!record.number;
   byId('draft').onclick = run(async () => {
-    await queueDraft();
-    notice('임시 저장했습니다.');
+    try {
+      await queueDraft();
+      notice('임시 저장했습니다.');
+    } catch (error) {
+      draftError(error);
+    }
   });
   if (byId('file')) {
     byId('file').onchange = run(async () => {
@@ -277,17 +349,31 @@ function form(onlyVideo) {
   if (byId('youtube') && video?.youtube_id) byId('youtube').value = 'https://youtu.be/' + video.youtube_id;
   if (byId('checkLink')) byId('checkLink').onclick = run(checkLink);
   byId('applyForm').onsubmit = run(async () => {
+    stepError.textContent = '';
+    const invalid = stepInputs(step).find((input) => !input.validity.valid);
+    if (invalid) {
+      const detail = invalid.closest('details');
+      if (detail) detail.open = true;
+      invalid.reportValidity();
+      return;
+    }
+    const data = onlyVideo ? record.answers : answers();
+    const problem = stepProblem(step, data);
+    if (problem) {
+      stepError.textContent = problem;
+      return;
+    }
+    if (step < 2) {
+      queueDraft().catch(draftError);
+      showStep(step + 1);
+      return;
+    }
     if (uploading) throw Error('영상 전송을 먼저 완료해 주세요.');
     if (selectedFile && !byId('sendFile').hidden) throw Error('선택한 영상의 업로드를 완료해 주세요.');
     const url = byId('youtube')?.value.trim();
     if (url && (!video?.youtube_id || ytId(url) !== video.youtube_id)) await checkLink();
-    const data = onlyVideo ? record.answers : answers();
-    if (Number(data.months) < pol.min_months || data.history.length < pol.min_attempts) {
-      throw Error('지원 자격과 항공사별 지원 이력을 확인해 주세요.');
-    }
     if (!video?.id) throw Error('영상을 업로드하거나 링크를 확인해 주세요.');
     if (!record.number) {
-      clearTimeout(timer);
       await queueDraft();
     }
     byId('summary').innerHTML = '<dl class="wm-data">' + pair('이름', data.name) + pair('연락처', data.phone) +
@@ -320,8 +406,18 @@ function form(onlyVideo) {
       byId('submitError').textContent = e.message;
     }
   });
-  saved = JSON.stringify(answers());
-  changed();
+  saved = lastRead = JSON.stringify(answers());
+  changed(false);
+  let firstStep = 0;
+  if (onlyVideo) firstStep = 2;
+  else if (!record.number && a.months != null && a.months !== '') {
+    const data = answers();
+    while (firstStep < 2 && stepInputs(firstStep).every((input) => input.validity.valid) && !stepProblem(firstStep, data)) {
+      firstStep++;
+    }
+    if (Object.keys(a).length) byId('saveStatus').textContent = '저장한 내용 불러옴';
+  }
+  showStep(firstStep, false);
   if (video) showVideo().catch((e) => notice(e.message, true));
 }
 async function checkLink() {

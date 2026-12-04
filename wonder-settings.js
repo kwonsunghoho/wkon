@@ -21,51 +21,60 @@ export function settings(host, desk, refresh) {
   const text = (k, title, long = false) => field(title, k, c[k], { long });
   const num = (k, title, min = 0, max = 99999999) => field(title, k, c[k], { type: 'number', min, max });
   const dt = (k, title, val) => field(title, k, localKst(val), { type: 'datetime-local' });
-  host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>모집 공고 설정</h2><div class="wm-actions"><a href="' +
-    h(page(g.slug)) + '">지원 링크 열기</a><button type="button" id="copyLink">지원 링크 복사</button></div></div>' +
-    '<p class="hint">접수 기간 동안 인원 제한 없이 지원서를 받습니다. 최종 선발 인원과 반별 정원은 심사 후 정할 수 있습니다. 일정은 한국 시간 기준입니다.</p>' +
-    '<form id="config"><div class="wm-grid">' + field('모집 프로그램명', 'name', g.name, { required: true }) +
-    '<label class="wm-field"><span>홈페이지 교육 과정</span><select name="course">' +
-    options(
-      [['wondermonc', '원더몬크'], ['standalone', '별도 모집']],
-      isWonderCourse(g) ? 'wondermonc' : 'standalone',
-    ) +
-    '</select></label>' +
+  const section = (title, body, open = false) =>
+    '<details class="wm-setting"' + (open ? ' open' : '') + '><summary>' + title + '</summary>' + body + '</details>';
+  const grid = (body) => '<div class="wm-grid">' + body + '</div>';
+  const choice = (k, title, checked) =>
+    '<label class="choice"><input type="checkbox" name="' + k + '"' + (checked ? ' checked' : '') +
+    '>' + title + '</label>';
+  const schedule = grid(
+    field('모집 프로그램명', 'name', g.name, { required: true }) +
     '<label class="wm-field"><span>모집 상태</span><select name="phase">' +
-    options(
-      ['draft', 'open', 'closed', 'reviewing', 'finished'].map((k) => [k, k === 'draft' ? '준비 중' : label(k)]),
-      g.phase,
-    ) + '</select></label>' +
-    dt('starts_at', '접수 시작', g.starts_at) + dt('closes_at', '접수 마감', g.closes_at) +
-    text('project', '프로젝트명') + text('series', '프로그램·기수') + text('coach', '지도자') +
-    text('intro', '모집 소개', true) + text('poster', '모집 포스터 주소 (HTTPS)') +
-    '<label class="wm-field"><span>모집 포스터 파일</span><input type="file" id="posterFile" accept="image/jpeg,image/png,image/webp"></label>' +
-    num('seats', '최종 선발 인원 (미정이면 비워 두세요)', 1) + num('min_months', '최소 준비 기간 (개월)') +
-    num('min_attempts', '국내 항공사 최소 지원 횟수') +
-    num('entry_fee', '신청비 (원)') + num('tuition', '수강료 (원)') + num('refund', '조건 충족 시 환급액 (원)') +
-    text('bank', '입금 계좌·확인 안내', true) + text('consent', '심사·교육 이용 동의문', true) +
-    num('retention_days', '영상 보관 일수', 1, 9999) +
-    num('record_days', '기수·개인 활동 종료 후 지원 기록 보관 일수', 1, 9999) +
+    options(['draft', 'open', 'closed', 'reviewing', 'finished'].map((k) => [k, k === 'draft' ? '준비 중' : label(k)]),
+      g.phase) + '</select></label>' +
+    dt('starts_at', '접수 시작 (한국 시간)', g.starts_at) + dt('closes_at', '접수 마감 (한국 시간)', g.closes_at) +
+    text('intro', '모집 소개', true)
+  );
+  const intake = grid(
+    num('min_months', '최소 준비 기간 (개월)') + num('min_attempts', '국내 항공사 최소 지원 횟수') +
+    num('entry_fee', '신청비 (원)') + text('bank', '입금 계좌·확인 안내', true)
+  ) + choice('edit', '마감 전 제출본 수정 허용', c.edit);
+  const videoReview = grid(
     text('video_question', '영상면접 질문', true) + num('video_seconds', '영상 최대 길이 (초)', 1, 9999) +
-    num('video_mb', '영상 최대 용량 (MB)', 1, 9999) +
-    field('추가 필수 지원 문항 (한 줄에 한 문항)', 'questions', (c.questions || []).join('\n'), { long: true }) +
-    field(
-      '심사 항목과 배점 (한 줄에 항목명 | 배점)',
-      'rubric',
-      (c.rubric || []).map((r) => r.label + ' | ' + r.max).join('\n'),
-      { long: true },
-    ) +
+    num('video_mb', '영상 최대 용량 (MB)', 1, 9999)
+  ) + choice('file', '직접 업로드 허용', c.methods?.includes('file')) +
+    choice('youtube', 'YouTube 일부 공개 링크 허용', c.methods?.includes('youtube')) +
+    '<h3 class="wm-gap">심사 항목과 배점</h3><div id="rubricRows"></div>' +
+    '<button type="button" id="addCriterion">평가 항목 추가</button>';
+  const privacy = grid(
+    text('consent', '심사·교육 이용 동의문', true) + num('retention_days', '영상 보관 일수', 1, 9999) +
+    num('record_days', '기수·개인 활동 종료 후 지원 기록 보관 일수', 1, 9999)
+  );
+  const training = grid(
     field('교육 시작일', 'training_start', c.training_start, { type: 'date' }) + num('weeks', '교육 주수', 1, 52) +
-    num('care_months', '올케어 이용 개월', 1, 60) +
-    text('refund_rule', '환급 조건·지급 일정', true) + text('completion_rule', '완주 기준·혜택 범위', true) +
-    (desk.allcare_available === false
-      ? '<p class="hint">정규반 권한 연결 준비 중입니다. 아래 설정을 저장하고 수강생의 완주를 기록할 수 있습니다.</p>'
-      : '') +
+    num('tuition', '수강료 (원)') + num('refund', '조건 충족 시 환급액 (원)') +
+    text('refund_rule', '환급 조건·지급 일정', true) + num('care_months', '올케어 이용 개월', 1, 60) +
+    text('completion_rule', '완주 기준·혜택 범위', true)
+  );
+  const extras = grid(
+    '<label class="wm-field"><span>홈페이지 교육 과정</span><select name="course">' +
+    options([['wondermonc', '원더몬크'], ['standalone', '별도 모집']],
+      isWonderCourse(g) ? 'wondermonc' : 'standalone') + '</select></label>' +
+    '<label class="wm-field"><span>모집 준비 중 공개 범위</span><select name="share_preview">' +
+    options([['hidden', '비공개'], ['link', '지원 링크로만 공개'], ['course', '원더몬크 교육과정 목록과 지원 링크에 공개']],
+      c.share_preview === true ? 'link' : c.share_preview === 'course' ? 'course' : 'hidden') + '</select></label>' +
+    text('project', '프로젝트명') + text('series', '프로그램·기수') + text('coach', '지도자') +
+    text('poster', '모집 포스터 주소 (HTTPS)') +
+    '<label class="wm-field"><span>모집 포스터 파일</span><input type="file" id="posterFile" accept="image/jpeg,image/png,image/webp"></label>' +
+    num('seats', '최종 선발 인원 (심사 후 결정 가능)', 1) +
+    field('추가 필수 지원 문항 (한 줄에 한 문항)', 'questions', (c.questions || []).join('\n'), { long: true })
+  ) + choice('email_enabled', '안내를 이메일로도 발송', c.email_enabled);
+  const care = (desk.allcare_available === false
+    ? '<p class="hint">정규반 권한 연결 준비 중입니다. 아래 설정을 저장하고 수강생의 완주를 기록할 수 있습니다.</p>'
+    : '') + grid(
     '<label class="wm-field"><span>완주 승인 후 올케어 시작</span><select name="care_mode">' +
-    options([['manual', '개인별 시작일 지정'], ['approval', '완주 승인 당일'], ['next', '완주 승인 다음 날'], [
-      'date',
-      '기수 지정일',
-    ]], c.care_mode || 'manual') + '</select></label>' +
+    options([['manual', '개인별 시작일 지정'], ['approval', '완주 승인 당일'], ['next', '완주 승인 다음 날'],
+      ['date', '기수 지정일']], c.care_mode || 'manual') + '</select></label>' +
     field('올케어 기수 지정일', 'care_start', c.care_start, { type: 'date' }) +
     field(
       '주간 리포트 마감 (1주차부터 한 줄에 한국 시각 YYYY-MM-DDTHH:mm)',
@@ -75,7 +84,7 @@ export function settings(host, desk, refresh) {
     ) +
     '<label class="wm-field"><span>연결할 기존 정규반 올케어 수업</span><select name="care_course">' +
     options([['', '수업 선택'], ...desk.courses.map((x) => [x.id, x.name])], c.care_course) +
-    '</select></label></div>' +
+    '</select></label>') +
     '<details><summary>서비스별 올케어 이용 범위</summary><p class="hint">개월 수를 비우면 전체 올케어 기간을 적용합니다. 0은 혜택 제외입니다. 개별 수업은 기존 수강 관리에서 연결할 수업을 선택하세요.</p>' +
     careServices.map(([k, title]) =>
       '<div class="wm-grid">' +
@@ -90,28 +99,71 @@ export function settings(host, desk, refresh) {
           '</select></label>'
         : '') +
       '</div>'
-    ).join('') + '</details>' +
-    ['file', 'youtube', 'edit'].map((k, i) =>
-      '<label class="choice"><input type="checkbox" name="' + k + '" ' +
-      ((k === 'edit' ? c.edit : c.methods?.includes(k)) ? 'checked' : '') + '>' +
-      ['직접 업로드 허용', 'YouTube 일부 공개 링크 허용', '마감 전 제출본 수정 허용'][i] + '</label>'
-    ).join('') +
-    '<label class="wm-field"><span>모집 준비 중 공개 범위</span><select name="share_preview">' +
-    options([['hidden', '비공개'], ['link', '지원 링크로만 공개'], ['course', '원더몬크 교육과정 목록과 지원 링크에 공개']],
-      c.share_preview === true ? 'link' : c.share_preview === 'course' ? 'course' : 'hidden') + '</select></label>' +
-    '<label class="choice"><input type="checkbox" name="email_enabled" ' + (c.email_enabled ? 'checked' : '') +
-    '>홈페이지 알림을 인증된 회원 이메일로도 발송</label><div class="wm-actions"><button class="primary">모집 설정 저장</button></div></form></section>' +
-    '<section class="wm-panel"><h2>다음 기수 개설</h2><form id="clone"><div class="wm-grid">' +
+    ).join('') + '</details>';
+  host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>모집 공고 설정</h2><div class="wm-actions"><a href="' +
+    h(page(g.slug)) + '">지원 링크 열기</a><button type="button" id="copyLink">지원 링크 복사</button></div></div>' +
+    '<p class="hint">접수 일정부터 정하세요. 작성 중에는 준비 중 상태로 저장할 수 있습니다.</p>' +
+    '<form id="config" class="wm-settings">' +
+    section('접수 일정과 공고', schedule, true) +
+    section('지원 조건과 신청비', intake) +
+    section('영상면접과 심사', videoReview) +
+    section('심사 동의와 자료 보관', privacy) +
+    section('교육 일정과 환급 안내', training) +
+    section('정원·공개 범위 등 추가 설정', extras) +
+    section('교육 운영과 올케어 연결', care) +
+    '<div class="wm-actions"><button class="primary">모집 설정 저장</button></div></form></section>' +
+    '<details class="wm-panel wm-setting"><summary>다음 기수 개설</summary><form id="clone"><div class="wm-grid">' +
     field('새 기수 이름', 'name', '', { required: true }) +
     field('지원 링크에 쓸 영문·숫자 이름', 'slug', '', { required: true }) +
-    '</div><button>설정 복사해 개설</button></form></section>' +
-    '<section class="wm-panel"><h2>자료 보관 관리</h2><p class="hint">종료된 기수에서 지원·전형·교육·올케어 일정과 보관 기간이 지난 기록을 확인합니다. 승인된 환급의 지급이나 완주 혜택 부여를 기다리는 기록은 계속 보관합니다.</p><div class="wm-actions"><button id="expiry">만료된 지원 기록 확인</button><button id="cleanup">만료 영상 정리</button></div><div id="expiryResult" aria-live="polite"></div></section>';
+    '</div><button>설정 복사해 개설</button></form></details>' +
+    '<details class="wm-panel wm-setting"><summary>자료 보관 관리</summary><p class="hint">종료된 기수의 보관 기간이 지난 기록을 확인합니다.</p><div class="wm-actions"><button id="expiry">만료된 지원 기록 확인</button><button id="cleanup">만료 영상 정리</button></div><div id="expiryResult" aria-live="polite"></div></details>';
+  const config = byId('config');
+  const reveal = (input) => {
+    for (let detail = input.closest('details'); detail; detail = detail.parentElement.closest('details')) detail.open = true;
+  };
+  config.addEventListener('invalid', (event) => reveal(event.target), true);
+  const rubricRows = byId('rubricRows'), addCriterion = byId('addCriterion');
+  function addRubricRow(criterion = {}, focus = false) {
+    const row = document.createElement('div');
+    row.className = 'wm-row';
+    row.innerHTML = field('평가 항목명', 'criterion', criterion.label, { placeholder: '예: 전달력' }) +
+      field('배점', 'criterion_score', criterion.max, { type: 'number', min: 1, max: 999 }) +
+      '<button type="button" data-remove aria-label="평가 항목 삭제">삭제</button>';
+    row.querySelector('button').onclick = () => {
+      row.remove();
+      addCriterion.focus();
+    };
+    rubricRows.append(row);
+    if (focus) row.querySelector('input').focus();
+  }
+  for (const criterion of c.rubric || []) addRubricRow(criterion);
+  addCriterion.onclick = () => addRubricRow({}, true);
   byId('copyLink').onclick = run(async () => {
     await navigator.clipboard.writeText(new URL(page(g.slug), location.href).href);
     notice('지원 링크를 복사했습니다.');
   });
-  byId('config').onsubmit = run(async () => {
-    const d = new FormData(byId('config')), v = (k) => String(d.get(k) || '').trim(), policy = { ...c };
+  config.onsubmit = run(async () => {
+    const d = new FormData(config), v = (k) => String(d.get(k) || '').trim(), policy = { ...c };
+    if (v('phase') === 'open') {
+      const missing = [
+        'starts_at', 'closes_at', 'bank', 'video_question', 'video_seconds', 'video_mb',
+        'consent', 'retention_days', 'record_days', 'training_start', 'refund', 'refund_rule', 'completion_rule',
+      ].find((name) => !v(name));
+      if (missing) {
+        const input = config.elements[missing];
+        reveal(input);
+        input.focus();
+        notice('접수 전에 ‘' + input.labels[0].textContent.trim() + '’ 항목을 설정해 주세요.', true);
+        return;
+      }
+      if (!d.has('file') && !d.has('youtube')) {
+        const input = config.elements.file;
+        reveal(input);
+        input.focus();
+        notice('영상 제출 방법을 하나 이상 선택해 주세요.', true);
+        return;
+      }
+    }
     for (
       const k of [
         'project',
@@ -157,22 +209,35 @@ export function settings(host, desk, refresh) {
       ]
     ) policy[k] = v(k) === '' ? null : Number(v(k));
     policy.questions = v('questions').split('\n').map((x) => x.trim()).filter(Boolean);
-    policy.rubric = v('rubric').split('\n').map((x) => x.trim()).filter(Boolean).map((row) => {
-      const [label, score] = row.split('|');
-      if (!label.trim() || !/^[1-9]\d{0,2}$/.test((score || '').trim())) {
-        throw Error('심사 항목을 ‘전달력 | 10’ 형식으로 입력해 주세요.');
+    policy.rubric = [];
+    const names = new Set();
+    for (const row of rubricRows.children) {
+      const [name, score] = row.querySelectorAll('input');
+      const label = name.value.trim();
+      if (!label && !score.value) continue;
+      if (!label || label.length > 100 || !score.value || names.has(label)) {
+        reveal(name);
+        (label && !score.value ? score : name).focus();
+        throw Error(names.has(label) ? '같은 심사 항목을 한 번만 입력해 주세요.' : '평가 항목명과 배점을 확인해 주세요.');
       }
-      return { label: label.trim(), max: Number(score) };
-    });
+      names.add(label);
+      policy.rubric.push({ label, max: score.valueAsNumber });
+    }
+    if (v('phase') === 'open' && !policy.rubric.length) {
+      reveal(addCriterion);
+      addCriterion.focus();
+      throw Error('영상면접 평가 항목과 배점을 하나 이상 추가해 주세요.');
+    }
     policy.report_deadlines = v('report_deadlines').split('\n').map((x) => x.trim()).filter(Boolean).map(isoKst);
     policy.methods = ['file', 'youtube'].filter((k) => d.has(k));
     policy.edit = d.has('edit');
     policy.share_preview = v('share_preview') === 'course' ? 'course' : v('share_preview') === 'link';
     if (policy.share_preview === 'course' && policy.course !== 'wondermonc') {
+      reveal(config.elements.share_preview);
       throw Error('교육과정 목록에 공개하려면 홈페이지 교육 과정에서 원더몬크를 선택해 주세요.');
     }
     policy.email_enabled = d.has('email_enabled');
-    if (v('phase') === 'open' && !confirm('이 공고와 운영 조건을 공개할까요?')) return;
+    if (v('phase') === 'open' && g.phase !== 'open' && !confirm('이 공고와 운영 조건을 공개할까요?')) return;
     const poster = byId('posterFile').files[0];
     if (poster) {
       const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[poster.type];

@@ -14,7 +14,7 @@ import {
   when,
   won,
 } from './wonder-common.js';
-import { groups, settings } from './wonder-settings.js?v=20261204-cohort-list';
+import { groups, settings } from './wonder-settings.js?v=20261204-form-steps';
 import { bankPage } from './wonder-bank.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),

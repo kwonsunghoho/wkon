@@ -206,11 +206,22 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
 
     actor = admin;
     await pg.goto(origin + '/wonder-desk.html?program=' + draftId + '&tab=settings');
+    await pg.locator('[name=phase]').selectOption('open');
+    await pg.getByRole('button', { name: '모집 설정 저장' }).click();
+    await pg.getByText('접수 전에 ‘접수 시작 (한국 시간)’ 항목을 설정해 주세요.', { exact: true }).waitFor();
+    await pg.locator('[name=phase]').selectOption('draft');
+    await pg.locator('#config summary').filter({ hasText: '영상면접과 심사' }).click();
+    await pg.getByRole('button', { name: '평가 항목 추가' }).click();
+    await pg.locator('#rubricRows [name=criterion]').last().fill('답변의 구체성');
+    await pg.locator('#rubricRows [name=criterion_score]').last().fill('15');
     const visibility = pg.getByLabel('모집 준비 중 공개 범위');
     assert.equal(await visibility.inputValue(), 'link');
+    await pg.locator('#config summary').filter({ hasText: '정원·공개 범위 등 추가 설정' }).click();
     await visibility.selectOption('course');
     await pg.getByRole('button', { name: '모집 설정 저장' }).click();
     await pg.getByText('모집 설정을 저장했습니다.').waitFor();
+    assert.deepEqual((await api('desk', { program: draftId })).program.policy.rubric.at(-1),
+      { label: '답변의 구체성', max: 15 });
     actor = other;
     await pg.goto(origin + '/wonder.html');
     const listedDraft = pg.getByRole('link', { name: draft.name });
@@ -253,19 +264,33 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.locator('#applyForm').waitFor();
     const form = pg.locator('#applyForm');
     await form.locator('[name=months]').fill('24');
+    await pg.locator('#stepNext').click();
+    await pg.getByText('지원 이력을 1건 이상 작성해 주세요.').waitFor();
+    for (const [k, val] of Object.entries({ airline: '대한항공', round: '연습 회차', stage: '영상면접' })) {
+      await form.locator('[name=' + k + ']').fill(val);
+    }
+    await pg.locator('#stepNext').click();
+    await pg.locator('#details').waitFor();
+    await pg.getByText('임시 저장 완료', { exact: true }).waitFor();
+    await pg.goto(origin + '/wonder.html?program=wonder-1&apply=1');
+    await pg.locator('#details').waitFor();
+    await pg.locator('#stepBack').click();
+    assert.equal(await form.locator('[name=round]').inputValue(), '연습 회차');
+    await pg.locator('#stepNext').click();
     await form.locator('[name=returning]').selectOption('없음');
     for (
       const [k, val] of Object.entries({
-        payer: '검수 지원자',
-        airline: '대한항공',
-        round: '연습 회차',
-        stage: '영상면접',
         motive: '직무 답변을 점검하려고 지원합니다.',
         difficulty: '답변이 길어집니다.',
         improve: '질문에 맞게 간결하게 답하기',
         availability: 'A반 저녁',
       })
     ) await form.locator('[name=' + k + ']').fill(val);
+    await shot('15-지원서-작성-375', 375);
+    await pg.locator('#stepNext').click();
+    await pg.locator('#videoStep').waitFor();
+    await shot('16-지원서-영상-375', 375);
+    await form.locator('[name=payer]').fill('검수 지원자');
     await pg.locator('#youtube').fill('https://youtu.be/123456789ab');
     await pg.locator('#checkLink').click();
     await pg.locator('#videoPreview iframe').waitFor();
@@ -298,6 +323,13 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.getByRole('button', { name: '모집 설정', exact: true }).click();
     await pg.locator('#config').waitFor();
     assert.equal(await pg.locator('[name=tuition]').inputValue(), '490000');
+    assert.equal(await pg.locator('#config > details[open]').count(), 1);
+    for (const width of [375, 768, 1280]) {
+      await pg.setViewportSize({ width, height: 812 });
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    }
+    await shot('17-간소화-모집설정-375', 375);
+    await pg.locator('#config summary').filter({ hasText: '교육 운영과 올케어 연결' }).click();
     await pg.getByText('정규반 권한 연결 준비 중입니다.', { exact: false }).waitFor();
     await pg.getByRole('button', { name: '교육·환급', exact: true }).click();
     await pg.getByRole('button', { name: '환급 명단 다운로드', exact: true }).waitFor();

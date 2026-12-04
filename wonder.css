@@ -340,6 +340,70 @@
   min-height: 42px;
   padding: 8px 0;
 }
+.wm-settings {
+  margin-top: 16px;
+}
+.wm-settings > .wm-setting {
+  border-top: 1px solid var(--line);
+}
+.wm-setting > summary {
+  padding: 12px 0;
+  color: var(--navy);
+}
+.wm-settings .wm-setting[open] {
+  padding-bottom: 16px;
+}
+.wm-setting .wm-grid + .wm-grid {
+  margin-top: 10px;
+}
+.wm-application .wm-setting {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.wm-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 20px 0 0;
+}
+.wm-steps li {
+  border-top: 3px solid var(--line);
+  padding-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.wm-steps [aria-current=step] {
+  border-color: var(--navy);
+  color: var(--navy);
+  font-weight: 750;
+}
+.has-nav #content:has(.wm-application) {
+  scroll-margin-top: 82px;
+}
+.wm-application :is(input, textarea, select) {
+  scroll-margin-bottom: 115px;
+}
+.wm-application #stepError:not(:empty) {
+  color: #862b1b;
+  margin: 8px 0 12px;
+}
+.wm-application .wm-field + .prose {
+  margin-top: 12px;
+}
+.wm-application #history .wm-row + .wm-row {
+  border-top: 1px solid var(--line);
+}
+#rubricRows .wm-row {
+  align-items: end;
+}
+.wm-application #stepNext {
+  flex: 1 1 auto;
+}
+.wm-application #saveStatus:not(:empty) {
+  flex-basis: 100%;
+}
 .wm-check {
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
@@ -517,6 +581,10 @@
   .wm-bar button {
     flex: 1 1 39%;
     padding: 8px 6px;
+  }
+  .wm-application .wm-bar button {
+    flex: 0 0 auto;
+    padding-inline: 12px;
   }
   .wm-panel .wm-actions {
     gap: 8px;
