@@ -7,16 +7,19 @@
 #room button,#editor button{font:inherit;cursor:pointer;border:1px solid #bac7d8;border-radius:9px;min-height:44px;padding:8px 14px;color:#1b3a6b;background:white;font-size:15px;font-weight:650}
 #room button[aria-pressed=true],#room .primary,#editor .primary{background:#1b3a6b;color:white;border-color:#1b3a6b}
 #room button:disabled,#editor button:disabled{opacity:.58;cursor:default}
-#room .picker,.actions,#room .tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.picker{margin:14px 0 8px}.picker b{font-size:14px;margin-right:3px}.picker button{min-width:68px}
+.actions,#room .tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #room .tabs{gap:20px}#room .tabs button{border:0;border-radius:0;padding:6px 0;margin-bottom:-1px;color:#536274;background:transparent;border-bottom:3px solid transparent}
 #room .tabs [aria-current=page]{border-color:#1b3a6b;color:#1b3a6b}
 #room .content{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(225px,.85fr);gap:18px;align-items:start;padding-top:18px}
+#room .feedback-content{grid-template-columns:1fr;max-width:660px}
 #room .sheet,#room aside{background:white;border:1px solid #dce3ec;border-radius:16px;padding:22px;min-width:0}
 #room .meta{color:#1b3a6b;font-size:14px;font-weight:670}.answer,.note,#room blockquote{white-space:pre-wrap;background:#edf3fa;border-radius:10px;padding:12px 14px;margin:10px 0}
 #room hr{border:0;border-top:1px solid #dce3ec;margin:18px 0}
 #room label,#editor label{display:grid;gap:6px;margin:12px 0;font-weight:650;font-size:14px}
 #room textarea,#room select,#editor textarea,#editor input{width:100%;border:1px solid #acbbcb;border-radius:8px;padding:10px;font:inherit;font-size:16px;color:inherit;background:white}
 #room textarea,#editor textarea{min-height:80px;resize:vertical}.actions{margin:12px 0}.actions .primary{flex:1}
+#room .task-select{margin-bottom:14px}
+#room .task-select label{margin-bottom:6px}
 #room .task-content{white-space:pre-wrap;line-height:1.65}
 #room .answer-tools label{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:8px 14px;border:1px solid #bac7d8;border-radius:9px;color:#1b3a6b;font-size:15px;cursor:pointer}
 #room .answer-tools label:focus-within{outline:3px solid #1b3a6b;outline-offset:3px}
@@ -29,7 +32,7 @@
 #editor{box-sizing:border-box;max-width:min(450px,calc(100vw - 30px));max-height:calc(100dvh - 30px);width:100%;border:1px solid #c5d0dd;border-radius:15px;padding:20px}
 #editor :is(input,textarea),#room #body{font-weight:450}
 #editor::backdrop{background:#0c203855}#room .roster{list-style:none;padding:0}#room .roster li{display:flex;justify-content:space-between;padding:6px 0}
-@media(max-width:700px){#room .content{grid-template-columns:1fr}.picker button{flex:1}#room .sheet,#room aside{padding:17px}#room .tabs{gap:18px}}
+@media(max-width:700px){#room .content{grid-template-columns:1fr}#room .sheet,#room aside{padding:17px}#room .tabs{gap:18px}}
 
 #room, .board-dialog {
   --room-ink: #1c2a3a;

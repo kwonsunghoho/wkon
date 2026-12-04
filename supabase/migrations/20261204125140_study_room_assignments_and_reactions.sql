@@ -3,7 +3,9 @@ begin;
 alter table monc_community.room_tasks
   drop constraint room_tasks_question_check,
   add column title text check (title is null or length(btrim(title)) between 1 and 100),
+  add column created_by uuid references auth.users(id) on delete set null,
   add constraint room_tasks_question_check check (length(btrim(question)) between 1 and 10000);
+create index room_tasks_by_creator on monc_community.room_tasks(created_by) where created_by is not null;
 
 alter table monc_community.room_answers
   drop constraint room_answers_check,
@@ -163,29 +165,34 @@ begin
       'members',(select coalesce(jsonb_agg(jsonb_build_object('id',p.id,'name',p.nickname,'mine',m.user_id=u) order by m.joined_at),'[]')
         from monc_community.study_members m join monc_community.profiles p on p.user_id=m.user_id where m.study_id=s.id),
       'tasks',(select coalesce(jsonb_agg(jsonb_build_object('id',t.id,'week',t.week_no,'title',t.title,'question',t.question,'due',t.due_at,'notice',t.notice,
+        'author',creator.nickname,'editable',s.status<>'ended' and member_role<>'observer' and coalesce(t.created_by=u,member_role='owner'),
         'answers',(select coalesce(jsonb_agg(jsonb_build_object('id',a.id,'member',ap.id,'name',ap.nickname,'mine',a.user_id=u,'body',a.body,
           'file_name',a.file_name,'mime',a.mime,'revision',a.updated_at,'notes',(select coalesce(jsonb_agg(jsonb_build_object('name',np.nickname,'body',n.body)
             order by n.created_at,n.id),'[]') from monc_community.room_notes n join monc_community.profiles np on np.user_id=n.user_id where n.answer_id=a.id))
           order by a.created_at,a.id),'[]') from monc_community.room_answers a join monc_community.profiles ap on ap.user_id=a.user_id where a.task_id=t.id))
-        order by t.week_no),'[]') from monc_community.room_tasks t where t.study_id=s.id))
+        order by t.week_no),'[]') from monc_community.room_tasks t
+        left join monc_community.profiles creator on creator.user_id=t.created_by where t.study_id=s.id))
     into result from monc_community.studies s where s.id=p_room;
     return result;
   end if;
   target:=(p_data->>'id')::uuid;
   if p_action in ('create-task','edit-task') then
-    if member_role<>'owner' then raise exception 'study:forbidden'; end if;
-    perform 1 from monc_community.study_rooms where study_id=p_room for no key update;
     if p_action='create-task' then
+      perform 1 from monc_community.study_rooms where study_id=p_room for no key update;
       select coalesce(max(week_no),0)+1 into focus_week from monc_community.room_tasks where study_id=p_room;
-      insert into monc_community.room_tasks(id,study_id,week_no,title,question,due_at,notice)
-      values(target,p_room,focus_week,nullif(btrim(p_data->>'title'),''),btrim(p_data->>'question'),(p_data->>'due')::timestamptz,coalesce(p_data->>'notice',''))
+      insert into monc_community.room_tasks(id,study_id,week_no,title,question,due_at,notice,created_by)
+      values(target,p_room,focus_week,nullif(btrim(p_data->>'title'),''),btrim(p_data->>'question'),(p_data->>'due')::timestamptz,coalesce(p_data->>'notice',''),u)
       on conflict(id) do nothing;
+      if not exists(select 1 from monc_community.room_tasks where id=target and study_id=p_room and coalesce(created_by=u,member_role='owner')) then
+        raise exception 'study:forbidden' using errcode='42501';
+      end if;
     else
       update monc_community.room_tasks set title=case when p_data ? 'title' then nullif(btrim(p_data->>'title'),'') else title end,
         question=btrim(p_data->>'question'),due_at=(p_data->>'due')::timestamptz,
-        notice=coalesce(p_data->>'notice','') where id=target and study_id=p_room;
+        notice=coalesce(p_data->>'notice','') where id=target and study_id=p_room
+          and coalesce(created_by=u,member_role='owner');
+      if not found then raise exception 'study:task_not_editable' using errcode='42501'; end if;
     end if;
-    if not exists(select 1 from monc_community.room_tasks where id=target and study_id=p_room) then raise exception 'study:missing'; end if;
   elsif p_action in ('text','upload-check') then
     select * into task from monc_community.room_tasks where study_id=p_room and id=(p_data->>'task')::uuid for share;
     if task.id is null then raise exception 'study:missing'; end if;

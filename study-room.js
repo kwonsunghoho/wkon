@@ -10,7 +10,7 @@
   const back = fromLog ? '<a class="back" href="mypage.html#sec-study-log">마이페이지 · 내 기록</a>' : `<a class="back" href="community.html?view=study&amp;id=${encodeURIComponent(roomId||'')}">${backIcon}모집글</a>`;
   const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const id = () => crypto.randomUUID();
-  const tabs = {board:'팀 게시판',task:'이번 과제',team:'팀원 답변',log:'받은 피드백'};
+  const tabs = {board:'팀 게시판',task:'과제',team:'팀원 답변',log:'받은 피드백'};
   const fmt = s => new Date(s).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
   const board = window.createStudyRoomBoard({roomId,esc,fmt});
   const button = (cmd,label,attrs='') => `<button type="button" data-cmd="${cmd}" ${attrs}>${label}</button>`;
@@ -18,6 +18,7 @@
   let uid, room, taskId, tab=fromLog?'log':'board', peerId, editId, requestId, busy=false, recorder, mic, micTicket=0;
   let message='', error='', started=false;
   const task = () => room.tasks.find(t=>t.id===taskId);
+  const taskName = t => t.title || `과제 ${t.week}`;
   const mine = t => t?.answers.find(a=>a.mine);
   function draft(){
     if(!drafts.has(taskId)) {
@@ -39,6 +40,7 @@
   }
   function human(e){
     const s=`${e?.message||''} ${e?.code||''}`;
+    if(/task_not_editable/.test(s))return '이 과제를 수정할 권한이 없습니다.';
     if(/forbidden|login_required|42501/.test(s))return '이 스터디의 승인된 참여자만 이용할 수 있습니다.';
     if(/deadline/.test(s))return '제출 마감 시간이 지났습니다.';
     if(/already_submitted|duplicate key/.test(s))return '제출된 답변이 있습니다. 새로고침해서 확인해 주세요.';
@@ -53,18 +55,18 @@
     room=data;
     if(room.role==='observer' && tab==='log')tab='team';
     if(!task()){
-      const next=room.tasks.find(t=>!mine(t)&&Date.parse(t.due)>Date.now());
+      const next=room.tasks.findLast(t=>!mine(t)&&Date.parse(t.due)>Date.now());
       const latest=room.tasks.at(-1);
       taskId=(tab==='log'?latest:(next||latest))?.id;
     }
     render();
   }
   function notice(text){return `<p role="status">${esc(text)}</p>`;}
-  function history(before){
-    return room.tasks.filter(t=>t.week<before).flatMap(t=>(mine(t)?.notes||[]).map(n=>({...n,week:t.week})));
+  function history(before=Infinity){
+    return room.tasks.filter(t=>t.week<before).flatMap(t=>(mine(t)?.notes||[]).map(n=>({...n,task:taskName(t)})));
   }
   function notes(list){
-    return list.map(n=>`<div class="note"><b>${esc(n.name)}</b>${n.week?` · ${n.week}주차`:''}<p>${esc(n.body)}</p></div>`).join('');
+    return list.map(n=>`<div class="note"><b>${esc(n.name)}</b>${n.task?` · ${esc(n.task)}`:''}<p>${esc(n.body)}</p></div>`).join('');
   }
   function asset(a){
     const text = a.body ? `<p class="answer">${esc(a.body)}</p>` : '';
@@ -79,7 +81,7 @@
       <hr><h3>받은 피드백</h3>${notes(a.notes)||notice('팀원의 첫 피드백을 기다리고 있어요.')}`;
     if(!open)return notice('제출이 마감되었습니다.');
     const d=draft(),previous=history(t.week).at(-1);
-    const tip=previous&&!a?`<blockquote><b>지난 ${previous.week}주차에 받은 피드백</b><p>${esc(previous.body)}</p></blockquote>`:'';
+    const tip=previous&&!a?`<blockquote><b>이전 과제에서 받은 피드백</b><p>${esc(previous.body)}</p></blockquote>`:'';
     const filename=d.file?.name||(!d.removeFile?a?.file_name:null);
     return `${tip}<h3>${a?'제출 수정':'과제 제출'}</h3>
       <label>답변<textarea id="body" maxlength="10000" rows="4" placeholder="답변을 적거나 영상·녹음을 첨부해 주세요.">${esc(d.text)}</textarea></label>
@@ -94,13 +96,13 @@
   }
   function panel(t){
     if(tab==='log'){
-      const list=t?history(t.week+1):[];
-      return `<h2>받은 피드백</h2>${list.length?`<p>${t.week}주차까지 ${list.length}개</p>${notes(list)}`:notice('내 과제에 팀원이 남긴 피드백을 모아 볼 수 있습니다.')}`;
+      const list=history();
+      return `<h2>받은 피드백</h2>${list.length?`<p>${list.length}개</p>${notes(list)}`:notice('내 과제에 팀원이 남긴 피드백을 모아 볼 수 있습니다.')}`;
     }
-    if(!t)return notice(room.role==='owner'?'첫 과제를 등록해 주세요.':'조장이 첫 과제를 올리면 여기에 표시됩니다.');
-    if(tab==='task')return `<h2>${esc(t.title||`${t.week}주차 과제`)}</h2><p class="muted">${esc(fmt(t.due))} 마감</p><p class="task-content">${esc(t.question)}</p><hr>${homework(t)}`;
+    if(!t)return notice('아직 올라온 과제가 없습니다.');
+    if(tab==='task')return `<h2>${esc(taskName(t))}</h2><p class="muted">${esc(t.author?`${t.author} · `:'')}${esc(fmt(t.due))} 마감</p><p class="task-content">${esc(t.question)}</p><hr>${homework(t)}`;
     const a=t.answers.find(a=>a.id===peerId)||t.answers.find(a=>!a.mine)||t.answers[0];
-    if(!a)return '<h2>팀원 답변</h2>'+notice('이번 주에 제출한 답변이 없습니다.');
+    if(!a)return '<h2>팀원 답변</h2>'+notice('이 과제에 제출한 답변이 없습니다.');
     peerId=a.id;
     return `<h2>팀원 답변</h2><label>확인할 답변<select id="peer">${t.answers.map(v=>`<option value="${esc(v.id)}" ${v.id===a.id?'selected':''}>${esc(v.name)}${v.mine?' (나)':''}</option>`).join('')}</select></label>
       ${asset(a)}<hr><h3>한 줄 피드백</h3>${notes(a.notes)||notice('아직 남긴 피드백이 없습니다.')}
@@ -108,15 +110,16 @@
   }
   function render(){
     if(!room)return;
-    const t=task(),canEdit=room.role==='owner'&&room.status!=='ended';
+    const t=task(),ongoing=room.status!=='ended',canPost=room.role!=='observer'&&ongoing;
     root.innerHTML=`<header${tab==='board'?' class="room-board-header"':''}><div class="wrap">${back}<h1>${esc(room.title)}</h1>
       <p class="muted">${room.members.length}명 참여 · ${esc(room.schedule)}</p>
       <nav class="tabs" aria-label="스터디 메뉴">${Object.entries(tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
-      ${tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
-      ${t?`<div class="picker" role="group" aria-label="주차 선택"><b>주차 선택</b>${room.tasks.map(v=>button('week',`${v.id===taskId?'✓ ':''}${v.week}주차`,`data-id="${esc(v.id)}" aria-pressed="${v.id===taskId}"`)).join('')}</div>`:''}
-      ${canEdit&&tab==='task'?`<div class="actions">${button('add','과제 올리기')}${t?button('edit','이번 과제 수정'):''}</div>`:''}${panel(t)}</section>
-      <aside><h3>모임 안내</h3><p>${esc(t?.notice||'등록된 공지가 없습니다.')}</p>${t?`<hr><h3>팀 제출 현황</h3><p>${t.answers.filter(a=>room.members.some(m=>m.id===a.member)).length} / ${room.members.length}명</p>
-      ${canEdit?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside></div>`}`;
+      ${tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content${tab==='log'?' feedback-content':''}"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
+      ${canPost&&tab==='task'?`<div class="actions">${button('add','과제 올리기')}${t?.editable?button('edit','과제 수정'):''}</div>`:''}
+      ${t&&tab!=='log'&&room.tasks.length>1?`<div class="task-select"><label for="task-select">과제 선택</label><select id="task-select">${[...room.tasks].reverse().map(v=>`<option value="${esc(v.id)}"${v.id===taskId?' selected':''}>${esc(taskName(v))}</option>`).join('')}</select></div>`:''}
+      ${panel(t)}</section>
+      ${tab!=='log'?`<aside><h3>모임 안내</h3><p>${esc(t?.notice||'등록된 공지가 없습니다.')}</p>${t?`<hr><h3>팀 제출 현황</h3><p>${t.answers.filter(a=>room.members.some(m=>m.id===a.member)).length} / ${room.members.length}명</p>
+      ${room.role==='owner'&&ongoing?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside>`:''}</div>`}`;
     if(tab==='board')board.mount(document.getElementById('study-board'),room);
   }
   function pickFile(file){
@@ -177,11 +180,10 @@
     const b=e.target.closest('[data-cmd]');if(!b||!room)return;
     run(async()=>{
       const cmd=b.dataset.cmd;
-      if(cmd==='week'||cmd==='tab'){
+      if(cmd==='tab'){
         stopMic();
-        if(cmd==='week'){taskId=b.dataset.id;peerId=null;}
-        if(cmd==='tab')tab=b.dataset.tab;
-        render();if(cmd==='tab')root.querySelector('[aria-current=page]')?.focus();return;
+        tab=b.dataset.tab;
+        render();root.querySelector('[aria-current=page]')?.focus();return;
       }
       if(cmd==='record')await record();
       if(cmd==='stop'&&recorder?.state==='recording')recorder.stop();
@@ -214,6 +216,7 @@
   });
   root.addEventListener('input',e=>{if(e.target.id==='body')draft().text=e.target.value;});
   root.addEventListener('change',e=>{
+    if(e.target.id==='task-select'&&!busy){stopMic();taskId=e.target.value;peerId=null;render();root.querySelector('#task-select')?.focus();}
     if(e.target.id==='peer'&&!busy){peerId=e.target.value;render();}
     if(e.target.id==='upload')run(()=>pickFile(e.target.files[0]));
   });
