@@ -292,6 +292,49 @@
   border-radius: 8px;
   margin-top: 20px;
 }
+.wm-recruitment-hero.has-poster {
+  display: grid;
+  align-items: center;
+  gap: 30px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  padding: 32px;
+}
+.wm-recruitment-copy {
+  min-width: 0;
+}
+.wm-recruitment-hero.has-poster > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  border-radius: 14px;
+}
+.wm .has-poster .wm-recruitment-heading h1 {
+  font-size: clamp(35px, 4.1vw, 51px);
+}
+.wm .has-poster .wm-hero-benefit {
+  font-size: clamp(17px, 2.4vw, 23px);
+}
+@media (max-width: 680px) {
+  .wm .wm-recruitment-hero.has-poster {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+    padding: 0;
+  }
+  .wm .has-poster .wm-recruitment-copy {
+    padding: 24px 24px 0;
+  }
+  .wm .has-poster .wm-recruitment-heading h1 {
+    font-size: 34px;
+  }
+  .wm .has-poster .wm-hero-benefit {
+    font-size: 18px;
+  }
+  .wm-recruitment-hero.has-poster > img {
+    border-radius: 0;
+  }
+}
 .wm-panel,
 .wm-paper {
   background: white;

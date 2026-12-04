@@ -1,5 +1,5 @@
 // 지원 영상은 직접 이어 올리고, 재생할 때마다 지원자·심사위원의 권한을 확인한다.
-export const FN_VERSION = '2026-12-04.2';
+export const FN_VERSION = '2026-12-04.3';
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
@@ -18,7 +18,13 @@ export async function handler(req: Request): Promise<Response> {
   if (req.method !== 'POST') return json({ error: '지원하지 않는 요청입니다.' }, 405);
   try {
     const b = await req.json();
-    if (b.probe === true) return json({ version: FN_VERSION });
+    if (b.probe === true) {
+      return json({
+        version: FN_VERSION,
+        youtube_verification: Deno.env.get('WONDER_YOUTUBE_API_KEY') ? 'automatic' : 'manual',
+        file_upload: !!(Deno.env.get('WONDER_STREAM_ACCOUNT_ID') && Deno.env.get('WONDER_STREAM_API_TOKEN')),
+      });
+    }
     const jwt = req.headers.get('authorization') || '';
     if (!jwt.startsWith('Bearer ')) return json({ error: '로그인이 필요합니다.' }, 401);
     const base = Deno.env.get('SUPABASE_URL')!;
@@ -72,8 +78,12 @@ export async function handler(req: Request): Promise<Response> {
       if (b.action === 'youtube') {
         if (!/^[a-zA-Z0-9_-]{11}$/.test(b.youtube_id)) return json({ error: 'YouTube 주소를 확인해 주세요.' }, 400);
         const key = Deno.env.get('WONDER_YOUTUBE_API_KEY');
-        if (!key) return json({ error: 'YouTube 링크 확인을 준비 중입니다. 운영자에게 문의해 주세요.' }, 503);
         const ticket = await call('video_reserve', { app: b.app, method: 'youtube', youtube_id: b.youtube_id });
+        if (!key) {
+          // 링크를 접수하고 실제 재생, 공개 설정과 길이는 심사자가 원본에서 확인한다.
+          await set(ticket.id, null, 'ready');
+          return json({ id: ticket.id, youtube_id: b.youtube_id, state: 'ready', duration: null });
+        }
         const embed = await fetch(
           'https://www.youtube.com/oembed?format=json&url=' +
             encodeURIComponent('https://www.youtube.com/watch?v=' + b.youtube_id),
@@ -108,9 +118,10 @@ export async function handler(req: Request): Promise<Response> {
           return json({ error: '영상면접 제한 시간 이내의 영상을 제출해 주세요.' }, 422);
         }
         await set(ticket.id, null, 'ready', seconds);
-        return json({ id: ticket.id, youtube_id: b.youtube_id, state: 'ready' });
+        return json({ id: ticket.id, youtube_id: b.youtube_id, state: 'ready', duration: seconds });
       }
       if (!Number.isSafeInteger(b.bytes) || b.bytes <= 0) return json({ error: '영상 파일을 선택해 주세요.' }, 400);
+      if (!account || !secret) return json({ error: '직접 업로드를 준비 중입니다. 운영자에게 문의해 주세요.' }, 503);
       const ticket = await call('video_reserve', { app: b.app, method: 'file', bytes: b.bytes });
       const deadline = new Date(Math.min(new Date(ticket.expires_at).valueOf(), Date.now() + 3600000)).toISOString();
       const meta = [

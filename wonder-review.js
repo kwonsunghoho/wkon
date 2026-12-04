@@ -89,7 +89,10 @@ async function display(id) {
   root.innerHTML = '<div class="wm-line"><p class="wm-kicker">' + (index + 1) + ' / ' + entries.length +
     '번째 · 미심사 ' + rows.filter((x) => !x.done).length + '명</p><label>지원자 이동 <select id="jump">' +
     options(entries.map((x) => [x.id, 'WM-' + x.number + ' · ' + x.name]), id) + '</select></label></div>' +
-    '<div class="wm-review wm-gap"><section><div class="wm-player" id="player" aria-live="polite">영상을 불러오는 중입니다.</div><button id="playAgain" class="wm-gap">영상 다시 열기</button><div class="wm-panel"><h2>' +
+    '<div class="wm-review wm-gap"><section>' +
+    (found.video?.youtube_id && found.video.duration == null
+      ? '<p class="hint">YouTube 원본에서 재생 여부, 일부 공개 설정과 영상 길이를 확인해 주세요.</p>' : '') +
+    '<div class="wm-player" id="player" aria-live="polite">영상을 불러오는 중입니다.</div><button id="playAgain" class="wm-gap">영상 다시 열기</button><div class="wm-panel"><h2>' +
     h(a.name) + '</h2><p class="hint">WM-' + h(found.number) + ' · 준비 ' + h(preparation(a)) + ' · 국내 지원 ' +
     h(attempts) + '회</p><dl class="wm-data">' +
     detailsList(a.started_year ? applicantDetails(a) : { '지원 동기': a.motive, '반복 탈락 원인': a.difficulty, '개선 목표': a.improve }) +

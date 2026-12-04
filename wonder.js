@@ -71,7 +71,7 @@ function receipt() {
   root.innerHTML = '<p class="wm-kicker">' + h(program.name) +
     '</p><h1>내 지원 현황</h1><section class="wm-paper"><h2>지원번호 WM-' + h(a.number) + '</h2><dl class="wm-data">' +
     pair('지원서', '제출 완료 · ' + when(a.submitted_at)) + pair('신청비', needsPayer() ? label(a.entry_pay) : '무료') +
-    pair('영상', label(a.video?.state)) +
+    pair('영상', a.video?.youtube_id && a.video.duration == null ? 'YouTube 링크 접수 · 심사 시 확인' : label(a.video?.state)) +
     pair('1차 결과', a.first_result ? label(a.first_result) : '발표 대기') +
     (!showTryout && a.slot ? pair('면접 일정', a.slot.name + ' · ' + when(a.slot.starts_at)) : '') +
     (a.final_result ? pair('최종 결과', label(a.final_result)) : '') +
@@ -142,16 +142,18 @@ function poster(url) {
   }
 }
 function recruitmentHero(pol, apply, refund) {
+  const image = poster(pol.poster);
   const deadline = program.open && program.closes_at
     ? '<p class="wm-recruitment-deadline">지원 마감 <time datetime="' + h(program.closes_at) + '">' +
       h(recruitmentDay(program.closes_at)) + '</time></p>'
     : '';
-  return '<header class="wm-hero wm-recruitment-hero"><div class="wm-recruitment-heading">' +
+  return '<header class="wm-hero wm-recruitment-hero' + (image ? ' has-poster' : '') +
+    '"><div class="wm-recruitment-copy"><div class="wm-recruitment-heading">' +
     '<h1>' + h(program.name) + '</h1>' +
     '<span class="wm-state">' + h(stateText(program)) + '</span></div>' +
     (refund ? '<p class="wm-hero-benefit">' + h(pol.weeks + '주 완주하면') + ' <strong>' + h(refund) + '</strong></p>' : '') +
     '<p class="prose">' + h(pol.intro) + '</p>' +
-    '<div class="wm-recruitment-action">' + deadline + apply + '</div>' + poster(pol.poster) + '</header>';
+    '<div class="wm-recruitment-action">' + deadline + apply + '</div></div>' + image + '</header>';
 }
 function landing() {
   const pol = p();
@@ -455,7 +457,7 @@ function form(onlyVideo) {
       ? '<div id="fileMethod" class="wm-gap"><label class="wm-field"><span>영상 파일</span><input type="file" id="file" accept="video/*,.mov,.mp4,.webm"></label><video class="wm-local" id="local" controls playsinline hidden></video><progress id="progress" max="100" value="0" hidden></progress><button type="button" id="sendFile" hidden>영상 업로드</button></div>'
       : '') +
     (pol.methods.includes('youtube')
-      ? '<div id="youtubeMethod" class="wm-gap"><label class="wm-field"><span>YouTube 일부 공개 링크</span><input id="youtube" type="url" placeholder="https://youtu.be/…"></label><button type="button" id="checkLink">링크 확인</button></div>'
+      ? '<div id="youtubeMethod" class="wm-gap"><label class="wm-field"><span>YouTube 일부 공개 링크</span><input id="youtube" type="url" placeholder="https://youtu.be/…"></label><button type="button" id="checkLink">링크 등록</button></div>'
       : '') +
     '<p id="videoState" class="hint" role="status"></p><div id="videoPreview" hidden></div></section>' +
     '<section class="wm-panel"><h2>제출 확인</h2>' +
@@ -641,7 +643,7 @@ function form(onlyVideo) {
         : pair('지원 동기', data.motive) + pair('탈락 원인', data.difficulty) + pair('개선 목표', data.improve)) +
       pair('참여 시간', data.availability) + pair('수강 경험', data.returning) + (needsPayer() ? pair('입금자명', data.payer) : '') +
       Object.entries(data.extra || {}).map(([k, v]) => pair(k, v)).join('') +
-      pair('영상', candidate.youtube_id ? '확인된 YouTube 링크' : '직접 업로드 · ' + label(candidate.state)) + '</dl>';
+      pair('영상', candidate.youtube_id ? 'YouTube 링크' : '직접 업로드 · ' + label(candidate.state)) + '</dl>';
     byId('submitError').textContent = '';
     byId('preview').showModal();
   });
@@ -759,7 +761,9 @@ async function sendFile() {
   }
 }
 async function showVideo() {
-  byId('videoState').textContent = video.state === 'processing'
+  const manualReview = video.youtube_id && video.duration == null;
+  byId('videoState').textContent = manualReview ? '링크가 등록됐습니다. 영상은 심사 때 확인합니다.' :
+    video.state === 'processing'
     ? '전송 완료 · 변환 중에도 지원서를 제출할 수 있습니다.'
     : '영상 연결 완료';
   const host = byId('videoPreview');

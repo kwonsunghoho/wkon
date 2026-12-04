@@ -76,7 +76,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
         await as(null, 'service_role');
         await json("select public.wonder_video_update($1,null,'ready',null) j", [t.id]);
         fakeMediaCount++;
-        return { data: { id: t.id, youtube_id: body.youtube_id, state: 'ready' } };
+        return { data: { id: t.id, youtube_id: body.youtube_id, state: 'ready', duration: null } };
       }
       if (body.action === 'play') {
         await api('video_access', { id: body.id });
@@ -337,12 +337,14 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.locator('#agree').check();
     await pg.locator('#stepNext').click();
     const summary = pg.locator('#preview[open]');
+    await summary.getByText('YouTube 링크', { exact: true }).waitFor();
     await summary.getByText('대한항공 · 3회', { exact: true }).waitFor();
     await summary.getByText('3.5 / 4.5', { exact: true }).waitFor();
     await summary.getByText('관광학', { exact: true }).waitFor();
     await summary.getByText('토익 850 · 토익스피킹 IH · JLPT N2', { exact: true }).waitFor();
     await pg.locator('#submit').click();
     await pg.getByRole('heading', { name: '내 지원 현황' }).waitFor();
+    await pg.getByText('YouTube 링크 접수 · 심사 시 확인', { exact: true }).waitFor();
     assert.equal(await pg.locator('#tryoutNote').count(), 0);
     await as(other);
     const applicant = await api('start', { program: example.program });
