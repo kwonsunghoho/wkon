@@ -294,22 +294,12 @@
 
     <!-- ══ KE20 후기(?ch=ke20 · 2026-09-29) ══
          챌린지 후기와 달리 결제 판정이 없다(KE20 은 사이트 결제 상품이 아니다) — 로그인·동의한 회원이면
-         쓸 수 있고, 거르는 것은 admin 승인이다. 1,500자 · 소제목 · 회원당 1건. -->
+         쓸 수 있고, 거르는 것은 admin 승인이다. 1,500자 · 소제목. -->
     <!-- 확인하지 못했을 때(통신 실패) — '준비 중'과 다른 말로 알린다 -->
     <div class="card state" id="keFail" style="display:none;">
       <h2>화면을 불러오지 못했어요</h2>
       <p>연결이 잠시 끊겼을 수 있어요.</p>
       <div class="state-links"><button type="button" id="keRetry">다시 시도</button></div>
-    </div>
-
-    <!-- 이미 남긴 회원 -->
-    <div class="card state" id="keAlready" style="display:none;">
-      <h2>수업 후기는 이미 남기셨어요</h2>
-      <p>후기는 한 번 남길 수 있어요.<br>남겨 주신 글은 검토 뒤 후기 페이지에 올라갑니다.</p>
-      <div class="state-links">
-        <a class="main" href="reviews.html">후기 모아보기</a>
-        <a class="sub" href="index.html">홈으로</a>
-      </div>
     </div>
 
     <!-- 쓰는 화면 -->
@@ -404,10 +394,10 @@
     let ME = null, picked = '', photo = null;   // photo = { blob, type, ext }
 
     function show(id) {
-      ['stLoading', 'stNone', 'stNotReady', 'formCard', 'stDone', 'keFail', 'keAlready', 'keForm', 'keDone'].forEach(x =>
+      ['stLoading', 'stNone', 'stNotReady', 'formCard', 'stDone', 'keFail', 'keForm', 'keDone'].forEach(x =>
         document.getElementById(x).style.display = (x === id ? '' : 'none'));
-      // KE20 머리글은 쓰는 동안에만 — 완료·이미 남김 화면은 자기 제목이 있다
-      document.getElementById('keHead').classList.toggle('is-off', id === 'keDone' || id === 'keAlready');
+      // 완료 화면에는 별도 제목이 있어 수업 후기 머리글을 숨긴다.
+      document.getElementById('keHead').classList.toggle('is-off', id === 'keDone');
     }
 
     function syncSubmit() {
@@ -547,24 +537,21 @@
       ME = session.user.id;
       $('keRetry').addEventListener('click', () => location.reload());
 
-      /* 폼을 열기 전에 빈 글로 한 번 부른다 — 답이 셋으로 갈린다.
-         · 함수 없음(404 PGRST202) → 마이그레이션 미적용: '준비 중'
-         · already → 이미 남긴 회원(1,500자를 다 쓴 뒤에 막히지 않게 여기서 거른다)
-         · quote_short → 쓸 수 있다
-         그 밖의 실패(통신 등)는 '준비 중'이 아니라 '불러오지 못했어요'로 알린다(모르는 것을 단정하지 않는다). */
+      // 빈 글로 새 제출 함수의 적용 여부를 확인한다. 본문 길이 판정에서 끝나므로 저장하지 않는다.
       let pre;
-      try { pre = await MONC.sb.rpc('submit_ke20_review', { p_quote: '' }); }
+      try { pre = await MONC.sb.rpc('submit_ke20_review', { p_quote: '', p_request_id: null }); }
       catch (_) { show('keFail'); return; }
       if (pre.error) {
-        show(String(pre.error.code || '').indexOf('PGRST2') === 0 ? 'stNotReady' : 'keFail');
+        show(pre.error.code === 'PGRST202' ? 'stNotReady' : 'keFail');
         return;
       }
       const preCode = (pre.data || {}).code;
-      if (preCode === 'already') { show('keAlready'); return; }
       if (preCode === 'auth') { MONC.requireSession(); return; }
+      if (preCode !== 'quote_short') { show('keFail'); return; }
 
       const nameEl = $('keName'), quoteEl = $('keQuote'), msgEl = $('keMsg'), cntEl = $('keCnt');
       let kePhoto = null;      // { blob, type, ext, url, path } — path 는 올린 뒤에 생긴다
+      let lastRequest = null;  // 같은 본문·닉네임·사진을 다시 보내면 요청 번호를 재사용한다.
       let tried = false;       // 제출을 한 번이라도 눌렀나 — 그 뒤로는 부족하면 빨갛게 알린다
       let pvOpen = false;      // 미리보기의 '더 보기'를 펼쳐 뒀나(쓰는 동안 다시 접히지 않게)
 
@@ -682,9 +669,9 @@
       nameEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); quoteEl.focus(); } });
       quoteEl.addEventListener('input', () => { renderSeeds(); sync(); });
 
-      function showDone() {
+      function showDone(submittedCard) {
         show('keDone');
-        $('kePvDone').innerHTML = cardHtml(false);
+        $('kePvDone').innerHTML = submittedCard;
         moncReview.fit($('kePvDone'));
         window.scrollTo(0, 0);
         $('keDoneH').focus({ preventScroll: true });
@@ -702,27 +689,36 @@
         }
         btn.disabled = true; btn.textContent = '제출 중…';
         try {
+          const photo = kePhoto;
+          const quote = quoteEl.value.trim();
+          const name = nameEl.value.trim() || null;
+          const submittedCard = cardHtml(false);
           // 사진은 한 번만 올린다 — 제출이 실패해 다시 누를 때 같은 사진을 또 올리지 않게 경로를 기억한다
-          if (kePhoto && !kePhoto.path) {
-            const path = 'submissions/' + ME + '/' + crypto.randomUUID() + '.' + kePhoto.ext;
-            const up = await MONC.sb.storage.from('reviews').upload(path, kePhoto.blob, { contentType: kePhoto.type });
+          if (photo && !photo.path) {
+            const path = 'submissions/' + ME + '/' + crypto.randomUUID() + '.' + photo.ext;
+            const up = await MONC.sb.storage.from('reviews').upload(path, photo.blob, { contentType: photo.type });
             if (up.error) throw new Error('사진 업로드에 실패했어요: ' + up.error.message);
-            kePhoto.path = path;
+            photo.path = path;
+          }
+          const payload = { p_quote: quote, p_name: name, p_image_path: photo ? photo.path : null };
+          const signature = JSON.stringify(payload);
+          if (lastRequest?.signature !== signature) {
+            lastRequest = { signature, id: crypto.randomUUID() };
           }
           const { data, error } = await MONC.sb.rpc('submit_ke20_review', {
-            p_quote: quoteEl.value.trim(),
-            p_name: nameEl.value.trim() || null,
-            p_image_path: kePhoto ? kePhoto.path : null,
+            ...payload, p_request_id: lastRequest.id,
           });
           if (error) throw new Error('제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
           if (!data || !data.ok) {
             const code = (data || {}).code;
-            if (code === 'already') { if (window.moncDraftClear) moncDraftClear('rw-ke20'); show('keAlready'); return; }
             errEl.textContent = KE_MSG[code] || '제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
             return;
           }
-          if (window.moncDraftClear) moncDraftClear('rw-ke20');
-          showDone();
+          if (quoteEl.value.trim() === quote) {
+            quoteEl.value = '';
+            if (window.moncDraftClear) moncDraftClear('rw-ke20');
+          }
+          showDone(submittedCard);
         } catch (e) {
           errEl.textContent = e.message || '제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
         } finally {
