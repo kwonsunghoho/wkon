@@ -800,6 +800,34 @@ async function showVideo() {
   host.hidden = false;
   await player(active, video);
 }
+function showQaLogin(marker) {
+  root.innerHTML = '<section class="wm-paper"><h1>원더몬크 테스트 로그인</h1>' +
+    '<p class="wm-gap">채팅에서 받은 숫자 코드를 입력하면 검증용 지원서가 열립니다.</p>' +
+    '<form id="qaLogin"><label class="wm-field">일회용 로그인 코드' +
+    '<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>' +
+    '<div class="wm-actions"><button class="primary" type="submit">로그인하고 테스트 지원서 열기</button></div>' +
+    '<p id="qaLoginError" role="alert"></p></form></section>';
+  const loginForm = byId('qaLogin');
+  loginForm.onsubmit = run(async () => {
+    byId('qaLoginError').textContent = '';
+    const button = loginForm.querySelector('button');
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const token = new FormData(loginForm).get('code');
+      const { data, error } = await MONC.sb.auth.verifyOtp({
+        email: 'monc-wonder-qa-' + marker + '@example.net', token, type: 'email',
+      });
+      if (error || !data?.session) {
+        byId('qaLoginError').textContent = '코드를 확인해 주세요. 이미 사용했거나 시간이 지난 코드는 다시 발급받아야 합니다.';
+        return;
+      }
+      location.replace(page(program.slug) + '&apply=1');
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
 async function init() {
   const slug = params.get('program') || '', back = byId('backLink');
   const host = slug ? root : byId('courseCohorts');
@@ -838,6 +866,11 @@ async function init() {
     return;
   }
   document.title = program.name + ' | MONC';
+  const qa = /^wonder-qa-([a-f0-9]{24})$/.exec(slug);
+  if (params.has('qa_login') && qa && program.open && p()?.course === 'standalone') {
+    showQaLogin(qa[1]);
+    return;
+  }
   if (program.phase === 'draft') {
     root.innerHTML = '<header class="wm-hero"><p class="wm-kicker">모집 준비 중</p><h1>' + h(program.name) +
       '</h1><p class="prose">접수가 시작되면 이 페이지에서 지원서와 면접 영상을 함께 제출할 수 있습니다.</p></header>' +
