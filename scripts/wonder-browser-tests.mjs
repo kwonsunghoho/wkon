@@ -200,6 +200,25 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.getByText('모집 준비 중', { exact: true }).waitFor();
     assert.equal(await pg.locator('#apply, #applyForm').count(), 0);
     await shot('12-지원-링크-375', 375);
+    await pg.goto(origin + '/wonder.html');
+    await pg.locator('#courseCohorts li').first().waitFor();
+    assert.equal(await pg.getByRole('link', { name: draft.name }).count(), 0);
+
+    actor = admin;
+    await pg.goto(origin + '/wonder-desk.html?program=' + draftId + '&tab=settings');
+    const visibility = pg.getByLabel('모집 준비 중 공개 범위');
+    assert.equal(await visibility.inputValue(), 'link');
+    await visibility.selectOption('course');
+    await pg.getByRole('button', { name: '모집 설정 저장' }).click();
+    await pg.getByText('모집 설정을 저장했습니다.').waitFor();
+    actor = other;
+    await pg.goto(origin + '/wonder.html');
+    const listedDraft = pg.getByRole('link', { name: draft.name });
+    await listedDraft.waitFor();
+    assert.match(await listedDraft.locator('..').innerText(), /모집 준비 중/);
+    await listedDraft.click();
+    await pg.getByRole('heading', { name: '지원 전 준비할 내용' }).waitFor();
+    assert.equal(await pg.locator('#content input, #content form').count(), 0);
 
     const [cohort] = await json('select public.wonder_catalog($1) j', [example.slug]);
     const special = { ...cohort, slug: 'special', policy: { ...cohort.policy, course: 'standalone' } };

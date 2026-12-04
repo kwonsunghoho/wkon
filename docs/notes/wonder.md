@@ -15,7 +15,7 @@
 
 ## 첫 운영에 필요한 설정
 
-1기 지원 링크는 준비 중에도 공유할 수 있다. 이때 기수 이름과 접수 예정 안내만 표시한다. 모집을 열면 같은 주소에서 지원서를 작성한다. 다음 기수는 모집 설정에서 준비 중 링크 공개를 선택할 수 있다.
+1기는 준비 중에도 홈페이지 교육 과정 → 원더몬크의 기수 목록과 고유 링크에서 찾을 수 있다. 이때 기수 이름, 지원 전 준비할 내용과 선발 절차를 안내한다. 모집을 열면 같은 주소에서 지원서를 작성한다. 다음 기수는 비공개로 생성된다. 모집 설정의 ‘모집 준비 중 공개 범위’에서 지원 링크만 공유하거나 교육과정 목록에도 표시할 수 있다.
 
 1. [데이터베이스 마이그레이션](../../supabase/migrations/20261203152702_wonder_programs.sql)을 적용한다. 기존 회원, 재학생 승인, 재학생 수업·제출·피드백 스키마를 사용한다. 첫 기수는 준비 중으로 생성된다.
 2. Supabase에 [wonder-video](../../supabase/functions/wonder-video/index.ts)와 [wonder-operations](../../supabase/functions/wonder-operations/index.ts)를 배포한다. 두 함수 모두 JWT 검증을 켠다. Cloudflare Stream 계정의 영상 쓰기 권한 토큰을 WONDER_STREAM_API_TOKEN, 계정 ID를 WONDER_STREAM_ACCOUNT_ID로 설정한다. 홈페이지는 서명된 단기 주소로 직접 제출 영상을 재생한다. YouTube 제출을 열 기수는 YouTube Data API v3 키를 WONDER_YOUTUBE_API_KEY에 설정한다. 링크 확인 시 일부 공개, 퍼가기, 국내 재생, 제한 시간을 검사한다. [YouTube 동영상 정보](https://developers.google.com/youtube/v3/docs/videos)

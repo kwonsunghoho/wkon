@@ -96,8 +96,9 @@ export function settings(host, desk, refresh) {
       ((k === 'edit' ? c.edit : c.methods?.includes(k)) ? 'checked' : '') + '>' +
       ['직접 업로드 허용', 'YouTube 일부 공개 링크 허용', '마감 전 제출본 수정 허용'][i] + '</label>'
     ).join('') +
-    '<label class="choice"><input type="checkbox" name="share_preview" ' + (c.share_preview ? 'checked' : '') +
-    '>준비 중에도 지원 링크에 기수 이름과 접수 예정 안내 표시</label>' +
+    '<label class="wm-field"><span>모집 준비 중 공개 범위</span><select name="share_preview">' +
+    options([['hidden', '비공개'], ['link', '지원 링크로만 공개'], ['course', '원더몬크 교육과정 목록과 지원 링크에 공개']],
+      c.share_preview === true ? 'link' : c.share_preview === 'course' ? 'course' : 'hidden') + '</select></label>' +
     '<label class="choice"><input type="checkbox" name="email_enabled" ' + (c.email_enabled ? 'checked' : '') +
     '>홈페이지 알림을 인증된 회원 이메일로도 발송</label><div class="wm-actions"><button class="primary">모집 설정 저장</button></div></form></section>' +
     '<section class="wm-panel"><h2>다음 기수 개설</h2><form id="clone"><div class="wm-grid">' +
@@ -166,7 +167,10 @@ export function settings(host, desk, refresh) {
     policy.report_deadlines = v('report_deadlines').split('\n').map((x) => x.trim()).filter(Boolean).map(isoKst);
     policy.methods = ['file', 'youtube'].filter((k) => d.has(k));
     policy.edit = d.has('edit');
-    policy.share_preview = d.has('share_preview');
+    policy.share_preview = v('share_preview') === 'course' ? 'course' : v('share_preview') === 'link';
+    if (policy.share_preview === 'course' && policy.course !== 'wondermonc') {
+      throw Error('교육과정 목록에 공개하려면 홈페이지 교육 과정에서 원더몬크를 선택해 주세요.');
+    }
     policy.email_enabled = d.has('email_enabled');
     if (v('phase') === 'open' && !confirm('이 공고와 운영 조건을 공개할까요?')) return;
     const poster = byId('posterFile').files[0];

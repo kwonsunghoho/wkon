@@ -23,6 +23,7 @@ const p = () => program.policy;
 const pair = (k, v) => '<dt>' + h(k) + '</dt><dd>' + h(v) + '</dd>';
 function stateText(g) {
   if (g.open) return '접수 중';
+  if (g.phase === 'draft') return '모집 준비 중';
   if (g.phase === 'open') return new Date(g.starts_at).getTime() > Date.now() ? '접수 예정' : '접수 마감';
   return label(g.phase);
 }
@@ -404,7 +405,8 @@ async function init() {
     return;
   }
   if (!slug) {
-    const cohorts = data.filter(isWonderCourse).sort((a, b) => Number(b.open) - Number(a.open));
+    const cohorts = data.filter((g) => g.phase === 'draft' || isWonderCourse(g))
+      .sort((a, b) => Number(b.open) - Number(a.open));
     if (params.has('apply') && cohorts.length === 1) {
       location.replace(page(cohorts[0].slug) + '&apply=1');
       return;
@@ -412,8 +414,9 @@ async function init() {
     host.innerHTML = cohorts.length
       ? '<ul class="wm-list">' + cohorts.map((g) =>
         '<li><div class="wm-line"><a href="' + h(page(g.slug)) + '">' + h(g.name) + '</a><span class="wm-state">' +
-        h(stateText(g)) + '</span></div><p class="hint">접수 기간 ' +
-        h(when(g.starts_at, true)) + ' ~ ' + h(when(g.closes_at, true)) + '</p></li>'
+        h(stateText(g)) + '</span></div>' +
+        (g.phase === 'draft' ? '<p class="hint">지원 전 준비할 내용과 선발 절차를 확인하세요.</p>' :
+          '<p class="hint">접수 기간 ' + h(when(g.starts_at, true)) + ' ~ ' + h(when(g.closes_at, true)) + '</p>') + '</li>'
       ).join('') + '</ul>'
       : '<p>다음 기수의 모집 일정은 이곳에 안내합니다.</p>';
     return;
@@ -427,7 +430,12 @@ async function init() {
   document.title = program.name + ' | MONC';
   if (program.phase === 'draft') {
     root.innerHTML = '<header class="wm-hero"><p class="wm-kicker">모집 준비 중</p><h1>' + h(program.name) +
-      '</h1><p class="prose">접수가 시작되면 이 페이지에서 지원서와 면접 영상을 함께 제출할 수 있습니다.</p></header>';
+      '</h1><p class="prose">접수가 시작되면 이 페이지에서 지원서와 면접 영상을 함께 제출할 수 있습니다.</p></header>' +
+      '<section class="wm-paper"><h2>지원 전 준비할 내용</h2><dl class="wm-data">' +
+      pair('지원 이력', '승무원 준비 기간과 항공사별 지원 회차, 최종 도달 전형') +
+      pair('지원서', '지원 동기, 반복 탈락 원인으로 생각하는 점, 가장 개선하고 싶은 부분, 참여 가능한 요일과 시간대') +
+      pair('면접 영상', '질문과 제출 방법은 접수가 시작되면 안내합니다.') +
+      pair('선발 절차', '1차 영상면접 → 2차 대면면접 → 최종 선발') + '</dl></section>';
     return;
   }
   if (params.has('apply')) {

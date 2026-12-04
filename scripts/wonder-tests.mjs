@@ -46,18 +46,29 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
   await as(null, 'anon');
-  yes((await json("select public.wonder_catalog('') j")).length === 0, '준비 중 비공개');
   const preview = await json("select public.wonder_catalog('wonder-1') j");
   assert.deepEqual(preview, [{ slug: 'wonder-1', name: '원더몬크 1기', phase: 'draft', open: false }]);
+  assert.deepEqual(await json("select public.wonder_catalog('') j"), preview);
   yes(!(await json("select public.wonder_catalog('없는-기수') j")).length, '초대 링크에는 지정한 준비 기수만 표시');
   await deny(() => api('home'), '비로그인');
   await as(admin);
   let g = (await api('home')).programs[0];
+  const draftSettings = (policy) => ({ program: g.id, revision: g.revision, name: g.name, phase: 'draft', policy });
+  await deny(() => api('settings', draftSettings({ ...g.policy, share_preview: 'other' })), '공개 범위 형식 확인');
+  await deny(() => api('settings', draftSettings({ ...g.policy, course: 'standalone', share_preview: 'course' })), '별도 모집 목록 공개 차단');
+  for (const mode of [true, false, 'course']) {
+    await api('settings', draftSettings({ ...g.policy, share_preview: mode }));
+    await as(null, 'anon');
+    assert.deepEqual(await json("select public.wonder_catalog('') j"), mode === 'course' ? preview : []);
+    assert.deepEqual(await json("select public.wonder_catalog('wonder-1') j"), mode ? preview : []);
+    await as(admin);
+    g = (await api('desk', { program: g.id })).program;
+  }
   yes(g.policy.seats === null && (await api('desk', { program: g.id })).groups.every((x) => x.capacity === 0),
     '1기는 최종 선발 및 반 정원 미정');
   const past = new Date(Date.now() - 864e5).toISOString(), future = new Date(Date.now() + 864e5).toISOString();
