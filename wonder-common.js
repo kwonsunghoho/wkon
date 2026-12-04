@@ -55,10 +55,11 @@ export const labels = {
   missing: '미충족',
 };
 export const label = (key) => labels[key] || '대기';
+export const servicePending = (error) => ['PGRST202', 'PGRST205', '42883'].includes(error?.code);
 export async function rpc(action, args = {}) {
   const { data, error } = await MONC.sb.rpc('wonder_api', { p_action: action, p: args });
   if (error) {
-    if (['PGRST202', 'PGRST205', '42883'].includes(error.code)) {
+    if (servicePending(error)) {
       throw Error('모집 서비스를 준비 중입니다. 잠시 후 다시 확인해 주세요.');
     }
     if (error.code === '40001') throw Error('다른 창에서 먼저 저장했습니다. 입력 내용을 복사한 뒤 다시 열어 주세요.');

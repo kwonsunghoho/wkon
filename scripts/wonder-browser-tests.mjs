@@ -189,6 +189,9 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     catalogListing = { data: [special] };
     await pg.goto(origin + '/wonder.html');
     await pg.getByText('다음 기수의 모집 일정은 이곳에 안내합니다.').waitFor();
+    catalogListing = { error: { code: 'PGRST202' } };
+    await pg.reload();
+    await pg.getByText('모집을 준비 중입니다. 일정이 확정되면 이곳에 안내합니다.').waitFor();
     catalogListing = { error: { message: '검증용 연결 오류' } };
     await pg.reload();
     await pg.locator('#retryCatalog').waitFor();

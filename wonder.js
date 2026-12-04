@@ -11,6 +11,7 @@ import {
   player,
   rpc,
   run,
+  servicePending,
   when,
   won,
   ytId,
@@ -393,6 +394,10 @@ async function init() {
   if (slug) root.innerHTML = '<p>모집 공고를 불러오는 중입니다.</p>';
   const { data, error } = await MONC.sb.rpc('wonder_catalog', { p_slug: slug });
   if (error) {
+    if (servicePending(error)) {
+      host.innerHTML = '<p>모집을 준비 중입니다. 일정이 확정되면 이곳에 안내합니다.</p>';
+      return;
+    }
     host.innerHTML = '<p>모집 일정을 불러오지 못했습니다.</p><button id="retryCatalog">다시 시도</button>';
     byId('retryCatalog').onclick = run(init);
     return;
