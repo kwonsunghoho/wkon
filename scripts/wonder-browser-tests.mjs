@@ -336,7 +336,10 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.getByText('최대 3분 · 50MB', { exact: true }).waitFor();
     await pg.getByText('직전 항공사 지원 영상도 제출할 수 있습니다.', { exact: true }).waitFor();
     assert.equal(await pg.locator('[name=payer]').count(), 0);
-    await pg.getByText('영상은 업로드 후 10일, 지원 기록은 기수·개인 활동 종료 후 30일 동안 보관합니다.').waitFor();
+    await pg.getByText('직접 올린 영상은 업로드 후 10일간만 보관합니다.', { exact: true }).waitFor();
+    await pg.getByText('보관 기간이 끝나면 삭제됩니다.').waitFor();
+    await pg.getByText('YouTube 링크는 등록 후 10일간만 MONC에 보관합니다.', { exact: true }).waitFor();
+    await pg.getByText('지원 기록은 기수·개인 활동 종료 후 30일 동안 보관합니다.', { exact: true }).waitFor();
     assert.ok(await pg.locator('#file').isHidden() && await pg.locator('#youtube').isHidden());
     await shot('20-원더몬크-3분영상-375', 375);
     await pg.getByRole('radio', { name: 'YouTube 링크 제출' }).check();

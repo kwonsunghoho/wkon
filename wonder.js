@@ -171,6 +171,8 @@ function landing() {
   const application = pair('지원 기간', recruitmentDay(program.starts_at) + ' ~ ' + recruitmentDay(program.closes_at)) +
     pair('지원 자격', requirement(pol));
   const submission = pair('지원 방법', '지원서 작성 및 영상 제출');
+  const retention = pol.methods?.includes('file') && pol.retention_days
+    ? pair('영상 보관', '직접 올린 영상은 업로드 후 ' + pol.retention_days + '일간만 보관합니다.') : '';
   const entry = pair('신청비', won(pol.entry_fee));
   const training = curriculum.length
     ? pair('교육', pol.weeks + '주 커리큘럼 · ' + curriculum.join(' · ')) + pair('교육 시작', pol.training_start || '일정 미정')
@@ -179,7 +181,7 @@ function landing() {
     const refundText = refund ? '완주하면 ' + (fullRefund ? '전액 환급' : refund) : '추후 안내';
     root.innerHTML = hero + '<section class="wm-paper wm-recruitment-details" aria-labelledby="recruitmentDetails">' +
       '<h2 id="recruitmentDetails">모집 안내</h2><dl class="wm-data">' + application +
-      submission + entry + (project ? pair('프로젝트', project) : '') + '</dl>' +
+      submission + retention + entry + (project ? pair('프로젝트', project) : '') + '</dl>' +
       '<section class="wm-recruitment-group" aria-labelledby="trainingDetails"><h3 id="trainingDetails">교육 및 완주 혜택</h3>' +
       '<dl class="wm-data">' + training + pair('참가비', won(pol.tuition)) + pair('환급', refundText) +
       pair('완주 기준', pol.refund_rule || '추후 안내') + pair('완주 혜택', '몬크 케어 ' + pol.care_months + '개월 이용권') +
@@ -449,6 +451,8 @@ function form(onlyVideo) {
     (simple() ? '영상 제출' : '영상면접') + '</h2><p class="prose">' +
     h(pol.video_question || (simple() ? '직전 항공사 지원 영상도 제출할 수 있습니다.' : '')) +
     '</p><p class="hint">최대 ' + h(videoLength(pol.video_seconds)) + ' · ' + h(Math.min(pol.video_mb, 50)) + 'MB</p>' +
+    (pol.methods.includes('file')
+      ? '<p class="hint"><strong>직접 올린 영상은 업로드 후 ' + h(pol.retention_days) + '일간만 보관합니다.</strong> 보관 기간이 끝나면 삭제됩니다.</p>' : '') +
     (methods.length > 1 ? '<fieldset class="wm-time-slots wm-gap"><legend>영상 제출 방식</legend>' +
       '<p class="hint">한 가지 방식으로 영상 1개를 제출해주세요.</p><div class="wm-grid">' +
       methods.map(([value, title]) => '<label class="choice"><input type="radio" name="video_method" value="' + value +
@@ -464,7 +468,9 @@ function form(onlyVideo) {
     (onlyVideo || !needsPayer() ? '' :
       field('신청비 입금자명', 'payer', a.payer, { required: true }) + '<p class="prose">' + h(pol.bank) + '</p>') +
     '<p class="prose">' + h(pol.consent) +
-    '</p><p class="hint">영상은 업로드 후 ' + h(pol.retention_days) + '일, 지원 기록은 기수·개인 활동 종료 후 ' +
+    '</p>' + (pol.methods.includes('youtube')
+      ? '<p class="hint">YouTube 링크는 등록 후 ' + h(pol.retention_days) + '일간만 MONC에 보관합니다.</p>' : '') +
+    '<p class="hint">지원 기록은 기수·개인 활동 종료 후 ' +
     h(pol.record_days) +
     '일 동안 보관합니다.</p><label class="choice"><input type="checkbox" id="agree" required>개인정보와 영상의 심사·교육 이용에 동의합니다.</label></section></div>' +
     '<p id="stepError" role="alert"></p><div class="wm-bar"><button type="button" id="stepBack">이전</button>' +
