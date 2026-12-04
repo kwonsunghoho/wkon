@@ -19,11 +19,16 @@
 
 GitHub Pages의 HTML 캐시를 피하려면 배포 직후 강력 새로고침으로 확인한다.
 
+## 전체 메뉴와 방문 기록
+
+- 전체 메뉴를 열면 같은 주소에 메뉴 상태를 한 칸 추가한다. 브라우저 뒤로가기·닫기·Esc는 메뉴를 닫고 현재 화면의 초점과 스크롤 잠금을 복원한다. 메뉴에서 같은 탭으로 목적지를 열면 메뉴 상태를 목적지로 교체한다. 목적지에서 뒤로가면 메뉴를 열었던 화면으로 바로 돌아간다.
+- 문서 안의 목록·상세처럼 별도 화면으로 이동할 때는 방문 기록을 추가한다. 주소와 화면이 그대로면 해당 화면의 렌더·입력을 유지한다.
+
 ## scroll-keep.js — 스크롤·관리자 탭 복원
 
 - 페이지를 떠날 때 위치를 `sessionStorage`에 저장한다. `reload`·`back_forward` 방문에서만 목록 높이가 갖춰지면 원위치로 옮긴다. 새 방문은 맨 위에서 시작한다. 사용자가 먼저 움직이면 중단하고 복원 순간에는 부드러운 스크롤을 끈다.
 - 되살아난 화면이 곧바로 reload될 때 두 번째 `pagehide`가 저장값을 0으로 덮을 수 있다. `pageshow`에서 `persisted`면 먼저 `frozen`을 걸고 저장을 막는다. 되돌릴 위치가 있을 때만(`backish && want >= MIN`) `history.scrollRestoration='manual'`로 브라우저 복원과의 경합을 막는다.
-- `admin.html`은 `data-manual`이다. `monc_admin_tab_v1`을 먼저 복원하고 `revealAdmin` 뒤 `restoreDesk()`에서 스크롤을 되돌린다(데이터 로딩 최대 6초 대기). `moncScrollKeep.frozen()` 동안 관리자 탭도 덮어쓰지 않는다.
+- `admin.html`은 `data-manual`이다. 방문 기록의 탭을 먼저 열고 `revealAdmin`의 `restoreDesk()`에서 스크롤을 되돌린다(데이터 로딩 최대 6초 대기). 이전 버전에서 남긴 `monc_admin_tab_v1`은 복귀 시 방문 기록에 탭이 없는 경우에 쓴다. `moncScrollKeep.frozen()` 동안 복귀할 기록을 보존한다.
 - 개발용 브라우저에서 bfcache가 비활성화된 경우 `window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))`로 복원 직후 reload와 저장값 보존을 검사한다. 프리뷰의 실제 뷰포트 높이도 확인한다.
 
 ## inapp.js — 인앱 브라우저 안내 배너

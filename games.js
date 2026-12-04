@@ -389,8 +389,10 @@
 
   backBtn.addEventListener('click', function () { goHub(); });
   window.addEventListener('popstate', function (e) {
-    if (e.state && e.state.gm) openGame(e.state.gm, true);
-    else if (stage.classList.contains('on')) goHub(true);
+    var game = e.state && e.state.gm;
+    var onStage = stage.classList.contains('on');
+    if (game && (!onStage || cur.id !== game)) openGame(game, true);
+    else if (!game && onStage) goHub(true);
   });
 
   /* ── 허브 그리기 ── */

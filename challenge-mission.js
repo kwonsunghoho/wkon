@@ -548,7 +548,7 @@
       document.getElementById(isHistory?'history-link':'mission-link').setAttribute('aria-current','page');
       notice.textContent = '';
       if (mode==='push') history.pushState(null,'',url);
-      else if (mode==='refresh') history.replaceState(null,'',url);
+      else if (mode==='refresh') history.replaceState(history.state,'',url);
       visibleURL = url.href;
     } catch (_) {
       if (turn !== revision) return;
@@ -582,7 +582,7 @@
         }
         if (!data.mission_room) { location.replace('submit.html?'+new URLSearchParams({ch:challenge,round:data.round})); return; }
         url.search = new URLSearchParams({challenge,round:data.round,student:'1'});
-        history.replaceState(null,'',url);
+        history.replaceState(history.state,'',url);
       }
       await openRoute(url);
     } catch (_) { root.textContent = '로그인 정보를 확인하지 못했어요. 새로고침 후 다시 시도해 주세요.'; root.setAttribute('aria-busy','false'); }
@@ -622,6 +622,7 @@
     if (canNavigate()) openRoute(url,'push');
   });
   window.addEventListener('popstate',()=>{
+    if (location.href===visibleURL) return;
     if (!canNavigate()) { history.pushState(null,'',visibleURL); return; }
     openRoute(new URL(location.href),'pop');
   });

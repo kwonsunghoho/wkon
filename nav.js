@@ -255,7 +255,20 @@
     var dialog = document.getElementById('mobileMenu');
     var opener = document.getElementById('hamburger');
     var savedOverflow = '', savedPadding = '';
-    function close() { if (dialog.open) dialog.close(); }
+    function menuEntry() { return history.state && history.state.moncNavMenu; }
+    function hide() {
+      if (!dialog.open) return;
+      dialog.close();
+      document.body.style.overflow = savedOverflow;
+      document.body.style.paddingRight = savedPadding;
+      opener.setAttribute('aria-expanded','false');
+      opener.focus({preventScroll:true});
+    }
+    function close() {
+      if (!dialog.open) return;
+      hide();
+      if (menuEntry()) history.back();
+    }
     function expandGroup(selected) {
       dialog.querySelectorAll('.mm-group-toggle').forEach(function (button) {
         var expanded=button===selected;
@@ -268,7 +281,8 @@
     window.setInterval(function () {
       if (document.visibilityState === 'visible' && (onCommunity || dialog.open)) refreshBoardNews();
     },BOARD_NEWS_INTERVAL);
-    opener.addEventListener('click',function () {
+    function show() {
+      if (dialog.open) return;
       syncBoardNews();
       refreshBoardNews();
       savedOverflow = document.body.style.overflow;
@@ -284,12 +298,10 @@
       opener.setAttribute('aria-expanded','true');
       document.getElementById('menuClose').focus();
       if (group) (group.querySelector('[aria-current=page]') || group).scrollIntoView({block:'nearest'});
-    });
-    dialog.addEventListener('close',function () {
-      document.body.style.overflow = savedOverflow;
-      document.body.style.paddingRight = savedPadding;
-      opener.setAttribute('aria-expanded','false');
-      opener.focus({preventScroll:true});
+    }
+    opener.addEventListener('click',function () {
+      if (!menuEntry()) history.pushState(Object.assign({},history.state,{moncNavMenu:true}),'');
+      show();
     });
     document.getElementById('menuClose').addEventListener('click',close);
     dialog.addEventListener('cancel',function (event) { event.preventDefault(); close(); });
@@ -303,11 +315,23 @@
       var link = event.target.closest('a');
       if (link) {
         if (typeof window.moncBeacon === 'function') window.moncBeacon('menu_destination',{destination:link.getAttribute('href')});
-        close();
-        if (onCommunity && link.closest('[data-community-menu]') && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
-          var navigation = new CustomEvent('monc:community-navigate',{detail:link.href,cancelable:true});
-          if (!window.dispatchEvent(navigation)) event.preventDefault();
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.target || link.origin !== location.origin) {
+          close();
+          return;
         }
+        if (link.href === location.href) {
+          event.preventDefault();
+          close();
+          return;
+        }
+        // 메뉴가 열렸던 칸을 목적지로 쓰므로 뒤로가면 메뉴를 연 페이지가 바로 나온다.
+        var replace = !!menuEntry();
+        hide();
+        if (onCommunity && link.closest('[data-community-menu]')) {
+          var navigation = new CustomEvent('monc:community-navigate',{detail:{href:link.href,replace:replace},cancelable:true});
+          if (!window.dispatchEvent(navigation)) { event.preventDefault(); return; }
+        }
+        if (replace) { event.preventDefault(); location.replace(link.href); }
       } else if (event.target === dialog) {
         var r=dialog.getBoundingClientRect();
         if(event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) close();
@@ -321,8 +345,10 @@
       if(event.shiftKey && document.activeElement===first){ event.preventDefault(); last.focus(); }
       else if(!event.shiftKey && document.activeElement===last){ event.preventDefault(); first.focus(); }
     });
-    // 뒤로 가기로 복원될 때 열린 모달과 스크롤 잠금이 남지 않게 한다.
-    window.addEventListener('pagehide',close);
+    function syncMenu() { if (menuEntry()) show(); else hide(); }
+    window.addEventListener('popstate',syncMenu);
+    window.addEventListener('pageshow',syncMenu);
+    window.addEventListener('pagehide',hide);
   }
   function applyAuthUI(hint) {
     var right=document.querySelector('#navbar .nav-right');

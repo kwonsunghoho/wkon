@@ -43,9 +43,13 @@
   let ownedStudies=new Set();
   let operator=false, adminQuery='', adminStatus='', adminOffset=0, adminNext=false, pendingOperation=null;
   let me = null, session = null, consent = false, items = [], current = null, ownState = {}, sequence = 0, previousFocus;
-  let filters = readFilters(), next = null;
+  let filters = readFilters(), next = null, currentUrl = location.href;
+  function replaceUrl(url) {
+    history.replaceState(history.state,'',url);
+    currentUrl=location.href;
+  }
   function readFilters() { const q=new URLSearchParams(location.search);return {study_category:activity.categories[q.get('study_category')]?q.get('study_category'):'',category:'',topic:topics[q.get('topic')]?q.get('topic'):'',q:(q.get('q')||'').slice(0,120),mode:['online','offline'].includes(q.get('mode'))?q.get('mode'):'',verified:(!q.get('study_category')||q.get('study_category')==='interview')&&q.get('verified')==='1',recruitment:['open','closed','ended'].includes(q.get('recruitment'))?q.get('recruitment'):'all'}; }
-  function syncFilters() { const q=new URLSearchParams(location.search);for(const key of ['topic','q','mode','verified','recruitment','study_category']){const v=filters[key];if(v)q.set(key,key==='verified'?'1':v);else q.delete(key);}history.replaceState(null,'','community.html?'+q.toString()); }
+  function syncFilters() { const q=new URLSearchParams(location.search);for(const key of ['topic','q','mode','verified','recruitment','study_category']){const v=filters[key];if(v)q.set(key,key==='verified'?'1':v);else q.delete(key);}replaceUrl('community.html?'+q.toString()); }
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const tag = (t, neutral=false) => `<span class="cm-tag${neutral?' cm-tag-neutral':''}">${esc(t)}</span>`;
   const date = value => value ? new Date(value).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric'}) : '';
@@ -200,13 +204,15 @@
     if(view==='thread'&&(fromExperiences||from==='experiences'))query.set('source','experiences');else query.delete('source');
     goToCommunity('community.html?'+query.toString());
   }
-  function goToCommunity(url) {
+  function goToCommunity(url,replace=false) {
     close();
     if(new URL(url,location.href).href===location.href) {
       window.scrollTo(0,0);
       return;
     }
-    history.pushState(null,'',url);
+    if(replace)history.replaceState(null,'',url);
+    else history.pushState(null,'',url);
+    currentUrl=location.href;
     filters=readFilters();
     next=null;
     window.scrollTo(0,0);
@@ -214,7 +220,7 @@
   }
   addEventListener('monc:community-navigate',event=>{
     event.preventDefault();
-    goToCommunity(event.detail);
+    goToCommunity(event.detail.href,event.detail.replace);
   });
   async function render() {
     const turn=++sequence,{view,id}=route();shell(view);let main=document.getElementById('main');
@@ -223,12 +229,12 @@
       if(['profile','activity','admin','study-admin'].includes(view)&&!(await member())) { main.innerHTML='<div class="cm-empty">회원만 볼 수 있는 화면입니다.</div>';return; }
       if(view==='home') { await overview(main,turn); }
       else if(view==='experiences') {
-        experience.mount(main,openExperienceForm);
+        experience.mount(main,openExperienceForm,replaceUrl);
         const url=new URL(location.href);
         if(url.searchParams.get('compose')==='share' && await member(true) && turn===sequence) {
           await showExperienceForm({kind:'note'});
           url.searchParams.delete('compose');
-          history.replaceState(history.state,'',url);
+          replaceUrl(url);
         }
       }
       else if(view==='admin') { if(!(await MONC.requireAdmin())) return;location.replace('admin.html?tab=community');return; }
@@ -250,7 +256,7 @@
           const url=new URL(location.href);
           if (url.searchParams.get('source')!=='experiences') {
             url.searchParams.set('source','experiences');
-            history.replaceState(history.state,'',url);
+            replaceUrl(url);
             shell(view);
             main=document.getElementById('main');
           }
@@ -288,7 +294,7 @@
         const url=new URL(location.href), reopening=url.searchParams.get('panel')==='reopen';
         if(reopening){
           url.searchParams.set('panel','settings');
-          history.replaceState(history.state,'',url);
+          replaceUrl(url);
         }
         app.classList.toggle('sm-mode',!!ownState.can_manage);main.innerHTML=current?studyHTML(current,true):empty('볼 수 없는 모집글입니다.');
         if(reopening&&ownState.can_manage&&current?.status==='closed'){
@@ -751,7 +757,11 @@
     }finally{submit.disabled=false;}
   });
   document.addEventListener('keydown',e=>{if(e.target.id==='f-study-tag'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();addStudyTag(e.target.value);}});
-  addEventListener('popstate',()=>{close();filters=readFilters();next=null;render();});
+  addEventListener('popstate',()=>{
+    // 메뉴만 열고 닫은 경우에는 보고 있던 목록과 검색 조건을 유지한다.
+    if(currentUrl===location.href)return;
+    currentUrl=location.href;close();filters=readFilters();next=null;render();
+  });
   // 입력 중인 글을 보존하고 복귀 시 버튼만 복원한다. 새로고침은 작성자 선택에 맡긴다.
   addEventListener('pageshow',async e=>{if(e.persisted){document.querySelectorAll('button:disabled').forEach(b=>b.disabled=false);const prior=session?.user.id;session=await MONC.getSession();if(!session){operator=false;consent=false;me=null;close();render();}else{consent=await MONC.requireConsent();me=null;if(prior!==session.user.id){close();render();}else if(!dialog.open)render();}}});
   (async()=>{try{session=await MONC.getSession();if(session){consent=await MONC.requireConsent();if(!consent)return;operator=(await MONC.getMyProfile())?.role==='admin';}await render();}catch(err){app.innerHTML=`<main id="main" class="cm-main cm-error">${esc(errorText(err))}</main>`;}})();

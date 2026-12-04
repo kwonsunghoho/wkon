@@ -221,7 +221,7 @@
     return params;
   }
 
-  function mount(main, openForm) {
+  function mount(main, openForm, replaceUrl) {
     let filters = filtersFrom(new URLSearchParams(location.search));
     let offset = 0, revision = 0;
     main.innerHTML = `<div class="cm-filter-tabs cex-tabs" role="group" aria-label="글 종류">
@@ -317,7 +317,7 @@
       const values = new FormData(form);
       values.set('kind', kind);
       filters = filtersFrom(values);
-      history.replaceState(null, '', 'community.html?' + paramsFor(filters).toString());
+      replaceUrl('community.html?' + paramsFor(filters).toString());
       syncControls();
       return load();
     }

@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴 — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261111-volunteer-menu" defer></script>
+  <script src="nav.js?v=20261204-back-history" defer></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <style>
@@ -1331,7 +1331,7 @@
      부품(lab-viewer.js + vendor/pdfjs)은 뷰어를 처음 여는 순간에만 받는다.
      구형 폰·로드 실패·그리기 실패는 전부 현행 경로(openUrl/받기)로 조용히 돌아간다.
      ⚠️ lab-viewer.js 를 고치면 아래 ?v= 도 같이 올린다. */
-  var VIEWER_SRC = 'lab-viewer.js?v=2';
+  var VIEWER_SRC = 'lab-viewer.js?v=20261204-back-history';
   var viewerLoad = null;
   function viewerSupported() {
     return !!(window.IntersectionObserver && window.Promise &&

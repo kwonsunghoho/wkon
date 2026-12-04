@@ -224,7 +224,7 @@ function memberFixture() {
     await scopes.selectOption('spinning:7');
     await simultaneous.getByRole('heading',{name:'spinning 연습 3'}).waitFor();
     assert.deepEqual(await simultaneous.evaluate(()=>mountedPush.at(-1)),['spinning',7]);
-    assert(await simultaneous.locator('a[href="submit.html?ch=spinning"]').isVisible());
+    assert(await simultaneous.locator('a[href="submit.html?ch=spinning&round=7"]').isVisible());
     await simultaneous.locator('#history-link').click();
     await simultaneous.getByText('spinning 제출').waitFor();
     assert.equal(await simultaneous.getByText('voice 제출').count(),0);
@@ -240,10 +240,10 @@ function memberFixture() {
     await byId.goto(origin+'/challenge-mission.html?id='+id(21)+'&same_round=1');
     await byId.getByRole('heading',{name:'answer 연습 1'}).waitFor();
     assert.deepEqual(await byId.evaluate(()=>mountedPush.at(-1)),['answer',7]);
-    assert(await byId.locator('a[href="submit.html?ch=answer"]').isVisible());
+    assert(await byId.locator('a[href="submit.html?ch=answer&round=7"]').isVisible());
     await byId.locator('#mission-cohort').selectOption('expression:7');
     await byId.getByRole('heading',{name:'expression 연습 3'}).waitFor();
-    assert(await byId.locator('a[href="submit.html?ch=expression"]').isVisible());
+    assert(await byId.locator('a[href="submit.html?ch=expression&round=7"]').isVisible());
     const unavailable=await freshPage();
     await unavailable.clock.setFixedTime(new Date(fixtureNow));
     await unavailable.goto(origin+'/challenge-mission.html?round=99&challenge=answer&same_round=1');

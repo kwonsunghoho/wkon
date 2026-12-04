@@ -238,8 +238,8 @@
   }
 
   /* ── 뒤로가기 — 열 때 상태를 쌓고, 닫기는 back 으로 통일한다 ── */
-  function onPop() {
-    if (!S.open) return;
+  function onPop(e) {
+    if (!S.open || (e.state && e.state.moncLabViewer)) return;
     S.pushed = false;
     teardown();
   }
