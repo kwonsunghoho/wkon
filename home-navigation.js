@@ -1,128 +1,117 @@
-/* 공용 연구진 원본과 기존 목적지 클릭 계측을 사용하는 메인. */
+/* 연구진 소개와 홈 바로가기 계측은 공용 데이터와 연결한다. */
 (function () {
   'use strict';
-  function init() {
-    var host = document.getElementById('homeResearchers');
-    var previous = document.getElementById('homeResearcherPrev');
-    var next = document.getElementById('homeResearcherNext');
-    var counter = document.getElementById('homeResearcherCount');
-    if (host && previous && next && counter && Array.isArray(window.MONC_RESEARCHERS)) {
-      window.MONC_RESEARCHERS.filter(function (person) { return person.name; }).forEach(function (person) {
-        var card = document.createElement('article');
-        card.className = 'monc-person';
-        if (person.photo) {
-          var image = document.createElement('img');
-          image.src = person.photo;
-          image.alt = '';
-          image.width = 400;
-          image.height = 400;
-          image.loading = 'lazy';
-          image.decoding = 'async';
-          image.style.objectPosition = person.photoPos || 'center 18%';
-          image.addEventListener('error', function () { image.hidden = true; });
-          card.appendChild(image);
-        }
-        var heading = document.createElement('div');
-        heading.className = 'monc-person-head';
-        var role = document.createElement('p');
-        role.className = 'monc-person-role';
-        role.textContent = person.role || '';
-        var name = document.createElement('h3');
-        name.textContent = person.name;
-        var position = document.createElement('p');
-        position.className = 'monc-person-position';
-        position.textContent = person.position || '';
-        heading.append(role, name, position);
-        var bio = document.createElement('p');
-        bio.className = 'monc-person-bio';
-        // 공용 공개 이력의 기존 강조 태그만 유지한다.
-        bio.innerHTML = person.bio || '';
-        var details = document.createElement('details');
-        details.className = 'person-details';
-        var summary = document.createElement('summary');
-        summary.innerHTML = '이력 더 보기 <span aria-hidden="true">＋</span>';
-        details.append(summary, bio);
-        card.append(heading, details);
-        host.appendChild(card);
-      });
-      var cards = Array.from(host.children);
-      var index = 0;
-      function step() {
-        return cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : host.clientWidth;
-      }
-      function measure() {
-        index = Math.max(0, Math.min(cards.length - 1, Math.round(host.scrollLeft / (step() || 1))));
-        counter.textContent = cards.length ? (index + 1) + ' / ' + cards.length : '';
-        previous.disabled = !cards.length || index === 0;
-        next.disabled = !cards.length || index === cards.length - 1;
-      }
-      function move(direction) {
-        host.scrollTo({
-          left: Math.max(0, Math.min(cards.length - 1, index + direction)) * step(),
-          behavior: window.matchMedia('(prefers-reduced-motion:reduce)').matches ? 'instant' : 'smooth'
-        });
-      }
-      previous.addEventListener('click', function () { move(-1); });
-      next.addEventListener('click', function () { move(1); });
-      host.addEventListener('scroll', measure, { passive: true });
-      host.addEventListener('keydown', function (event) {
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-          event.preventDefault();
-          move(event.key === 'ArrowRight' ? 1 : -1);
-        }
-      });
-      if ('ResizeObserver' in window) new ResizeObserver(measure).observe(host);
-      else window.addEventListener('resize', measure);
-      measure();
-    }
-    shortcuts();
-    document.addEventListener('click', function (event) {
-      var intro = event.target.closest('a[data-herocta]');
-      if (intro && typeof window.moncBeacon === 'function') window.moncBeacon('hero_cta', {});
-      var link = event.target.closest('a[data-home-action]');
-      if (link && typeof window.moncBeacon === 'function') {
-        window.moncBeacon(link.dataset.homeAction, { destination: link.getAttribute('href'), placement: link.dataset.homePlacement || '' });
-      }
-    });
+
+  function textElement(tag, className, value) {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = value || '';
+    return element;
   }
-  function shortcuts() {
-    const byId=id=>document.getElementById(id);
-    const menu=byId('expand-map'),activity=byId('expand-activity');
-    if (!menu || !activity) return;
-    const features=document.querySelectorAll('.home-feature,#homeYoutube');
-    if('IntersectionObserver' in window){
-      const visible=new Set();
-      const observer=new IntersectionObserver(entries=>{
-        for(const entry of entries){
-          if(entry.isIntersecting)visible.add(entry.target);
+
+  function profile(person) {
+    const card = document.createElement('article');
+    card.className = 'monc-person';
+    card.id = 'home-person-' + person.id;
+    card.setAttribute('aria-label', person.name);
+    const portrait = document.createElement('div');
+    portrait.className = 'monc-portrait';
+    if (person.photo) {
+      const image = new Image(400, 400);
+      image.alt = '';
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.style.objectPosition = person.photoPos || 'center 18%';
+      image.addEventListener('error', () => { image.hidden = true; });
+      image.src = person.photo;
+      portrait.append(image);
+    }
+    const copy = document.createElement('div');
+    copy.className = 'profile-copy';
+    copy.append(
+      textElement('p', 'monc-person-role', person.role),
+      textElement('h3', 'monc-person-name', person.name),
+      textElement('p', 'monc-person-position', person.position)
+    );
+    if (person.tags?.length) copy.append(textElement('p', 'monc-person-tags', person.tags.slice(0, 2).join(' · ')));
+    if (person.bio) {
+      const details = document.createElement('details');
+      details.className = 'person-details';
+      const bio = document.createElement('p');
+      // 연구진 공용 원본의 강조 표시를 유지한다.
+      bio.innerHTML = person.bio;
+      details.append(textElement('summary', 'person-summary', '이력 더 보기'), bio);
+      copy.append(details);
+    }
+    card.append(portrait, copy);
+    return card;
+  }
+
+  function researchers() {
+    const host = document.getElementById('homeResearchers');
+    const names = document.getElementById('homeResearcherNames');
+    const people = (window.MONC_RESEARCHERS || []).filter(person => person.name);
+    if (!host || !names || !people.length) return;
+    const cards = people.map(profile);
+    host.append(...cards);
+    let active = -1;
+    function select(index) {
+      const at = Math.max(0, Math.min(cards.length - 1, index));
+      host.scrollTo({left: cards[at].offsetLeft - cards[0].offsetLeft, behavior: 'instant'});
+      mark(at);
+    }
+    function mark(index) {
+      if (active === index) return;
+      active = index;
+      cards.forEach((card, i) => {
+        if (i !== index && card.contains(document.activeElement)) host.focus({preventScroll: true});
+        card.inert = i !== index;
+        if (card.inert) card.querySelector('details[open]')?.removeAttribute('open');
+        buttons[i].setAttribute('aria-pressed', String(i === index));
+      });
+    }
+    const buttons = people.map((person, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.append(person.name, textElement('span', 'faculty-role', person.role));
+      button.setAttribute('aria-controls', cards[i].id);
+      button.addEventListener('click', () => select(i));
+      return button;
+    });
+    names.append(...buttons);
+    function onScroll() {
+      if (host.clientWidth) mark(Math.min(cards.length - 1, Math.max(0, Math.round(host.scrollLeft / host.clientWidth))));
+    }
+    host.addEventListener('scroll', onScroll, {passive: true});
+    host.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      select(active + (event.key === 'ArrowRight' ? 1 : -1));
+    });
+    if ('ResizeObserver' in window) new ResizeObserver(() => select(Math.max(active, 0))).observe(host);
+    mark(0);
+  }
+
+  function init() {
+    researchers();
+    if ('IntersectionObserver' in window) {
+      const visible = new Set();
+      const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) visible.add(entry.target);
           else visible.delete(entry.target);
         }
-        document.documentElement.classList.toggle('home-feature-visible',visible.size>0);
-      },{rootMargin:'-68px 0px 0px'});
-      features.forEach(section=>observer.observe(section));
+        document.documentElement.classList.toggle('home-feature-visible', visible.size > 0);
+      }, {rootMargin: '-68px 0px 0px'});
+      document.querySelectorAll('#wonderOpenEntry, #researchFeatures, #doors, #homeYoutube').forEach(section => observer.observe(section));
     }
-    const triggers=[menu,activity];
-    function setOpen(selected){
-      for(const button of triggers){
-        const open=button===selected;
-        button.setAttribute('aria-expanded',String(open));
-        byId(button.getAttribute('aria-controls')).hidden=!open;
-      }
-      const expanded=menu.getAttribute('aria-expanded')==='true';
-      menu.firstChild.textContent=expanded?'접기 ':'더보기 ';
-      menu.lastElementChild.textContent=expanded?'−':'＋';
-    }
-    for(const button of triggers){
-      button.addEventListener('click',()=>setOpen(button.getAttribute('aria-expanded')==='true'?null:button));
-    }
-    const shortcuts=document.querySelector('.shortcuts');
-    shortcuts.addEventListener('keydown',event=>{
-      if(event.key!=='Escape')return;
-      const open=triggers.find(b=>b.getAttribute('aria-expanded')==='true');
-      if(open){setOpen(null);open.focus();}
+    document.addEventListener('click', event => {
+      if (typeof window.moncBeacon !== 'function') return;
+      if (event.target.closest('a[data-herocta]')) window.moncBeacon('hero_cta', {});
+      const link = event.target.closest('a[data-home-action]');
+      if (link) window.moncBeacon(link.dataset.homeAction, {destination: link.getAttribute('href'), placement: link.dataset.homePlacement || ''});
     });
-
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once: true});
   else init();
 })();

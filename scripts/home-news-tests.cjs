@@ -86,7 +86,7 @@ fs.mkdirSync(output,{recursive:true});
   assert.ok((await third.page.locator('#homeCommunityLectures').textContent()).includes('2026. 12. 3.'),'여러 일정 중 남은 일정 표시');
   await third.page.evaluate(()=>{__feeds.lectures=__feeds.lectures.filter(row=>['past-a','past-b','closed','full','old-slots'].includes(row.id))});await tick(third.page);
   assert.equal(await third.page.locator('[data-feed-kind=lectures]').isVisible(),false,'해당 특강 없으면 소식 영역 숨김');
-  assert.equal(await third.page.locator('.community-choice-link[href="lectures.html"]').isVisible(),true,'특강 둘러보기 유지');
+  assert.equal(await third.page.getByRole('link',{name:'특강',exact:true}).isVisible(),true,'교육 과정에서 특강 둘러보기 유지');
   await third.page.evaluate(()=>{__feeds.lectures=[{id:'arrived',title:'새로 예정된 특강',visible:true,created_at:new Date().toISOString(),lecture_date:'2026-12-10'}]});await tick(third.page);
   assert.equal(await third.page.locator('[data-feed-kind=lectures]').isVisible(),true,'새 특강 자동 표시');
   assert.equal(await third.page.locator('[data-feed-kind=lectures] .new-indicator').isVisible(),true,'새 예정 특강 NEW');

@@ -25,7 +25,7 @@ function card(review) {
   const arrow = document.createElement('span');
   arrow.className = 'read-arrow';
   arrow.setAttribute('aria-hidden','true');
-  arrow.textContent = '→';
+  arrow.textContent = '원문 보기';
   foot.append(signed, arrow);
   anchor.append(words, foot);
   return anchor;
