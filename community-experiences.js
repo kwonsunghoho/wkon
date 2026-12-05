@@ -128,6 +128,8 @@
   }
 
   function cardPreview(item) {
+    const preparation = String(item.preparation_excerpt ?? '').trim();
+    if (item.kind === 'note' && preparation) return preparation;
     const text = String(item.excerpt ?? '').replace(/\r\n?/g, '\n');
     if (item.kind !== 'note' || item.stage !== '영상') return text;
     const first = text.split('\n', 1)[0];
@@ -262,6 +264,7 @@
     function syncControls() {
       main.querySelectorAll('[data-experience-kind]').forEach(button =>
         button.setAttribute('aria-pressed', String(button.dataset.experienceKind === filters.kind)));
+      results.classList.toggle('cex-note-list', filters.kind === 'note');
       compose.textContent = filters.kind === 'request' ? '노하우 요청하기' : '노하우 공유하기';
       verified.disabled = filters.kind === 'request';
       verified.closest('label').hidden = verified.disabled;

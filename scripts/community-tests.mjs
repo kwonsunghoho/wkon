@@ -25,6 +25,8 @@ await db.exec(await fs.readFile(path.join(root,'supabase/migrations/202611031307
 await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261103131442_community_study_contact_consent.sql'),'utf8'));
 await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261105062252_community_study_management.sql'),'utf8'));
 await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261121100000_community_interview_experiences.sql'),'utf8'));
+await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261121134000_community_experience_midyear.sql'),'utf8'));
+await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261205091803_community_experience_preparation_excerpt.sql'),'utf8'));
 let checks=0;
 async function call(role,uid,fn,action,data={}){
   await db.exec(`reset role;set request.jwt.claim.sub='${uid||''}';set role ${role};`);
@@ -363,6 +365,28 @@ await ok('경험담 요청과 답변 연결·기존 신고 숨김·비공개 원
  await db.exec('set role authenticated');
  await denied(()=>db.query('select * from monc_community.interview_experience_votes'));
  await db.exec('reset role');
+});
+await ok('영상면접 노하우 목록은 공개 글의 준비법만 발췌',async()=>{
+ const body=[
+  '지원 횟수\r\n첫 지원',
+  '영상면접 결과\r\n합격',
+  '촬영 장소\r\n'+'가'.repeat(180),
+  '촬영하면서 가장 많이 고친 점\r\n카메라 눈높이를 맞췄습니다.\r\n\r\n말 속도를 확인했습니다.',
+  '답변 방향\r\n다른 항목은 발췌하지 않습니다.'
+ ].join('\r\n\r\n');
+ const id=(await experience(ids.a,'save',{...draftExperience,title:'촬영 준비법 미리보기 검증',body})).id;
+ const [item]=await experienceRead({id});
+ assert.equal(item.preparation_excerpt,'카메라 눈높이를 맞췄습니다. 말 속도를 확인했습니다.');
+ assert.equal(item.excerpt.includes('카메라 눈높이'),false);
+ assert.equal(item.body,undefined);
+ assert.equal(item.user_id,undefined);
+
+ const free=(await experience(ids.a,'save',{...draftExperience,title:'자유 노하우 미리보기 검증'})).id;
+ const [freeItem]=await experienceRead({id:free});
+ assert.equal(freeItem.preparation_excerpt,null);
+ assert.equal(freeItem.excerpt,draftExperience.body);
+ await db.query("update monc_community.posts set status='hidden' where id=$1",[id]);
+ assert.deepEqual(await experienceRead({id}),[]);
 });
 await ok('계정 파기 즉시 원본 차단·본문 파기·파일 정리 대상 반영',async()=>{
  await db.query("update monc_community.studies set recruitment_conditions=ARRAY['정리할 조건'],tags=ARRAY['정리할 태그'] where id=$1",[customStudy]);

@@ -293,6 +293,42 @@ input, textarea { caret-color: var(--action); }
 .cex-card .cm-post-title:hover { text-decoration:underline; text-underline-offset:3px; }
 .cex-card .cm-post-excerpt { margin-top:0; }
 .cex-card .cm-post-foot { flex-wrap:wrap; }
+.cex-note-list {
+  display: grid;
+  gap: 14px;
+  margin-block-start: 18px;
+  border-top: 0;
+}
+.cex-note-list .cex-card {
+  padding: 23px 28px 20px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 2px 7px rgba(23, 42, 71, .055);
+}
+.cex-note-list .cex-meta { min-height: 20px; font-weight: 650; }
+.cex-note-list .cm-post-title {
+  margin-block-start: 2px;
+  font-size: 20px;
+  line-height: 1.45;
+  font-weight: 800;
+  letter-spacing: -.025em;
+}
+.cex-note-list .cm-post-excerpt {
+  margin: 4px 0 16px;
+  max-inline-size: 65ch;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.cex-note-list .cm-post-foot { font-size: 13px; }
+@media (max-width: 500px) {
+  .cex-note-list { gap: 12px; margin-block-start: 16px; }
+  .cex-note-list .cex-card { padding: 17px 18px 16px; }
+  .cex-note-list .cm-post-title { font-size: 18px; }
+  .cex-note-list .cm-post-excerpt { margin-block-end: 13px; font-size: 15px; }
+  .cex-note-list .cm-post-foot { font-size: 12px; }
+}
 .cex-metrics { display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px 10px; font-variant-numeric:tabular-nums; }
 .cex-metrics > span { white-space:nowrap; }
 .cex-reading-byline { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; }
