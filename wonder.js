@@ -202,7 +202,14 @@ function landing() {
       h(pol.video_question) + '</p><p class="hint">영상 ' + h(videoLength(pol.video_seconds)) + ' 이내 · ' +
       h(pol.video_mb) + 'MB 이내</p></section>';
   }
-  byId('apply').onclick = run(openApplication);
+  byId('apply').onclick = run(async () => {
+    if (program.open) {
+      const destination = new URL(location.href);
+      destination.searchParams.set('apply', '1');
+      history.replaceState(history.state, '', destination);
+    }
+    await openApplication();
+  });
 }
 async function openApplication() {
   if (!await MONC.requireSession() || !await MONC.requireConsent()) return;

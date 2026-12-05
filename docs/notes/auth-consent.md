@@ -22,7 +22,8 @@
 
 ## 휴대폰 본인인증 — 2026-08-26 (KG이니시스 통합인증 · 포트원 경유)
 
-- 가입 온보딩, 승준 도구(sojae·polish·answers·ai-killer·experiences·program에서 동의 후), 특강 신청 시점(`submitFree`·`confirmBankTransfer`·`payEasy`), 연구실 자료 열기·구매(`openDoc`·`buyDoc`)에 적용한다. 특강 상세·연구실 목록 열람, 챌린지 신청·게임·마이페이지 진입은 열어 둔다. 미인증 회원은 마이페이지 `#phoneVerify`로 자발 인증할 수 있다. 관리자(`members.role='admin'`)는 면제한다. 적용 범위 변경은 오너 확인을 받는다.
+- 가입 온보딩(원더몬크 지원서로 돌아가는 가입은 제외), 승준 도구(sojae·polish·answers·ai-killer·experiences·program에서 동의 후), 특강 신청 시점(`submitFree`·`confirmBankTransfer`·`payEasy`), 연구실 자료 열기·구매(`openDoc`·`buyDoc`)에 적용한다. 특강 상세·연구실 목록 열람, 챌린지 신청·게임·마이페이지 진입은 열어 둔다. 미인증 회원은 마이페이지 `#phoneVerify`로 자발 인증할 수 있다. 관리자(`members.role='admin'`)는 면제한다. 적용 범위 변경은 오너 확인을 받는다.
+- 원더몬크 공고의 ‘지원서 작성하기’를 누르면 복귀 주소에 `apply=1`을 포함한다. 이 지원서로 복귀하는 신규 가입은 이름과 휴대폰 번호를 직접 입력하고 가입 약관에 동의한다. 번호 중복 검사는 가입 시 적용한다. `verify=1`로 시작한 인증은 인증 화면을 열며, 원더몬크 가입에는 다른 기능용 인증 통과 티켓을 발급하지 않는다.
 - `PortOne.requestIdentityVerification`을 사용한다. 이니시스 비밀값(MID·API KEY·SEED IV)은 포트원 콘솔에만 두며, 이니시스 상점관리자에는 `monc.ai.kr`을 등록한다. 공개 채널 키는 `pay-methods.js`의 `identityChannel` 한 곳이다. 채널 키·SDK 로드·`verify-identity` 프로브가 갖춰져야 가입 인증 UI를 켜며, 불가하면 전화번호 필수·서버 중복 대조 직접 입력 폼을 사용한다.
 - 브라우저는 `identityVerificationId`만 보낸다. 서버가 포트원에서 `VERIFIED`를 재조회하고 service_role 전용 `apply_identity_verification`으로 CI 우선·번호 중복을 검사한다. `members`에 실명·번호·생년월일·CI·DI·`verified_at`를 저장하고 `identity_verifications.verification_id` UNIQUE로 재사용을 막는다. 중복은 `dup_phone` 흐름을 쓴다. 인증 회원의 이름·번호는 `save_my_profile`에서 잠그고 전공만 갱신한다(`phone_locked:true`). 번호 변경은 관리자 문의다. `privacy.html`에 민감한 수집 항목을 고지하며 인증 필드는 공용 `getMyProfile()` select에 넣지 않는다.
 - 미인증 회원을 `onboarding.html?verify=1&returnTo=…`로 보낸다. 이미 인증된 회원에게 재인증을 요구하지 않는다. `MONC.requireVerified()`는 로그인 뒤 ① `verified_at` 조회 실패 ② 세션당 1회 `verify-identity` 프로브 실패(`monc_idv_probe`) ③ SDK 미로드·`not_ready` 등으로 온보딩에서 발급한 세션 통과 티켓(`monc_idv_pass`) ④ 인앱 웹뷰에서 통과한다(fail-open). 화면 정책이며 인증 사실을 서버에 기록하거나 재학생 무료 권한을 부여하지 않는다. 우회가 관찰되면 서버 강제를 검토한다.

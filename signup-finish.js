@@ -5,6 +5,9 @@
   const query = new URLSearchParams(location.search);
   const verifyOnly = query.get('verify') === '1';
   const forcePhone = query.get('finish') === '1';
+  const destination = new URL(flow.destination, location.href);
+  const wonderSignup = !verifyOnly && destination.pathname.endsWith('/wonder.html') &&
+    destination.searchParams.get('apply') === '1' && Boolean(destination.searchParams.get('program'));
   const idPattern = /^identity-verification-[0-9a-fA-F-]{36}$/;
   const returnedId = query.get('identityVerificationId');
   if (idPattern.test(returnedId || '')) {
@@ -163,7 +166,7 @@
       await complete(); return;
     }
     identityMode = false;
-    if (!termsOnly && window.moncPay?.identityChannel && window.PortOne && !window.MONC_INAPP) {
+    if (!termsOnly && !wonderSignup && window.moncPay?.identityChannel && window.PortOne && !window.MONC_INAPP) {
       try {
         const {data} = await MONC.sb.functions.invoke('verify-identity', {body: {probe: true}});
         identityMode = !!(data && data.ok);
