@@ -529,9 +529,13 @@
        review-rich.js 한 곳이다(목록·허브·admin 과 같은 규칙으로 미리보기를 그린다). */
     const KE_MIN = 10, KE_MAX = 1500;
     /* 소제목 — 단추 글씨 = 내용 칸에 [ ] 로 들어가는 글씨 = 후기 카드에 보이는 소제목.
-       신청 계기부터 수업 이후의 연습 계획까지 새 작성 칸에 기본으로 넣는다.
+       새 작성 칸에 소제목 여섯 개를 기본으로 넣는다.
        ⚠️ 20자를 넘기지 말 것 — 그보다 길면 소제목으로 읽히지 않는다(review-rich.js · 서버 RPC 와 한 벌). */
-    const KE_TOPICS = ['신청 계기', '가장 도움이 된 점', '기억에 남는 것', '힘들었던 점', '달라진 점', '앞으로의 연습 계획'];
+    const KE_TOPICS = ['몬크를 선택한 이유', '가장 도움이 된 점', '기억에 남는 것', '힘들었던 점', '달라진 점', '앞으로의 승준 계획'];
+    const KE_PREVIOUS_TOPICS = {
+      '몬크를 선택한 이유': '신청 계기',
+      '앞으로의 승준 계획': '앞으로의 연습 계획',
+    };
     const KE_MSG = {
       quote_short: '후기를 10자 이상 적어 주세요.',
       quote_long: '후기는 1,500자까지예요.',
@@ -591,10 +595,14 @@
 
       const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const headRe = t => new RegExp('(^|\\n)[ \\t]*\\[' + escRe(t) + '\\]');
+      function findHeading(text, topic) {
+        const previous = KE_PREVIOUS_TOPICS[topic];
+        return headRe(topic).exec(text) || (previous ? headRe(previous).exec(text) : null);
+      }
       function renderSeeds() {
         const v = quoteEl.value;
         $('keSeeds').innerHTML = KE_TOPICS.map((t, i) => {
-          const used = headRe(t).test(v);
+          const used = Boolean(findHeading(v, t));
           return `<button type="button" data-i="${i}" class="${used ? 'used' : ''}" aria-label="${esc(t)} ${used ? '소제목으로 이동' : '소제목 넣기'}">
             <span>${esc(t)}</span><span class="g" aria-hidden="true">${used ? KE_SVG.check : KE_SVG.plus}</span></button>`;
         }).join('');
@@ -664,7 +672,7 @@
         const t = KE_TOPICS[Number(b.dataset.i)];
         const before = quoteEl.value;
         let cur = before, at;
-        const m = headRe(t).exec(cur);
+        const m = findHeading(cur, t);
         if (m) {
           const start = m.index + m[0].length;                                   // 소제목 줄 바로 뒤
           const next = cur.slice(start).search(/\n[ \t]*\[[^\[\]\n]{1,20}\]/);    // 다음 소제목

@@ -3,10 +3,10 @@ import {readClassReviews, excerpt} from './class-review-data.js';
 const message = document.getElementById('classLoadMessage');
 const retry = document.getElementById('classLoadRetry');
 const topics = [
-  {id:'all', label:'전체', heading:''},
-  {id:'start', label:'신청 계기', heading:'신청 계기'},
-  {id:'help', label:'도움이 된 점', heading:'가장 도움이 된 점'},
-  {id:'memory', label:'기억에 남는 것', heading:'기억에 남는 것'}
+  {id:'all', label:'전체', headings:[]},
+  {id:'start', label:'몬크를 선택한 이유', headings:['몬크를 선택한 이유', '신청 계기']},
+  {id:'help', label:'도움이 된 점', headings:['가장 도움이 된 점']},
+  {id:'memory', label:'기억에 남는 것', headings:['기억에 남는 것']}
 ];
 let reviews = [];
 const filters = document.getElementById('filters');
@@ -23,12 +23,16 @@ let activeId = null;
 let returnTo = null;
 let scrollAt = 0;
 
+function reviewHeading(review, topic) {
+  return topic.headings.find(heading => review.parts.some(part => part.h === heading));
+}
+
 function visibleReviews(topic) {
-  return topic.heading ? reviews.filter(review => review.parts.some(p => p.h === topic.heading)) : reviews;
+  return topic.headings.length ? reviews.filter(review => reviewHeading(review, topic)) : reviews;
 }
 
 function paper(review, topic) {
-  const preview = excerpt(review, topic.heading);
+  const preview = excerpt(review, reviewHeading(review, topic));
   let body = escapeText(preview.text);
   if (preview.emphasis) {
     const words = escapeText(preview.emphasis);
@@ -68,6 +72,7 @@ function openReader(review, topic) {
   activeId = review.id;
   readerByline.textContent = review.byline;
   const fragment = document.createDocumentFragment();
+  const heading = reviewHeading(review, topic);
   let match = null;
   for (const part of review.parts) {
     const section = document.createElement('section');
@@ -75,7 +80,7 @@ function openReader(review, topic) {
       const h = document.createElement('h3');
       h.textContent = part.h;
       section.append(h);
-      if (!match && part.h === topic.heading) match = h;
+      if (!match && part.h === heading) match = h;
     }
     const p = document.createElement('p');
     p.textContent = part.text;
