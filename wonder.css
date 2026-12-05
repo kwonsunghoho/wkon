@@ -143,11 +143,6 @@
   content: none;
 }
 .wm-recruitment-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 14px;
   margin-bottom: 16px;
 }
 .wm .wm-recruitment-heading h1 {
@@ -156,7 +151,7 @@
   letter-spacing: -.04em;
   font-weight: 820;
 }
-.wm-recruitment-heading .wm-state {
+.wm-recruitment-status .wm-state {
   border: 1px solid #54749d;
   border-radius: 999px;
   background: transparent;
@@ -190,12 +185,17 @@
   gap: 8px;
   margin-top: 19px;
 }
+.wm-recruitment-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
 .wm .wm-recruitment-deadline {
   color: var(--recruitment-tint);
   font-size: 13px;
 }
 .wm-recruitment-deadline time {
-  margin-inline-start: 5px;
   color: #fff;
   font-weight: 650;
   font-variant-numeric: tabular-nums;

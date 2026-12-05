@@ -144,16 +144,16 @@ function poster(url) {
 function recruitmentHero(pol, apply, refund) {
   const image = poster(pol.poster);
   const deadline = program.open && program.closes_at
-    ? '<p class="wm-recruitment-deadline">지원 마감 <time datetime="' + h(program.closes_at) + '">' +
-      h(recruitmentDay(program.closes_at)) + '</time></p>'
+    ? '<span class="wm-recruitment-deadline"><time datetime="' + h(program.closes_at) + '">' +
+      h(recruitmentDay(program.closes_at)) + '</time> 마감</span>'
     : '';
   return '<header class="wm-hero wm-recruitment-hero' + (image ? ' has-poster' : '') +
     '"><div class="wm-recruitment-copy"><div class="wm-recruitment-heading">' +
-    '<h1>' + h(program.name) + '</h1>' +
-    '<span class="wm-state">' + h(stateText(program)) + '</span></div>' +
+    '<h1>' + h(program.name) + '</h1></div>' +
     (refund ? '<p class="wm-hero-benefit">' + h(pol.weeks + '주 완주하면') + ' <strong>' + h(refund) + '</strong></p>' : '') +
     '<p class="prose">' + h(pol.intro) + '</p>' +
-    '<div class="wm-recruitment-action">' + deadline + apply + '</div></div>' + image + '</header>';
+    '<div class="wm-recruitment-action"><div class="wm-recruitment-status">' +
+    '<span class="wm-state">' + h(stateText(program)) + '</span>' + deadline + '</div>' + apply + '</div></div>' + image + '</header>';
 }
 function landing() {
   const pol = p();
