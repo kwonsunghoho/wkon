@@ -24,9 +24,12 @@ await db.exec(await fs.readFile(path.join(root,'supabase/migrations/202611031158
 await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261103130738_community_study_reopen.sql'),'utf8'));
 await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261103131442_community_study_contact_consent.sql'),'utf8'));
 await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261105062252_community_study_management.sql'),'utf8'));
+await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261110102840_community_activity_categories.sql'),'utf8'));
+await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261111131238_volunteer_companions.sql'),'utf8'));
 await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261121100000_community_interview_experiences.sql'),'utf8'));
 await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261121134000_community_experience_midyear.sql'),'utf8'));
 await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261205091803_community_experience_preparation_excerpt.sql'),'utf8'));
+await db.exec(await fs.readFile(path.join(root,'supabase/migrations/20261205095829_community_study_public_nickname.sql'),'utf8'));
 let checks=0;
 async function call(role,uid,fn,action,data={}){
   await db.exec(`reset role;set request.jwt.claim.sub='${uid||''}';set role ${role};`);
@@ -62,6 +65,20 @@ await ok('선택 조건·태그 없이 개설하고 직접 조건·태그 저장
  assert.ok((await read('studies',{q:'즉흥질문'})).items.some(v=>v.id===customStudy));
  await member(ids.c,'study-save',{...customDraft,id:customStudy});
  assert.deepEqual((await read('study',{id:customStudy})).item.tags,item.tags);
+});
+await ok('공개 스터디 목록과 상세에는 현재 모집자의 공개 닉네임만 표시',async()=>{
+ const list=(await read('studies',{})).items;
+ const listed=list.find(item=>item.id===customStudy);
+ assert.equal(listed.owner_nickname,'테스트c');
+ assert.equal(listed.owner_id,undefined);
+ assert.equal(listed.phone,undefined);
+ assert.equal((await read('study',{id:customStudy})).item.owner_nickname,'테스트c');
+ await db.query('update monc_community.profiles set blocked=true where user_id=$1',[ids.c]);
+ try {
+  assert.equal((await read('study',{id:customStudy})).item.owner_nickname,null);
+ } finally {
+  await db.query('update monc_community.profiles set blocked=false where user_id=$1',[ids.c]);
+ }
 });
 await ok('지원 이유는 빈칸·짧은 글 허용, 1500자 상한 유지',async()=>{
  await denied(()=>member(ids.a,'apply',{id:customStudy,message:'가'.repeat(1501)}),'applications_message_check');

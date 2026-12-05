@@ -151,7 +151,7 @@
       <div class="cex-meta"><span>${meta}</span>${item.verified ? '<span class="cm-tag" title="항공사·연도 기준">최종합격 확인</span>' : ''}</div>
       <a class="cm-post-title" href="${href}" data-experience-thread="${escape(item.id)}">${escape(item.title)}</a>
       ${compact ? '' : `<p class="cm-post-excerpt">${escape(cardPreview(item))}</p>`}
-      <div class="cm-post-foot"><span>${escape(item.nickname)} · ${escape(date)}</span><span class="cex-metrics">
+      <div class="cm-post-foot"><span class="cm-byline"><strong class="cm-nickname">${escape(item.nickname)}</strong><time class="cm-caption" datetime="${escape(item.created_at)}">${escape(date)}</time></span><span class="cex-metrics">
         ${item.kind === 'note' ? metricsHTML(item.id) : ''}<span>${voteLabel} ${number.format(item.votes)}${count}</span>
       </span></div>
     </article>`;
@@ -162,7 +162,7 @@
     return `<section class="cm-section" aria-labelledby="cex-home-heading">
       <div class="cm-section-head"><h2 id="cex-home-heading">이번 주 인기 노하우</h2>
         <a class="cm-text-link" href="${listURL}" data-route="experiences">전체 보기 →</a></div>
-      <div class="cm-thread-list">${items.slice(0, 3).map(item => card(item, '', true)).join('')}</div>
+      <div class="cm-thread-list">${items.slice(0, 2).map(item => card(item, '', true)).join('')}</div>
     </section>`;
   }
 
