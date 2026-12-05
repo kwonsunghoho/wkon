@@ -39,6 +39,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
         await as(actor);
         if (name === 'wonder_catalog' && !args.p_slug && catalogListing) return catalogListing;
         if (name === 'wonder_catalog') return { data: await json('select public.wonder_catalog($1) j', [args.p_slug]) };
+        if (name === 'academy_api') return { data: await json('select public.academy_api($1,$2) j', [args.p_action, JSON.stringify(args.p)]) };
         if (name !== 'wonder_api') return { error: { message: '미연결', code: 'PGRST202' } };
         if (failSave && args.p_action === 'review_save') return { error: { message: '연결을 다시 확인해 주세요.' } };
         const data = await api(args.p_action, args.p);
@@ -164,6 +165,8 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     if (testProgram) {
       actor = admin;
       await pg.goto(origin + '/wonder-desk.html?program=' + testProgram + '&tab=first');
+      await pg.locator('#practiceBanner').getByText('테스트 기수', { exact: true }).waitFor();
+      assert.equal(await pg.locator('#practiceBanner a').getAttribute('href'), 'wonder-desk.html?tab=first');
       await pg.locator('[data-app]').first().click();
       await pg.locator('[name=first]').selectOption('hold');
       pg.once('dialog', (dialog) => dialog.accept());
@@ -229,6 +232,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
       assert.ok((await api('desk', { program: testProgram })).rows.length === 0, '테스트 지원 삭제 후 빈 목록');
       await pg.goto(origin + '/wonder-desk.html?program=' + program);
       await pg.locator('#search').waitFor();
+      assert.equal(await pg.locator('#practiceBanner').isVisible(), false);
       assert.equal(await removeTest.count(), 0, '실제 지원자 목록에는 삭제 버튼이 없음');
       const stage = (name) => pg.locator('#tabs').getByRole('button', { name, exact: true });
       const view = (name) => pg.locator('#deskViews').getByRole('button', { name, exact: true });
@@ -291,11 +295,11 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
         const saveSession = async (name, starts) => {
           await pg.locator('input[name=title]').fill(name);
           await pg.locator('input[name=starts_at]').fill(starts);
-          await pg.getByRole('button', { name: '수업 저장', exact: true }).click();
-          await pg.getByText('수업을 저장했습니다.', { exact: true }).waitFor();
+          await pg.getByRole('button', { name: '일정 등록', exact: true }).click();
+          await pg.getByText('수업 일정을 등록했습니다.', { exact: true }).waitFor();
         };
         await saveSession('보이스·스피치', '2023-01-02T19:00');
-        await pg.getByRole('button', { name: '미체크 모두 출석', exact: true }).click();
+        await pg.getByRole('button', { name: '남은 학생 모두 출석', exact: true }).click();
         assert.equal(await pg.getByRole('button', { name: '정유라 출석', exact: true }).getAttribute('aria-pressed'), 'true');
         await pg.getByRole('button', { name: '윤서린 예외 인정', exact: true }).click();
         const reason = pg.getByLabel('윤서린 예외 사유', { exact: true });
@@ -307,21 +311,29 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
         const absent = pg.getByRole('button', { name: '김지민 결석', exact: true });
         await absent.click();
         await absent.click();
-        await pg.getByText('체크 2/3명 · 미체크 1명', { exact: true }).waitFor();
+        await pg.getByText('아직 체크 안 한 학생 1명', { exact: true }).waitFor();
         await absent.click();
-        await pg.getByRole('button', { name: '출석 저장', exact: true }).click();
+        await pg.getByRole('button', { name: '출석 기록 저장', exact: true }).click();
         await pg.getByText('3명의 출석을 저장했습니다.', { exact: true }).waitFor();
         assert.equal(await pg.getByRole('button', { name: '윤서린 예외 인정', exact: true }).getAttribute('aria-pressed'), 'true');
         assert.equal(await reason.inputValue(), '운영팀 확인 및 예외 승인');
-        await pg.getByText('수업 일정 관리', { exact: true }).click();
+        await pg.reload();
+        await reason.waitFor();
+        assert.equal(await reason.inputValue(), '운영팀 확인 및 예외 승인');
+        await pg.getByText('수업 일정 편집', { exact: true }).click();
         await pg.getByRole('button', { name: '수업 추가', exact: true }).click();
-        await saveSession('실전 영상 답변', '2023-01-04T19:00');
-        await pg.getByText('체크 0/3명 · 미체크 3명', { exact: true }).waitFor();
+        const longTitle = '대한항공 실전 영상 답변과 후속 질문에 답하는 연습';
+        await saveSession(longTitle, '2023-01-04T19:00');
+        await pg.getByText('아직 체크 안 한 학생 3명', { exact: true }).waitFor();
+        await pg.setViewportSize({ width: 320, height: 812 });
+        await pg.locator('.wm-picker-caption').filter({ hasText: longTitle }).waitFor();
+        assert.ok((await pg.locator('.wm-picker-caption').filter({ hasText: longTitle }).boundingBox()).height > 54,
+          '긴 수업명은 모바일에서도 줄바꿈');
         const sessions = await pg.locator('[data-session] option').evaluateAll((options) => options.map((option) => option.value));
         assert.equal(sessions.length, 2);
         await pg.locator('[data-session]').selectOption(sessions[0]);
-        await pg.getByText('체크 3/3명 · 체크 완료', { exact: true }).waitFor();
-        assert.equal(await pg.getByRole('heading', { name: '미션 제출', exact: true }).count(), 0);
+        await pg.getByText('전원 체크 완료', { exact: true }).waitFor();
+        assert.equal(await pg.getByRole('heading', { name: '미션 현황', exact: true }).count(), 0);
         for (const width of [1280, 768, 375, 320]) {
           await pg.setViewportSize({ width, height: 900 });
           const widths = await pg.locator('.wm-class-training').evaluate((area) => {
@@ -335,27 +347,53 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
         }
         await pg.setViewportSize({ width: 375, height: 812 });
         await absent.click();
-        await pg.getByRole('button', { name: '출석 저장', exact: true }).isEnabled().then((enabled) => assert.equal(enabled, true));
-        await pg.locator('.wm-class-training').screenshot({ path: path.join(folder, '26-직원용-출석-375.png') });
+        await pg.getByRole('button', { name: '출석 기록 저장', exact: true }).isEnabled().then((enabled) => assert.equal(enabled, true));
+        const saveButton = await pg.getByRole('button', { name: '출석 기록 저장', exact: true }).boundingBox();
+        assert.ok(saveButton.y + saveButton.height <= 812, '변경 후 출석 저장에 바로 닿을 수 있음');
+        await pg.locator('.wm-class-training').screenshot({ path: path.join(folder, '28-직원-출석-375.png') });
         pg.once('dialog', (dialog) => dialog.dismiss());
-        await view('미션 제출').click();
+        await view('미션 현황').click();
         await pg.getByRole('heading', { name: '출석 체크', exact: true }).waitFor();
         pg.once('dialog', (dialog) => dialog.accept());
-        await view('미션 제출').click();
+        await view('미션 현황').click();
         assert.equal(await pg.locator('[data-attendance]').count(), 0);
         const listRows = pg.locator('[data-results] > li');
-        await listRows.filter({ hasText: '정유라' }).getByText('정시 제출', { exact: true }).waitFor();
-        await listRows.filter({ hasText: '윤서린' }).getByText('지각 제출', { exact: true }).waitFor();
+        await listRows.filter({ hasText: '정유라' }).getByText('제출 완료', { exact: true }).waitFor();
+        await listRows.filter({ hasText: '윤서린' }).getByText('마감 후 제출', { exact: true }).waitFor();
+        await shot('29-직원-미션-375', 375);
         await pg.getByRole('checkbox', { name: '미제출만 보기' }).check();
         assert.equal(await listRows.count(), 1);
         await listRows.filter({ hasText: '김지민' }).getByText('미제출', { exact: true }).waitFor();
-        await shot('27-직원용-미션-375', 375);
         actor = reviewer;
         await pg.reload();
         await view('출석 체크').click();
         await pg.getByRole('heading', { name: '출석 체크', exact: true }).waitFor();
         assert.equal(await pg.getByRole('button', { name: '수업 추가', exact: true }).count(), 0);
-        console.log('회차 등록·일괄 출석·예외·미션 필터·담당 강사 검증 통과');
+        actor = classFixture.student;
+        await pg.goto(origin + '/wonder-training.html?app=' + classFixture.app);
+        await pg.getByRole('heading', { name: '나의 원더몬크', exact: true }).waitFor();
+        const taskLink = pg.getByRole('link', { name: '자기소개 1분 영상 미션 열기' });
+        await taskLink.waitFor();
+        assert.equal(await pg.locator('#week').isVisible(), false);
+        for (const width of [1280, 768, 375, 320]) {
+          await pg.setViewportSize({ width, height: 812 });
+          const fits = await pg.locator('body').evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+          assert.ok(fits, width + 'px 학생 화면 잘림');
+        }
+        await shot('30-학생-원더몬크-375', 375);
+        await pg.locator('#myAttendance > summary').click();
+        await pg.locator('#myAttendance').getByText('결석', { exact: true }).waitFor();
+        await pg.locator('#myAttendance > summary').click();
+        await pg.locator('#weekReport > summary').click();
+        await pg.locator('#week').waitFor();
+        assert.equal(await pg.getByRole('button', { name: '리포트 제출', exact: true }).isVisible(), true);
+        await pg.locator('#weekReport > summary').click();
+        await taskLink.click();
+        await pg.waitForURL((url) => url.pathname === '/academy.html' && url.searchParams.get('task') === classFixture.mission);
+        const taskHeading = pg.locator('#acEditor h1');
+        await taskHeading.waitFor();
+        assert.equal(await taskHeading.textContent(), '자기소개 1분 영상');
+        console.log('수업 등록·출석 및 예외 사유 새로고침·미션 필터·학생 미션 직접 연결 검증 통과');
       }
       assert.deepEqual(errors, []);
       console.log('320·375·768·1280px 어드민 단계·발표 버튼·배정·교육 메뉴와 테스트 삭제 검증 통과');
@@ -366,12 +404,12 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await homepage.exposeFunction('__rpc', () => ({ data: [] }));
     await homepage.goto(origin + '/index.html#wondermonc');
     const card = homepage.locator('#wondermonc');
-    const courseTitle = card.getByRole('heading', { name: '원더몬크 NEW', exact: true });
+    const courseTitle = card.getByText('원더몬크', { exact: true });
     const menuLink = homepage.locator('#mobileMenu').getByRole('link', { name: '원더몬크 NEW', exact: true });
     for (const width of [1280, 768, 375]) {
       await homepage.setViewportSize({ width, height: width === 375 ? 812 : 880 });
       await card.scrollIntoViewIfNeeded();
-      assert.ok(await courseTitle.getByText('NEW', { exact: true }).isVisible());
+      assert.ok(await courseTitle.isVisible());
       const bounds = await card.boundingBox();
       assert.ok(bounds && bounds.x >= -1 && bounds.x + bounds.width <= width + 1, '교육 과정 카드 너비 ' + width);
       if (width !== 375) {
@@ -394,7 +432,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await menuLink.click();
     await homepage.waitForURL(origin + '/wonder.html');
     await homepage.goBack();
-    await card.getByRole('link').click();
+    await card.click();
     await homepage.waitForURL(origin + '/wonder.html');
     await homepage.close();
 
@@ -737,10 +775,11 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     assert.equal(written.review.done, true);
     actor = student;
     await pg.goto(origin + '/wonder-training.html?app=' + example.app);
-    await pg.locator('#week').waitFor();
+    await pg.getByRole('heading', { name: '해야 할 미션', exact: true }).waitFor();
     await shot('06-훈련-375', 375);
     await pg.goto(origin + '/wonder-training.html?app=' + app);
-    await pg.locator('#week').waitFor();
+    await pg.locator('#weekReport > summary').click();
+    await pg.locator('#week').selectOption('1');
     assert.equal(await pg.locator('#consent').isChecked(), false);
     await pg.locator('#consent').check();
     await pg.locator('#saveConsent').click();

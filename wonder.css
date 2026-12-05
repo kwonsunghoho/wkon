@@ -648,25 +648,82 @@
   color: var(--muted);
   margin-top: 4px;
 }
-.wm-check-help {
-  margin-top: 6px !important;
+.wm-practice {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-block: 12px;
+}
+.wm-practice a {
+  display: inline-block;
+  margin-inline-start: 8px;
 }
 .wm-class-pickers {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(105px, auto) minmax(0, 1fr);
   max-width: 640px;
-  gap: 4px 12px;
+  gap: 4px 14px;
   align-items: end;
   margin-top: 10px;
 }
 .wm-class-pickers > div {
   min-width: 0;
 }
-.wm-attendance-lesson {
-  margin-top: 12px;
+.wm-picker-value {
+  display: grid;
+  position: relative;
+}
+.wm-picker-value::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: 15px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border: solid var(--navy);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.wm-picker-caption {
+  overflow-wrap: anywhere;
+  padding: 11px 32px 11px 13px;
+  font-size: 16px;
+  font-weight: 450;
+  line-height: 1.4;
+  z-index: 1;
+  pointer-events: none;
+}
+.wm .wm-picker-value > select {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  color: transparent;
+}
+.wm-picker-value option {
+  color: var(--ink);
+}
+@media (forced-colors: active) {
+  .wm-picker-value::after, .wm-picker-caption {
+    display: none;
+  }
+  .wm .wm-picker-value > select {
+    position: static;
+    height: auto;
+    appearance: auto;
+    color: CanvasText;
+  }
+}
+.wm-class-name {
+  align-self: center;
+  font-weight: 700;
 }
 .wm-lesson-settings {
   color: var(--navy);
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
 }
 .wm-lesson-settings > div {
   display: flex;
@@ -688,7 +745,7 @@
 .wm-attendance-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 .wm-attendance-choices button {
   padding: 6px;
@@ -708,9 +765,91 @@
 }
 .wm-attendance-save {
   display: flex;
-  justify-content: flex-end;
-  padding: 10px 0 5px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
+}
+[data-unsaved] .wm-attendance-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: white;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.wm-mission-state {
+  font-weight: 700;
+}
+.wm-mission-state[data-state="submitted"] {
+  color: #1b6453;
+}
+.wm-mission-state:is([data-state="missing"], [data-state="late"]) {
+  color: #8e392b;
+}
+.wm-training .wm-heading .hint {
+  margin: 4px 0 0;
+}
+.wm-training-section {
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.wm-training-section h2, .wm-training-section > summary {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 800;
+}
+.wm-training-section > summary {
+  cursor: pointer;
+  line-height: 1.5;
+  min-height: 44px;
+  padding-block: 8px;
+}
+.wm-training-section > summary small {
+  display: inline-block;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  margin-inline-start: 10px;
+}
+.wm-training-section > .hint,
+.wm-training-section form,
+.wm-training-section h3 {
+  margin-top: 8px;
+}
+.wm-training-week {
+  width: min(100%, 230px);
+}
+.wm-record-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.wm-record-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 10px;
+  padding: 10px 0;
+}
+.wm-record-list li + li {
+  border-top: 1px solid var(--line);
+}
+.wm-record-list .wm-mission-action,
+.wm-record-list .wm-record-reason {
+  grid-column: 1 / -1;
+}
+.wm-record-list .wm-mission-action {
+  justify-self: start;
+  min-height: 44px;
+}
+.wm-record-request > summary {
+  color: var(--navy);
+  cursor: pointer;
+  font-weight: 700;
+  min-height: 44px;
+  padding-block: 10px;
 }
 .wm-class-training .wm-roster-filters > .wm-field {
   min-width: min(100%, 178px);
@@ -726,6 +865,10 @@
   }
   .wm-attendance-save button {
     width: 100%;
+  }
+  .wm-attendance-save {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .wm-desk-controls {
     width: 100%;

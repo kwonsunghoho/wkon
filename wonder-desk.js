@@ -16,7 +16,7 @@ import {
 } from './wonder-common.js?v=20261204-video-storage';
 import { groups, reviewers, settings } from './wonder-settings.js?v=20261205-desk-stages';
 import { bankPage } from './wonder-bank.js';
-import { classTraining } from './wonder-class-training.js?v=20261205-staff-check';
+import { classTraining } from './wonder-class-training.js?v=20261205-class-work';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
   tab = params.get('tab') === 'groups' ? 'slots' : params.get('tab') || 'roster',
@@ -52,7 +52,7 @@ const stages = [
   ['접수', [['roster', '지원자 목록'], ['bank', '입금 대조']]],
   ['영상면접', [['review', '영상 심사'], ['first', '1차 결과'], ['reviewers', '심사위원 배정']]],
   ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
-  ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석 체크'], ['missions', '미션 제출'], ['students', '교육·환급']]],
+  ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석 체크'], ['missions', '미션 현황'], ['students', '교육·환급']]],
 ];
 const staffViews = ['review', 'interview', 'class-training', 'missions', 'students'];
 const viewParents = { archive: 'students', classes: 'registration' };
@@ -133,6 +133,9 @@ async function render() {
     desk = fresh;
   }
   renderNavigation();
+  const practice = byId('practiceBanner');
+  practice.hidden = !isPractice(me.desks.find((program) => program.id === gid));
+  practice.querySelector('a').href = 'wonder-desk.html?tab=' + encodeURIComponent(tab);
   if (tab === 'settings') {
     settings(host, desk, render);
     return;
@@ -536,6 +539,7 @@ function person(id) {
     })
   );
 }
+const isPractice = (program) => /^wonder-(?:qa-|attendance-verification$)/.test(program?.slug || '');
 async function init() {
   if (!await MONC.requireSession() || !await MONC.requireConsent()) return;
   me = await rpc('home');
@@ -550,9 +554,10 @@ async function init() {
     const now = Date.now();
     const primary = programs.find((g) => g.phase === 'open' && Date.parse(g.starts_at) <= now && now < Date.parse(g.closes_at))
       || programs.find((g) => g.phase !== 'draft') || programs[0];
-    gid = primary?.id || me.desks[0].id;
+    gid = primary?.id || (me.desks.find((program) => !isPractice(program)) ?? me.desks[0]).id;
   }
-  select.innerHTML = options(me.desks.map((x) => [x.id, x.name]), gid);
+  const cohorts = [...me.desks].sort((a, b) => Number(isPractice(a)) - Number(isPractice(b)));
+  select.innerHTML = options(cohorts.map((x) => [x.id, (isPractice(x) ? '[테스트] ' : '') + x.name]), gid);
   select.onchange = run(async () => {
     if (!canLeaveAttendance()) {
       select.value = gid;
@@ -563,6 +568,7 @@ async function init() {
     term = '';
     const target = new URL(location.href);
     target.searchParams.set('program', gid);
+    target.searchParams.delete('class');
     history.replaceState(null, '', target);
     await render();
   });

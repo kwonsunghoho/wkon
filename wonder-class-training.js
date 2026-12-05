@@ -1,10 +1,15 @@
 import { field, h, isoKst, label, localKst, notice, options, rpc, run, when } from './wonder-common.js?v=20261204-video-storage';
 
 const attendanceChoices = [['present', '출석'], ['absent', '결석'], ['excused', '예외 인정']];
+const needsSubmission = (task) => ['upcoming', 'missing'].includes(task.status);
+const picker = (caption, key, choices, selected) =>
+  '<label class="wm-field"><span>' + caption + '</span><span class="wm-picker-value">' +
+  '<span class="wm-picker-caption" aria-hidden="true">' + h(choices.find(([id]) => id === selected)?.[1]) + '</span>' +
+  '<select aria-label="' + caption + '" data-' + key + '>' + options(choices, selected) + '</select></span></label>';
 export const missionLabel = (task) => ({
-  submitted: '정시 제출',
-  late: '지각 제출',
-  upcoming: '제출 기간',
+  submitted: '제출 완료',
+  late: '마감 후 제출',
+  upcoming: '제출 전',
   missing: '미제출',
   excused: '예외 인정',
 })[task.status] || (task.ok ? '인정 완료' : '미완료');
@@ -16,7 +21,7 @@ export async function classTraining(host, program, showMissions = false) {
   host.replaceChildren(panel);
   const classes = await rpc('training_classes', { program });
   if (!panel.isConnected) return;
-  const heading = showMissions ? '미션 제출' : '출석 체크';
+  const heading = showMissions ? '미션 현황' : '출석 체크';
   if (!classes.length) {
     panel.innerHTML = '<h2>' + heading + '</h2><p class="wm-gap">담당 반을 지정하면 명단이 여기에 표시됩니다.</p>';
     return;
@@ -25,11 +30,11 @@ export async function classTraining(host, program, showMissions = false) {
   const locationGroup = new URLSearchParams(location.search).get('class');
   let group = classes.find((item) => item.id === locationGroup)?.id ?? classes[0].id;
   let current, data, refreshNumber = 0, dirty = false, mission, missingOnly = false;
-  panel.innerHTML = '<h2>' + heading + '</h2><p class="hint wm-check-help">' +
-    (showMissions ? '반과 미션을 고르면 누가 제출했는지 볼 수 있어요.' : '반과 수업을 고르고 출석을 체크하세요.') +
-    '</p><div class="wm-class-pickers"><label class="wm-field"><span>반</span><select data-class>' +
-    options(classes.map((item) => [item.id, item.name]), group) +
-    '</select></label><div data-context></div></div><div data-work></div>';
+  panel.innerHTML = '<h2>' + heading + '</h2><div class="wm-class-pickers">' +
+    (classes.length > 1
+      ? picker('반', 'class', classes.map((item) => [item.id, item.name]), group)
+      : '<p class="wm-class-name">' + h(classes[0].name) + '</p>') +
+    '<div data-context></div></div><div data-work></div><div data-schedule></div>';
   const find = (selector) => panel.querySelector(selector);
   const classPicker = find('[data-class]');
 
@@ -46,7 +51,7 @@ export async function classTraining(host, program, showMissions = false) {
   }
 
   const mayLeave = () => !dirty || confirm('저장하지 않은 출석 체크가 있습니다. 다른 명단으로 이동할까요?');
-  classPicker.onchange = run(async () => {
+  if (classPicker) classPicker.onchange = run(async () => {
     const next = classPicker.value;
     classPicker.value = group;
     if (!mayLeave()) return;
@@ -57,6 +62,7 @@ export async function classTraining(host, program, showMissions = false) {
       await refresh();
       if (!panel.isConnected) return;
       classPicker.value = group;
+      classPicker.previousElementSibling.textContent = classPicker.selectedOptions[0].text;
       const url = new URL(location.href);
       url.searchParams.set('class', group);
       history.replaceState(null, '', url);
@@ -70,24 +76,20 @@ export async function classTraining(host, program, showMissions = false) {
     const box = find('[data-work]');
     const editable = current && !current.cancelled && Date.parse(current.starts_at) <= Date.now();
     find('[data-context]').innerHTML = data.sessions.length
-      ? '<label class="wm-field"><span>수업</span><select data-session>' +
-        options(data.sessions.map((s) => [s.id, when(s.starts_at) + (s.cancelled ? ' (취소)' : '')]), current?.id) +
-        '</select></label>'
+      ? picker('수업', 'session', data.sessions.map((s) =>
+        [s.id, when(s.starts_at) + ' · ' + s.title + (s.cancelled ? ' (휴강)' : '')]), current?.id)
       : '';
 
-    box.innerHTML = (current
-      ? '<div class="wm-line wm-attendance-lesson"><h3>' + h(current.title) + '</h3>' +
-        (data.admin
-          ? '<details class="wm-lesson-settings"><summary>수업 일정 관리</summary><div>' +
-            '<button type="button" data-new-session>수업 추가</button><button type="button" data-edit-session>이 수업 수정</button></div></details>'
-          : '') + '</div>'
-      : '<p class="wm-gap">이 반에 등록된 수업이 없습니다.</p>' +
-        (data.admin ? '<div class="wm-actions"><button type="button" class="primary" data-new-session>수업 추가</button></div>' : '')) +
-      '<div data-session-editor></div>' +
-      (current?.cancelled ? '<p class="hint wm-gap">취소된 수업입니다.</p>' : '') +
-      (current && !current.cancelled && !editable ? '<p class="hint wm-gap">수업 시작 후 출석을 체크할 수 있어요.</p>' : '') +
-      (current && !data.attendance.length ? '<p class="hint wm-gap">이 수업에 배정된 수강생이 없습니다.</p>' : '') +
-      (data.attendance.length ? attendanceForm(editable) : '');
+    box.innerHTML = !current
+      ? '<p class="wm-gap">등록된 수업이 없습니다.' + (data.admin ? ' 일정을 먼저 등록해 주세요.' : '') + '</p>'
+      : (current.cancelled ? '<p class="hint wm-gap">휴강한 수업입니다.</p>' : '') +
+        (!current.cancelled && !editable ? '<p class="hint wm-gap">수업 시작 후 출석을 체크할 수 있습니다.</p>' : '') +
+        (data.attendance.length ? attendanceForm(editable) : '<p class="hint wm-gap">이 수업의 수강생이 없습니다.</p>');
+    find('[data-schedule]').innerHTML = !data.admin ? '' : (current
+      ? '<details class="wm-lesson-settings"><summary>수업 일정 편집</summary><div>' +
+        '<button type="button" data-new-session>수업 추가</button><button type="button" data-edit-session>선택한 수업 수정</button></div></details>'
+      : '<div class="wm-actions"><button type="button" class="primary" data-new-session>수업 추가</button></div>') +
+      '<div data-session-editor></div>';
 
     const selector = find('[data-session]');
     if (selector) selector.onchange = run(async () => {
@@ -120,11 +122,11 @@ export async function classTraining(host, program, showMissions = false) {
     });
 
     function updateCount() {
-      const checked = rows.filter((row) => row.dataset.status).length;
-      const blank = rows.length - checked;
+      const blank = rows.filter((row) => !row.dataset.status).length;
       dirty = changes().length > 0;
       panel.toggleAttribute('data-unsaved', dirty);
-      find('[data-count]').textContent = '체크 ' + checked + '/' + rows.length + '명' + (blank ? ' · 미체크 ' + blank + '명' : ' · 체크 완료');
+      find('[data-count]').textContent = blank ? '아직 체크 안 한 학생 ' + blank + '명' : '전원 체크 완료';
+      if (submit) find('[data-save-status]').textContent = dirty ? '저장할 변경사항이 있습니다.' : '';
       if (markAll) markAll.disabled = !tracked.some(({ row, reason }) => reason && !row.dataset.status);
       if (submit) submit.disabled = !dirty;
     }
@@ -207,9 +209,10 @@ export async function classTraining(host, program, showMissions = false) {
             h(student.reason) + '"></label>') + '</li>';
     }).join('');
     return '<form data-attendance class="wm-gap"><div class="wm-line wm-attendance-overview"><p data-count role="status"></p>' +
-      (canEdit ? '<button type="button" data-mark-all>미체크 모두 출석</button>' : '') + '</div>' +
+      (canEdit ? '<button type="button" data-mark-all>남은 학생 모두 출석</button>' : '') + '</div>' +
       '<ul class="wm-list wm-attendance-list">' + entries + '</ul>' +
-      (canEdit ? '<div class="wm-attendance-save"><button type="submit" class="primary" data-save-attendance>출석 저장</button></div>' : '') + '</form>';
+      (canEdit ? '<div class="wm-attendance-save"><p class="hint" data-save-status role="status"></p>' +
+        '<button type="submit" class="primary" data-save-attendance>출석 기록 저장</button></div>' : '') + '</form>';
   }
 
   function sessionEditor(session) {
@@ -223,7 +226,8 @@ export async function classTraining(host, program, showMissions = false) {
       field('수업 일시', 'starts_at', localKst(session?.starts_at), { required: true, type: 'datetime-local' }) + '</div>' +
       (session ? '<label class="choice"><input type="checkbox" name="cancelled"' +
         (session.cancelled ? ' checked' : '') + '>수업 취소</label>' : '') +
-      '<div class="wm-actions"><button class="primary">수업 저장</button><button type="button" data-close>닫기</button></div></form>';
+      '<div class="wm-actions"><button class="primary">' + (session ? '일정 수정' : '일정 등록') +
+      '</button><button type="button" data-close>닫기</button></div></form>';
     editor.querySelector('[data-close]').onclick = () => editor.replaceChildren();
     const form = editor.querySelector('form');
     form.elements.title.maxLength = 100;
@@ -238,7 +242,7 @@ export async function classTraining(host, program, showMissions = false) {
           title: String(input.get('title')).trim(), starts_at: isoKst(input.get('starts_at')), cancelled: input.has('cancelled'),
         });
         await refresh(saved.id);
-        if (panel.isConnected) notice('수업을 저장했습니다.');
+          if (panel.isConnected) notice(session ? '수업 일정을 수정했습니다.' : '수업 일정을 등록했습니다.');
       } finally {
         submit.disabled = false;
       }
@@ -251,7 +255,7 @@ export async function classTraining(host, program, showMissions = false) {
     const context = find('[data-context]');
     if (!tasks.size) {
       context.replaceChildren();
-      box.innerHTML = '<p class="wm-gap">이 반에 등록된 미션이 없습니다.</p><p class="wm-gap"><a href="academy-desk.html">수업 관리에서 미션 등록하기</a></p>';
+      box.innerHTML = '<p class="wm-gap">이 반에 등록된 미션이 없습니다.</p><p class="wm-gap"><a href="academy-desk.html">미션 등록 화면 열기</a></p>';
       return;
     }
 
@@ -259,33 +263,36 @@ export async function classTraining(host, program, showMissions = false) {
     if (mission === undefined || (mission && !tasks.has(mission))) {
       mission = (ordered.find((task) => Date.parse(task.due_at) <= Date.now()) ?? ordered.at(-1)).id;
     }
-    context.innerHTML = '<label class="wm-field"><span>미션</span><select data-mission>' +
-      options([...ordered.map((task) => [task.id, task.title]), ['', '전체 미션']], mission) + '</select></label>';
+    context.innerHTML = picker('미션', 'mission', [...ordered.map((task) => [task.id, task.title]), ['', '전체 미션']], mission);
     box.innerHTML = '<div class="wm-line wm-gap"><p class="hint" data-mission-deadline></p>' +
       '<label class="choice"><input type="checkbox" data-missing' + (missingOnly ? ' checked' : '') + '>미제출만 보기</label></div>' +
-      '<ul class="wm-list wm-mission-list" data-results></ul><p class="wm-gap"><a href="academy-desk.html">미션 등록·피드백</a></p>';
+      '<ul class="wm-list wm-mission-list" data-results></ul><p class="wm-gap"><a href="academy-desk.html">미션 등록·피드백 열기</a></p>';
     const select = find('[data-mission]'), check = find('[data-missing]');
     function renderList() {
       const selected = tasks.get(mission);
-      find('[data-mission-deadline]').textContent = selected ? selected.title + ' · 마감 ' + when(selected.due_at) : '';
+      find('[data-mission-deadline]').textContent = selected ? '마감 ' + when(selected.due_at) : '';
       const entries = data.students.flatMap((student) => {
-        const visible = student.tasks.filter((task) => (!mission || task.id === mission) && (!missingOnly || task.status === 'missing'));
+        const visible = student.tasks.filter((task) =>
+          (!mission || task.id === mission) && (!missingOnly || needsSubmission(task))
+        );
         if (!visible.length) return [];
         if (selected) {
-          return '<li><div class="wm-line"><a href="wonder-training.html?app=' + h(student.app) + '">' + h(student.name) + '</a><span>' +
-            h(missionLabel(visible[0])) + '</span></div>' +
-            (visible[0].submitted_at ? '<p class="hint">제출 ' + h(when(visible[0].submitted_at)) + '</p>' : '') + '</li>';
+          return '<li><div class="wm-line"><a href="wonder-training.html?app=' + h(student.app) + '">' + h(student.name) +
+            '</a><span class="wm-mission-state" data-state="' + h(visible[0].status) + '">' + h(missionLabel(visible[0])) +
+            '</span></div>' + (visible[0].submitted_at ? '<p class="hint">' + h(when(visible[0].submitted_at)) + ' 제출</p>' : '') + '</li>';
         }
         const required = student.tasks.filter((task) => task.required);
         return '<li><details><summary><strong>' + h(student.name) + '</strong> · 필수 미션 ' +
-          required.filter((task) => task.ok).length + '/' + required.length + '건 인정</summary><ul class="wm-list">' +
+          required.filter((task) => task.ok).length + '/' + required.length + '개 완료</summary><ul class="wm-list">' +
           visible.map((task) => '<li>' + h(task.title) + ' · ' + h(missionLabel(task)) + '</li>').join('') +
           '</ul><a href="wonder-training.html?app=' + h(student.app) + '">수강생 기록</a></details></li>';
       });
-      find('[data-results]').innerHTML = entries.join('') || '<li>해당하는 수강생이 없습니다.</li>';
+      find('[data-results]').innerHTML = entries.join('') ||
+        (missingOnly ? '<li>제출을 기다리는 학생이 없습니다.</li>' : '<li>이 미션을 받은 학생이 없습니다.</li>');
     }
     select.onchange = () => {
       mission = select.value;
+      select.previousElementSibling.textContent = select.selectedOptions[0].text;
       renderList();
     };
     check.onchange = () => {

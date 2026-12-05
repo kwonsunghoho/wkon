@@ -583,16 +583,18 @@ try {
       "insert into academy_private.tasks(course_id,title,kind,due_at) values($1,'자기소개 1분 영상','video','2023-01-04Z') returning id j",
       [course],
     );
+    let classStudentApp;
     for (const [i, name] of ['정유라', '윤서린', '김지민'].entries()) {
       const enrollment = await json(
         "insert into academy_private.enrollments(course_id,member_id,display_name,starts_on,ends_on) values($1,$2,$3,'2023-01-01','2023-01-07') returning id j",
         [course, ids[i + 5], name],
       );
-      await q(
-        "insert into wonder_private.applications(program_id,member_id,number,version,draft,entry_pay,tuition_pay,class_id,enrollment_id)" +
-          " values($1,$2,$3,1,jsonb_build_object('name',$4::text),'confirmed','confirmed',$5,$6)",
+      const memberApp = await json(
+        "insert into wonder_private.applications(program_id,member_id,number,version,draft,entry_pay,tuition_pay,class_id,enrollment_id,final_result,final_at)" +
+          " values($1,$2,$3,1,jsonb_build_object('name',$4::text),'confirmed','confirmed',$5,$6,'passed','2023-01-01Z') returning id j",
         [classProgram, ids[i + 5], 90101 + i, name, group, enrollment],
       );
+      if (i === 2) classStudentApp = memberApp;
       if (i < 2) {
         const submission = await json(
           "insert into academy_private.work(task_id,enrollment_id,state) values($1,$2,'submitted') returning id j", [mission, enrollment],
@@ -604,7 +606,9 @@ try {
       }
     }
     const { browserCheck } = await import('./wonder-browser-tests.mjs');
-    await browserCheck({ ...context, example, testProgram, classFixture: { program: classProgram, group } });
+    await browserCheck({ ...context, example, testProgram, classFixture: {
+      program: classProgram, group, student: ids[7], app: classStudentApp, mission,
+    } });
   }
   await db.exec('reset role');
   yes(await json(

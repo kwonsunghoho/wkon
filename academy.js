@@ -185,6 +185,20 @@
     if(desk){setupDesk();if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
     else $('acEnrollment').onchange=()=>guarded(async()=>{offset=0;await list();});
     $('acPrevious').onclick=()=>guarded(async()=>{offset=Math.max(0,offset-30);await list();});$('acNext').onclick=()=>guarded(async()=>{offset+=30;await list();});
+    if(!desk){
+      const params=new URLSearchParams(location.search);
+      const course=params.get('course'),task=params.get('task'),due=params.get('due');
+      if(course&&task&&due){
+        const enrollment=boot.enrollments.filter(e=>e.course_id===course&&e.starts_on<=due&&(!e.ends_on||e.ends_on>=due))
+          .sort((a,b)=>b.starts_on.localeCompare(a.starts_on))[0];
+        if(enrollment){
+          $('acEnrollment').value=enrollment.id;
+          if(await guarded(()=>open(task,enrollment.id)))return;
+        }else{
+          msg('이 과제와 연결된 수강 기록을 찾지 못했어요. 아래에서 수업을 선택해 주세요.',true);
+        }
+      }
+    }
     await list();
   }
   guarded(init);
