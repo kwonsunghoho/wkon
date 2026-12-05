@@ -133,7 +133,7 @@
     .ke-ed:has(textarea:focus) { outline: 2px solid var(--action); outline-offset: -1px; border-color: var(--action); }
     .ke-ed.bad { border-color: #B3261E; }
     .ke-ed.bad:has(textarea:focus) { outline-color: #B3261E; }
-    /* 소제목 단추 — 누르면 [소제목] 한 줄이 내용 칸에 들어간다(태그가 아니라 글의 일부다).
+    /* 소제목 단추 — 본문의 해당 소제목으로 이동하고, 지운 소제목은 다시 넣을 수 있다.
        쓴 소제목은 더하기 자리가 체크로 바뀐다 — 아이콘 폭이 같아 단추가 움직이지 않는다.
        ⚠️ 320px 에서는 긴 소제목 둘이 두 줄로 꺾인다(단추 46px) — 잘리지 않으니 그대로 둔다. */
     .ke-seed { padding: 10px 10px 12px; border-bottom: 1px solid var(--border-soft); }
@@ -287,8 +287,9 @@
       <h2>후기가 제출됐어요</h2>
       <p>검토가 끝나면 후기 페이지에 올라갑니다.<br>함께해 주셔서 감사해요!</p>
       <div class="state-links">
-        <a class="main" href="mypage.html">마이페이지로</a>
+        <a class="main" id="rwAgain" href="review-write.html">후기 더 쓰기</a>
         <a class="sub" href="reviews.html">후기 모아보기</a>
+        <a class="sub" href="mypage.html">마이페이지로</a>
       </div>
     </div>
 
@@ -322,12 +323,12 @@
           </div>
           <div class="ke-ed" id="keEd">
             <div class="ke-seed">
-              <p class="ke-seed-h" id="keSeedH">소제목 넣기</p>
+              <p class="ke-seed-h" id="keSeedH">소제목 바로가기</p>
               <div class="ke-seed-grid" id="keSeeds" role="group" aria-labelledby="keSeedH"></div>
             </div>
             <!-- data-keep: 뒤로가기·새로고침에도 쓰던 글 보존(sessionStorage — draft-keep.js) -->
             <textarea id="keQuote" maxlength="1500" data-keep="rw-ke20" aria-describedby="keMsg keCnt"
-                      placeholder="소제목을 눌러 나눠 쓰거나, 자유롭게 적어 주세요."></textarea>
+                      placeholder="소제목 아래에 적거나, 자유롭게 써 주세요."></textarea>
             <div class="ke-ed-foot"><span class="ke-cnt" id="keCnt">0 / 1,500자</span></div>
           </div>
           <div class="ke-under"><p class="ke-hint" id="keMsg" role="status">10자 이상 적어 주세요.</p></div>
@@ -364,7 +365,8 @@
         <div id="kePvDone"></div>
       </div>
       <div class="ke-links">
-        <a class="main" href="reviews.html">후기 모아보기</a>
+        <a class="main" href="review-write.html?ch=ke20">후기 더 쓰기</a>
+        <a class="sub" href="reviews.html">후기 모아보기</a>
         <a class="sub" href="index.html">홈으로</a>
       </div>
     </section>
@@ -391,7 +393,8 @@
     // 갈래 — ?ch=ke20 이면 KE20 후기, 그 밖에는 챌린지 후기(head 의 is-ke20 표시와 같은 판정)
     const KE20 = new URLSearchParams(location.search).get('ch') === 'ke20';
 
-    let ME = null, picked = '', photo = null;   // photo = { blob, type, ext }
+    let ME = null, picked = '', photo = null, sendingChallenge = false;
+    let lastRequest = null;  // 현재 작성 화면에서 같은 요청을 재시도할 때 사용한다.
 
     function show(id) {
       ['stLoading', 'stNone', 'stNotReady', 'formCard', 'stDone', 'keFail', 'keForm', 'keDone'].forEach(x =>
@@ -405,7 +408,7 @@
       const c = document.getElementById('rwCnt');
       c.textContent = n.toLocaleString() + ' / 500자';
       c.classList.toggle('over', n > 500);
-      document.getElementById('rwSubmit').disabled = !(picked && n >= 10 && n <= 500);
+      document.getElementById('rwSubmit').disabled = sendingChallenge || !(picked && n >= 10 && n <= 500);
     }
 
     /* 이미지 축소 — admin 후기 업로드와 같은 규칙(긴 변 1080 · WebP 0.82, 실패·역효과면 원본).
@@ -459,30 +462,42 @@
       input.click();
     }
 
+    async function sendReview(rpc, fields, image) {
+      // 제출 재시도에는 이미 올린 사진과 요청 번호를 재사용한다.
+      if (image && !image.path) {
+        const path = 'submissions/' + ME + '/' + crypto.randomUUID() + '.' + image.ext;
+        const up = await MONC.sb.storage.from('reviews').upload(path, image.blob, { contentType: image.type });
+        if (up.error) throw new Error('사진 업로드에 실패했어요: ' + up.error.message);
+        image.path = path;
+      }
+      const payload = { ...fields, p_image_path: image ? image.path : null };
+      const signature = JSON.stringify(payload);
+      if (lastRequest?.signature !== signature) {
+        lastRequest = { signature, id: crypto.randomUUID() };
+      }
+      return MONC.sb.rpc(rpc, { ...payload, p_request_id: lastRequest.id });
+    }
+
     async function submitReview() {
+      if (sendingChallenge) return;
       const btn = document.getElementById('rwSubmit');
       const errEl = document.getElementById('rwErr');
+      const quoteEl = document.getElementById('rwQuote');
+      const quote = quoteEl.value.trim();
+      const challenge = picked;
       errEl.textContent = '';
+      sendingChallenge = true;
       btn.disabled = true; btn.textContent = '제출 중…';
       try {
-        let imagePath = null;
-        if (photo) {
-          imagePath = 'submissions/' + ME + '/' + crypto.randomUUID() + '.' + photo.ext;
-          const up = await MONC.sb.storage.from('reviews')
-            .upload(imagePath, photo.blob, { contentType: photo.type });
-          if (up.error) throw new Error('사진 업로드에 실패했어요: ' + up.error.message);
-        }
-        const { data, error } = await MONC.sb.rpc('submit_challenge_review', {
-          p_challenge: picked,
-          p_quote: document.getElementById('rwQuote').value.trim(),
+        const { data, error } = await sendReview('submit_challenge_review', {
+          p_challenge: challenge,
+          p_quote: quote,
           p_name: document.getElementById('rwName').value.trim() || null,
-          p_image_path: imagePath,
-        });
+        }, photo);
         if (error) throw new Error(error.message || '제출에 실패했어요.');
         if (!data || !data.ok) {
           const code = (data || {}).code;
           const MSG = {
-            already: '이 챌린지 기수의 후기는 이미 남기셨어요. 다른 챌린지 후기를 남겨 주세요.',
             not_participant: '결제 확인된 참가자만 후기를 남길 수 있어요. 결제가 최근이면 잠시 뒤 다시 시도해 주세요.',
             quote_short: '후기를 10자 이상 적어 주세요.',
             quote_long: '후기는 500자까지예요.',
@@ -492,13 +507,18 @@
           errEl.textContent = MSG[code] || '제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
           return;
         }
-        if (window.moncDraftClear) moncDraftClear('rw-quote');
+        if (quoteEl.value.trim() === quote) {
+          quoteEl.value = '';
+          if (window.moncDraftClear) moncDraftClear('rw-quote');
+        }
+        document.getElementById('rwAgain').href = 'review-write.html?ch=' + encodeURIComponent(challenge);
         show('stDone');
         document.documentElement.scrollTop = 0;
       } catch (e) {
         errEl.textContent = e.message || '제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
       } finally {
-        btn.disabled = false; btn.textContent = '후기 제출하기';
+        sendingChallenge = false;
+        btn.textContent = '후기 제출하기';
         syncSubmit();
       }
     }
@@ -509,9 +529,9 @@
        review-rich.js 한 곳이다(목록·허브·admin 과 같은 규칙으로 미리보기를 그린다). */
     const KE_MIN = 10, KE_MAX = 1500;
     /* 소제목 — 단추 글씨 = 내용 칸에 [ ] 로 들어가는 글씨 = 후기 카드에 보이는 소제목.
-       순서는 후기 한 편이 흘러가는 차례: 계기 → 과정(도움·기억·힘든 점) → 결과 → 추천.
+       신청 계기부터 수업 이후의 연습 계획까지 새 작성 칸에 기본으로 넣는다.
        ⚠️ 20자를 넘기지 말 것 — 그보다 길면 소제목으로 읽히지 않는다(review-rich.js · 서버 RPC 와 한 벌). */
-    const KE_TOPICS = ['신청 계기', '가장 도움이 된 점', '기억에 남는 것', '힘들었던 점', '달라진 점', '추천하고 싶은 분'];
+    const KE_TOPICS = ['신청 계기', '가장 도움이 된 점', '기억에 남는 것', '힘들었던 점', '달라진 점', '앞으로의 연습 계획'];
     const KE_MSG = {
       quote_short: '후기를 10자 이상 적어 주세요.',
       quote_long: '후기는 1,500자까지예요.',
@@ -550,8 +570,8 @@
       if (preCode !== 'quote_short') { show('keFail'); return; }
 
       const nameEl = $('keName'), quoteEl = $('keQuote'), msgEl = $('keMsg'), cntEl = $('keCnt');
+      if (!quoteEl.value.trim()) quoteEl.value = KE_TOPICS.map(topic => '[' + topic + ']\n').join('\n');
       let kePhoto = null;      // { blob, type, ext, url, path } — path 는 올린 뒤에 생긴다
-      let lastRequest = null;  // 같은 본문·닉네임·사진을 다시 보내면 요청 번호를 재사용한다.
       let tried = false;       // 제출을 한 번이라도 눌렀나 — 그 뒤로는 부족하면 빨갛게 알린다
       let pvOpen = false;      // 미리보기의 '더 보기'를 펼쳐 뒀나(쓰는 동안 다시 접히지 않게)
 
@@ -575,7 +595,7 @@
         const v = quoteEl.value;
         $('keSeeds').innerHTML = KE_TOPICS.map((t, i) => {
           const used = headRe(t).test(v);
-          return `<button type="button" data-i="${i}" class="${used ? 'used' : ''}"${used ? ' aria-label="' + esc(t) + ' — 넣었어요"' : ''}>
+          return `<button type="button" data-i="${i}" class="${used ? 'used' : ''}" aria-label="${esc(t)} ${used ? '소제목으로 이동' : '소제목 넣기'}">
             <span>${esc(t)}</span><span class="g" aria-hidden="true">${used ? KE_SVG.check : KE_SVG.plus}</span></button>`;
         }).join('');
       }
@@ -642,7 +662,8 @@
       $('keSeeds').addEventListener('click', e => {
         const b = e.target.closest('button[data-i]'); if (!b) return;
         const t = KE_TOPICS[Number(b.dataset.i)];
-        let cur = quoteEl.value, at;
+        const before = quoteEl.value;
+        let cur = before, at;
         const m = headRe(t).exec(cur);
         if (m) {
           const start = m.index + m[0].length;                                   // 소제목 줄 바로 뒤
@@ -662,7 +683,7 @@
         }
         quoteEl.focus();
         quoteEl.setSelectionRange(at, at);
-        quoteEl.dispatchEvent(new Event('input', { bubbles: true }));            // 임시 보관(draft-keep)도 따라오게
+        if (quoteEl.value !== before) quoteEl.dispatchEvent(new Event('input', { bubbles: true }));
       });
 
       nameEl.addEventListener('input', sync);
@@ -689,25 +710,12 @@
         }
         btn.disabled = true; btn.textContent = '제출 중…';
         try {
-          const photo = kePhoto;
           const quote = quoteEl.value.trim();
-          const name = nameEl.value.trim() || null;
           const submittedCard = cardHtml(false);
-          // 사진은 한 번만 올린다 — 제출이 실패해 다시 누를 때 같은 사진을 또 올리지 않게 경로를 기억한다
-          if (photo && !photo.path) {
-            const path = 'submissions/' + ME + '/' + crypto.randomUUID() + '.' + photo.ext;
-            const up = await MONC.sb.storage.from('reviews').upload(path, photo.blob, { contentType: photo.type });
-            if (up.error) throw new Error('사진 업로드에 실패했어요: ' + up.error.message);
-            photo.path = path;
-          }
-          const payload = { p_quote: quote, p_name: name, p_image_path: photo ? photo.path : null };
-          const signature = JSON.stringify(payload);
-          if (lastRequest?.signature !== signature) {
-            lastRequest = { signature, id: crypto.randomUUID() };
-          }
-          const { data, error } = await MONC.sb.rpc('submit_ke20_review', {
-            ...payload, p_request_id: lastRequest.id,
-          });
+          const { data, error } = await sendReview('submit_ke20_review', {
+            p_quote: quote,
+            p_name: nameEl.value.trim() || null,
+          }, kePhoto);
           if (error) throw new Error('제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
           if (!data || !data.ok) {
             const code = (data || {}).code;
@@ -732,7 +740,11 @@
     }
 
     (async () => {
-      if (KE20) { initKe20(); return; }
+      if (KE20) {
+        // draft-keep의 복원이 끝난 뒤 빈 작성 칸에 기본 소제목을 넣는다.
+        document.addEventListener('DOMContentLoaded', initKe20, { once: true });
+        return;
+      }
 
       // head 의 제목은 두 갈래에 다 맞는 말('후기 쓰기')이라, 탭 제목은 여기서 갈래에 맞춘다
       document.title = '챌린지 후기 쓰기 — MONC 몬크';
@@ -744,7 +756,7 @@
       // 제출 전 프로브 게이트(polish 와 같은 패턴) — RPC 미적용이면 폼을 열지 않는다.
       // 존재하면 bad_challenge 로 답하고, 미적용이면 404(PGRST202)가 난다.
       try {
-        const probe = await MONC.sb.rpc('submit_challenge_review', { p_challenge: '__probe', p_quote: '' });
+        const probe = await MONC.sb.rpc('submit_challenge_review', { p_challenge: '__probe', p_quote: '', p_request_id: null });
         if (probe.error && String(probe.error.code || '').indexOf('PGRST2') === 0) { show('stNotReady'); return; }
       } catch (_) { show('stNotReady'); return; }
 
