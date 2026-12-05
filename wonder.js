@@ -143,15 +143,17 @@ function poster(url) {
 }
 function recruitmentHero(pol, apply, refund) {
   const image = poster(pol.poster);
+  const split = program.slug === 'wonder-1' && Boolean(image);
   const deadline = program.open && program.closes_at
     ? '<span class="wm-recruitment-deadline"><time datetime="' + h(program.closes_at) + '">' +
       h(recruitmentDay(program.closes_at)) + '</time> 마감</span>'
     : '';
   return '<header class="wm-hero wm-recruitment-hero' + (image ? ' has-poster' : '') +
-    '"><div class="wm-recruitment-copy"><div class="wm-recruitment-heading">' +
+    (split ? ' wm-recruitment-split' : '') +
+    '"><div class="wm-recruitment-copy"><div class="wm-recruitment-lead"><div class="wm-recruitment-heading">' +
     '<h1>' + h(program.name) + '</h1></div>' +
     (refund ? '<p class="wm-hero-benefit">' + h(pol.weeks + '주 완주하면') + ' <strong>' + h(refund) + '</strong></p>' : '') +
-    '<p class="prose">' + h(pol.intro) + '</p>' +
+    '<p class="prose">' + h(pol.intro) + '</p></div>' +
     '<div class="wm-recruitment-action"><div class="wm-recruitment-status">' +
     '<span class="wm-state">' + h(stateText(program)) + '</span>' + deadline + '</div>' + apply + '</div></div>' + image + '</header>';
 }
