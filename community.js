@@ -519,7 +519,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     if (note) {
       const context = [meta.airline, meta.stage === '영상' ? '영상면접' : meta.stage, period]
         .filter(Boolean).map(esc).join(' · ');
-      header = `<header class="cex-reading-header">
+      header = `<header class="cm-thread-heading cex-reading-header">
         <div class="cex-reading-meta"><span>${context}</span>${verified}</div>
         <h1>${title}</h1>
         <div class="cex-reading-byline">${byline}${experience.metricsHTML(p.id)}</div>
@@ -528,7 +528,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       const tags = meta
         ? tag('노하우 요청') + tag(meta.airline,true) + tag(meta.stage,true) + (period ? tag(period,true) : '') + verified
         : tag(topics[p.topic] || '승준정보',true) + tag(cats[p.category]) + (p.airline ? tag(p.airline,true) : '') + (p.stage ? tag(p.stage,true) : '');
-      header = `<header class="cm-thread-heading"><div class="cm-wrap">${tags}</div><h1>${title}</h1>${byline}</header>`;
+      header = `<header class="cm-thread-heading"><div class="cm-wrap cm-thread-context">${tags}</div><h1>${title}</h1>${byline}</header>`;
     }
     const reading = note ? experience.readingBodyHTML(meta,p.body) : `<div class="cm-thread-body">${esc(p.body)}</div>`;
     const source = /^https:\/\/[^\s<>]+$/.test(p.source_url)
