@@ -36,7 +36,17 @@ if (open && window.MONC) {
         const isWonder = g.name?.includes('원더몬크');
         card.querySelector('.selection-type').hidden = !isWonder;
         const photo = card.querySelector('[data-wonder-photo]');
-        if (photo && isWonder) photo.src = photo.dataset.wonderPhoto;
+        if (photo && isWonder) {
+          card.classList.add('is-wonder');
+          photo.src = photo.dataset.wonderPhoto;
+          if (project.textContent === '신인감독 김몬크') {
+            const mark = new Image(510, 284);
+            mark.alt = project.textContent;
+            mark.src = 'images/home-wonder-title.webp';
+            mark.addEventListener('error', () => { project.textContent = mark.alt; });
+            project.replaceChildren(mark);
+          }
+        }
         const period = [dateLabel(g.starts_at,false), dateLabel(g.closes_at,true)].filter(Boolean).join(' ~ ');
         card.querySelector('.dates-value').textContent = period;
         card.querySelector('.dates-copy').hidden = !period;
