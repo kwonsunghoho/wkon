@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { examplePlayer, mediaRange } from './wonder-preview-media.mjs';
 const require = createRequire(import.meta.url);
-export async function browserCheck({ as, api, json, admin, student, reviewer, other, program, app, example, testProgram }) {
+export async function browserCheck({ as, api, json, admin, student, reviewer, other, program, app, example, testProgram, classFixture }) {
   const { chromium, webkit } = require(process.env.WONDER_PLAYWRIGHT || 'playwright-core');
   const folder = path.resolve(process.env.WONDER_SHOTS || '../검토화면');
   await fs.mkdir(folder, { recursive: true });
@@ -20,11 +20,12 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
   const errors = [];
   const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
   const pg = await ctx.newPage();
+  if (process.env.WONDER_BROWSER === 'test-class') pg.setDefaultTimeout(10000);
   pg.on('pageerror', (e) => errors.push(e.message));
   let actor = other, failSave = false, fakeMediaCount = 0, catalogListing, standaloneDesk = false;
   let serial = Promise.resolve();
   const unavailable = (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' });
-  const origin = 'http://wonder.test';
+  const origin = 'https://wonder.test';
   const tusLibrary = process.env.WONDER_TUS ||
     createRequire(
       process.env.WONDER_PLAYWRIGHT ? path.join(process.env.WONDER_PLAYWRIGHT, 'package.json') : import.meta.url,
@@ -283,10 +284,71 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
       assert.deepEqual(await pg.locator('#tabs button').allTextContents(), ['영상면접', '대면면접', '원더몬크']);
       assert.equal(await pg.locator('#deskMore').isVisible(), false);
       assert.equal(await pg.getByRole('button', { name: '1차 결과', exact: true }).count(), 0);
+      if (classFixture) {
+        actor = admin;
+        await pg.goto(origin + '/wonder-desk.html?program=' + classFixture.program + '&tab=class-training');
+        await pg.getByRole('button', { name: '회차 추가', exact: true }).click();
+        const saveSession = async (name, starts) => {
+          await pg.locator('input[name=title]').fill(name);
+          await pg.locator('input[name=starts_at]').fill(starts);
+          await pg.getByRole('button', { name: '회차 저장', exact: true }).click();
+          await pg.getByText('회차를 저장했습니다.', { exact: true }).waitFor();
+        };
+        await saveSession('보이스·스피치', '2023-01-02T19:00');
+        await pg.getByRole('button', { name: '미기록 전원 출석', exact: true }).click();
+        await pg.getByRole('combobox', { name: '윤서린 출결', exact: true }).selectOption('excused');
+        const reason = pg.getByLabel('윤서린 예외 사유', { exact: true });
+        await pg.getByText('예외 사유 (필수)', { exact: true }).waitFor();
+        assert.equal(await reason.evaluate((input) => input.required && !input.checkValidity()), true);
+        await reason.fill('   ');
+        assert.equal(await reason.evaluate((input) => input.checkValidity()), false, '공백은 예외 사유로 저장할 수 없음');
+        await reason.fill('운영팀 확인 및 예외 승인');
+        await pg.getByRole('combobox', { name: '김지민 출결', exact: true }).selectOption('absent');
+        await pg.getByRole('button', { name: '출석 저장', exact: true }).click();
+        await pg.getByText('3명의 출결을 저장했습니다.', { exact: true }).waitFor();
+        assert.equal(await pg.getByRole('combobox', { name: '윤서린 출결', exact: true }).inputValue(), 'excused');
+        await pg.getByRole('button', { name: '회차 추가', exact: true }).click();
+        await saveSession('실전 영상 답변', '2023-01-04T19:00');
+        await pg.getByText('인정 출석 0/3명 · 미기록 3명', { exact: true }).waitFor();
+        const sessions = await pg.locator('[data-session] option').evaluateAll((options) => options.map((option) => option.value));
+        assert.equal(sessions.length, 2);
+        await pg.locator('[data-session]').selectOption(sessions[0]);
+        await pg.getByText('인정 출석 2/3명 · 미기록 0명', { exact: true }).waitFor();
+        await pg.getByText('정유라 · 필수 미션 1/1건 인정', { exact: true }).click();
+        await pg.locator('[data-results] details[open] li').filter({ hasText: '필수 · 정시 제출' }).waitFor();
+        await pg.getByText('윤서린 · 필수 미션 0/1건 인정', { exact: true }).click();
+        await pg.locator('[data-results] details[open] li').filter({ hasText: '필수 · 지각 제출' }).waitFor();
+        await pg.getByRole('checkbox', { name: '미제출만 보기' }).check();
+        assert.equal(await pg.locator('[data-results] > li').count(), 1);
+        await pg.getByText('김지민 · 필수 미션 0/1건 인정', { exact: true }).waitFor();
+        for (const width of [1280, 768, 375, 320]) {
+          await pg.setViewportSize({ width, height: 900 });
+          const widths = await pg.locator('.wm-class-training').evaluate((area) => {
+            const right = area.getBoundingClientRect().right;
+            return [...area.querySelectorAll('button, input, select, summary')].filter((node) => {
+              const rect = node.getBoundingClientRect();
+              return rect.width > 0 && rect.right > right + 1;
+            }).length;
+          });
+          assert.equal(widths, 0, width + 'px 출석·미션 컨트롤 잘림');
+        }
+        await pg.setViewportSize({ width: 375, height: 812 });
+        await pg.getByRole('heading', { name: '회차별 출석', exact: true }).evaluate((node) =>
+          window.scrollTo(0, window.scrollY + node.getBoundingClientRect().top - 20)
+        );
+        await shot('24-회차별-출석-375', 375);
+        await pg.getByRole('heading', { name: '미션 제출 현황', exact: true }).evaluate((node) => node.scrollIntoView());
+        await shot('25-미션-미제출-375', 375);
+        actor = reviewer;
+        await pg.reload();
+        await pg.getByRole('heading', { name: '반별 출석·미션', exact: true }).waitFor();
+        assert.equal(await pg.getByRole('button', { name: '회차 추가', exact: true }).count(), 0);
+        console.log('회차 등록·일괄 출석·예외·미션 필터·담당 강사 검증 통과');
+      }
       assert.deepEqual(errors, []);
       console.log('320·375·768·1280px 어드민 단계·발표 버튼·배정·교육 메뉴와 테스트 삭제 검증 통과');
       actor = other;
-      if (process.env.WONDER_BROWSER === 'test-delete') return;
+      if (['test-delete', 'test-class'].includes(process.env.WONDER_BROWSER)) return;
     }
     const homepage = await ctx.newPage();
     await homepage.exposeFunction('__rpc', () => ({ data: [] }));

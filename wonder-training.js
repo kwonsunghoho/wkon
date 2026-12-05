@@ -1,5 +1,6 @@
 import { byId, field, h, label, notice, options, player, rpc, run, when, won } from './wonder-common.js?v=20261204-video-storage';
 import { careServices } from './wonder-services.js';
+import { missionLabel } from './wonder-class-training.js?v=20261205-class-sessions';
 const app = new URLSearchParams(location.search).get('app'), host = byId('content');
 let data, week = 1;
 const parts = [['summary', '이번 주 훈련 서머리'], ['review', '이번 주 수업 후기'], ['change', '나의 변화'], [
@@ -21,14 +22,26 @@ async function refresh() {
   byId('student').textContent = [r.class, d.student].filter(Boolean).join(' · ');
   const w = d.weeks.find((x) => x.week === week) || d.weeks[0];
   week = w.week;
-  host.innerHTML = '<div class="wm-metrics">' + metric('인정 출석', d.present + ' / ' + d.week_count) +
+  const sessions = (d.sessions || []).filter((s) => s.week === week);
+  const attendanceTotal = d.attendance_total ?? d.week_count;
+  const attendanceNow = d.attendance_elapsed ?? d.week_count;
+  host.innerHTML = '<div class="wm-metrics">' + metric('인정 출석', d.present + ' / ' + attendanceTotal) +
     metric('필수 과제', d.tasks_done + ' / ' + d.tasks_total) +
     metric('주간 리포트 인정', d.reports + ' / ' + d.week_count) +
     metric('환급 조건', d.eligible ? '충족' : '확인 중') + '</div>' +
+    (d.sessions?.length
+      ? '<p class="hint">진행된 출석 기준 ' + (attendanceNow ? Math.round(d.present * 100 / attendanceNow) + '%' : '집계 전') +
+        ' · 미기록 ' + d.attendance_unrecorded + '회</p>' : '') +
     '<section class="wm-paper"><div class="wm-line"><h2>주간 훈련 리포트</h2><label>훈련 주차 <select id="week">' +
     options(d.weeks.map((v) => [v.week, v.week + '주차']), week) + '</select></label></div>' +
-    '<p class="hint">리포트 마감 ' + h(when(w.deadline)) + ' · 출결 ' + h(label(w.attendance)) + ' · ' +
+    '<p class="hint">리포트 마감 ' + h(when(w.deadline)) + ' · 출결 ' +
+    (sessions.length ? w.recognized + '/' + w.required_sessions + '회 인정' : h(label(w.attendance))) + ' · ' +
     (w.report_at ? '제출 ' + h(when(w.report_at)) : '미제출') + '</p>' +
+    (sessions.length
+      ? '<ul class="wm-list">' + sessions.map((s) => '<li><strong>' + h(s.title) + '</strong> · ' +
+        h(s.cancelled ? '회차 취소' : s.status ? label(s.status) : Date.parse(s.starts_at) > Date.now() ? '예정' : '미기록') +
+        '<p class="hint">' + h(when(s.starts_at)) + (s.reason ? ' · ' + h(s.reason) : '') + '</p></li>').join('') + '</ul>'
+      : '') +
     (w.correction ? '<p class="wm-check">정정 요청 · ' + h(w.correction) + '</p>' : '') +
     (w.exception_note ? '<p>예외 인정 · ' + h(w.exception_note) + '</p>' : '') +
     (d.own
@@ -46,18 +59,22 @@ async function refresh() {
         parts.map(([k, title]) => '<dt>' + title + '</dt><dd class="prose">' + h(w.report?.[k] || '미제출') + '</dd>')
           .join('') +
         '</dl>') +
-    (d.can_teach
+    (d.can_teach && !sessions.length && !r.refund_state
       ? '<form id="attendance" class="wm-check"><div class="wm-row"><label class="wm-field"><span>주차별 출결</span><select name="value">' +
         options([['present', '출석'], ['absent', '결석'], ['excused', '예외 인정']], w.attendance) +
         '</select></label>' +
-        field('예외·정정 사유', 'reason') +
-        '<button>출결 저장</button><button type="button" id="exception">리포트 지각 인정</button></div></form>'
+        field('예외 인정 사유', 'reason') +
+        '<button>출결 저장</button></div></form>'
+      : '') +
+    (d.can_teach && w.report_at && !r.refund_state
+      ? '<form id="reportException" class="wm-row">' + field('리포트 지각 인정 사유', 'reason', w.exception_note, { required: true }) +
+        '<button>리포트 지각 인정</button></form>'
       : '') +
     '</section>' +
     '<section class="wm-panel"><h2>수업 과제</h2><a href="' + (data.can_teach ? 'academy-desk.html' : 'academy.html') +
     '">수업 과제·영상·피드백 열기</a><ul class="wm-list">' +
     d.tasks.map((t) =>
-      '<li><b>' + h(t.title) + '</b> · ' + (t.required ? '필수' : '선택') + ' · ' + (t.ok ? '인정 완료' : '미완료') +
+      '<li><b>' + h(t.title) + '</b> · ' + (t.required ? '필수' : '선택') + ' · ' + h(missionLabel(t)) +
       '<p class="hint">' + h(when(t.due_at)) + ' 마감' + (t.reason ? ' · ' + h(t.reason) : '') + '</p>' +
       (d.admin && !r.refund_state
         ? '<button data-task="' + h(t.id) + '" data-required="' + t.required + '">' +
@@ -66,7 +83,7 @@ async function refresh() {
       '</li>'
     ).join('') + '</ul>' +
     (!d.tasks.length ? '<p>등록된 필수 과제가 없습니다.</p>' : '') +
-    (d.can_teach && d.tasks.length
+    (d.can_teach && d.tasks.length && !r.refund_state
       ? '<form id="taskException" class="wm-row"><label class="wm-field"><span>예외 인정 과제</span><select name="task">' +
         options(d.tasks.map((t) => [t.id, t.title])) + '</select></label>' +
         field('인정 사유', 'reason', '', { required: true }) + '<button>예외 승인</button></form>'
@@ -100,9 +117,11 @@ async function refresh() {
       ).join('') + '</ul>'
       : '') +
     (d.admin
-      ? '<div class="wm-actions"><button id="approve">환급 승인</button></div><form id="paid" class="wm-row">' +
-        field('실제 이체 확인번호', 'reference', '', { required: true }) +
-        '<button>지급 완료 기록</button></form><form id="complete" class="wm-row">' +
+      ? (!r.refund_state && d.eligible ? '<div class="wm-actions"><button id="approve">환급 승인</button></div>' : '') +
+        (r.refund_state === 'approved'
+          ? '<form id="paid" class="wm-row">' + field('계좌이체 확인번호 또는 메모', 'reference', '', { required: true }) +
+            '<button>지급 완료 기록</button></form>' : '') +
+        '<form id="complete" class="wm-row">' +
         field('완주 확인 근거', 'reason', '', { required: true }) + '<button>완주 승인</button></form>' +
         (d.allcare_available === false
           ? '<p class="hint">정규반 올케어 권한 연결을 준비 중입니다.</p>'
@@ -195,11 +214,15 @@ async function refresh() {
     byId('guidance').onsubmit = run(() =>
       update('guidance', { ...formData('guidance'), previous: d.guidance || '' }, '지도 방향을 저장했습니다.')
     );
-    byId('attendance').onsubmit = run(() =>
-      update('attendance', { week, ...formData('attendance') }, '출결을 저장했습니다.')
-    );
-    byId('exception').onclick = run(() =>
-      update('exception', { week, reason: formData('attendance').reason }, '예외 사유를 기록했습니다.')
+    const attendance = byId('attendance');
+    if (attendance) {
+      const requireReason = () => attendance.elements.reason.required = attendance.elements.value.value === 'excused';
+      attendance.elements.value.onchange = requireReason;
+      requireReason();
+      attendance.onsubmit = run(() => update('attendance', { week, ...formData('attendance') }, '출결을 저장했습니다.'));
+    }
+    if (byId('reportException')) byId('reportException').onsubmit = run(() =>
+      update('exception', { week, ...formData('reportException') }, '예외 사유를 기록했습니다.')
     );
     if (byId('taskException')) {
       byId('taskException').onsubmit = run(() =>
@@ -219,12 +242,12 @@ async function refresh() {
         }
       })
     );
-    byId('approve').onclick = run(() => {
+    if (byId('approve')) byId('approve').onclick = run(() => {
       if (confirm('현재 이행 기록으로 환급을 승인할까요?')) {
         return update('refund', { value: 'approved' }, '환급을 승인했습니다.');
       }
     });
-    byId('paid').onsubmit = run(() => {
+    if (byId('paid')) byId('paid').onsubmit = run(() => {
       if (confirm('실제 이체가 끝난 건으로 기록할까요?')) {
         return update('refund', { value: 'paid', ...formData('paid') }, '지급 완료를 기록했습니다.');
       }

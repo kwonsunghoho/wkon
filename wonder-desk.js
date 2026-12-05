@@ -16,6 +16,7 @@ import {
 } from './wonder-common.js?v=20261204-video-storage';
 import { groups, reviewers, settings } from './wonder-settings.js?v=20261205-desk-stages';
 import { bankPage } from './wonder-bank.js';
+import { classTraining } from './wonder-class-training.js?v=20261205-class-sessions';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
   tab = params.get('tab') === 'groups' ? 'slots' : params.get('tab') || 'roster',
@@ -49,9 +50,9 @@ const stages = [
   ['접수', [['roster', '지원자 목록'], ['bank', '입금 대조']]],
   ['영상면접', [['review', '영상 심사'], ['first', '1차 결과'], ['reviewers', '심사위원 배정']]],
   ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
-  ['원더몬크', [['registration', '등록·반 배정'], ['students', '교육·환급'], ['archive', '주간 리포트'], ['classes', '반 설정']]],
+  ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석·미션'], ['students', '교육·환급'], ['archive', '주간 리포트'], ['classes', '반 설정']]],
 ];
-const staffViews = ['review', 'interview', 'students'];
+const staffViews = ['review', 'interview', 'class-training', 'students'];
 const rosterViews = {
   roster: { title: '지원자 목록', matches: () => true, filters: ['all', 'submitted', 'qualified', 'video', 'confirmed', 'pending', 'issue', 'test'], columns: ['입금', '영상', '준비 기간', '지원 횟수', '최고 전형'] },
   first: { title: '1차 결과 명단', matches: (r) => r.version > 0, filters: ['all', 'todo', 'reviewed', 'dispute', 'first'], columns: ['영상', '담당 강사', '평가', '1차 결과'] },
@@ -144,6 +145,10 @@ async function render() {
   }
   if (tab === 'students') {
     await studentsPage();
+    return;
+  }
+  if (tab === 'class-training') {
+    await classTraining(host, gid);
     return;
   }
   if (tab === 'archive') {

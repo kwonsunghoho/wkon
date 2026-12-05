@@ -648,6 +648,26 @@
   color: var(--muted);
   margin-top: 4px;
 }
+.wm-class-picker {
+  max-width: 420px;
+}
+.wm-class-training .wm-attendance-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(124px, 1fr);
+  gap: 5px 12px;
+  align-items: center;
+}
+.wm-class-training .wm-attendance-reason {
+  grid-column: 1/-1;
+  margin-top: 0;
+}
+.wm-class-training .wm-roster-filters > .wm-field {
+  min-width: min(100%, 178px);
+}
+.wm-class-training details summary {
+  min-height: 44px;
+  padding-block: 9px;
+}
 @media (max-width: 520px) {
   .wm-desk-controls {
     width: 100%;

@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -261,9 +261,49 @@ try {
   await api('task_required', { app: a.id, task, required: false });
   yes((await api('training', { app: a.id })).tasks_total === 0, '선택 과제 환급 집계 제외');
   await api('task_required', { app: a.id, task, required: true });
-  await api('task_exception', { app: a.id, task, reason: '보강 확인' });
+  await api('task_exception', { app: a.id, task, reason: '운영팀 예외 승인' });
   t = await api('training', { app: a.id });
   yes(t.eligible, '부정적 후기와 독립된 환급');
+  const trainingClass = { program: g.id, class: gr.id };
+  const sessionA = '10000000-0000-4000-8000-000000000021';
+  const sessionB = '10000000-0000-4000-8000-000000000022';
+  const sessionCancelled = '10000000-0000-4000-8000-000000000023';
+  const studio = (session, revision, changes) => ({ ...trainingClass, session, revision, changes });
+  await api('training_session_save', { ...trainingClass, session: sessionA, title: '보이스·스피치', starts_at: '2023-01-02T10:00Z' });
+  await api('training_session_save', { ...trainingClass, session: sessionB, title: '실전 영상 답변', starts_at: '2023-01-04T10:00Z' });
+  await api('training_session_save', {
+    ...trainingClass, session: sessionCancelled, title: '취소된 회차', starts_at: '2023-01-05T10:00Z', cancelled: true,
+  });
+  t = await api('training', { app: a.id });
+  yes(t.attendance_total === 2 && t.attendance_unrecorded === 2 && !t.eligible, '같은 주의 두 회차를 따로 계산하고 미기록 과거 집계를 막음');
+  await deny(() => api('attendance', { app: a.id, week: 1, value: 'absent' }), '회차 주간에 주차 출석으로 덮어쓰기 불가');
+  await deny(() => api('refund', { app: a.id, value: 'approved' }), '미기록 회차가 남으면 환급 승인 불가');
+  await deny(() => api('training_attendance_save', studio(sessionCancelled, 1, [{ app: a.id, status: 'present' }])), '휴강 회차 출결 수정 차단');
+  await as(student);
+  await deny(() => api('training_class', { ...trainingClass, session: sessionA }), '수강생에게 반 전체 기록 미공개');
+  await as(second);
+  await deny(() => api('training_class', { ...trainingClass, session: sessionA }), '미담당 강사에게 기록 미공개');
+  await as(reviewer);
+  const sessionView = await api('training_class', { ...trainingClass, session: sessionA });
+  yes(sessionView.attendance[0].status === null && sessionView.students[0].tasks[0].status === 'excused', '담당 반 출석과 미션 예외 확인');
+  await deny(() => api('training_session_save', {
+    ...trainingClass, session: '10000000-0000-4000-8000-000000000024', title: '임의 회차', starts_at: '2023-01-06T10:00Z',
+  }), '회차 편집은 관리자 전용');
+  await deny(() => api('training_attendance_save', studio(sessionA, 1, [
+    { app: a.id, status: 'present' }, { app: 'ffffffff-ffff-4fff-8fff-ffffffffffff', status: 'present' },
+  ])), '알 수 없는 수강생이 섞인 일괄 저장은 전체 취소');
+  yes((await api('training_class', { ...trainingClass, session: sessionA })).attendance[0].status === null, '실패한 일괄 출결 원본 보존');
+  await deny(() => api('training_attendance_save', studio(sessionB, 1, [{ app: a.id, status: 'excused' }])), '예외 인정 사유 필수');
+  await assert.rejects(
+    () => api('training_attendance_save', studio(sessionB, 1, [{ app: a.id, status: 'excused', reason: '   ' }])),
+    /예외 인정 사유를 입력해 주세요/,
+  );
+  yes((await api('training_attendance_save', studio(sessionA, 1, [{ app: a.id, status: 'present' }]))).count === 1, '담당 강사 출석 저장');
+  await deny(() => api('training_attendance_save', studio(sessionA, 1, [{ app: a.id, status: 'absent' }])), '다른 브라우저의 지난 출결 내용 덮어쓰기 방지');
+  await api('training_attendance_save', studio(sessionB, 1, [{ app: a.id, status: 'excused', reason: '운영팀 예외 승인' }]));
+  t = await api('training', { app: a.id });
+  yes(t.present === 2 && t.attendance_total === 2 && t.reports === 1 && t.eligible, '회차 출석·주간 리포트·미션을 별도로 환급 집계');
+  await as(admin);
   const oldEnrollment = (await api('desk', { program: g.id })).rows.find((x) => x.id === a.id).enrollment_id;
   await db.exec('reset role');
   const work = await json(
@@ -288,6 +328,7 @@ try {
   );
   await as(admin);
   await api('refund', { app: a.id, value: 'approved' });
+  await deny(() => api('training_attendance_save', studio(sessionB, 2, [{ app: a.id, status: 'absent' }])), '환급 승인 후 회차 출결 수정 불가');
   await api('refund', { app: a.id, value: 'paid', reference: '검증 이체' });
   await api('refund', { app: a.id, value: 'paid', reference: '검증 이체' });
   await api('complete', { app: a.id, reason: '독립 운영에서 완주 확인' });
@@ -444,7 +485,7 @@ try {
   await db.exec('reset role');
   await q('update wonder_private.applications set first_at=null where id=$1', [testApp]);
   await as(admin);
-  const browserTest = ['1', 'test-delete'].includes(process.env.WONDER_BROWSER);
+  const browserTest = ['1', 'test-delete', 'test-class'].includes(process.env.WONDER_BROWSER);
   if (!browserTest) {
     yes((await api('delete_test_application', removable)).ok, '테스트 지원 삭제');
     yes(!(await api('desk', { program: testProgram })).rows.length, '삭제한 지원이 목록에서 사라짐');
@@ -527,8 +568,43 @@ try {
     }
   }
   if (browserTest) {
+    await db.exec('reset role');
+    const classProgram = await json(
+      "insert into wonder_private.programs(slug,name,phase,policy)" +
+        " select 'wonder-class-preview','원더몬크 1기','finished',policy from wonder_private.programs where id=$1 returning id j",
+      [g.id],
+    );
+    const course = await json("insert into academy_private.courses(title) values('원더몬크 1기 · A반') returning id j");
+    const group = await json(
+      "insert into wonder_private.groups(program_id,kind,name,capacity,course_id,teacher) values($1,'class','A반',7,$2,$3) returning id j",
+      [classProgram, course, reviewer],
+    );
+    const mission = await json(
+      "insert into academy_private.tasks(course_id,title,kind,due_at) values($1,'자기소개 1분 영상','video','2023-01-04Z') returning id j",
+      [course],
+    );
+    for (const [i, name] of ['정유라', '윤서린', '김지민'].entries()) {
+      const enrollment = await json(
+        "insert into academy_private.enrollments(course_id,member_id,display_name,starts_on,ends_on) values($1,$2,$3,'2023-01-01','2023-01-07') returning id j",
+        [course, ids[i + 5], name],
+      );
+      await q(
+        "insert into wonder_private.applications(program_id,member_id,number,version,draft,entry_pay,tuition_pay,class_id,enrollment_id)" +
+          " values($1,$2,$3,1,jsonb_build_object('name',$4::text),'confirmed','confirmed',$5,$6)",
+        [classProgram, ids[i + 5], 90101 + i, name, group, enrollment],
+      );
+      if (i < 2) {
+        const submission = await json(
+          "insert into academy_private.work(task_id,enrollment_id,state) values($1,$2,'submitted') returning id j", [mission, enrollment],
+        );
+        await q(
+          "insert into academy_private.versions(work_id,number,body,request_id,submitted_at,late) values($1,1,'검증',gen_random_uuid(),$2,$3)",
+          [submission, i === 0 ? '2023-01-03Z' : '2023-01-05Z', i === 1],
+        );
+      }
+    }
     const { browserCheck } = await import('./wonder-browser-tests.mjs');
-    await browserCheck({ ...context, example, testProgram });
+    await browserCheck({ ...context, example, testProgram, classFixture: { program: classProgram, group } });
   }
   await db.exec('reset role');
   yes(await json(
