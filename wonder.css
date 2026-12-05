@@ -558,7 +558,7 @@
   z-index: 2;
   flex: none;
 }
-.wm-desk-more summary {
+.wm .wm-desk-more summary {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -648,18 +648,69 @@
   color: var(--muted);
   margin-top: 4px;
 }
-.wm-class-picker {
-  max-width: 420px;
+.wm-check-help {
+  margin-top: 6px !important;
+}
+.wm-class-pickers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  max-width: 640px;
+  gap: 4px 12px;
+  align-items: end;
+  margin-top: 10px;
+}
+.wm-class-pickers > div {
+  min-width: 0;
+}
+.wm-attendance-lesson {
+  margin-top: 12px;
+}
+.wm-lesson-settings {
+  color: var(--navy);
+}
+.wm-lesson-settings > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wm-attendance-overview {
+  gap: 6px 10px;
+  padding-bottom: 8px;
 }
 .wm-class-training .wm-attendance-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(124px, 1fr);
-  gap: 5px 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 268px);
+  gap: 8px 14px;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
   align-items: center;
+}
+.wm-attendance-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.wm-attendance-choices button {
+  padding: 6px;
+  min-width: 0;
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.wm-attendance-choices button[aria-pressed=true] {
+  background: var(--navy);
+  color: white;
+  border-color: var(--navy);
 }
 .wm-class-training .wm-attendance-reason {
   grid-column: 1/-1;
   margin-top: 0;
+}
+.wm-attendance-save {
+  display: flex;
+  justify-content: flex-end;
+  padding: 10px 0 5px;
+  border-top: 1px solid var(--line);
 }
 .wm-class-training .wm-roster-filters > .wm-field {
   min-width: min(100%, 178px);
@@ -669,6 +720,13 @@
   padding-block: 9px;
 }
 @media (max-width: 520px) {
+  .wm-class-pickers,
+  .wm-class-training .wm-attendance-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wm-attendance-save button {
+    width: 100%;
+  }
   .wm-desk-controls {
     width: 100%;
     flex-wrap: nowrap;

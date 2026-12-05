@@ -16,7 +16,7 @@ import {
 } from './wonder-common.js?v=20261204-video-storage';
 import { groups, reviewers, settings } from './wonder-settings.js?v=20261205-desk-stages';
 import { bankPage } from './wonder-bank.js';
-import { classTraining } from './wonder-class-training.js?v=20261205-class-sessions';
+import { classTraining } from './wonder-class-training.js?v=20261205-staff-check';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
   tab = params.get('tab') === 'groups' ? 'slots' : params.get('tab') || 'roster',
@@ -25,6 +25,8 @@ let gid = params.get('program'),
   filter = 'all',
   term = '',
   sort = 'number';
+const deskUrl = (view) => '?program=' + encodeURIComponent(gid) + '&tab=' + view;
+const canLeaveAttendance = () => !host.querySelector('[data-unsaved]') || confirm('저장하지 않은 출석 체크가 있습니다. 이동할까요?');
 const reviewUrl = (stage, app) =>
   'wonder-review.html?program=' + encodeURIComponent(gid) + '&stage=' + stage +
   (app ? '&app=' + encodeURIComponent(app) : '');
@@ -50,9 +52,10 @@ const stages = [
   ['접수', [['roster', '지원자 목록'], ['bank', '입금 대조']]],
   ['영상면접', [['review', '영상 심사'], ['first', '1차 결과'], ['reviewers', '심사위원 배정']]],
   ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
-  ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석·미션'], ['students', '교육·환급'], ['archive', '주간 리포트'], ['classes', '반 설정']]],
+  ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석 체크'], ['missions', '미션 제출'], ['students', '교육·환급']]],
 ];
-const staffViews = ['review', 'interview', 'class-training', 'students'];
+const staffViews = ['review', 'interview', 'class-training', 'missions', 'students'];
+const viewParents = { archive: 'students', classes: 'registration' };
 const rosterViews = {
   roster: { title: '지원자 목록', matches: () => true, filters: ['all', 'submitted', 'qualified', 'video', 'confirmed', 'pending', 'issue', 'test'], columns: ['입금', '영상', '준비 기간', '지원 횟수', '최고 전형'] },
   first: { title: '1차 결과 명단', matches: (r) => r.version > 0, filters: ['all', 'todo', 'reviewed', 'dispute', 'first'], columns: ['영상', '담당 강사', '평가', '1차 결과'] },
@@ -75,11 +78,30 @@ function list() {
         : (a.number ?? Infinity) - (b.number ?? Infinity)
     );
 }
+async function openView(key) {
+  const more = byId('deskMore');
+  if (tab === key) {
+    more.open = false;
+    return false;
+  }
+  if (!canLeaveAttendance()) return false;
+  tab = key;
+  filter = 'all';
+  term = '';
+  more.open = false;
+  const target = new URL(location.href);
+  target.searchParams.set('program', gid);
+  target.searchParams.set('tab', tab);
+  history.replaceState(null, '', target);
+  await render();
+  return true;
+}
 function renderNavigation() {
   const allowed = (key) => me.admin || staffViews.includes(key);
   const available = stages.map(([title, views]) => [title, views.filter(([key]) => allowed(key))])
     .filter(([, views]) => views.length);
-  const current = available.find(([, views]) => views.some(([key]) => key === tab));
+  const active = viewParents[tab] ?? tab;
+  const current = available.find(([, views]) => views.some(([key]) => key === active));
   byId('tabs').innerHTML = available.map(([title, views]) =>
     '<button type="button" data-tab="' + views[0][0] + '" aria-current="' + (views === current?.[1] ? 'page' : 'false') +
     '">' + title + '</button>'
@@ -87,26 +109,14 @@ function renderNavigation() {
   const views = byId('deskViews');
   views.hidden = (current?.[1].length || 0) < 2;
   views.innerHTML = views.hidden ? '' : current[1].map(([key, title]) =>
-    '<button type="button" data-tab="' + key + '" aria-current="' + (key === tab) + '">' + title + '</button>'
+    '<button type="button" data-tab="' + key + '" aria-current="' + (key === active) + '">' + title + '</button>'
   ).join('');
   const more = byId('deskMore');
   more.hidden = !me.admin;
   [byId('tabs'), views, more].forEach((nav) => {
     nav.querySelectorAll('[data-tab]').forEach((button) => {
       button.onclick = run(async () => {
-        if (tab === button.dataset.tab) {
-          more.open = false;
-          return;
-        }
-        tab = button.dataset.tab;
-        filter = 'all';
-        term = '';
-        more.open = false;
-        const target = new URL(location.href);
-        target.searchParams.set('program', gid);
-        target.searchParams.set('tab', tab);
-        history.replaceState(null, '', target);
-        await render();
+        if (!await openView(button.dataset.tab)) return;
         const focus = nav === more ? more.querySelector('summary') : nav.querySelector('[aria-current="page"],[aria-current="true"]');
         focus?.focus({ preventScroll: true });
       });
@@ -114,7 +124,7 @@ function renderNavigation() {
   });
 }
 async function render() {
-  const valid = me.admin ? [...stages.flatMap(([, views]) => views.map(([key]) => key)), 'settings', 'quotes'] : staffViews;
+  const valid = me.admin ? [...stages.flatMap(([, views]) => views.map(([key]) => key)), ...Object.keys(viewParents), 'settings', 'quotes'] : staffViews;
   if (!valid.includes(tab)) tab = me.admin ? 'roster' : 'review';
   if (me.admin) {
     const program = gid, view = tab;
@@ -147,8 +157,8 @@ async function render() {
     await studentsPage();
     return;
   }
-  if (tab === 'class-training') {
-    await classTraining(host, gid);
+  if (tab === 'class-training' || tab === 'missions') {
+    await classTraining(host, gid, tab === 'missions');
     return;
   }
   if (tab === 'archive') {
@@ -182,7 +192,9 @@ function reviewSummary(inPerson) {
 async function studentsPage() {
   const items = await rpc('students', { program: gid });
   host.innerHTML =
-    '<section class="wm-panel"><h2>수강생 훈련 기록</h2><a href="academy-desk.html">기존 수업 과제·영상 피드백 관리</a><div class="wm-metrics"><div>환급 조건 충족<strong>' +
+    '<section class="wm-panel"><div class="wm-line"><h2>수강생 훈련 기록</h2>' +
+    (me.admin ? '<a class="wm-btn" data-desk-view="archive" href="' + h(deskUrl('archive')) + '">주간 리포트</a>' : '') +
+    '</div><a href="academy-desk.html">수업 과제·영상 피드백</a><div class="wm-metrics"><div>환급 조건 충족<strong>' +
     items.filter((s) => s.eligible).length + '명</strong></div><div>승인 후 지급 대기<strong>' +
     h(won(items.filter((s) => s.refund === 'approved').reduce((n, s) => n + Number(s.amount || 0), 0))) +
     '</strong></div></div><ul class="wm-list">' +
@@ -284,7 +296,8 @@ function overview() {
     : '';
   host.innerHTML = header +
     '<section class="wm-panel"><div class="wm-line"><h2>' + view.title +
-    '</h2><button id="reload">새로고침</button></div><div class="wm-row wm-roster-filters"><label class="wm-field"><span>이름·지원번호·입금자명</span><input id="search" type="search" value="' +
+    '</h2><div class="wm-row">' + (tab === 'registration' ? '<a class="wm-btn" data-desk-view="classes" href="' + h(deskUrl('classes')) + '">반 설정</a>' : '') +
+    '<button id="reload">새로고침</button></div></div><div class="wm-row wm-roster-filters"><label class="wm-field"><span>이름·지원번호·입금자명</span><input id="search" type="search" value="' +
     h(term) + '"></label>' +
     '<label class="wm-field"><span>상태</span><select id="filter">' +
     options(metrics.filter(([key]) => view.filters.includes(key)).map(([key, title]) =>
@@ -541,6 +554,10 @@ async function init() {
   }
   select.innerHTML = options(me.desks.map((x) => [x.id, x.name]), gid);
   select.onchange = run(async () => {
+    if (!canLeaveAttendance()) {
+      select.value = gid;
+      return;
+    }
     gid = select.value;
     filter = 'all';
     term = '';
@@ -574,4 +591,9 @@ async function init() {
     }
   }, 30000);
 }
+host.addEventListener('click', (event) => {
+  const link = event.target.closest('[data-desk-view]');
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  run(() => openView(link.dataset.deskView))(event);
+});
 run(init)();

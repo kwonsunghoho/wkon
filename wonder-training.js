@@ -1,6 +1,6 @@
 import { byId, field, h, label, notice, options, player, rpc, run, when, won } from './wonder-common.js?v=20261204-video-storage';
 import { careServices } from './wonder-services.js';
-import { missionLabel } from './wonder-class-training.js?v=20261205-class-sessions';
+import { missionLabel } from './wonder-class-training.js?v=20261205-staff-check';
 const app = new URLSearchParams(location.search).get('app'), host = byId('content');
 let data, week = 1;
 const parts = [['summary', '이번 주 훈련 서머리'], ['review', '이번 주 수업 후기'], ['change', '나의 변화'], [

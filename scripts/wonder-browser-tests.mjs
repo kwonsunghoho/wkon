@@ -255,11 +255,11 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
       await view('최종 결과').click();
       await pg.getByRole('heading', { name: '최종 결과 명단' }).waitFor();
       await checkStage('원더몬크', '등록 명단');
-      await view('반 설정').click();
+      await pg.getByRole('link', { name: '반 설정', exact: true }).click();
       await pg.getByRole('heading', { name: '클래스', exact: true }).waitFor();
       await view('교육·환급').click();
       await pg.getByRole('heading', { name: '수강생 훈련 기록' }).waitFor();
-      await view('주간 리포트').click();
+      await pg.getByRole('link', { name: '주간 리포트', exact: true }).click();
       await pg.getByRole('heading', { name: '주간 리포트', exact: true }).waitFor();
       await pg.locator('#deskMore summary').click();
       await pg.getByRole('button', { name: '홍보 동의 후기', exact: true }).click();
@@ -287,40 +287,41 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
       if (classFixture) {
         actor = admin;
         await pg.goto(origin + '/wonder-desk.html?program=' + classFixture.program + '&tab=class-training');
-        await pg.getByRole('button', { name: '회차 추가', exact: true }).click();
+        await pg.getByRole('button', { name: '수업 추가', exact: true }).click();
         const saveSession = async (name, starts) => {
           await pg.locator('input[name=title]').fill(name);
           await pg.locator('input[name=starts_at]').fill(starts);
-          await pg.getByRole('button', { name: '회차 저장', exact: true }).click();
-          await pg.getByText('회차를 저장했습니다.', { exact: true }).waitFor();
+          await pg.getByRole('button', { name: '수업 저장', exact: true }).click();
+          await pg.getByText('수업을 저장했습니다.', { exact: true }).waitFor();
         };
         await saveSession('보이스·스피치', '2023-01-02T19:00');
-        await pg.getByRole('button', { name: '미기록 전원 출석', exact: true }).click();
-        await pg.getByRole('combobox', { name: '윤서린 출결', exact: true }).selectOption('excused');
+        await pg.getByRole('button', { name: '미체크 모두 출석', exact: true }).click();
+        assert.equal(await pg.getByRole('button', { name: '정유라 출석', exact: true }).getAttribute('aria-pressed'), 'true');
+        await pg.getByRole('button', { name: '윤서린 예외 인정', exact: true }).click();
         const reason = pg.getByLabel('윤서린 예외 사유', { exact: true });
-        await pg.getByText('예외 사유 (필수)', { exact: true }).waitFor();
+        await reason.waitFor();
         assert.equal(await reason.evaluate((input) => input.required && !input.checkValidity()), true);
         await reason.fill('   ');
         assert.equal(await reason.evaluate((input) => input.checkValidity()), false, '공백은 예외 사유로 저장할 수 없음');
         await reason.fill('운영팀 확인 및 예외 승인');
-        await pg.getByRole('combobox', { name: '김지민 출결', exact: true }).selectOption('absent');
+        const absent = pg.getByRole('button', { name: '김지민 결석', exact: true });
+        await absent.click();
+        await absent.click();
+        await pg.getByText('체크 2/3명 · 미체크 1명', { exact: true }).waitFor();
+        await absent.click();
         await pg.getByRole('button', { name: '출석 저장', exact: true }).click();
-        await pg.getByText('3명의 출결을 저장했습니다.', { exact: true }).waitFor();
-        assert.equal(await pg.getByRole('combobox', { name: '윤서린 출결', exact: true }).inputValue(), 'excused');
-        await pg.getByRole('button', { name: '회차 추가', exact: true }).click();
+        await pg.getByText('3명의 출석을 저장했습니다.', { exact: true }).waitFor();
+        assert.equal(await pg.getByRole('button', { name: '윤서린 예외 인정', exact: true }).getAttribute('aria-pressed'), 'true');
+        assert.equal(await reason.inputValue(), '운영팀 확인 및 예외 승인');
+        await pg.getByText('수업 일정 관리', { exact: true }).click();
+        await pg.getByRole('button', { name: '수업 추가', exact: true }).click();
         await saveSession('실전 영상 답변', '2023-01-04T19:00');
-        await pg.getByText('인정 출석 0/3명 · 미기록 3명', { exact: true }).waitFor();
+        await pg.getByText('체크 0/3명 · 미체크 3명', { exact: true }).waitFor();
         const sessions = await pg.locator('[data-session] option').evaluateAll((options) => options.map((option) => option.value));
         assert.equal(sessions.length, 2);
         await pg.locator('[data-session]').selectOption(sessions[0]);
-        await pg.getByText('인정 출석 2/3명 · 미기록 0명', { exact: true }).waitFor();
-        await pg.getByText('정유라 · 필수 미션 1/1건 인정', { exact: true }).click();
-        await pg.locator('[data-results] details[open] li').filter({ hasText: '필수 · 정시 제출' }).waitFor();
-        await pg.getByText('윤서린 · 필수 미션 0/1건 인정', { exact: true }).click();
-        await pg.locator('[data-results] details[open] li').filter({ hasText: '필수 · 지각 제출' }).waitFor();
-        await pg.getByRole('checkbox', { name: '미제출만 보기' }).check();
-        assert.equal(await pg.locator('[data-results] > li').count(), 1);
-        await pg.getByText('김지민 · 필수 미션 0/1건 인정', { exact: true }).waitFor();
+        await pg.getByText('체크 3/3명 · 체크 완료', { exact: true }).waitFor();
+        assert.equal(await pg.getByRole('heading', { name: '미션 제출', exact: true }).count(), 0);
         for (const width of [1280, 768, 375, 320]) {
           await pg.setViewportSize({ width, height: 900 });
           const widths = await pg.locator('.wm-class-training').evaluate((area) => {
@@ -333,16 +334,27 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
           assert.equal(widths, 0, width + 'px 출석·미션 컨트롤 잘림');
         }
         await pg.setViewportSize({ width: 375, height: 812 });
-        await pg.getByRole('heading', { name: '회차별 출석', exact: true }).evaluate((node) =>
-          window.scrollTo(0, window.scrollY + node.getBoundingClientRect().top - 20)
-        );
-        await shot('24-회차별-출석-375', 375);
-        await pg.getByRole('heading', { name: '미션 제출 현황', exact: true }).evaluate((node) => node.scrollIntoView());
-        await shot('25-미션-미제출-375', 375);
+        await absent.click();
+        await pg.getByRole('button', { name: '출석 저장', exact: true }).isEnabled().then((enabled) => assert.equal(enabled, true));
+        await pg.locator('.wm-class-training').screenshot({ path: path.join(folder, '26-직원용-출석-375.png') });
+        pg.once('dialog', (dialog) => dialog.dismiss());
+        await view('미션 제출').click();
+        await pg.getByRole('heading', { name: '출석 체크', exact: true }).waitFor();
+        pg.once('dialog', (dialog) => dialog.accept());
+        await view('미션 제출').click();
+        assert.equal(await pg.locator('[data-attendance]').count(), 0);
+        const listRows = pg.locator('[data-results] > li');
+        await listRows.filter({ hasText: '정유라' }).getByText('정시 제출', { exact: true }).waitFor();
+        await listRows.filter({ hasText: '윤서린' }).getByText('지각 제출', { exact: true }).waitFor();
+        await pg.getByRole('checkbox', { name: '미제출만 보기' }).check();
+        assert.equal(await listRows.count(), 1);
+        await listRows.filter({ hasText: '김지민' }).getByText('미제출', { exact: true }).waitFor();
+        await shot('27-직원용-미션-375', 375);
         actor = reviewer;
         await pg.reload();
-        await pg.getByRole('heading', { name: '반별 출석·미션', exact: true }).waitFor();
-        assert.equal(await pg.getByRole('button', { name: '회차 추가', exact: true }).count(), 0);
+        await view('출석 체크').click();
+        await pg.getByRole('heading', { name: '출석 체크', exact: true }).waitFor();
+        assert.equal(await pg.getByRole('button', { name: '수업 추가', exact: true }).count(), 0);
         console.log('회차 등록·일괄 출석·예외·미션 필터·담당 강사 검증 통과');
       }
       assert.deepEqual(errors, []);

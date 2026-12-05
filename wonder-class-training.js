@@ -1,6 +1,6 @@
 import { field, h, isoKst, label, localKst, notice, options, rpc, run, when } from './wonder-common.js?v=20261204-video-storage';
 
-const attendanceOptions = [['', '미기록'], ['present', '출석'], ['absent', '결석'], ['excused', '예외 인정']];
+const attendanceChoices = [['present', '출석'], ['absent', '결석'], ['excused', '예외 인정']];
 export const missionLabel = (task) => ({
   submitted: '정시 제출',
   late: '지각 제출',
@@ -9,23 +9,29 @@ export const missionLabel = (task) => ({
   excused: '예외 인정',
 })[task.status] || (task.ok ? '인정 완료' : '미완료');
 
-export async function classTraining(host, program) {
-  const panel = document.createElement('div');
-  panel.className = 'wm-class-training';
-  panel.textContent = '반별 출석과 미션을 불러오는 중입니다.';
+export async function classTraining(host, program, showMissions = false) {
+  const panel = document.createElement('section');
+  panel.className = 'wm-panel wm-class-training';
+  panel.textContent = '반을 불러오는 중입니다.';
   host.replaceChildren(panel);
   const classes = await rpc('training_classes', { program });
   if (!panel.isConnected) return;
+  const heading = showMissions ? '미션 제출' : '출석 체크';
   if (!classes.length) {
-    panel.innerHTML = '<section class="wm-panel"><h2>반별 출석·미션</h2><p>관리할 반이 없습니다. 반 설정에서 클래스를 등록하거나 담당 강사를 지정해 주세요.</p></section>';
+    panel.innerHTML = '<h2>' + heading + '</h2><p class="wm-gap">담당 반을 지정하면 명단이 여기에 표시됩니다.</p>';
     return;
   }
-  let group = classes[0].id, current, data, refreshNumber = 0, dirty = false, mission = '', missingOnly = false;
-  panel.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>반별 출석·미션</h2></div>' +
-    '<label class="wm-field wm-class-picker"><span>클래스</span><select data-class>' +
-    options(classes.map((g) => [g.id, g.name]), group) + '</select></label>' +
-    '<div data-sessions></div></section><section class="wm-panel" data-missions></section>';
+
+  const locationGroup = new URLSearchParams(location.search).get('class');
+  let group = classes.find((item) => item.id === locationGroup)?.id ?? classes[0].id;
+  let current, data, refreshNumber = 0, dirty = false, mission, missingOnly = false;
+  panel.innerHTML = '<h2>' + heading + '</h2><p class="hint wm-check-help">' +
+    (showMissions ? '반과 미션을 고르면 누가 제출했는지 볼 수 있어요.' : '반과 수업을 고르고 출석을 체크하세요.') +
+    '</p><div class="wm-class-pickers"><label class="wm-field"><span>반</span><select data-class>' +
+    options(classes.map((item) => [item.id, item.name]), group) +
+    '</select></label><div data-context></div></div><div data-work></div>';
   const find = (selector) => panel.querySelector(selector);
+  const classPicker = find('[data-class]');
 
   async function refresh(session) {
     const revision = ++refreshNumber;
@@ -34,22 +40,26 @@ export async function classTraining(host, program) {
     data = next;
     current = data.sessions.find((s) => s.id === data.current_session);
     dirty = false;
-    renderAttendance();
-    renderMissions();
+    panel.removeAttribute('data-unsaved');
+    if (showMissions) renderMissions();
+    else renderAttendance();
   }
 
-  const mayLeave = () => !dirty || confirm('저장하지 않은 출석 변경이 있습니다. 다른 명단으로 이동할까요?');
-  const classPicker = find('[data-class]');
+  const mayLeave = () => !dirty || confirm('저장하지 않은 출석 체크가 있습니다. 다른 명단으로 이동할까요?');
   classPicker.onchange = run(async () => {
     const next = classPicker.value;
     classPicker.value = group;
     if (!mayLeave()) return;
     const previous = group;
     group = next;
-    mission = '';
+    mission = undefined;
     try {
       await refresh();
+      if (!panel.isConnected) return;
       classPicker.value = group;
+      const url = new URL(location.href);
+      url.searchParams.set('class', group);
+      history.replaceState(null, '', url);
     } catch (error) {
       group = previous;
       throw error;
@@ -57,124 +67,163 @@ export async function classTraining(host, program) {
   });
 
   function renderAttendance() {
-    const box = find('[data-sessions]');
+    const box = find('[data-work]');
     const editable = current && !current.cancelled && Date.parse(current.starts_at) <= Date.now();
-    box.innerHTML = '<div class="wm-line wm-gap"><h3>회차별 출석</h3>' +
-      (data.admin ? '<button type="button" data-new-session>회차 추가</button>' : '') + '</div>' +
-      (data.sessions.length
-        ? '<label class="wm-field"><span>수업 회차 일시</span><select data-session>' +
-          options(data.sessions.map((s) => [s.id, when(s.starts_at) + (s.cancelled ? ' (취소)' : '')]), current?.id) +
-          '</select></label><p class="wm-gap"><strong>' + h(current?.title) + '</strong></p>'
-        : '<p class="hint">등록된 회차가 없습니다.</p>') +
-      (data.admin && current ? '<button type="button" data-edit-session>회차 수정</button>' : '') +
+    find('[data-context]').innerHTML = data.sessions.length
+      ? '<label class="wm-field"><span>수업</span><select data-session>' +
+        options(data.sessions.map((s) => [s.id, when(s.starts_at) + (s.cancelled ? ' (취소)' : '')]), current?.id) +
+        '</select></label>'
+      : '';
+
+    box.innerHTML = (current
+      ? '<div class="wm-line wm-attendance-lesson"><h3>' + h(current.title) + '</h3>' +
+        (data.admin
+          ? '<details class="wm-lesson-settings"><summary>수업 일정 관리</summary><div>' +
+            '<button type="button" data-new-session>수업 추가</button><button type="button" data-edit-session>이 수업 수정</button></div></details>'
+          : '') + '</div>'
+      : '<p class="wm-gap">이 반에 등록된 수업이 없습니다.</p>' +
+        (data.admin ? '<div class="wm-actions"><button type="button" class="primary" data-new-session>수업 추가</button></div>' : '')) +
       '<div data-session-editor></div>' +
-      (current?.cancelled ? '<p class="hint wm-gap">취소된 회차입니다. 기존 출결 기록은 열람할 수 있습니다.</p>' : '') +
-      (current && !current.cancelled && !editable ? '<p class="hint wm-gap">수업 시작 후 출석을 저장할 수 있습니다.</p>' : '') +
-      (current && !data.attendance.length ? '<p class="hint wm-gap">이 회차에 배정된 수강생이 없습니다.</p>' : '') +
-      (data.attendance.length ? '<form data-attendance class="wm-gap">' +
-        '<div class="wm-line"><p data-count role="status"></p>' +
-        (editable ? '<button type="button" data-mark-all>미기록 전원 출석</button>' : '') + '</div>' +
-        '<ul class="wm-list wm-attendance-list">' + data.attendance.map((student) => {
-          const locked = student.locked || !editable;
-          const status = student.status || '';
-          return '<li data-attendee="' + h(student.app) + '"><div><strong>' + h(student.name) +
-            '</strong><p class="hint">WM-' + h(student.number) + (student.locked ? ' · 환급 승인' : '') + '</p></div>' +
-            (locked ? '<p>' + h(status ? label(status) : '미기록') + (student.reason ? ' · ' + h(student.reason) : '') + '</p>'
-              : '<label class="wm-field"><span>출결</span><select data-status aria-label="' +
-                h(student.name) + ' 출결">' + options(attendanceOptions, status) + '</select></label>' +
-                '<label class="wm-field wm-attendance-reason"' + (status === 'excused' || student.reason ? '' : ' hidden') +
-                '><span>' + (status === 'excused' ? '예외 사유 (필수)' : '정정 사유') +
-                '</span><input data-reason aria-label="' + h(student.name) + ' 예외 사유" maxlength="500" value="' +
-                h(student.reason) + '"></label>') + '</li>';
-        }).join('') + '</ul>' +
-        (editable && data.attendance.some((s) => !s.locked) ? '<div class="wm-actions"><button class="primary">출석 저장</button></div>' : '') +
-        '</form>' : '');
+      (current?.cancelled ? '<p class="hint wm-gap">취소된 수업입니다.</p>' : '') +
+      (current && !current.cancelled && !editable ? '<p class="hint wm-gap">수업 시작 후 출석을 체크할 수 있어요.</p>' : '') +
+      (current && !data.attendance.length ? '<p class="hint wm-gap">이 수업에 배정된 수강생이 없습니다.</p>' : '') +
+      (data.attendance.length ? attendanceForm(editable) : '');
 
     const selector = find('[data-session]');
     if (selector) selector.onchange = run(async () => {
       const next = selector.value;
       selector.value = current.id;
-      if (mayLeave()) await refresh(next);
+      if (mayLeave()) {
+        await refresh(next);
+        find('[data-session]')?.focus({ preventScroll: true });
+      }
     });
     const create = find('[data-new-session]'), edit = find('[data-edit-session]');
     if (create) create.onclick = () => sessionEditor();
     if (edit) edit.onclick = () => sessionEditor(current);
-    const attendance = find('[data-attendance]');
-    if (!attendance) return;
-    const rows = [...attendance.querySelectorAll('[data-attendee]')];
-    const changes = () => rows.flatMap((row, i) => {
-      const input = row.querySelector('[data-status]');
-      if (!input) return [];
-      const status = input.value || null;
-      const original = data.attendance[i], reason = row.querySelector('[data-reason]').value.trim() || null;
-      return status === original.status && reason === original.reason
-        ? [] : [{ app: row.dataset.attendee, status, reason }];
+
+    const form = find('[data-attendance]');
+    if (!form) return;
+    const rows = [...form.querySelectorAll('[data-attendee]')];
+    const tracked = rows.map((row, index) => ({
+      row, original: data.attendance[index], choices: [...row.querySelectorAll('[data-choice]')],
+      reason: row.querySelector('[data-reason]'),
+    }));
+    const markAll = find('[data-mark-all]');
+    const submit = find('[data-save-attendance]');
+
+    const changes = () => tracked.flatMap(({ row, original, reason }) => {
+      if (!reason) return [];
+      const status = row.dataset.status || null;
+      const note = status === 'excused' ? reason.value.trim() || null : status === original.status ? original.reason : null;
+      return status === original.status && note === original.reason ? [] : [{ app: original.app, status, reason: note }];
     });
+
     function updateCount() {
-      const statuses = rows.map((row, i) => row.querySelector('[data-status]')?.value ?? data.attendance[i].status);
-      const recognized = statuses.filter((status) => status === 'present' || status === 'excused').length;
-      const blank = statuses.filter((status) => !status).length;
+      const checked = rows.filter((row) => row.dataset.status).length;
+      const blank = rows.length - checked;
       dirty = changes().length > 0;
-      find('[data-count]').textContent = '인정 출석 ' + recognized + '/' + rows.length + '명 · 미기록 ' + blank + '명';
+      panel.toggleAttribute('data-unsaved', dirty);
+      find('[data-count]').textContent = '체크 ' + checked + '/' + rows.length + '명' + (blank ? ' · 미체크 ' + blank + '명' : ' · 체크 완료');
+      if (markAll) markAll.disabled = !tracked.some(({ row, reason }) => reason && !row.dataset.status);
+      if (submit) submit.disabled = !dirty;
     }
-    rows.forEach((row) => {
-      const select = row.querySelector('[data-status]');
-      if (!select) return;
-      const reason = row.querySelector('[data-reason]');
-      const reasonLabel = reason.parentElement.querySelector('span');
-      const validateReason = () => {
-        const excused = select.value === 'excused';
-        reason.required = excused;
-        reasonLabel.textContent = excused ? '예외 사유 (필수)' : '정정 사유';
-        reason.parentElement.hidden = !reason.required && !reason.value;
-        reason.setCustomValidity(excused && !reason.value.trim() ? '예외 인정 사유를 입력해 주세요.' : '');
-      };
-      const changed = () => {
-        validateReason();
+
+    function setChoice(item, value, focusReason = false) {
+      const { row, choices, reason } = item;
+      row.dataset.status = value;
+      choices.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.choice === value)));
+      const excused = value === 'excused';
+      reason.required = excused;
+      reason.parentElement.hidden = !excused;
+      reason.setCustomValidity(excused && !reason.value.trim() ? '예외 인정 사유를 입력해 주세요.' : '');
+      if (focusReason && excused) reason.focus();
+    }
+
+    tracked.forEach((item) => {
+      const { row, choices, reason } = item;
+      if (!reason) return;
+      choices.forEach((button) => {
+        button.onclick = () => {
+          const chosen = row.dataset.status === button.dataset.choice ? '' : button.dataset.choice;
+          setChoice(item, chosen, !reason.value.trim());
+          updateCount();
+        };
+      });
+      reason.oninput = () => {
+        setChoice(item, row.dataset.status);
         updateCount();
       };
-      select.onchange = changed;
-      reason.oninput = changed;
-      validateReason();
+      setChoice(item, row.dataset.status);
     });
-    const markAll = find('[data-mark-all]');
+
     if (markAll) markAll.onclick = () => {
-      rows.forEach((row) => {
-        const select = row.querySelector('[data-status]');
-        if (select && !select.value) {
-          select.value = 'present';
-          select.onchange();
-        }
+      tracked.forEach((item) => {
+        if (item.reason && !item.row.dataset.status) setChoice(item, 'present');
       });
       updateCount();
     };
-    attendance.onsubmit = run(async () => {
+    if (submit) form.onsubmit = run(async () => {
       const pending = changes();
-      if (!pending.length) return notice('바뀐 출결이 없습니다.');
-      const submit = attendance.querySelector('button[type=submit], button.primary');
+      if (!pending.length) return;
+      const session = current, savedGroup = group;
       submit.disabled = true;
       try {
         const result = await rpc('training_attendance_save', {
-          program, class: group, session: current.id, revision: current.revision, changes: pending,
+          program, class: savedGroup, session: session.id, revision: session.revision, changes: pending,
         });
-        await refresh(current.id);
-        if (panel.isConnected) notice(result.count + '명의 출결을 저장했습니다.');
+        if (panel.isConnected && savedGroup === group && session.id === current?.id) {
+          await refresh(session.id);
+          if (panel.isConnected) notice(result.count + '명의 출석을 저장했습니다.');
+        }
       } finally {
-        submit.disabled = false;
+        if (form.isConnected) updateCount();
       }
     });
     updateCount();
   }
 
+  function attendanceForm(editable) {
+    const canEdit = editable && data.attendance.some((student) => !student.locked);
+    const sameNames = new Set();
+    const names = new Set();
+    data.attendance.forEach(({ name }) => {
+      if (names.has(name)) sameNames.add(name);
+      names.add(name);
+    });
+    const entries = data.attendance.map((student) => {
+      const status = student.status || '';
+      const locked = student.locked || !editable;
+      const name = student.name + (sameNames.has(student.name) && student.number ? ' · WM-' + student.number : '');
+      return '<li data-attendee="' + h(student.app) + '" data-status="' + h(status) + '"><strong>' + h(name) + '</strong>' +
+        (locked ? '<div><p>' + h(status ? label(status) : '미체크') + (student.locked ? ' · 환급 승인' : '') +
+          '</p>' + (student.reason ? '<p class="hint">' + h(student.reason) + '</p>' : '') + '</div>'
+          : '<div class="wm-attendance-choices" role="group" aria-label="' + h(name) + ' 출석 체크">' +
+            attendanceChoices.map(([key, text]) => '<button type="button" data-choice="' + key +
+              '" aria-label="' + h(name + ' ' + text) + '" aria-pressed="' + (key === status) + '">' + text + '</button>').join('') +
+            '</div>' +
+            '<label class="wm-field wm-attendance-reason"' + (status === 'excused' ? '' : ' hidden') +
+            '><span>예외 사유 (필수)</span><input data-reason aria-label="' + h(name) + ' 예외 사유" maxlength="500" value="' +
+            h(student.reason) + '"></label>') + '</li>';
+    }).join('');
+    return '<form data-attendance class="wm-gap"><div class="wm-line wm-attendance-overview"><p data-count role="status"></p>' +
+      (canEdit ? '<button type="button" data-mark-all>미체크 모두 출석</button>' : '') + '</div>' +
+      '<ul class="wm-list wm-attendance-list">' + entries + '</ul>' +
+      (canEdit ? '<div class="wm-attendance-save"><button type="submit" class="primary" data-save-attendance>출석 저장</button></div>' : '') + '</form>';
+  }
+
   function sessionEditor(session) {
     const editor = find('[data-session-editor]');
     const id = session?.id || crypto.randomUUID();
-    editor.innerHTML = '<form class="wm-class-editor wm-check wm-gap"><h3>' + (session ? '회차 수정' : '회차 추가') + '</h3>' +
-      '<div class="wm-row wm-roster-filters">' + field('회차 이름', 'title', session?.title, { required: true }) +
+    const labelText = session ? '수업 수정' : '수업 추가';
+    const settings = find('.wm-lesson-settings');
+    if (settings) settings.open = false;
+    editor.innerHTML = '<form class="wm-class-editor wm-check wm-gap"><h3>' + labelText + '</h3>' +
+      '<div class="wm-row wm-roster-filters">' + field('수업 이름', 'title', session?.title, { required: true }) +
       field('수업 일시', 'starts_at', localKst(session?.starts_at), { required: true, type: 'datetime-local' }) + '</div>' +
       (session ? '<label class="choice"><input type="checkbox" name="cancelled"' +
-        (session.cancelled ? ' checked' : '') + '>회차 취소</label>' : '') +
-      '<div class="wm-actions"><button class="primary">회차 저장</button><button type="button" data-close>닫기</button></div></form>';
+        (session.cancelled ? ' checked' : '') + '>수업 취소</label>' : '') +
+      '<div class="wm-actions"><button class="primary">수업 저장</button><button type="button" data-close>닫기</button></div></form>';
     editor.querySelector('[data-close]').onclick = () => editor.replaceChildren();
     const form = editor.querySelector('form');
     form.elements.title.maxLength = 100;
@@ -189,7 +238,7 @@ export async function classTraining(host, program) {
           title: String(input.get('title')).trim(), starts_at: isoKst(input.get('starts_at')), cancelled: input.has('cancelled'),
         });
         await refresh(saved.id);
-        if (panel.isConnected) notice('회차를 저장했습니다.');
+        if (panel.isConnected) notice('수업을 저장했습니다.');
       } finally {
         submit.disabled = false;
       }
@@ -197,31 +246,43 @@ export async function classTraining(host, program) {
   }
 
   function renderMissions() {
-    const box = find('[data-missions]');
-    const taskNames = new Map(data.students.flatMap((s) => s.tasks.map((t) => [t.id, t.title])));
-    box.innerHTML = '<div class="wm-line"><h3>미션 제출 현황</h3><a href="academy-desk.html">미션·피드백 관리</a></div>' +
-      (taskNames.size ? '<div class="wm-row wm-roster-filters"><label class="wm-field"><span>미션</span><select data-mission>' +
-        options([['', '전체 미션'], ...taskNames], mission) + '</select></label><label class="choice"><input type="checkbox" data-missing' +
-        (missingOnly ? ' checked' : '') + '>미제출만 보기</label></div><p class="hint" data-mission-title></p><ul class="wm-list" data-results></ul>'
-        : '<p>제출을 확인할 미션이 없습니다. 기존 수업 관리에서 미션을 등록해 주세요.</p>');
-    if (!taskNames.size) return;
+    const box = find('[data-work]');
+    const tasks = new Map(data.students.flatMap((student) => student.tasks.map((task) => [task.id, task])));
+    const context = find('[data-context]');
+    if (!tasks.size) {
+      context.replaceChildren();
+      box.innerHTML = '<p class="wm-gap">이 반에 등록된 미션이 없습니다.</p><p class="wm-gap"><a href="academy-desk.html">수업 관리에서 미션 등록하기</a></p>';
+      return;
+    }
+
+    const ordered = [...tasks.values()].sort((a, b) => Date.parse(b.due_at) - Date.parse(a.due_at));
+    if (mission === undefined || (mission && !tasks.has(mission))) {
+      mission = (ordered.find((task) => Date.parse(task.due_at) <= Date.now()) ?? ordered.at(-1)).id;
+    }
+    context.innerHTML = '<label class="wm-field"><span>미션</span><select data-mission>' +
+      options([...ordered.map((task) => [task.id, task.title]), ['', '전체 미션']], mission) + '</select></label>';
+    box.innerHTML = '<div class="wm-line wm-gap"><p class="hint" data-mission-deadline></p>' +
+      '<label class="choice"><input type="checkbox" data-missing' + (missingOnly ? ' checked' : '') + '>미제출만 보기</label></div>' +
+      '<ul class="wm-list wm-mission-list" data-results></ul><p class="wm-gap"><a href="academy-desk.html">미션 등록·피드백</a></p>';
     const select = find('[data-mission]'), check = find('[data-missing]');
     function renderList() {
-      find('[data-mission-title]').textContent = taskNames.get(mission) || '';
-      const entries = data.students.flatMap((s) => {
-        const tasks = s.tasks.filter((t) => (!mission || t.id === mission) && (!missingOnly || t.status === 'missing'));
-        if (!tasks.length) return [];
-        const required = s.tasks.filter((t) => t.required);
-        const done = required.filter((t) => t.ok).length;
-        return '<li><details><summary><strong>' + h(s.name) + '</strong> · 필수 미션 ' + done + '/' + required.length +
-          '건 인정</summary><ul class="wm-list">' + tasks.map((t) =>
-            '<li><b>' + h(t.title) + '</b> · ' + (t.required ? '필수' : '선택') + ' · ' + h(missionLabel(t)) +
-            '<p class="hint">마감 ' + h(when(t.due_at)) + (t.submitted_at ? ' · 제출 ' + h(when(t.submitted_at)) : '') + '</p></li>'
-          ).join('') + '</ul><a href="wonder-training.html?app=' + h(s.app) + '">수강생 기록 보기</a></details>' +
-          '<p class="hint">인정 출석 ' + s.present + '/' + s.elapsed + '회' +
-          (s.elapsed ? ' · ' + Math.round(s.present * 100 / s.elapsed) + '%' : ' · 집계 전') + '</p></li>';
+      const selected = tasks.get(mission);
+      find('[data-mission-deadline]').textContent = selected ? selected.title + ' · 마감 ' + when(selected.due_at) : '';
+      const entries = data.students.flatMap((student) => {
+        const visible = student.tasks.filter((task) => (!mission || task.id === mission) && (!missingOnly || task.status === 'missing'));
+        if (!visible.length) return [];
+        if (selected) {
+          return '<li><div class="wm-line"><a href="wonder-training.html?app=' + h(student.app) + '">' + h(student.name) + '</a><span>' +
+            h(missionLabel(visible[0])) + '</span></div>' +
+            (visible[0].submitted_at ? '<p class="hint">제출 ' + h(when(visible[0].submitted_at)) + '</p>' : '') + '</li>';
+        }
+        const required = student.tasks.filter((task) => task.required);
+        return '<li><details><summary><strong>' + h(student.name) + '</strong> · 필수 미션 ' +
+          required.filter((task) => task.ok).length + '/' + required.length + '건 인정</summary><ul class="wm-list">' +
+          visible.map((task) => '<li>' + h(task.title) + ' · ' + h(missionLabel(task)) + '</li>').join('') +
+          '</ul><a href="wonder-training.html?app=' + h(student.app) + '">수강생 기록</a></details></li>';
       });
-      find('[data-results]').innerHTML = entries.join('') || '<li>조건에 맞는 미션이 없습니다.</li>';
+      find('[data-results]').innerHTML = entries.join('') || '<li>해당하는 수강생이 없습니다.</li>';
     }
     select.onchange = () => {
       mission = select.value;
