@@ -1,12 +1,12 @@
-import {readClassReviews, excerpt} from './class-review-data.js';
+import {classPracticeHeadings, readClassReviews, reviewHeading, excerpt} from './class-review-data.js?v=2';
 
 const message = document.getElementById('classLoadMessage');
 const retry = document.getElementById('classLoadRetry');
 const topics = [
   {id:'all', label:'전체', headings:[]},
   {id:'start', label:'몬크를 선택한 이유', headings:['몬크를 선택한 이유', '신청 계기']},
-  {id:'help', label:'도움이 된 점', headings:['가장 도움이 된 점']},
-  {id:'memory', label:'기억에 남는 것', headings:['기억에 남는 것']}
+  {id:'help', label:classPracticeHeadings[0], headings:classPracticeHeadings},
+  {id:'memory', label:'기억에 남은 피드백', headings:['기억에 남은 피드백', '기억에 남는 것']}
 ];
 let reviews = [];
 const filters = document.getElementById('filters');
@@ -23,16 +23,12 @@ let activeId = null;
 let returnTo = null;
 let scrollAt = 0;
 
-function reviewHeading(review, topic) {
-  return topic.headings.find(heading => review.parts.some(part => part.h === heading));
-}
-
 function visibleReviews(topic) {
-  return topic.headings.length ? reviews.filter(review => reviewHeading(review, topic)) : reviews;
+  return topic.headings.length ? reviews.filter(review => reviewHeading(review, topic.headings)) : reviews;
 }
 
 function paper(review, topic) {
-  const preview = excerpt(review, reviewHeading(review, topic));
+  const preview = excerpt(review, reviewHeading(review, topic.headings));
   let body = escapeText(preview.text);
   if (preview.emphasis) {
     const words = escapeText(preview.emphasis);
@@ -72,7 +68,7 @@ function openReader(review, topic) {
   activeId = review.id;
   readerByline.textContent = review.byline;
   const fragment = document.createDocumentFragment();
-  const heading = reviewHeading(review, topic);
+  const heading = reviewHeading(review, topic.headings);
   let match = null;
   for (const part of review.parts) {
     const section = document.createElement('section');

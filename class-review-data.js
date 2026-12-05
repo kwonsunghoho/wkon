@@ -6,6 +6,11 @@ const featured = [
 const sentences = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', {granularity:'sentence'}) : null;
 const fields = 'id,quote,image_path,reviewer_name';
 export const classReviewList = 'reviews-list.html?kind=ke20';
+export const classPracticeHeadings = ['수업에서 해 본 연습', '가장 도움이 된 점'];
+
+export function reviewHeading(review, headings) {
+  return headings.find(heading => review.parts.some(part => part.h === heading));
+}
 
 function query() {
   return window.MONC.sb.from('reviews').select(fields).eq('visible', true).eq('kind', 'ke20')
@@ -52,7 +57,8 @@ export function excerpt(review, heading = '') {
       return {text:review.quote.slice(start, end + selection.to.length), emphasis:selection.emphasis, label:''};
     }
   }
-  const part = review.parts.find(item => item.h === (heading || '가장 도움이 된 점')) || review.parts[0];
+  const selectedHeading = heading || reviewHeading(review, classPracticeHeadings);
+  const part = review.parts.find(item => item.h === selectedHeading) || review.parts[0];
   if (!part) return {text:'사진으로 남긴 수업 후기', emphasis:'', label:''};
   let text = part.text;
   if (sentences) {
