@@ -84,9 +84,24 @@ input, textarea { caret-color: var(--action); }
 .cm-create-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
 .cm-create-row p { margin: 0; font-size: 14px; color: var(--text-muted); }
 .cm-thread-body { font-size: 16px; line-height: 1.8; margin: 18px 0 24px; white-space: pre-wrap; }
-.cm-comment { padding: 18px 0; border-top: 1px solid var(--border); }
-.cm-comment p { margin: 10px 0 0; font-size: 14px; }
-.cm-comment-reply { margin-inline-start:20px; }
+.cm-comments { margin-top: 36px; }
+.cm-comments .cm-section-head { margin-bottom: 4px; }
+.cm-comment { padding: 16px 0 4px; border-top: 1px solid var(--border); scroll-margin-block: 76px 20px; }
+.cm-comment-reply { margin-inline-start: clamp(16px, 4vw, 28px); }
+.cm-comment-body { margin: 8px 0 0; font-size: 15px; line-height: 1.7; white-space: pre-wrap; }
+.cm-comment:last-child { padding-bottom: 8px; }
+.cm-reply-mention { color: var(--action); font-weight: 700; }
+.cm-comment-actions, .cm-comment-form-actions { display: flex; align-items: center; gap: 8px; }
+.cm-comment-action { min-width: 44px; min-height: 44px; padding: 4px 6px; border: 0; border-radius: var(--radius-xs, 8px); background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 650; }
+.cm-main a.cm-comment-action { display: inline-flex; align-items: center; justify-content: center; color: var(--text-muted); text-decoration: none; }
+.cm-comment-action:hover, .cm-main a.cm-comment-action:hover, .cm-comment-action[aria-expanded="true"] { color: var(--action); background: var(--action-tint); }
+.cm-comment-form, .cm-comment-login { margin-top: 14px; }
+.cm-comment-form { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm, 14px); }
+.cm-comment .cm-comment-form { margin: 0 0 12px; }
+.cm-comment-form textarea { display: block; min-height: 76px; resize: vertical; scroll-margin-block: 76px 20px; }
+.cm-comment-form-actions { justify-content: flex-end; margin-top: 8px; }
+.cm-comment-form .cm-form-error .cm-btn-ghost { margin-inline-start: 8px; }
+.cm-main .cm-comment-login { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 700; scroll-margin-block: 76px 20px; }
 .cm-form-error { color: #a22b22; font-size: 14px; margin: 8px 0 16px; }
 .cm-sheet-backdrop { position: fixed; inset: 0; background: rgba(20,32,52,.46); z-index: 10001; display: flex; justify-content: center; align-items: flex-end; }
 .cm-sheet { width: 100%; max-width: 640px; max-height: 88dvh; background: white; border-radius: var(--radius-md, 20px) var(--radius-md, 20px) 0 0; overflow-y: auto; overscroll-behavior: contain; box-shadow: 0 -6px 32px rgba(20,32,52,.12); }

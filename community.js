@@ -43,6 +43,7 @@
   let ownedStudies=new Set();
   let operator=false, adminQuery='', adminStatus='', adminOffset=0, adminNext=false, pendingOperation=null;
   let me = null, session = null, consent = false, items = [], current = null, ownState = {}, sequence = 0, previousFocus;
+  let commentThread = null;
   let filters = readFilters(), next = null, currentUrl = location.href;
   function replaceUrl(url) {
     history.replaceState(history.state,'',url);
@@ -97,6 +98,7 @@
   function toast(text) { const n=document.getElementById('community-toast'); n.textContent=text;n.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>n.hidden=true,3500); }
   function open(label,html) { previousFocus=document.activeElement;title.textContent=label;body.innerHTML=html;if(!dialog.open) dialog.showModal();document.body.classList.add('cm-sheet-open'); }
   function close() { dialog.close(); }
+  function loginHref() { return `login.html?returnTo=${encodeURIComponent('community.html'+location.search)}`; }
   dialog.addEventListener('close',()=>{document.body.classList.remove('cm-sheet-open');previousFocus?.focus();});
   dialog.addEventListener('click',e=>{if(e.target===dialog || e.target.closest('[data-close]')) close();});
   function form(label,name,html,submit='저장하기') { open(label,`<form data-form="${name}" ${name==='study'?'novalidate':''}>${html}<p class="cm-form-error" role="alert" hidden></p><button class="cm-btn cm-full" type="submit">${esc(submit)}</button></form>`); if(name==='study')dialog.scrollTop=0; }
@@ -104,7 +106,7 @@
     const previousUser=session?.user.id;
     session=await MONC.getSession();
     if(previousUser && previousUser!==session?.user.id) { me=null;consent=false;close();toast('계정이 바뀌었어요. 다시 확인해 주세요.');render();return false; }
-    if(!session) { open('로그인하고 함께 참여하세요',`<div class="cm-login-copy"><p>글과 댓글은 누구나 읽을 수 있어요.</p><p>글쓰기·댓글·스터디 지원·프로필 확인은 <span class="cm-login-next">로그인 후 이용하세요.</span></p></div><a class="cm-btn cm-full" href="login.html?returnTo=${encodeURIComponent('community.html'+location.search)}">로그인·가입하기</a>`);return false; }
+    if(!session) { open('로그인하고 함께 참여하세요',`<div class="cm-login-copy"><p>글과 댓글은 누구나 읽을 수 있어요.</p><p>글쓰기·댓글·스터디 지원·프로필 확인은 <span class="cm-login-next">로그인 후 이용하세요.</span></p></div><a class="cm-btn cm-full" href="${esc(loginHref())}">로그인·가입하기</a>`);return false; }
     if(!(await MONC.requireConsent())) return false;
     consent=true;operator=(await MONC.getMyProfile())?.role==='admin';
     if(!me) me=(await rpc('member','profile')).item;
@@ -349,10 +351,161 @@
       <div class="cm-post-foot">${authorLine(p.nickname,p.created_at)}<span>댓글 ${esc(p.comments)}</span></div>
     </article>`;
   }
-  function commentHTML(c) {
+  function commentFormHTML(parentId='') {
+    const label=parentId?'답글':'댓글';
+    const inputId=parentId?`cm-reply-body-${parentId}`:'cm-comment-body';
+    return `<form class="cm-comment-form" data-comment-form data-parent-id="${esc(parentId)}">
+      <label class="cm-sr-only" for="${esc(inputId)}">${label} 내용</label>
+      <textarea class="cm-input" id="${esc(inputId)}" name="body" rows="2" maxlength="3000" required placeholder="${label}을 남겨 보세요.">
+${esc(commentThread.drafts.get(parentId)||'')}</textarea>
+      <p class="cm-form-error" role="alert" hidden></p>
+      <div class="cm-comment-form-actions">
+        ${parentId?'<button type="button" class="cm-comment-action" data-comment-action="cancel">취소</button>':''}
+        <button type="submit" class="cm-btn">${label} 등록</button>
+      </div>
+    </form>`;
+  }
+  function commentHTML(c,parent) {
     const visible=c.status==='published';
-    const actions=visible?`<div class="cm-wrap">${btn('reply','답글',c.id,true)}${ownState.own_comments?.includes(c.id)?btn('comment-delete','삭제',c.id,true):btn('report','신고',c.id,true,'data-type="comment"')}</div>`:'';
-    return `<article class="cm-comment${c.parent_id?' cm-comment-reply':''}">${authorLine(c.status==='deleted'?'삭제된 댓글':c.nickname,c.created_at)}<p class="cm-thread-body">${esc(c.body)}</p>${actions}</article>`;
+    const id=esc(c.id);
+    const slotId=`cm-reply-to-${id}`;
+    const active=visible&&commentThread.replyId===c.id;
+    const reply=commentThread.userId
+      ? `<button type="button" class="cm-comment-action" data-comment-action="reply" data-comment-id="${id}" aria-controls="${slotId}" aria-expanded="${active}">답글</button>`
+      : `<a class="cm-comment-action" href="${esc(loginHref())}">답글</a>`;
+    const own=ownState.own_comments?.includes(c.id);
+    const moderation=`<button type="button" class="cm-comment-action" data-action="${own?'comment-delete':'report'}" data-id="${id}" data-type="comment">${own?'삭제':'신고'}</button>`;
+    const mention=visible&&parent?.parent_id&&parent.status==='published'&&parent.nickname
+      ? `<span class="cm-reply-mention">@${esc(parent.nickname)}</span> ` : '';
+    return `<article id="cm-comment-${id}" tabindex="-1" class="cm-comment${parent?' cm-comment-reply':''}">
+      ${authorLine(visible?c.nickname:'삭제된 댓글',c.created_at)}
+      <p class="cm-comment-body">${mention}${esc(c.body)}</p>
+      ${visible?`<div class="cm-comment-actions">${reply}${moderation}</div>`:''}
+      ${visible&&commentThread.userId?`<div id="${slotId}" ${active?'':'hidden'}>${active?commentFormHTML(c.id):''}</div>`:''}
+    </article>`;
+  }
+  function commentListHTML(comments) {
+    const byId=new Map(comments.map(c=>[c.id,c]));
+    const replies=new Map();
+    const roots=[];
+    for(const comment of comments) {
+      if(!byId.has(comment.parent_id)) {
+        roots.push(comment);
+        continue;
+      }
+      if(!replies.has(comment.parent_id)) replies.set(comment.parent_id,[]);
+      replies.get(comment.parent_id).push(comment);
+    }
+    const pending=roots.reverse(), rows=[];
+    while(pending.length) {
+      const comment=pending.pop();
+      rows.push(commentHTML(comment,byId.get(comment.parent_id)));
+      const children=replies.get(comment.id)||[];
+      for(let i=children.length-1;i>=0;i--) pending.push(children[i]);
+    }
+    return rows.join('');
+  }
+  function commentsHTML(p) {
+    const userId=session?.user.id;
+    if(commentThread?.postId!==p.id||commentThread.userId!==userId) {
+      commentThread={postId:p.id,userId,replyId:'',drafts:new Map(),pending:false};
+    }
+    return `<section class="cm-section cm-comments" aria-labelledby="cm-comments-heading">
+      <div class="cm-section-head">
+        <h2 id="cm-comments-heading">댓글 <span data-comment-count>${p.comments.filter(c=>c.status==='published').length}</span></h2>
+        ${userId?'<button type="button" class="cm-comment-action" data-comment-action="focus">댓글 쓰기</button>':`<a class="cm-comment-action" href="${esc(loginHref())}">댓글 쓰기</a>`}
+      </div>
+      <div data-comment-list>${commentListHTML(p.comments)}</div>
+      <p class="cm-form-error" data-comment-refresh-error role="alert" hidden></p>
+      ${userId?commentFormHTML():`<a class="cm-comment-login" href="${esc(loginHref())}">로그인하고 댓글 쓰기</a>`}
+    </section>`;
+  }
+  function setReply(id,restoreFocus=true) {
+    const previousId=commentThread.replyId;
+    const previousSlot=document.getElementById('cm-reply-to-'+previousId);
+    const previousButton=previousSlot?.parentElement.querySelector('[data-comment-action="reply"]');
+    if(previousSlot) {
+      previousSlot.hidden=true;
+      previousSlot.replaceChildren();
+      previousButton.setAttribute('aria-expanded','false');
+    }
+    commentThread.replyId=id;
+    if(!id) {
+      if(restoreFocus) previousButton?.focus();
+      return;
+    }
+    const slot=document.getElementById('cm-reply-to-'+id);
+    slot.innerHTML=commentFormHTML(id);
+    slot.hidden=false;
+    slot.parentElement.querySelector('[data-comment-action="reply"]').setAttribute('aria-expanded','true');
+    slot.querySelector('textarea').focus();
+  }
+  async function saveInlineComment(form) {
+    const thread=commentThread;
+    if(thread.pending) return;
+    const {postId,userId}=thread;
+    const parentId=form.dataset.parentId;
+    const input=form.elements.body;
+    const submit=form.querySelector('[type="submit"]');
+    const error=form.querySelector('[role="alert"]');
+    const body=input.value.trim();
+    error.hidden=true;
+    if(!body) {
+      error.textContent='내용을 입력해 주세요.';
+      error.hidden=false;
+      input.focus();
+      return;
+    }
+    const active=()=>{
+      const {view,id}=route();
+      return commentThread===thread&&session?.user.id===userId&&view==='thread'&&id===postId;
+    };
+    thread.pending=true;
+    submit.disabled=true;
+    input.readOnly=true;
+    try {
+      if(!(await member())||!active()||!form.isConnected) return;
+      const data={post_id:postId,body};
+      if(parentId) data.parent_id=parentId;
+      const {id}=await rpc('member','comment-save',data);
+      thread.drafts.delete(parentId);
+      input.value='';
+      if(!active()) return;
+      const section=form.closest('.cm-comments')||app.querySelector('.cm-comments');
+      if(!section?.isConnected) return;
+      if(parentId) setReply('',false);
+      const refreshError=section.querySelector('[data-comment-refresh-error]');
+      refreshError.hidden=true;
+      const item=await rpc('read','thread',{id:postId})
+        .then(result=>result.item).catch(()=>null);
+      if(!active()||!section.isConnected) return;
+      if(!item) {
+        refreshError.textContent='등록했어요. 댓글이 보이지 않으면 페이지를 새로고침해 주세요.';
+        refreshError.hidden=false;
+        return;
+      }
+      current.comments=item.comments;
+      ownState.own_comments=[...(ownState.own_comments||[]),id];
+      section.querySelector('[data-comment-count]').textContent=item.comments.filter(c=>c.status==='published').length;
+      section.querySelector('[data-comment-list]').innerHTML=commentListHTML(item.comments);
+      const saved=document.getElementById('cm-comment-'+id);
+      if(saved&&(document.activeElement===document.body||form.contains(document.activeElement))) {
+        saved.focus({preventScroll:true});
+        saved.scrollIntoView({block:'nearest'});
+      }
+      toast(parentId?'답글을 남겼어요.':'댓글을 남겼어요.');
+    } catch(err) {
+      if(!active()||!form.isConnected) return;
+      error.textContent=errorText(err);
+      if(String(err?.message||err).includes('community:profile_required')) {
+        error.insertAdjacentHTML('beforeend',btn('profile-edit','프로필 만들기','',true));
+      }
+      error.hidden=false;
+    } finally {
+      thread.pending=false;
+      input.readOnly=false;
+      submit.disabled=false;
+    }
   }
   function threadHTML(p) {
     const meta = currentExperience;
@@ -386,7 +539,7 @@
       : btn('report','신고',p.id,true,'data-type="post"'));
     return `<div class="cm-thread-tools">${back}<button type="button" class="cm-icon-btn" data-action="notices" aria-label="알림">${icon('bell')}</button></div><article class="cm-section${note ? ' cex-reading' : ''}">
       ${header}${reading}${source}${experience.threadHTML(meta)}<div class="cm-wrap">${actions}</div>
-    </article><section class="cm-section"><div class="cm-section-head"><h2>댓글 ${p.comments.filter(c=>c.status==='published').length}</h2>${btn('comment-create','댓글 쓰기',p.id,true)}</div>${p.comments.map(commentHTML).join('')}</section>`;
+    </article>${commentsHTML(p)}`;
   }
   function condition(s) { return [s.min_level?`몬크 Lv.${s.min_level} 이상`:'레벨 조건 없음',s.require_experience?'면접 진출 경험 인증':'',...s.required_skills.map(v=>skills[v])].filter(Boolean).join(' · '); }
   function conditionTags(s) { return `<div class="cm-study-tags" aria-label="참여 조건">${s.min_level?tag('몬크 Lv.'+s.min_level+' 이상'):''}${s.require_experience?tag('면접 경험 인증'):''}${(s.required_skills||[]).map(v=>tag(skills[v],true)).join('')}</div>${(s.tags||[]).length?`<div class="cm-study-tags" aria-label="스터디 태그">${s.tags.map(v=>btn('study-tag-search','#'+v,v,true)).join('')}</div>`:''}`; }
@@ -674,7 +827,6 @@
     if(action==='sample-create'||action==='proof-create') { fileForm(action==='proof-create');return; }
     if(action==='assessment-info') { open('몬크 실력검증 안내',`<p>수업 평가나 레벨테스트로 확인한 실력 레벨과 면접 역량을 프로필에 표시해요. 면접 경험 인증과는 별개예요.</p><p>Lv.1 기본 준비<br>Lv.2 실전 대응<br>Lv.3 스터디 리딩</p><p class="cm-help">수강 이력만으로 자동 부여되지는 않습니다. 평가 일정은 운영진에게 문의해 주세요.</p>`);return; }
     if(action==='study-login') { render();return; }
-    if(action==='comment-create'||action==='reply') { form(action==='reply'?'답글 쓰기':'댓글 쓰기','comment',`<input type="hidden" name="parent_id" value="${action==='reply'?esc(id):''}">`+field('body','댓글 내용','','textarea',3000,true)+`<p class="cm-help">댓글은 비회원도 읽을 수 있습니다.</p>`,'댓글 남기기');return; }
     if(action==='apply'||action==='contact-consent') {
       if(!me){
         editProfile(null,true);
@@ -694,6 +846,17 @@
     if(action==='asset-delete') { if(!confirm('첨부한 파일을 삭제할까요?'))return;await file('delete',{id});toast('파일을 삭제했어요.');render();return; }
   }
   document.addEventListener('click',async e=>{
+    const commentButton=e.target.closest('[data-comment-action]');
+    if(commentButton) {
+      const action=commentButton.dataset.commentAction;
+      if(action==='focus') {
+        document.getElementById('cm-comment-body')?.focus();
+      } else if(!commentThread.pending) {
+        const id=commentButton.dataset.commentId;
+        setReply(action==='cancel'||id===commentThread.replyId?'':id);
+      }
+      return;
+    }
     const experienceThread=e.target.closest('[data-experience-thread]');
     const category=e.target.closest('[data-community-category]');
     const link=e.target.closest('[data-route]'),node=e.target.closest('[data-action]');
@@ -732,8 +895,15 @@
       } else node.disabled=false;
     }
   });
+  document.addEventListener('input',e=>{
+    const input=e.target;
+    if(input.matches('[data-comment-form] textarea')) {
+      commentThread.drafts.set(input.form.dataset.parentId,input.value);
+    }
+  });
   document.addEventListener('submit',async e=>{
     const f=e.target;
+    if(f.matches('[data-comment-form]')) {e.preventDefault();await saveInlineComment(f);return;}
     if(f.matches('[data-admin-search]')){e.preventDefault();const data=new FormData(f);adminQuery=String(data.get('q')||'').trim();adminStatus=String(data.get('status')||'');adminOffset=0;render();return;}
     if(f.matches('[data-search]')) {e.preventDefault();filters.q=new FormData(f).get('q').trim();if(route().view==='home')history.pushState(null,'',path('board'));syncFilters();next=null;render();return;}
     if(!f.dataset.form)return;e.preventDefault();const submit=f.querySelector('[type=submit]'),error=f.querySelector('[role=alert]');if(submit.disabled)return;submit.disabled=true;error.hidden=true;const fd=new FormData(f),d=Object.fromEntries(fd);let after=()=>render();
@@ -758,7 +928,6 @@
           break;
         case 'post': if(!d.id)delete d.id;if(!d.year)delete d.year;else d.year=Number(d.year);if(d.title.trim().length<2||d.body.trim().length<2)throw new Error('check constraint');{const r=await rpc('member','post-save',d);after=()=>navigate('thread',r.id);}break;
         case 'experience': {const r=await experience.save(d);after=()=>navigate('thread',r.id,true);break;}
-        case 'comment': if(!d.parent_id)delete d.parent_id;d.post_id=current.id;await rpc('member','comment-save',d);break;
         case 'guide': await rpc('member','study-guide',{id:current.id,guide:d.guide});break;
         case 'study-reopen':
           if(!ownState.can_manage||current?.id!==d.id||current.status!=='closed')throw new Error('community:already_processed');
@@ -771,7 +940,7 @@
         case 'scope': await rpc('member','asset-scope',d);break;
         case 'sample': case 'proof': {const proof=f.dataset.form==='proof',upload=new FormData();upload.set('action','upload');upload.set('kind',proof?'proof':d.kind);upload.set('title',proof?'면접 경험 인증 원본':d.title);upload.set('scope',proof?'private':d.scope);upload.set('file',fd.get('file'));const result=await file('upload',upload);if(proof) {try{await rpc('member','proof-submit',{airline:d.airline,year:Number(d.year),stage:d.stage,asset_id:result.id});}catch(err){await file('delete',{id:result.id}).catch(()=>{});throw err;}}break;}
       }
-      const messages={profile:'프로필을 저장했어요.',post:d.id?'글을 수정했어요.':'글을 올렸어요.',comment:'댓글을 남겼어요.',guide:'참여자 안내를 저장했어요.','study-reopen':'모집을 다시 시작했어요.',study:f.dataset.minCapacity?'정원을 저장했어요. 다시 모집하기를 눌러 주세요.':d.id?'모집글을 수정했어요.':'스터디 모집을 시작했어요.',apply:'지원을 보냈어요. 지원 결과는 내 활동에서 확인하세요.',report:'신고를 접수했어요.',scope:'샘플 공개 범위를 변경했어요.',sample:'샘플을 첨부했어요.',proof:'인증 신청을 보냈어요. 몬크 확인 후 결과를 알려드려요.','proof-reject':'인증을 반려했어요.',assessment:'실력검증 결과를 등록했어요.'};
+      const messages={profile:'프로필을 저장했어요.',post:d.id?'글을 수정했어요.':'글을 올렸어요.',guide:'참여자 안내를 저장했어요.','study-reopen':'모집을 다시 시작했어요.',study:f.dataset.minCapacity?'정원을 저장했어요. 다시 모집하기를 눌러 주세요.':d.id?'모집글을 수정했어요.':'스터디 모집을 시작했어요.',apply:'지원을 보냈어요. 지원 결과는 내 활동에서 확인하세요.',report:'신고를 접수했어요.',scope:'샘플 공개 범위를 변경했어요.',sample:'샘플을 첨부했어요.',proof:'인증 신청을 보냈어요. 몬크 확인 후 결과를 알려드려요.','proof-reject':'인증을 반려했어요.',assessment:'실력검증 결과를 등록했어요.'};
       close();toast(messages[f.dataset.form]||'저장했어요.');after();
     }catch(err){
       const constraints={studies_title_check:['title','스터디 이름을 4~100자로 입력해 주세요.'],studies_description_check:['description','모집 소개를 10~5000자로 입력해 주세요.'],studies_schedule_check:['schedule','모임 시간을 선택해 주세요.'],studies_location_check:['location','지역·장소를 100자 이하로 입력해 주세요.'],studies_check:['location','오프라인 모임의 지역·장소를 입력해 주세요.'],studies_capacity_check:['capacity','전체 인원은 모집자를 포함해 2~12명으로 선택해 주세요.'],studies_goals_check:['goals','목표 항공사·면접을 100자 이하로 입력해 주세요.'],studies_mode_check:['mode','온라인 또는 오프라인을 선택해 주세요.'],studies_min_level_check:['min_level','실력 레벨 조건을 다시 선택해 주세요.']};
