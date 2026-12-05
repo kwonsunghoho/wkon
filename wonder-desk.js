@@ -14,11 +14,11 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261204-video-storage';
-import { groups, settings } from './wonder-settings.js?v=20261204-simple-intake';
+import { groups, reviewers, settings } from './wonder-settings.js?v=20261205-desk-stages';
 import { bankPage } from './wonder-bank.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
-  tab = params.get('tab') || 'roster',
+  tab = params.get('tab') === 'groups' ? 'slots' : params.get('tab') || 'roster',
   me,
   desk,
   filter = 'all',
@@ -43,21 +43,26 @@ const metrics = [
   ['passed', '최종 합격', (r) => r.final_result === 'passed'],
   ['waiting', '예비 합격', (r) => r.final_result === 'waiting'],
   ['enrolled', '등록 완료', (r) => !!r.enrollment_id],
+  ['test', '테스트 지원', (r) => r.removable_test],
 ];
-const tabs = [
-  ['roster', '지원자·선발'],
-  ['review', '심사'],
-  ['groups', '면접·반·강사 배정'],
-  ['bank', '입금 대조'],
-  ['students', '교육·환급'],
-  ['archive', '주간 리포트'],
-  ['quotes', '홍보용 글 후기'],
-  ['settings', '모집 설정'],
+const stages = [
+  ['접수', [['roster', '지원자 목록'], ['bank', '입금 대조']]],
+  ['영상면접', [['review', '영상 심사'], ['first', '1차 결과'], ['reviewers', '심사위원 배정']]],
+  ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
+  ['원더몬크', [['registration', '등록·반 배정'], ['students', '교육·환급'], ['archive', '주간 리포트'], ['classes', '반 설정']]],
 ];
-const rosterFields = ['선택', '지원자', '입금', '영상', '준비 기간', '지원 횟수', '최고 전형', '담당 강사', '평가', '최종 결과'];
+const staffViews = ['review', 'interview', 'students'];
+const rosterViews = {
+  roster: { title: '지원자 목록', matches: () => true, filters: ['all', 'submitted', 'qualified', 'video', 'confirmed', 'pending', 'issue', 'test'], columns: ['입금', '영상', '준비 기간', '지원 횟수', '최고 전형'] },
+  first: { title: '1차 결과 명단', matches: (r) => r.version > 0, filters: ['all', 'todo', 'reviewed', 'dispute', 'first'], columns: ['영상', '담당 강사', '평가', '1차 결과'] },
+  interview: { title: '대면면접 명단', matches: (r) => r.first_result === 'passed', filters: ['all', 'interview'], columns: ['1차 결과', '면접 일정', '면접 응답'] },
+  final: { title: '최종 결과 명단', matches: (r) => r.first_result === 'passed' || !!r.final_result, filters: ['all', 'passed', 'waiting'], columns: ['평가', '면접 출결', '최종 결과'] },
+  registration: { title: '등록 명단', matches: (r) => r.final_result === 'passed' || !!r.enrollment_id, filters: ['all', 'enrolled'], columns: ['등록 응답', '수강료', '클래스'] },
+};
+const scopedRows = () => desk.rows.filter(rosterViews[tab].matches);
 function list() {
   const rule = metrics.find((x) => x[0] === filter)?.[2] || metrics[0][2];
-  return desk.rows.filter((r) =>
+  return scopedRows().filter((r) =>
     rule(r) &&
     (!term || [r.name, r.number, r.payer].some((x) => String(x ?? '').toLowerCase().includes(term.toLowerCase())))
   )
@@ -69,41 +74,72 @@ function list() {
         : (a.number ?? Infinity) - (b.number ?? Infinity)
     );
 }
-async function render() {
-  if (me.admin) desk = await rpc('desk', { program: gid });
-  const available = me.admin ? tabs : tabs.filter((t) => ['review', 'students'].includes(t[0]));
-  if (!available.some((t) => t[0] === tab)) tab = available[0][0];
-  byId('tabs').innerHTML = available.map(([key, title]) =>
-    '<button aria-current="' + (tab === key) + '" data-tab="' + key + '">' + title + '</button>'
+function renderNavigation() {
+  const allowed = (key) => me.admin || staffViews.includes(key);
+  const available = stages.map(([title, views]) => [title, views.filter(([key]) => allowed(key))])
+    .filter(([, views]) => views.length);
+  const current = available.find(([, views]) => views.some(([key]) => key === tab));
+  byId('tabs').innerHTML = available.map(([title, views]) =>
+    '<button type="button" data-tab="' + views[0][0] + '" aria-current="' + (views === current?.[1] ? 'page' : 'false') +
+    '">' + title + '</button>'
   ).join('');
-  byId('tabs').querySelectorAll('button').forEach((b) =>
-    b.onclick = run(async () => {
-      tab = b.dataset.tab;
-      await render();
-    })
-  );
+  const views = byId('deskViews');
+  views.hidden = (current?.[1].length || 0) < 2;
+  views.innerHTML = views.hidden ? '' : current[1].map(([key, title]) =>
+    '<button type="button" data-tab="' + key + '" aria-current="' + (key === tab) + '">' + title + '</button>'
+  ).join('');
+  const more = byId('deskMore');
+  more.hidden = !me.admin;
+  [byId('tabs'), views, more].forEach((nav) => {
+    nav.querySelectorAll('[data-tab]').forEach((button) => {
+      button.onclick = run(async () => {
+        if (tab === button.dataset.tab) {
+          more.open = false;
+          return;
+        }
+        tab = button.dataset.tab;
+        filter = 'all';
+        term = '';
+        more.open = false;
+        const target = new URL(location.href);
+        target.searchParams.set('program', gid);
+        target.searchParams.set('tab', tab);
+        history.replaceState(null, '', target);
+        await render();
+        const focus = nav === more ? more.querySelector('summary') : nav.querySelector('[aria-current="page"],[aria-current="true"]');
+        focus?.focus({ preventScroll: true });
+      });
+    });
+  });
+}
+async function render() {
+  const valid = me.admin ? [...stages.flatMap(([, views]) => views.map(([key]) => key)), 'settings', 'quotes'] : staffViews;
+  if (!valid.includes(tab)) tab = me.admin ? 'roster' : 'review';
+  if (me.admin) {
+    const program = gid, view = tab;
+    const fresh = await rpc('desk', { program });
+    if (program !== gid || view !== tab) return;
+    desk = fresh;
+  }
+  renderNavigation();
   if (tab === 'settings') {
     settings(host, desk, render);
     return;
   }
-  if (tab === 'groups') {
-    groups(host, desk, render);
+  if (tab === 'slots' || tab === 'classes') {
+    groups(host, desk, render, tab === 'slots' ? 'slot' : 'class');
+    return;
+  }
+  if (tab === 'reviewers') {
+    reviewers(host, desk, render);
     return;
   }
   if (tab === 'bank') {
     bankPage(host, desk, render);
     return;
   }
-  if (tab === 'review') {
-    host.innerHTML = '<div class="wm-grid">' +
-      [['video', '영상면접 심사', '지원 영상과 심사표를 한 화면에서 확인합니다.'], [
-        'interview',
-        '대면면접 심사',
-        '이전 전형의 질문을 확인하고 현장 평가를 기록합니다.',
-      ]].map(([s, t, ex]) =>
-        '<section class="wm-panel"><h2>' + t + '</h2><p>' + ex + '</p><a class="wm-btn primary wm-gap" href="' +
-        h(reviewUrl(s)) + '">심사 시작</a></section>'
-      ).join('') + '</div>';
+  if (tab === 'review' || (!me.admin && tab === 'interview')) {
+    host.innerHTML = reviewSummary(tab === 'interview');
     return;
   }
   if (tab === 'students') {
@@ -130,6 +166,13 @@ async function render() {
     return;
   }
   overview();
+}
+function reviewSummary(inPerson) {
+  const title = inPerson ? '대면면접 평가' : '영상면접 심사';
+  return '<section class="wm-desk-focus"><div><h2>' + title + '</h2><p>' +
+    (inPerson ? '면접 일정과 이전 평가를 확인할 수 있습니다.' : '마지막으로 보던 지원자부터 심사를 이어갈 수 있습니다.') +
+    '</p></div><a class="wm-btn primary" href="' + h(reviewUrl(inPerson ? 'interview' : 'video')) +
+    '">' + (inPerson ? '대면면접 평가 열기' : '영상 심사 이어서') + '</a></section>';
 }
 async function studentsPage() {
   const items = await rpc('students', { program: gid });
@@ -228,43 +271,34 @@ async function archivePage() {
   byId('wk').onchange = list;
   list();
 }
-function totals() {
-  const sum = desk.rows.filter((r) => r.entry_pay === 'confirmed').length * (desk.program.policy.entry_fee || 0),
-    completed = desk.rows.filter((r) => r.assigned > 0 && r.reviewed >= r.assigned).length,
-    eligible = desk.rows.filter((r) => r.version > 0 && r.entry_pay === 'confirmed').length;
-  const tuition = desk.rows.filter((r) => r.tuition_pay === 'confirmed').length * (desk.program.policy.tuition || 0);
-  return '신청비 확인액 ' + won(sum) + ' · 수강료 확인액 ' + won(tuition) + ' · 배정 심사 완료 ' + completed +
-    ' / 심사 대상 ' + eligible + '명 (' + (eligible ? Math.round(100 * completed / eligible) : 0) + '%)';
-}
 function overview() {
-  host.innerHTML = '<div class="wm-line"><h2>지원 현황</h2><a href="' + h(page(desk.program.slug)) +
-    '">모집 공고</a></div><div class="wm-metrics">' +
-    metrics.map(([k, t, rule]) =>
-      '<button data-filter="' + k + '" aria-pressed="' + (k === filter) + '"><span>' + t + '</span><strong>' +
-      desk.rows.filter(rule).length + '</strong></button>'
-    ).join('') + '</div>' +
-    '<p class="hint" id="totals">' + h(totals()) + '</p>' +
-    '<section class="wm-panel"><div class="wm-line"><h2>지원자 목록</h2><button id="reload">새로고침</button></div><div class="wm-row wm-roster-filters"><label class="wm-field"><span>이름·지원번호·입금자명</span><input id="search" type="search" value="' +
+  const view = rosterViews[tab];
+  const header = tab === 'interview' ? reviewSummary(true) : tab === 'roster'
+    ? '<section class="wm-desk-focus"><div><h2 id="intakeCount"></h2><p id="videoCount"></p></div><a class="wm-btn" href="' +
+      h(page(desk.program.slug)) + '">모집 공고 보기</a></section>'
+    : '';
+  host.innerHTML = header +
+    '<section class="wm-panel"><div class="wm-line"><h2>' + view.title +
+    '</h2><button id="reload">새로고침</button></div><div class="wm-row wm-roster-filters"><label class="wm-field"><span>이름·지원번호·입금자명</span><input id="search" type="search" value="' +
     h(term) + '"></label>' +
     '<label class="wm-field"><span>상태</span><select id="filter">' +
-    options(metrics.map((x) => [x[0], x[1]]), filter) +
+    options(metrics.filter(([key]) => view.filters.includes(key)).map(([key, title]) =>
+      [key, key === 'all' && tab !== 'roster' ? '전체' : title]
+    ), filter) +
     '</select></label><label class="wm-field"><span>정렬</span><select id="sort">' +
     options([['number', '지원번호순'], ['name', '이름순'], ['score', '높은 점수순']], sort) +
     '</select></label></div>' +
-    '<div id="rows" class="wm-table"></div><div class="wm-actions"><button id="export">목록 다운로드</button><button id="confirmBatch">선택한 신청비 입금 확인</button></div><p id="batchNote" role="status"></p></section><section id="person"></section>';
-  host.querySelectorAll('[data-filter]').forEach((b) =>
-    b.onclick = () => {
-      filter = b.dataset.filter;
-      overview();
-    }
-  );
+    '<div id="rows" class="wm-table"></div><div class="wm-actions"><button id="export">목록 다운로드</button>' +
+    (tab === 'roster' ? '<button id="confirmBatch">선택한 신청비 입금 확인</button>' : '') +
+    '</div><p class="hint" id="paymentTotal"></p><p id="batchNote" role="status"></p></section><section id="person"></section>';
   byId('search').oninput = (e) => {
     term = e.target.value.trim();
     table();
   };
   byId('filter').onchange = (e) => {
     filter = e.target.value;
-    overview();
+    byId('person').replaceChildren();
+    table();
   };
   byId('sort').onchange = (e) => {
     sort = e.target.value;
@@ -289,7 +323,8 @@ function overview() {
         ],
       ),
     ]);
-  byId('confirmBatch').onclick = run(async () => {
+  const batch = byId('confirmBatch');
+  if (batch) batch.onclick = run(async () => {
     const ids = [...host.querySelectorAll('[data-check]:checked')].map((b) => b.dataset.check);
     if (!ids.length) throw Error('입금을 확인할 지원자를 선택해 주세요.');
     if (!confirm(ids.length + '명의 신청비 입금을 확인할까요?')) return;
@@ -311,33 +346,55 @@ function overview() {
 function table() {
   const rows = list();
   const box = byId('rows');
-  if (byId('totals')) byId('totals').textContent = totals();
+  if (tab === 'roster') {
+    byId('intakeCount').textContent = '제출된 지원서 ' + desk.rows.filter((r) => r.version > 0).length + '건';
+    const issues = desk.rows.filter((r) => r.video_state === 'error').length;
+    byId('videoCount').textContent = issues ? '영상 확인 필요 ' + issues + '건' : '지원서와 제출 영상을 확인합니다.';
+  }
+  const intake = tab === 'roster';
+  if (intake || tab === 'registration') {
+    const kind = intake ? 'entry' : 'tuition';
+    const amount = Number(desk.program.policy[intake ? 'entry_fee' : 'tuition'] || 0);
+    byId('paymentTotal').textContent = amount
+      ? (intake ? '신청비' : '수강료') + ' 확인액 ' + won(amount * scopedRows().filter((r) => r[kind + '_pay'] === 'confirmed').length)
+      : '';
+  }
   if (!rows.length) {
     box.innerHTML = '<p class="wm-empty">조건에 맞는 지원자가 없습니다.</p>';
     return;
   }
-  box.innerHTML = '<table class="wm-roster" role="table" aria-label="지원자 목록"><thead role="rowgroup"><tr role="row">' +
-    rosterFields.map((title) => '<th scope="col" role="columnheader">' + title + '</th>').join('') +
+  const { title, columns } = rosterViews[tab];
+  const names = new Map(desk.groups.map((group) => [group.id, group.name]));
+  const fields = ['선택', '지원자', ...columns];
+  box.innerHTML = '<table class="wm-roster" role="table" aria-label="' + title + '"><thead role="rowgroup"><tr role="row">' +
+    fields.map((fieldName) => '<th scope="col" role="columnheader">' + fieldName + '</th>').join('') +
     '</tr></thead><tbody role="rowgroup">' +
     rows.map((r) => {
-      const controls = [
-        r.version
+      const values = {
+        선택: tab === 'roster' && r.version
           ? '<label class="wm-roster-select"><input type="checkbox" data-check="' + h(r.id) + '" aria-label="' + h(r.name) + ' 선택"></label>'
           : '',
-        (r.version ? '<button data-app="' + h(r.id) + '">WM-' + h(r.number) + ' · ' + h(r.name) + '</button>' : '작성 중') +
-          (r.removable_test ? '<button type="button" data-delete-test="' + h(r.id) + '">테스트 지원 삭제</button>' : ''),
-        h(label(r.entry_pay)),
-        r.version ? '<a href="' + h(reviewUrl('video', r.id)) + '">' + h(label(r.video_state)) + '</a>' : h(label(r.video_state)),
-        h(r.prep_years > 0 ? r.prep_years + '년 차' : r.months ? r.months + '개월' : '미입력'),
-        h(r.attempts) + '회',
-        h(r.furthest || '미입력'),
-        h((r.reviewers || []).join(', ') || '미배정'),
-        h(r.score ?? '미심사') + (r.disagreement ? ' · 재검토' : ''),
-        h(label(r.final_result)),
-      ];
-      return '<tr role="row">' + controls.map((content, i) =>
-        '<td role="cell">' + (i > 1 ? '<span class="wm-roster-label" aria-hidden="true">' + rosterFields[i] + '</span>' : '') +
-        content + '</td>'
+        지원자: (r.version ? '<button data-app="' + h(r.id) + '">WM-' + h(r.number) + ' · ' + h(r.name) + '</button>' : '작성 중') +
+          (tab === 'roster' && r.removable_test ? '<button type="button" data-delete-test="' + h(r.id) + '">테스트 지원 삭제</button>' : ''),
+        입금: h(label(r.entry_pay)),
+        영상: r.version ? '<a href="' + h(reviewUrl('video', r.id)) + '">' + h(label(r.video_state)) + '</a>' : h(label(r.video_state)),
+        '준비 기간': h(r.prep_years > 0 ? r.prep_years + '년 차' : r.months ? r.months + '개월' : '미입력'),
+        '지원 횟수': h(r.attempts) + '회',
+        '최고 전형': h(r.furthest || '미입력'),
+        '담당 강사': h((r.reviewers || []).join(', ') || '미배정'),
+        평가: h(r.score ?? '미심사') + (r.disagreement ? ' · 재검토' : ''),
+        '1차 결과': h(label(r.first_result)),
+        '면접 일정': h(names.get(r.slot_id) || '미배정'),
+        '면접 응답': h(label(r.interview_reply)),
+        '면접 출결': h(label(r.attendance)),
+        '최종 결과': h(label(r.final_result)),
+        '등록 응답': h(label(r.reply)),
+        수강료: h(label(r.tuition_pay)),
+        클래스: h(names.get(r.class_id) || '미배정'),
+      };
+      return '<tr role="row">' + fields.map((fieldName, i) =>
+        '<td role="cell">' + (i > 1 ? '<span class="wm-roster-label" aria-hidden="true">' + fieldName + '</span>' : '') +
+        values[fieldName] + '</td>'
       ).join('') + '</tr>';
     }).join('') + '</tbody></table>';
   box.querySelectorAll('[data-app]').forEach((b) => b.onclick = run(() => person(b.dataset.app)));
@@ -360,10 +417,7 @@ function person(id) {
     '<label class="wm-field"><span>' + title + '</span><select name="' + key + '">' + options(items, val) +
     '</select></label>';
   const btn = (key, txt) => '<button type="button" data-op="' + key + '">' + txt + '</button>';
-  const groupSelect = (
-    kind,
-    actual,
-  ) => [
+  const groupSelect = (kind) => [
     ['', '선택'],
     ...desk.groups.filter((x) => x.kind === kind && x.capacity > 0).map((x) => [
       x.id,
@@ -372,32 +426,44 @@ function person(id) {
     ]),
   ];
   const payOpts = ['pending', 'investigate', 'confirmed', 'returned'].map((v) => [v, label(v)]);
-  box.innerHTML = '<div class="wm-paper"><div class="wm-line"><h2>WM-' + h(r.number) + ' · ' + h(r.name) +
-    '</h2><a href="' + h(reviewUrl('video', id)) + '">영상·평가 보기</a></div><p>' + h(r.availability || '') +
-    '</p><form id="ops"><section class="wm-check"><h3>입금 확인</h3><p class="hint">입금자명 ' + h(r.payer) +
-    '</p><div class="wm-row">' + sel('entry', '신청비', payOpts, r.entry_pay) + btn('entry', '신청비 저장') +
-    sel('tuition', '수강료', payOpts, r.tuition_pay) + btn('tuition', '수강료 저장') + '</div></section>' +
-    '<section class="wm-check"><h3>심사 배정·영상 보완</h3><div class="wm-row">' +
-    sel('member', '심사위원', [['', '선택'], ...desk.reviewers.map((m) => [m.id, m.name])]) +
-    btn('assign', '추가 배정') + btn('replace', '재배정') + '</div><div class="wm-row">' +
-    field('영상 보완 기한', 'repair', '', { type: 'datetime-local' }) + btn('reopen', '영상만 다시 열기') +
-    '</div></section>' +
-    ['first', 'final'].map((k) =>
-      '<section class="wm-check"><h3>' + (k === 'first' ? '1차 선발' : '최종 선발') + '</h3><div class="wm-row">' +
+  const heading = '<div class="wm-paper"><div class="wm-line"><h2>WM-' + h(r.number) + ' · ' + h(r.name) +
+    '</h2><a href="' + h(reviewUrl(tab === 'interview' || tab === 'final' ? 'interview' : 'video', id)) +
+    '">영상·평가 보기</a></div><p>' + h(r.availability || '') + '</p><form id="ops">';
+  const payment = (kind, title) =>
+    '<section class="wm-check"><h3>' + title + ' 확인</h3><p class="hint">입금자명 ' + h(r.payer) +
+    '</p><div class="wm-row">' + sel(kind, title, payOpts, r[kind + '_pay']) + btn(kind, title + ' 저장') +
+    '</div></section>';
+  let controls;
+  if (tab === 'roster') {
+    controls = payment('entry', '신청비') +
+      '<section class="wm-check"><h3>영상 보완</h3><div class="wm-row">' +
+      field('영상 보완 기한', 'repair', '', { type: 'datetime-local' }) + btn('reopen', '영상만 다시 열기') + '</div></section>';
+  } else if (tab === 'interview') {
+    controls = '<section class="wm-check"><h3>면접 배정·출결</h3><p class="hint">면접 응답 ' + h(label(r.interview_reply)) +
+      '</p><div class="wm-row">' + sel('slot', '면접 시간', groupSelect('slot'), r.slot_id) + btn('slot', '면접 배정') +
+      sel('att', '면접 당일 참석', [['present', '출석'], ['absent', '결석']], r.attendance) + btn('att', '면접 출결 저장') + '</div></section>';
+  } else if (tab === 'registration') {
+    controls = payment('tuition', '수강료') +
+      '<section class="wm-check"><h3>클래스 배정</h3><p class="hint">등록 응답 ' + h(label(r.reply)) +
+      '</p><div class="wm-row">' + sel('class', '클래스', groupSelect('class'), r.class_id) + btn('class', '클래스 등록') + '</div></section>';
+  } else {
+    const k = tab;
+    controls = '<section class="wm-check"><h3>' + (k === 'first' ? '1차 선발' : '최종 선발') + '</h3><div class="wm-row">' +
       sel(k, k === 'first' ? '1차 결과' : '최종 결과', [
         ['', '선택'],
         ...['passed', 'waiting', 'failed', 'hold'].map((v) => [v, label(v)]),
       ], r[k + '_result']) +
-      field('발표 시각 (비워 두면 비공개)', k + '_at', localKst(r[k + '_at']), { type: 'datetime-local' }) +
+      field('예약 발표 시각', k + '_at', localKst(r[k + '_at']), { type: 'datetime-local' }) +
       (k === 'final' ? field('등록 응답 기한', 'due', localKst(r.reply_due), { type: 'datetime-local' }) : '') +
-      btn(k, '결과 미리보기·저장') + '</div></section>'
-    ).join('') +
-    '<section class="wm-check"><h3>면접·클래스 배정</h3><div class="wm-row">' +
-    sel('slot', '면접 시간', groupSelect('slot'), r.slot_id) + btn('slot', '면접 배정') +
-    sel('att', '면접 당일 참석', [['present', '출석'], ['absent', '결석']], r.attendance) +
-    btn('att', '면접 출결 저장') + '</div><p class="hint">면접 응답 ' + h(label(r.interview_reply)) + ' · 등록 응답 ' +
-    h(label(r.reply)) + '</p><div class="wm-row">' + sel('class', '클래스', groupSelect('class'), r.class_id) +
-    btn('class', '클래스 등록') + '</div></section></form></div>';
+      '</div><p class="hint">발표 시각을 비워 두고 발표를 확정하면 바로 공개됩니다.</p><div class="wm-actions">' +
+      btn(k, '비공개 저장') + btn('publish_' + k, '발표 미리보기') + '</div></section>';
+    if (k === 'first') {
+      controls += '<section class="wm-check"><h3>심사위원 배정</h3><div class="wm-row">' +
+        sel('member', '심사위원', [['', '선택'], ...desk.reviewers.map((m) => [m.id, m.name])]) +
+        btn('assign', '추가 배정') + btn('replace', '재배정') + '</div></section>';
+    }
+  }
+  box.innerHTML = heading + controls + '</form></div>';
   box.scrollIntoView({ block: 'start', behavior: 'smooth' });
   box.querySelectorAll('[data-op]').forEach((b) =>
     b.onclick = run(async () => {
@@ -425,14 +491,23 @@ function person(id) {
         args = { group: d.get(k) };
         if (!args.group) throw Error('배정할 그룹을 선택해 주세요.');
       }
-      if (k === 'first' || k === 'final') {
+      if (['first', 'final', 'publish_first', 'publish_final'].includes(k)) {
+        const publish = k.startsWith('publish_');
+        const stage = k.replace('publish_', '');
+        const scheduled = isoKst(d.get(stage + '_at'));
         action = 'decide';
-        args = { stage: k, value: d.get(k), at: isoKst(d.get(k + '_at')), due: isoKst(d.get('due')) };
+        args = { stage, value: d.get(stage), at: publish ? scheduled || new Date().toISOString() : null, due: isoKst(d.get('due')) };
         if (!args.value) throw Error('선발 결과를 선택해 주세요.');
+        const publication = publish
+          ? (scheduled && Date.parse(scheduled) > Date.now() ? when(scheduled) + ' 공개' : '즉시 공개')
+          : (r[stage + '_at'] ? '기존 발표를 취소하고 비공개 저장' : '비공개 저장');
+        const { policy, slug } = desk.program;
+        const privateTryout = policy.min_years != null || (policy.course ?? (slug === 'wonder-1' ? 'wondermonc' : 'standalone')) === 'wondermonc';
         if (
           !confirm(
-            r.name + ' · ' + label(args.value) + ' · ' + (args.at ? when(args.at) + ' 공개' : '비공개 저장') +
-              '\n이 내용으로 저장할까요?',
+            r.name + ' · ' + label(args.value) + ' · ' + publication +
+              (publish && stage === 'first' && args.value === 'passed' && privateTryout ? '\n지원 현황에서 트라이아웃 안내도 열립니다.' : '') +
+              '\n이 내용으로 ' + (publish ? '발표할까요?' : '저장할까요?'),
           )
         ) return;
       }
@@ -452,12 +527,21 @@ async function init() {
     select.disabled = true;
     return;
   }
-  if (!me.desks.some((x) => x.id === gid)) gid = me.desks[0].id;
+  if (!me.desks.some((x) => x.id === gid)) {
+    const programs = (me.programs || []).filter((g) => (g.policy.course ?? g.slug) === 'wondermonc' || g.slug === 'wonder-1');
+    const now = Date.now();
+    const primary = programs.find((g) => g.phase === 'open' && Date.parse(g.starts_at) <= now && now < Date.parse(g.closes_at))
+      || programs.find((g) => g.phase !== 'draft') || programs[0];
+    gid = primary?.id || me.desks[0].id;
+  }
   select.innerHTML = options(me.desks.map((x) => [x.id, x.name]), gid);
   select.onchange = run(async () => {
     gid = select.value;
     filter = 'all';
     term = '';
+    const target = new URL(location.href);
+    target.searchParams.set('program', gid);
+    history.replaceState(null, '', target);
     await render();
   });
   await render();
@@ -478,11 +562,6 @@ async function init() {
       ) {
         desk = update;
         table();
-        host.querySelectorAll('[data-filter]').forEach((b) => {
-          b.querySelector('strong').textContent = desk.rows.filter(
-            metrics.find((x) => x[0] === b.dataset.filter)[2],
-          ).length;
-        });
       }
     } catch {
     } finally {

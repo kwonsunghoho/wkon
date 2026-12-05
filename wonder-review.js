@@ -187,7 +187,7 @@ async function init() {
   const home = await rpc('home'), g = home.desks.find((x) => x.id === gid);
   if (!g) throw Error('배정된 모집 기수가 없습니다.');
   const link = byId('deskLink');
-  link.href = 'wonder-desk.html?program=' + encodeURIComponent(gid);
+  link.href = 'wonder-desk.html?program=' + encodeURIComponent(gid) + '&tab=' + (stage === 'interview' ? 'interview' : 'review');
   byId('round').textContent = g.name;
   byId('stageTitle').textContent = stage === 'interview' ? '대면면접 심사' : '영상면접 심사';
   rows = await rpc('queue', { program: gid, stage });

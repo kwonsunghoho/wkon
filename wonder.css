@@ -541,6 +541,129 @@
   background: var(--navy);
   color: #fff;
 }
+.wm-desk-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.wm-desk-controls label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.wm-desk-more {
+  position: relative;
+  z-index: 2;
+  flex: none;
+}
+.wm-desk-more summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  list-style: none;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--navy);
+  background: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+.wm-desk-more summary::-webkit-details-marker {
+  display: none;
+}
+.wm-desk-more summary::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  margin-top: -3px;
+}
+.wm-desk-more > div {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  display: grid;
+  min-width: 148px;
+  gap: 4px;
+  padding: 5px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px #162b4822;
+}
+.wm-desk-more button {
+  justify-content: flex-start;
+  border: 0;
+}
+.wm-desk-stages {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.wm-desk-stages button {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  min-height: 48px;
+  padding: 8px 3px;
+  overflow-wrap: anywhere;
+}
+.wm-desk-stages [aria-current=page] {
+  color: var(--navy);
+  border-bottom-color: currentColor;
+}
+.wm-desk-views {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.wm-desk-views button {
+  min-height: 44px;
+  text-align: center;
+}
+.wm-desk-focus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  border-radius: 10px;
+  padding: 16px;
+  background: #eef3f9;
+}
+.wm-desk-focus h2 {
+  font-size: 21px;
+}
+.wm-desk-focus p {
+  color: var(--muted);
+  margin-top: 4px;
+}
+@media (max-width: 520px) {
+  .wm-desk-controls {
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .wm-desk-controls label {
+    flex: 1;
+  }
+  .wm-desk-views button {
+    font-size: 14px;
+    padding-inline: 9px;
+  }
+  .wm-desk-focus .wm-btn {
+    width: 100%;
+  }
+}
 .wm-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit,minmax(120px,1fr));

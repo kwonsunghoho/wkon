@@ -318,9 +318,8 @@ export function settings(host, desk, refresh) {
     }
   });
 }
-export function groups(host, desk, refresh) {
+export function reviewers(host, desk, refresh) {
   const g = desk.program;
-  const members = (x) => desk.rows.filter((a) => (x.kind === 'slot' ? a.slot_id : a.class_id) === x.id);
   host.innerHTML = '<section class="wm-panel"><h2>심사위원 배정</h2><ul class="wm-list">' +
     desk.reviewers.map((r) =>
       '<li>' + h(r.name) + ' · 완료 ' + r.finished + ' / ' + r.assigned + '명 (' +
@@ -328,32 +327,7 @@ export function groups(host, desk, refresh) {
     ).join('') + '</ul>' + (!desk.reviewers.length ? '<p>지정된 심사위원이 없습니다.</p>' : '') +
     '<form id="find" class="wm-row">' +
     field('회원 이름 또는 이메일', 'query', '', { required: true }) +
-    '<button>회원 찾기</button></form><ul id="matches" class="wm-list"></ul><button id="distribute">미배정 지원자 균등 배정</button></section>' +
-    '<section class="wm-panel"><h2>면접 시간과 클래스</h2><ul class="wm-list">' +
-    desk.groups.map((x) =>
-      '<li><button data-group="' + h(x.id) + '">' + h(x.kind === 'class' ? '클래스' : '대면면접') + ' · ' + h(x.name) +
-      '</button> ' + (x.capacity ? '잔여 ' + (x.capacity - members(x).length) + ' / ' + h(x.capacity) + '석' : '정원 미정') +
-      ' · ' + h(when(x.starts_at)) +
-      '<details><summary>배정 명단 ' + members(x).length + '명</summary>' + members(x).map((a) =>
-        '<p>WM-' + h(a.number) + ' · ' + h(a.name) + (x.kind === 'slot' ? ' · ' + h(label(a.attendance)) : '') + '</p>'
-      ).join('') + '</details></li>'
-    ).join('') +
-    '</ul><div class="wm-actions"><button id="autoSlots">1차 합격자 빈 면접 시간에 자동 배정</button><button id="groupExport">조별 면접 명단 다운로드</button></div><form id="groupForm"></form></section>';
-  byId('groupExport').onclick = () =>
-    csv('조별-대면면접-명단', [
-      ['면접 조', '시간', '지원번호', '이름', '참석 응답', '당일 출결'],
-      ...desk.groups.filter((x) => x.kind === 'slot').flatMap((x) =>
-        members(x).map(
-          (a) => [x.name, when(x.starts_at), a.number, a.name, label(a.interview_reply), label(a.attendance)],
-        )
-      ),
-    ]);
-  byId('autoSlots').onclick = run(async () => {
-    if (!confirm('미배정 합격자를 빈 면접 시간에 나눠 배정할까요?')) return;
-    const r = await rpc('auto_slots', { program: g.id });
-    await refresh();
-    notice(r.count + '명의 면접 시간을 배정했습니다.');
-  });
+    '<button>회원 찾기</button></form><ul id="matches" class="wm-list"></ul><button id="distribute">미배정 지원자 균등 배정</button></section>';
   byId('find').onsubmit = run(async () => {
     const found = await rpc('people', { query: new FormData(byId('find')).get('query') });
     const list = byId('matches');
@@ -376,34 +350,60 @@ export function groups(host, desk, refresh) {
     await refresh();
     notice('미배정 ' + r.count + '명을 나누어 배정했습니다.');
   });
+}
+export function groups(host, desk, refresh, kind) {
+  const g = desk.program, isSlot = kind === 'slot', title = isSlot ? '면접 시간' : '클래스';
+  const groups = desk.groups.filter((x) => x.kind === kind);
+  const members = (x) => desk.rows.filter((a) => (isSlot ? a.slot_id : a.class_id) === x.id);
+  host.innerHTML = '<section class="wm-panel"><h2>' + title + '</h2><ul class="wm-list">' +
+    groups.map((x) =>
+      '<li><button data-group="' + h(x.id) + '">' + h(x.name) + '</button> ' +
+      (x.capacity ? '잔여 ' + (x.capacity - members(x).length) + ' / ' + h(x.capacity) + '석' : '정원 미정') +
+      ' · ' + h(when(x.starts_at)) +
+      '<details><summary>배정 명단 ' + members(x).length + '명</summary>' + members(x).map((a) =>
+        '<p>WM-' + h(a.number) + ' · ' + h(a.name) + (isSlot ? ' · ' + h(label(a.attendance)) : '') + '</p>'
+      ).join('') + '</details></li>'
+    ).join('') + '</ul>' +
+    (isSlot ? '<div class="wm-actions"><button id="autoSlots">1차 합격자 빈 면접 시간에 자동 배정</button><button id="groupExport">조별 면접 명단 다운로드</button></div>' : '') +
+    '<form id="groupForm"></form></section>';
+  if (isSlot) {
+    byId('groupExport').onclick = () =>
+      csv('조별-대면면접-명단', [
+        ['면접 조', '시간', '지원번호', '이름', '참석 응답', '당일 출결'],
+        ...groups.flatMap((x) => members(x).map(
+          (a) => [x.name, when(x.starts_at), a.number, a.name, label(a.interview_reply), label(a.attendance)],
+        )),
+      ]);
+    byId('autoSlots').onclick = run(async () => {
+      if (!confirm('미배정 합격자를 빈 면접 시간에 나눠 배정할까요?')) return;
+      const r = await rpc('auto_slots', { program: g.id });
+      await refresh();
+      notice(r.count + '명의 면접 시간을 배정했습니다.');
+    });
+  }
   function edit(x = {}) {
     const f = byId('groupForm');
-    f.innerHTML = '<h3 class="wm-gap">' + (x.id ? '배정 그룹 수정' : '배정 그룹 추가') +
-      '</h3><div class="wm-grid"><label class="wm-field"><span>종류</span><select name="kind">' +
-      options([['slot', '면접 시간'], ['class', '클래스']], x.kind) + '</select></label>' +
+    f.innerHTML = '<h3 class="wm-gap">' + title + (x.id ? ' 수정' : ' 추가') +
+      '</h3><div class="wm-grid">' +
       field('이름·시간대', 'name', x.name, { required: true }) +
       field('정원', 'capacity', x.capacity || '', { type: 'number', min: 1, max: 1000 }) +
       field('시작 시각 (한국 시간)', 'starts_at', localKst(x.starts_at), { type: 'datetime-local' }) +
       '<label class="wm-field"><span>담당 강사</span><select name="teacher">' +
       options([['', '미지정'], ...desk.reviewers.map((r) => [r.id, r.name])], x.teacher) +
-      '</select></label></div><div class="wm-actions"><button>그룹 저장</button><button type="button" id="newGroup">새 그룹</button></div>';
+      '</select></label></div><div class="wm-actions"><button>' + title + ' 저장</button><button type="button" id="newGroup">새 ' + title + '</button></div>';
     byId('newGroup').onclick = () => edit();
-    const setRequired = () => {
-      f.elements.capacity.required = f.elements.kind.value === 'slot';
-      f.elements.capacity.placeholder = f.elements.capacity.required ? '' : '미정';
-    };
-    f.elements.kind.onchange = setRequired;
-    setRequired();
+    f.elements.capacity.required = isSlot;
+    f.elements.capacity.placeholder = isSlot ? '' : '미정';
     f.onsubmit = run(async () => {
       const d = Object.fromEntries(new FormData(f));
-      if (d.kind === 'class' && !d.capacity) d.capacity = 0;
-      await rpc('group', { ...d, program: g.id, id: x.id, teacher: d.teacher || null, starts_at: isoKst(d.starts_at) });
+      if (!isSlot && !d.capacity) d.capacity = 0;
+      await rpc('group', { ...d, kind, program: g.id, id: x.id, teacher: d.teacher || null, starts_at: isoKst(d.starts_at) });
       await refresh();
       notice('배정 그룹을 저장했습니다.');
     });
   }
   host.querySelectorAll('[data-group]').forEach((b) =>
-    b.onclick = () => edit(desk.groups.find((x) => x.id === b.dataset.group))
+    b.onclick = () => edit(groups.find((x) => x.id === b.dataset.group))
   );
   edit();
 }
