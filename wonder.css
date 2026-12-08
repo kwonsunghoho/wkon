@@ -1095,7 +1095,7 @@
   margin-bottom: 14px;
   font-size: 14px;
 }
-.wm-rubric-row input {
+.wm-rubric-row input, .wm-question-row textarea {
   min-width: 0;
 }
 .wm-form-settings .wm-rubric-row {
@@ -1103,7 +1103,12 @@
   grid-template-columns: minmax(0, 1fr) minmax(70px, 110px) auto;
   align-items: end;
 }
-.wm-form-settings .wm-rubric-row button {
+.wm-form-settings .wm-question-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.wm-form-settings .wm-rubric-row button, .wm-form-settings .wm-question-row button {
   margin-bottom: 7px;
 }
 .wm-score-heading output {

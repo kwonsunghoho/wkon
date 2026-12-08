@@ -108,7 +108,7 @@ async function display(id) {
   const attempts = (a.history || []).reduce((total, x) => total + (Number(x.count) || 1), 0);
   const settingsLink = admin ? '<a href="wonder-desk.html?program=' + encodeURIComponent(gid) +
     '&amp;tab=scoring">심사 항목 수정</a>' : '';
-  const totalsLink = jointVideo ? '<a href="wonder-desk.html?program=' + encodeURIComponent(gid) +
+  const totalsLink = jointVideo && stage === 'video' ? '<a id="totalsLink" href="wonder-desk.html?program=' + encodeURIComponent(gid) +
     '&amp;tab=video-totals">심사 합계 보기</a>' : '';
   root.innerHTML = '<div class="wm-line"><p class="wm-kicker">' + (index + 1) + ' / ' + entries.length +
     '번째 · 미심사 ' + rows.filter((x) => !x.done).length + '명</p><label>지원자 이동 <select id="jump">' +
@@ -139,12 +139,12 @@ async function display(id) {
     '</div></section>' +
     '<section class="wm-panel" id="score"><div class="wm-line wm-score-heading"><h2>심사표</h2>' +
     '<output id="scoreTotal" aria-live="polite"></output></div>' +
-    (admin || jointVideo ? '<p class="wm-score-settings">' + [settingsLink, totalsLink].filter(Boolean).join(' · ') + '</p>' : '') +
+    (settingsLink || totalsLink ? '<p class="wm-score-settings">' + [settingsLink, totalsLink].filter(Boolean).join(' · ') + '</p>' : '') +
     '<form id="evaluation"><div class="wm-review-marks">' +
     found.rubric.map((item, index) => scoreInput(item, index, r.marks?.[item.label])).join('') + '</div>' +
     '<label class="wm-field"><span>추천 의견</span><select id="verdict" required>' +
     options([['', '선택'], ['recommend', '합격 추천'], ['hold', '보류'], ['reject', '불합격 추천']], r.recommendation) +
-    '</select></label>' +
+    '</select></label>' + (totalsLink ? '<p class="hint">모든 항목의 점수를 입력하고 저장하면 보류 의견도 합계에 반영됩니다.</p>' : '') +
     '<label class="choice"><input type="checkbox" id="flag" ' + (r.flag ? 'checked' : '') +
     '>다시 검토할 지원자</label><details class="wm-review-notes"><summary>평가 메모 (선택)</summary>' +
     titles.map(([key, title]) =>
@@ -166,6 +166,19 @@ async function display(id) {
     changed();
   };
   byId('evaluation').onsubmit = (e) => e.preventDefault();
+  if (totalsLink) {
+    const link = byId('totalsLink');
+    const openTotals = run(async () => {
+      if (loading) return;
+      await save(false);
+      location.assign(link.href);
+    });
+    link.onclick = (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      return openTotals();
+    };
+  }
   byId('jump').onchange = run(async () => {
     const target = byId('jump').value;
     byId('jump').value = current;

@@ -14,7 +14,7 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261204-video-storage';
-import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261208-joint-review';
+import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261208-form-edit-held-scores';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261205-class-work';
 const params = new URLSearchParams(location.search), host = byId('content');
@@ -49,7 +49,7 @@ const metrics = [
   ['test', '테스트 지원', (r) => r.removable_test],
 ];
 const stages = [
-  ['접수', [['roster', '지원자 목록'], ['application-settings', '지원서 설정'], ['bank', '입금 대조']]],
+  ['접수', [['roster', '지원자 목록'], ['application-settings', '지원서 수정'], ['bank', '입금 대조']]],
   ['영상면접', [['review', '영상 심사'], ['video-totals', '합산 점수'], ['first', '1차 결과'], ['reviewers', '심사위원 배정']]],
   ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
   ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석 체크'], ['missions', '미션 현황'], ['students', '교육·환급']]],
@@ -67,11 +67,14 @@ const rosterViews = {
 };
 const scopedRows = () => desk.rows.filter(rosterViews[tab].matches);
 const jointVideo = () => desk.program.policy.joint_video_review === true;
-const finalVideoScore = (r) => r.assigned > 0 && r.reviewed === r.assigned ? Number(r.video_total ?? -1) : -1;
+const finalVideoScore = (r) =>
+  r.assigned > 0 && r.reviewed === r.assigned && r.video_maximum > 0 ? r.video_total / r.video_maximum : -1;
 function videoScore(r) {
-  if (!r.assigned || !r.video_maximum) return '미배정';
+  if (!r.video_maximum) return '미배정';
   return '<strong>' + h(r.video_total ?? '–') + ' / ' + h(r.video_maximum) + '점</strong>' +
-    '<p class="hint">' + h(r.reviewed) + '/' + h(r.assigned) + '명 완료</p>';
+    '<p class="hint">배정 심사 ' + h(r.reviewed) + '/' + h(r.assigned) + '명 완료' +
+    (r.video_extra ? ' · 관리자 평가 포함' : '') +
+    (r.video_held ? ' · 보류 점수 포함' : '') + '</p>';
 }
 function list() {
   const rule = metrics.find((x) => x[0] === filter)?.[2] || metrics[0][2];
@@ -349,7 +352,7 @@ function overview() {
       [key, key === 'all' && tab !== 'roster' ? '전체' : title]
     ), filter) +
     '</select></label><label class="wm-field"><span>정렬</span><select id="sort">' +
-    options([['number', '지원번호순'], ['name', '이름순'], ['score', jointVideo() ? '영상 합계순' : '높은 점수순']], sort) +
+    options([['number', '지원번호순'], ['name', '이름순'], ['score', jointVideo() ? '영상 득점률순' : '높은 점수순']], sort) +
     '</select></label></div>' +
     '<div id="rows" class="wm-table"></div><div class="wm-actions"><button id="export">목록 다운로드</button>' +
     (tab === 'roster' ? '<button id="confirmBatch">선택한 신청비 입금 확인</button>' : '') +
@@ -531,10 +534,10 @@ function person(id) {
         btn('assign', '추가 배정') + btn('replace', '재배정') + '</div></section>';
     }
   }
-  const overviewScores = jointVideo() && ['first', 'interview', 'final'].includes(tab) && r.assigned
+  const overviewScores = jointVideo() && ['first', 'interview', 'final'].includes(tab) && r.video_maximum
     ? '<section class="wm-check"><h3>영상면접 합산 점수</h3><div class="wm-line">' + videoScore(r) +
       '</div><ul class="wm-list">' + (r.video_reviews || []).map((review) =>
-        '<li class="wm-line"><span>' + h(review.name) + '</span><strong>' +
+        '<li class="wm-line"><span>' + h(review.name) + (review.extra ? ' (관리자 평가)' : '') + '</span><strong>' +
         (review.score == null ? '심사 대기' : h(review.score) + '점') + '</strong></li>'
       ).join('') + '</ul></section>'
     : '';

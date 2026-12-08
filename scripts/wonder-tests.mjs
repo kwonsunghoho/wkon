@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -196,12 +196,16 @@ try {
   };
   const extraQuestion = '바꾸고 싶은 면접 습관은 무엇인가요?';
   const changedRubric = [{ label: '영상 전달력', max: 10 }];
-  await editForm('application_settings', { questions: [extraQuestion], edit: false });
+  const applicationLabels = { phone: '면접 안내 받을 번호', school: '졸업 학교' };
+  await editForm('application_settings', { questions: [extraQuestion], edit: false, labels: applicationLabels });
   const config = (await api('desk', { program: g.id })).program;
   yes(config.policy.questions[0] === extraQuestion && config.policy.edit === false, '접수 후 관리자 지원 문항·수정 허용 편집');
+  assert.deepEqual(config.policy.application_labels, applicationLabels);
+  await deny(() => editForm('application_settings', { questions: [], edit: false, labels: { bad_key: '잘못된 항목' } }),
+    '지원서에 없는 항목의 문구 저장 차단');
   yes(!(await api('review_get', { app: a.id, stage: 'video' })).answers.extra[extraQuestion],
     '지원 문항 변경 뒤 먼저 접수된 답변 보존');
-  await editForm('application_settings', { questions: pol.questions, edit: pol.edit });
+  await editForm('application_settings', { questions: pol.questions, edit: pol.edit, labels: {} });
   yes((await editForm('scoring_settings', { rubric: changedRubric })).updated === 1, '미심사 지원서에 새 심사 항목 적용');
   await as(reviewer);
   assert.deepEqual((await api('review_get', { app: a.id, stage: 'video' })).rubric, changedRubric);
@@ -582,12 +586,12 @@ try {
     for (const [member, score] of [[admin, 0], [second, 10]]) {
       await as(member);
       await api('review_save', { app: example.app, version: 1, stage: 'video', revision: 0,
-        marks: { '답변의 구체성': score, '전달력': score }, notes: {}, done: true, recommendation: 'recommend' });
+        marks: { '답변의 구체성': score, '전달력': score }, notes: {}, done: true, recommendation: member === second ? 'hold' : 'recommend' });
     }
     await as(admin);
     scoreRow = await exampleRow();
-    yes(scoreRow.reviewed === 3 && scoreRow.video_total === 36 && scoreRow.video_reviews.some((v) => v.score === 0),
-      '세 심사위원 합산 및 0점 정상 반영');
+    yes(scoreRow.reviewed === 3 && scoreRow.video_total === 36 && scoreRow.video_held === 1 &&
+      scoreRow.video_reviews.some((v) => v.score === 0), '세 심사위원 합산, 완료된 보류와 0점 반영');
     const totalsScope = { program: example.program };
     await as(student);
     await deny(() => api('review_totals', totalsScope), '지원자가 공개 주소로 합계 조회 불가');
@@ -602,9 +606,24 @@ try {
     const total = rows.find((row) => row.id === example.app);
     yes(rows.length === 3 && !rows.some((row) => row.id === example.reviewApp), '합계도 배정된 지원자만 조회');
     assert.deepEqual(total, { id: example.app, number: scoreRow.number, name: scoreRow.name, assigned: 3, reviewed: 3,
-      video_total: 36, video_maximum: 60 });
+      video_total: 36, video_maximum: 60, video_extra: 0, video_held: 1 });
     await as(admin);
     await api('assign', { app: example.reviewApp, member: reviewer });
+    await db.exec('reset role');
+    await q('delete from wonder_private.assignments where app_id=$1 and member_id=$2', [example.reviewApp, admin]);
+    await as(admin);
+    const held = { app: example.reviewApp, version: 1, stage: 'video', done: false, recommendation: 'hold', notes: {} };
+    await api('review_save', { ...held, revision: 0, marks: { '답변의 구체성': 7 } });
+    const heldTotal = async () => (await api('review_totals', totalsScope)).find(({ id }) => id === example.reviewApp);
+    yes((await heldTotal()).video_total === null, '보류에 일부 항목만 채우면 합계에 반영하지 않음');
+    await api('review_save', { ...held, revision: 1, marks: { '답변의 구체성': 7, '전달력': 0 } });
+    for (const member of [admin, reviewer, second]) {
+      await as(member);
+      const row = await heldTotal();
+      yes(row.assigned === 2 && row.reviewed === 0 && row.video_extra === 1 &&
+        row.video_held === 1 && row.video_total === 7 && row.video_maximum === 60,
+        '배정 밖 관리자 보류 점수를 각 심사위원에게 같은 합계로 표시');
+    }
     await db.exec('reset role');
     yes(await json("select count(v.uploaded_at)=4 and bool_and(v.expires_at-v.uploaded_at=interval '10 days') j" +
       " from wonder_private.videos v join wonder_private.applications a on a.id=v.app_id where a.program_id=$1",

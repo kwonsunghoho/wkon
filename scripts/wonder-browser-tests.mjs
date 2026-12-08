@@ -465,12 +465,21 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.getByRole('button', { name: '모집 설정 저장' }).click();
     await pg.getByText('접수 전에 ‘접수 시작 (한국 시간)’ 항목을 설정해 주세요.', { exact: true }).waitFor();
     await pg.locator('[name=phase]').selectOption('draft');
-    await pg.getByRole('link', { name: '지원서 설정', exact: true }).click();
-    await pg.getByRole('heading', { name: '지원서 설정', exact: true }).waitFor();
-    await pg.locator('#formSettings [name=questions]').fill('이번 훈련에서 바꾸고 싶은 점은 무엇인가요?');
+    await pg.getByRole('link', { name: '지원서 수정', exact: true }).click();
+    await pg.getByRole('heading', { name: '지원서 수정', exact: true }).waitFor();
+    await pg.locator('[name=label_phone]').fill('면접 안내를 받을 휴대폰 번호');
+    await pg.getByRole('button', { name: '문항 추가', exact: true }).click();
+    const question = pg.locator('#questionRows [name=question]');
+    await question.fill('이번 훈련에서 바꾸고 싶은 점은 무엇인가요?');
     await pg.getByRole('button', { name: '저장', exact: true }).click();
-    await pg.getByText('지원서 설정을 저장했습니다.', { exact: true }).waitFor();
-    assert.equal((await api('desk', { program: draftId })).program.policy.questions.length, 1);
+    await pg.getByText('지원서 수정 내용을 저장했습니다.', { exact: true }).waitFor();
+    await pg.reload();
+    await question.waitFor();
+    assert.equal(await pg.locator('[name=label_phone]').inputValue(), '면접 안내를 받을 휴대폰 번호');
+    await question.fill('바꾸고 싶은 면접 습관은 무엇인가요?');
+    await pg.getByRole('button', { name: '저장', exact: true }).click();
+    await pg.getByText('지원서 수정 내용을 저장했습니다.', { exact: true }).waitFor();
+    assert.deepEqual((await api('desk', { program: draftId })).program.policy.questions, ['바꾸고 싶은 면접 습관은 무엇인가요?']);
     await shot('34-원더몬크-지원서설정-375', 375);
     await pg.locator('#tabs').getByRole('button', { name: '영상면접', exact: true }).click();
     await pg.getByRole('link', { name: '심사 항목 설정', exact: true }).click();
@@ -490,6 +499,9 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.getByText('모집 설정을 저장했습니다.').waitFor();
     assert.deepEqual((await api('desk', { program: draftId })).program.policy.rubric.at(-1),
       { label: '답변의 구체성', max: 15 });
+    const exampleProgram = (await api('desk', { program: example.program })).program;
+    await api('application_settings', { program: example.program, revision: exampleProgram.revision,
+      questions: exampleProgram.policy.questions, edit: exampleProgram.policy.edit, labels: { school: '출신 학교' } });
     actor = other;
     await pg.goto(origin + '/wonder.html');
     const listedDraft = pg.getByRole('link', { name: draft.name });
@@ -572,7 +584,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     assert.ok(await applicantPhone.evaluate((input) => input.required && !input.closest('details')));
     assert.equal(await pg.locator('[name=motive]').count(), 0);
     await pg.locator('[name=age]').selectOption('24');
-    await pg.locator('[name=school]').fill('검토 학교');
+    await pg.getByLabel('출신 학교', { exact: true }).fill('검토 학교');
     await pg.locator('[name=major]').fill('관광학');
     await pg.locator('[name=gpa]').fill('3.5 / 4.5');
     assert.equal(await pg.locator('#examList > div').count(), 0);
@@ -760,7 +772,9 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.getByRole('link', { name: '심사 합계 보기', exact: true }).click();
     await pg.getByRole('heading', { name: '영상면접 합산 점수', exact: true }).waitFor();
     await pg.getByText('36 / 60점', { exact: true }).waitFor();
-    await pg.getByText('3/3명 완료', { exact: true }).waitFor();
+    await pg.getByText('배정 심사 3/3명 완료 · 보류 점수 포함', { exact: true }).waitFor();
+    await pg.getByText('7 / 60점', { exact: true }).waitFor();
+    await pg.getByText('배정 심사 0/2명 완료 · 관리자 평가 포함 · 보류 점수 포함', { exact: true }).waitFor();
     assert.equal(await pg.getByRole('button', { name: '1차 결과', exact: true }).count(), 0);
     await shot('37-심사위원-합산점수-375', 375);
     await pg.emulateMedia({ reducedMotion: 'no-preference' });
@@ -770,7 +784,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.goto(origin + '/wonder-desk.html?program=' + example.program + '&tab=first');
     const totalRow = pg.getByRole('row').filter({ has: pg.locator('[data-app="' + example.app + '"]') });
     await totalRow.getByText('36 / 60점', { exact: true }).waitFor();
-    await totalRow.getByText('3/3명 완료', { exact: true }).waitFor();
+    await totalRow.getByText('배정 심사 3/3명 완료 · 보류 점수 포함', { exact: true }).waitFor();
     await pg.locator('[data-app="' + example.app + '"]').click();
     await pg.locator('#person').getByText('영상면접 합산 점수', { exact: true }).waitFor();
     await pg.locator('#person').getByText('0점', { exact: true }).waitFor();
@@ -813,6 +827,11 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     assert.ok(await choice(0, 0).isChecked() && await choice(1, 10).isChecked(), '0점과 10점이 저장되어 새로고침 후 복원');
     await pg.setViewportSize({ width: 375, height: 812 });
     await pg.locator('#score').screenshot({ path: path.join(folder, '33-원더몬크-점수선택-375.png') });
+    await pg.locator('#verdict').selectOption('hold');
+    await pg.getByRole('link', { name: '심사 합계 보기', exact: true }).click();
+    await pg.getByText('17 / 60점', { exact: true }).waitFor();
+    await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp);
+    await pg.locator('#score').waitFor();
     await pg.locator('#verdict').selectOption('recommend');
     await pg.locator('#next').click();
     await pg.waitForFunction((id) => document.querySelector('#jump')?.value === id, example.nextReview);

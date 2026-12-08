@@ -16,6 +16,7 @@ import {
   when,
 } from './wonder-common.js';
 import { careServices } from './wonder-services.js';
+import { applicationFieldLabel, applicationFieldLabels } from './wonder-form-fields.js';
 function rubricEditor(initial) {
   const rows = byId('rubricRows'), add = byId('addCriterion');
   function append(item, focus = false) {
@@ -50,27 +51,63 @@ function rubricEditor(initial) {
   };
 }
 
+function questionEditor(initial) {
+  const rows = byId('questionRows'), add = byId('addQuestion');
+  function append(question = '', focus = false) {
+    const row = document.createElement('div');
+    row.className = 'wm-row wm-question-row';
+    row.innerHTML = field('추가 문항 내용', 'question', question, { long: true }) +
+      '<button type="button" aria-label="추가 문항 삭제">삭제</button>';
+    const input = row.querySelector('textarea');
+    input.rows = 2;
+    input.maxLength = 200;
+    row.querySelector('button').onclick = () => {
+      const next = row.nextElementSibling || row.previousElementSibling;
+      row.remove();
+      (next?.querySelector('textarea') || add).focus();
+    };
+    rows.append(row);
+    if (focus) input.focus();
+  }
+  for (const question of initial) append(question);
+  add.onclick = () => append('', true);
+}
+
 export function formSettings(host, { program }, refresh, scoring) {
-  const title = scoring ? '심사 항목 설정' : '지원서 설정';
+  const title = scoring ? '심사 항목 설정' : '지원서 수정';
   const c = program.policy;
+  const defaults = applicationFieldLabels(c);
   host.innerHTML = '<section class="wm-panel wm-form-settings"><h2>' + title + '</h2><form id="formSettings">' +
     (scoring
       ? '<p class="hint wm-gap">심사표 항목의 이름과 배점을 입력하세요. 심사가 저장되기 전에는 접수된 지원서에도 적용됩니다.</p>' +
         '<div id="rubricRows"></div><button type="button" id="addCriterion">평가 항목 추가</button>'
-      : field('추가 지원 문항 (한 줄에 한 문항)', 'questions', (c.questions || []).join('\n'), {
-        long: true, placeholder: '예: 이번 훈련에서 가장 개선하고 싶은 점은 무엇인가요?',
-      }) + '<p class="hint">추가한 문항은 이후 제출하는 지원서의 필수 항목입니다.</p>' +
-        '<label class="choice"><input type="checkbox" name="edit"' + (c.edit ? ' checked' : '') +
+      : '<h3 class="wm-gap">기본 항목 수정</h3><p class="hint">지원자에게 보이는 문구를 바꿀 수 있습니다.</p>' +
+        '<div class="wm-grid wm-gap">' + Object.entries(defaults).map(([key, label]) =>
+          field(label, 'label_' + key, applicationFieldLabel(c, defaults, key), { required: true })).join('') + '</div>' +
+        '<h3 class="wm-gap">추가 문항</h3><p class="hint">추가 문항은 지원자가 필수로 답합니다.</p>' +
+        '<div id="questionRows"></div><button type="button" id="addQuestion">문항 추가</button>' +
+        '<label class="choice wm-gap"><input type="checkbox" name="edit"' + (c.edit ? ' checked' : '') +
         '>마감 전 지원자가 제출한 지원서를 수정할 수 있게 허용</label>') +
     '<div class="wm-actions"><button type="submit" class="primary">저장</button></div></form></section>';
   const readRubric = scoring ? rubricEditor(c.rubric || []) : null;
   const form = byId('formSettings');
+  if (!scoring) {
+    questionEditor(c.questions || []);
+    for (const key of Object.keys(defaults)) form.elements.namedItem('label_' + key).maxLength = 100;
+  }
   const save = form.querySelector('button[type="submit"]');
   form.onsubmit = run(async () => {
     if (save.disabled) return;
     const d = new FormData(form);
     const changes = scoring ? { rubric: readRubric() }
-      : { questions: d.get('questions').split('\n').map((question) => question.trim()).filter(Boolean), edit: d.has('edit') };
+      : {
+        labels: Object.fromEntries(Object.entries(defaults).flatMap(([key, label]) => {
+          const value = d.get('label_' + key).trim();
+          return value && value !== label ? [[key, value]] : [];
+        })),
+        questions: d.getAll('question').map((question) => question.trim()).filter(Boolean),
+        edit: d.has('edit'),
+      };
     save.disabled = true;
     try {
       const result = await rpc(scoring ? 'scoring_settings' : 'application_settings', {
@@ -81,7 +118,7 @@ export function formSettings(host, { program }, refresh, scoring) {
         ? '심사 항목을 저장했습니다. 접수된 지원서 ' + result.updated + '건에 적용했습니다.'
         : scoring && result.started
           ? '심사 항목을 저장했습니다. 이후 제출부터 적용됩니다.'
-          : title + '을 저장했습니다.');
+          : scoring ? '심사 항목 설정을 저장했습니다.' : '지원서 수정 내용을 저장했습니다.');
     } finally {
       save.disabled = false;
     }
@@ -181,7 +218,7 @@ export function settings(host, desk, refresh) {
     h(page(g.slug)) + '">지원 링크 열기</a><button type="button" id="copyLink">지원 링크 복사</button></div></div>' +
     '<p class="hint">접수 일정부터 정하세요. 작성 중에는 준비 중 상태로 저장할 수 있습니다.</p>' +
     '<div class="wm-actions"><a class="wm-btn" data-desk-view="application-settings" href="?program=' + h(g.id) +
-    '&amp;tab=application-settings">지원서 설정</a><a id="scoringSettingsLink" class="wm-btn" data-desk-view="scoring" href="?program=' +
+    '&amp;tab=application-settings">지원서 수정</a><a id="scoringSettingsLink" class="wm-btn" data-desk-view="scoring" href="?program=' +
     h(g.id) + '&amp;tab=scoring">심사 항목 설정</a></div>' +
     '<form id="config" class="wm-settings">' +
     section('접수 일정과 공고', schedule, true) +

@@ -20,6 +20,7 @@ import {
   won,
   ytId,
 } from './wonder-common.js?v=20261204-video-storage';
+import { applicationFieldLabel, applicationFieldLabels } from './wonder-form-fields.js';
 const root = byId('content'), params = new URLSearchParams(location.search);
 let program, record, video, videosByMethod, videoMethod, ticket, selectedFile, preparedFile, upload, uploadFinished, objectUrl, profile;
 let saved = '', lastRead = '', timer, writes = Promise.resolve(), editing = false, uploading = false;
@@ -248,12 +249,12 @@ function picked(scope, key) {
   const value = scope.querySelector('[name="' + key + '"]')?.value.trim() || '';
   return value === manual ? scope.querySelector('[name="' + key + '_manual"]').value.trim() : value;
 }
-function academicFields(a) {
-  return field('학교', 'school', a.school, { required: true, placeholder: '해당 없으면 없음' }) +
-    field('전공 (선택)', 'major', a.major, { placeholder: '예: 경영학' }) +
-    quickPick('만 나이', 'age', a.age, range(18, 65).map((n) => [n, '만 ' + n + '세']),
+function academicFields(a, title) {
+  return field(title('school'), 'school', a.school, { required: true, placeholder: '해당 없으면 없음' }) +
+    field(title('major') + ' (선택)', 'major', a.major, { placeholder: '예: 경영학' }) +
+    quickPick(title('age'), 'age', a.age, range(18, 65).map((n) => [n, '만 ' + n + '세']),
       '직접 입력', { type: 'number', min: 1, max: 120 }, true) +
-    field('학점 (선택)', 'gpa', a.gpa, { placeholder: '예: 3.7 / 4.5' });
+    field(title('gpa') + ' (선택)', 'gpa', a.gpa, { placeholder: '예: 3.7 / 4.5' });
 }
 function languageRow(x = {}) {
   const row = document.createElement('div');
@@ -387,6 +388,8 @@ function changed(updateDraft = true) {
 function form(onlyVideo) {
   editing = true;
   const a = record.answers || {}, pol = p();
+  const defaults = applicationFieldLabels(pol);
+  const title = (key) => applicationFieldLabel(pol, defaults, key);
   const methods = videoMethods.filter(([name]) => pol.methods.includes(name));
   const stored = onlyVideo ? null : record.video;
   const storedMethod = stored?.youtube_id ? 'youtube' : stored ? 'file' : '';
@@ -399,8 +402,8 @@ function form(onlyVideo) {
   uploading = false;
   const steps = ['지원 자격', '지원서 작성', '영상 및 제출'];
   const contact = [
-    ['이름', 'name', 'text', 'name'],
-    ['이메일', 'email', 'email', 'email'],
+    [title('name'), 'name', 'text', 'name'],
+    [title('email'), 'email', 'email', 'email'],
   ];
   const year = currentKoreaYear();
   const available = a.time_slots || availabilityOptions.filter((s) => (a.availability || '').split(', ').includes(s));
@@ -411,11 +414,11 @@ function form(onlyVideo) {
     }, new Map())].map(([airline, count]) => ({ airline, count }))
     : a.history;
   const recruitmentFields = simple()
-    ? academicFields(a)
-    : field('원더몬크 지원 동기', 'motive', a.motive, { required: true, long: true }) +
-      field('반복 탈락 원인으로 생각하는 점', 'difficulty', a.difficulty, { required: true, long: true }) +
-      field('가장 개선하고 싶은 부분', 'improve', a.improve, { required: true, long: true }) +
-      field('참여 가능한 요일·시간대', 'availability', a.availability, {
+    ? academicFields(a, title)
+    : field(title('motive'), 'motive', a.motive, { required: true, long: true }) +
+      field(title('difficulty'), 'difficulty', a.difficulty, { required: true, long: true }) +
+      field(title('improve'), 'improve', a.improve, { required: true, long: true }) +
+      field(title('availability'), 'availability', a.availability, {
         required: true, placeholder: '예: 평일 저녁, 토요일 오전',
       });
   root.innerHTML = '<h1>' + h(program.name) + (onlyVideo ? ' 영상 보완' : ' 지원서') +
@@ -426,34 +429,34 @@ function form(onlyVideo) {
     '<p class="hint">' + h(requirement(pol)) + '</p>' +
     '<div class="wm-grid wm-gap">' +
     (simple()
-      ? quickPick('승무원 준비를 시작한 연도', 'started_year', a.started_year,
+      ? quickPick(title('started_year'), 'started_year', a.started_year,
         range(year - 9, year).reverse().map((n) => [n, n + '년']), '이전 연도 직접 입력',
         { type: 'number', min: 1900, max: year }, true) +
         '<p class="hint">준비를 시작한 해를 1년 차로 계산합니다.</p>'
-      : field('승무원 준비 기간 (개월)', 'months', a.months, { required: true, type: 'number', min: 0, max: 999 })) +
-    '</div><h3 class="wm-gap">국내 항공사 지원 이력</h3><p class="hint" id="eligibility"></p>' +
+      : field(title('months'), 'months', a.months, { required: true, type: 'number', min: 0, max: 999 })) +
+    '</div><h3 class="wm-gap">' + h(title('history')) + '</h3><p class="hint" id="eligibility"></p>' +
     (simple() ? '<p class="hint">한 항공사에 여러 번 지원했다면 횟수를 합쳐 적어주세요.</p>' : '') +
     '<div id="history"></div>' + (simple() ? '' : '<datalist id="pastAirlines"></datalist>' +
       '<datalist id="interviewStages"><option value="서류"><option value="영상면접"><option value="대면면접"><option value="최종면접"></datalist>') +
     '<button type="button" id="addHistory">' + (simple() ? '항공사 추가' : '지원 이력 추가') + '</button></section>' +
     '<section class="wm-panel" id="details" hidden><h2 tabindex="-1">지원서 작성</h2>' +
-    field('연락받을 휴대폰 번호 (필수)', 'phone', a.phone || profile?.phone, { required: true, type: 'tel', autocomplete: 'tel' }) +
+    field(title('phone') + ' (필수)', 'phone', a.phone || profile?.phone, { required: true, type: 'tel', autocomplete: 'tel' }) +
     '<p class="hint">면접 일정 안내를 받을 전화번호를 확인해 주세요.</p><div class="wm-grid">' +
     recruitmentFields +
     (pol.questions || []).map((q, i) => field(q, 'q' + i, a.extra?.[q], { long: true, required: true })).join('') +
-    (simple() ? '<fieldset class="wm-time-slots"><legend>MONC 수강 경험</legend><div class="wm-grid">' +
+    (simple() ? '<fieldset class="wm-time-slots"><legend>' + h(title('returning')) + '</legend><div class="wm-grid">' +
       ['있음', '없음'].map((value) => '<label class="choice"><input type="radio" name="returning" value="' + value +
         '" required' + (a.returning === value ? ' checked' : '') + '>' + value + '</label>').join('') + '</div></fieldset>'
-      : selectField('MONC 수강 경험', 'returning', [['', '선택'], ['있음', '있음'], ['없음', '없음']], a.returning, true)) +
+      : selectField(title('returning'), 'returning', [['', '선택'], ['있음', '있음'], ['없음', '없음']], a.returning, true)) +
     '</div>' + (simple()
-      ? '<section class="wm-exams wm-gap" aria-labelledby="examTitle"><h3 id="examTitle">어학성적 <small>(선택)</small></h3>' +
+      ? '<section class="wm-exams wm-gap" aria-labelledby="examTitle"><h3 id="examTitle">' + h(title('language')) + ' <small>(선택)</small></h3>' +
         '<p class="hint">보유한 시험과 점수를 각각 추가해주세요.</p><div id="examList"></div>' +
         '<button type="button" id="addExam">어학성적 추가</button></section>' +
-        '<fieldset class="wm-time-slots wm-gap"><legend>참여 가능한 시간대</legend><p class="hint">가능한 시간을 모두 선택해주세요.</p><div class="wm-grid">' +
+        '<fieldset class="wm-time-slots wm-gap"><legend>' + h(title('availability')) + '</legend><p class="hint">가능한 시간을 모두 선택해주세요.</p><div class="wm-grid">' +
         availabilityOptions.map((label) => '<label class="choice"><input type="checkbox" name="time_slot" value="' + h(label) +
           '"' + (available.includes(label) ? ' checked' : '') + '>' + h(label) + '</label>').join('') + '</div></fieldset>'
       : '') + '<details class="wm-setting"' + (contact.every(([, k]) => a[k] || profile?.[k]) ? '' : ' open') +
-    '><summary>이름·이메일</summary><div class="wm-grid">' +
+    '><summary>' + h(title('name') + '·' + title('email')) + '</summary><div class="wm-grid">' +
     contact.map(([title, key, type, autocomplete]) =>
       field(title, key, a[key] || profile?.[key], { required: true, type, autocomplete })).join('') +
     '</div></details></section>' +
@@ -476,7 +479,7 @@ function form(onlyVideo) {
     '<p id="videoState" class="hint" role="status"></p><div id="videoPreview" hidden></div></section>' +
     '<section class="wm-panel"><h2>제출 확인</h2>' +
     (onlyVideo || !needsPayer() ? '' :
-      field('신청비 입금자명', 'payer', a.payer, { required: true }) + '<p class="prose">' + h(pol.bank) + '</p>') +
+      field(title('payer'), 'payer', a.payer, { required: true }) + '<p class="prose">' + h(pol.bank) + '</p>') +
     '<p class="prose">' + h(pol.consent) +
     '</p>' + (pol.methods.includes('youtube')
       ? '<p class="hint">YouTube 링크는 등록 후 ' + h(pol.retention_days) + '일간만 MONC에 보관합니다.</p>' : '') +
@@ -654,13 +657,16 @@ function form(onlyVideo) {
       throw Error('선택한 영상의 연결 상태를 다시 확인해 주세요.');
     }
     confirmation = { answers: data, video: candidate.id, consent: byId('agree').checked };
-    byId('summary').innerHTML = '<dl class="wm-data">' + pair('이름', data.name) + pair('연락처', data.phone) +
-      pair('이메일', data.email) + pair('준비 기간', preparation(data)) +
-      pair('지원 이력', airlineHistory(data).join(' / ')) +
+    const academic = applicantDetails(data);
+    const academicSummary = [['age', '만 나이'], ['school', '학교'], ['major', '전공'], ['gpa', '학점'], ['language', '어학성적']]
+      .map(([key, label]) => academic[label] ? pair(title(key), academic[label]) : '').join('');
+    byId('summary').innerHTML = '<dl class="wm-data">' + pair(title('name'), data.name) + pair(title('phone'), data.phone) +
+      pair(title('email'), data.email) + pair(title(simple() ? 'started_year' : 'months'), preparation(data)) +
+      pair(title('history'), airlineHistory(data).join(' / ')) +
       (data.started_year
-        ? Object.entries(applicantDetails(data)).filter(([, value]) => value).map(([key, value]) => pair(key, value)).join('')
-        : pair('지원 동기', data.motive) + pair('탈락 원인', data.difficulty) + pair('개선 목표', data.improve)) +
-      pair('참여 시간', data.availability) + pair('수강 경험', data.returning) + (needsPayer() ? pair('입금자명', data.payer) : '') +
+        ? academicSummary
+        : pair(title('motive'), data.motive) + pair(title('difficulty'), data.difficulty) + pair(title('improve'), data.improve)) +
+      pair(title('availability'), data.availability) + pair(title('returning'), data.returning) + (needsPayer() ? pair(title('payer'), data.payer) : '') +
       Object.entries(data.extra || {}).map(([k, v]) => pair(k, v)).join('') +
       pair('영상', candidate.youtube_id ? 'YouTube 링크' : '직접 업로드 · ' + label(candidate.state)) + '</dl>';
     byId('submitError').textContent = '';
