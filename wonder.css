@@ -1091,6 +1091,21 @@
 .wm-score-heading {
   margin-bottom: 14px;
 }
+.wm-score-settings {
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+.wm-rubric-row input {
+  min-width: 0;
+}
+.wm-form-settings .wm-rubric-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(70px, 110px) auto;
+  align-items: end;
+}
+.wm-form-settings .wm-rubric-row button {
+  margin-bottom: 7px;
+}
 .wm-score-heading output {
   font-size: 15px;
   font-weight: 700;

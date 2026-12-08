@@ -460,10 +460,23 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.getByRole('button', { name: '모집 설정 저장' }).click();
     await pg.getByText('접수 전에 ‘접수 시작 (한국 시간)’ 항목을 설정해 주세요.', { exact: true }).waitFor();
     await pg.locator('[name=phase]').selectOption('draft');
-    await pg.locator('#config summary').filter({ hasText: '영상면접과 심사' }).click();
+    await pg.getByRole('link', { name: '지원서 설정', exact: true }).click();
+    await pg.getByRole('heading', { name: '지원서 설정', exact: true }).waitFor();
+    await pg.locator('#formSettings [name=questions]').fill('이번 훈련에서 바꾸고 싶은 점은 무엇인가요?');
+    await pg.getByRole('button', { name: '저장', exact: true }).click();
+    await pg.getByText('지원서 설정을 저장했습니다.', { exact: true }).waitFor();
+    assert.equal((await api('desk', { program: draftId })).program.policy.questions.length, 1);
+    await shot('34-원더몬크-지원서설정-375', 375);
+    await pg.locator('#tabs').getByRole('button', { name: '영상면접', exact: true }).click();
+    await pg.getByRole('link', { name: '심사 항목 설정', exact: true }).click();
+    await pg.getByRole('heading', { name: '심사 항목 설정', exact: true }).waitFor();
     await pg.getByRole('button', { name: '평가 항목 추가' }).click();
     await pg.locator('#rubricRows [name=criterion]').last().fill('답변의 구체성');
     await pg.locator('#rubricRows [name=criterion_score]').last().fill('15');
+    await pg.getByRole('button', { name: '저장', exact: true }).click();
+    await pg.getByText('심사 항목 설정을 저장했습니다.', { exact: true }).waitFor();
+    await shot('35-원더몬크-심사항목설정-375', 375);
+    await pg.goto(origin + '/wonder-desk.html?program=' + draftId + '&tab=settings');
     const visibility = pg.getByLabel('모집 준비 중 공개 범위');
     assert.equal(await visibility.inputValue(), 'link');
     await pg.locator('#config summary').filter({ hasText: '정원·공개 범위 등 추가 설정' }).click();
@@ -732,9 +745,15 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.locator('#bankConfirm').click();
     await pg.waitForFunction(() => document.querySelector('#notice')?.textContent.includes('입금 확인 1건'));
     assert.equal((await api('desk', { program })).rows.find((r) => r.id === newApp.id).entry_pay, 'confirmed');
+    actor = admin;
+    await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp);
+    const configureScoring = pg.getByRole('link', { name: '심사 항목 수정', exact: true });
+    await configureScoring.click();
+    await pg.getByRole('heading', { name: '심사 항목 설정', exact: true }).waitFor();
     actor = reviewer;
     await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp);
     await pg.locator('#score').waitFor();
+    assert.equal(await configureScoring.count(), 0);
     const reviewVideo = pg.frameLocator('#player iframe').locator('video');
     await reviewVideo.evaluate((v) =>
       new Promise((resolve, reject) => {

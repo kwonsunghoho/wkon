@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -187,6 +187,24 @@ try {
   await api('payment', { app: a.id, kind: 'entry', value: 'confirmed', matched_name: '검증', matched_amount: 20000 });
   await api('distribute', { program: g.id });
   for (const m of [reviewer, second]) await api('assign', { app: a.id, member: m });
+  const editForm = async (action, fields) => {
+    const current = (await api('desk', { program: g.id })).program;
+    return api(action, { program: current.id, revision: current.revision, ...fields });
+  };
+  const extraQuestion = '바꾸고 싶은 면접 습관은 무엇인가요?';
+  const changedRubric = [{ label: '영상 전달력', max: 10 }];
+  await editForm('application_settings', { questions: [extraQuestion], edit: false });
+  const config = (await api('desk', { program: g.id })).program;
+  yes(config.policy.questions[0] === extraQuestion && config.policy.edit === false, '접수 후 관리자 지원 문항·수정 허용 편집');
+  yes(!(await api('review_get', { app: a.id, stage: 'video' })).answers.extra[extraQuestion],
+    '지원 문항 변경 뒤 먼저 접수된 답변 보존');
+  await editForm('application_settings', { questions: pol.questions, edit: pol.edit });
+  yes((await editForm('scoring_settings', { rubric: changedRubric })).updated === 1, '미심사 지원서에 새 심사 항목 적용');
+  await as(reviewer);
+  assert.deepEqual((await api('review_get', { app: a.id, stage: 'video' })).rubric, changedRubric);
+  await deny(() => api('scoring_settings', { program: g.id, revision: config.revision, rubric: pol.rubric }), '심사위원의 항목 수정 차단');
+  await as(admin);
+  await editForm('scoring_settings', { rubric: pol.rubric });
   await as(reviewer);
   yes((await api('queue', { program: g.id, stage: 'video' })).length === 1, '배정 목록');
   const rv = {
@@ -207,6 +225,10 @@ try {
   yes(!initial.review && !initial.previous, '독립 심사');
   await api('review_save', { ...rv, marks: { '전달력': 9 }, recommendation: 'hold' });
   await as(admin);
+  const afterScoring = await editForm('scoring_settings', { rubric: changedRubric });
+  yes(afterScoring.started && afterScoring.updated === 0, '심사 저장 뒤 기존 제출 건의 점수와 기준 보존');
+  assert.deepEqual((await api('review_get', { app: a.id, stage: 'video' })).rubric, pol.rubric);
+  await editForm('scoring_settings', { rubric: pol.rubric });
   const roster = (await api('desk', { program: g.id })).rows[0];
   yes(Number(roster.score) === 8 && roster.disagreement, '복수 심사 평균·이견');
   await api('decide', { app: a.id, stage: 'first', value: 'passed', at: future });

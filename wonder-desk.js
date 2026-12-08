@@ -14,7 +14,7 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261204-video-storage';
-import { groups, reviewers, settings } from './wonder-settings.js?v=20261205-desk-stages';
+import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261208-form-settings';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261205-class-work';
 const params = new URLSearchParams(location.search), host = byId('content');
@@ -49,13 +49,13 @@ const metrics = [
   ['test', '테스트 지원', (r) => r.removable_test],
 ];
 const stages = [
-  ['접수', [['roster', '지원자 목록'], ['bank', '입금 대조']]],
+  ['접수', [['roster', '지원자 목록'], ['application-settings', '지원서 설정'], ['bank', '입금 대조']]],
   ['영상면접', [['review', '영상 심사'], ['first', '1차 결과'], ['reviewers', '심사위원 배정']]],
   ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
   ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석 체크'], ['missions', '미션 현황'], ['students', '교육·환급']]],
 ];
 const staffViews = ['review', 'interview', 'class-training', 'missions', 'students'];
-const viewParents = { archive: 'students', classes: 'registration' };
+const viewParents = { archive: 'students', classes: 'registration', scoring: 'review' };
 const rosterViews = {
   roster: { title: '지원자 목록', matches: () => true, filters: ['all', 'submitted', 'qualified', 'video', 'confirmed', 'pending', 'issue', 'test'], columns: ['입금', '영상', '준비 기간', '지원 횟수', '최고 전형'] },
   first: { title: '1차 결과 명단', matches: (r) => r.version > 0, filters: ['all', 'todo', 'reviewed', 'dispute', 'first'], columns: ['영상', '담당 강사', '평가', '1차 결과'] },
@@ -140,6 +140,10 @@ async function render() {
     settings(host, desk, render);
     return;
   }
+  if (tab === 'application-settings' || tab === 'scoring') {
+    formSettings(host, desk, render, tab === 'scoring');
+    return;
+  }
   if (tab === 'slots' || tab === 'classes') {
     groups(host, desk, render, tab === 'slots' ? 'slot' : 'class');
     return;
@@ -189,8 +193,10 @@ function reviewSummary(inPerson) {
   const title = inPerson ? '대면면접 평가' : '영상면접 심사';
   return '<section class="wm-desk-focus"><div><h2>' + title + '</h2><p>' +
     (inPerson ? '면접 일정과 이전 평가를 확인할 수 있습니다.' : '마지막으로 보던 지원자부터 심사를 이어갈 수 있습니다.') +
-    '</p></div><a class="wm-btn primary" href="' + h(reviewUrl(inPerson ? 'interview' : 'video')) +
-    '">' + (inPerson ? '대면면접 평가 열기' : '영상 심사 이어서') + '</a></section>';
+    '</p></div><div class="wm-actions">' +
+    (me.admin ? '<a class="wm-btn" data-desk-view="scoring" href="' + h(deskUrl('scoring')) + '">심사 항목 설정</a>' : '') +
+    '<a class="wm-btn primary" href="' + h(reviewUrl(inPerson ? 'interview' : 'video')) +
+    '">' + (inPerson ? '대면면접 평가 열기' : '영상 심사 이어서') + '</a></div></section>';
 }
 async function studentsPage() {
   const items = await rpc('students', { program: gid });

@@ -16,6 +16,78 @@ import {
   when,
 } from './wonder-common.js';
 import { careServices } from './wonder-services.js';
+function rubricEditor(initial) {
+  const rows = byId('rubricRows'), add = byId('addCriterion');
+  function append(item, focus = false) {
+    const row = document.createElement('div');
+    row.className = 'wm-row wm-rubric-row';
+    row.innerHTML = field('평가 항목명', 'criterion', item.label, { placeholder: '예: 전달력' }) +
+      field('배점', 'criterion_score', item.max, { type: 'number', min: 1, max: 999 }) +
+      '<button type="button" aria-label="평가 항목 삭제">삭제</button>';
+    row.querySelector('button').onclick = () => {
+      row.remove();
+      add.focus();
+    };
+    rows.append(row);
+    if (focus) row.querySelector('input').focus();
+  }
+  for (const item of initial) append(item);
+  add.onclick = () => append({ max: 10 }, true);
+  return () => {
+    const rubric = [], names = new Set();
+    for (const row of rows.children) {
+      const [name, score] = row.querySelectorAll('input');
+      const label = name.value.trim();
+      if (!label && !score.value) continue;
+      if (!label || label.length > 100 || !score.value || names.has(label)) {
+        (label && !score.value ? score : name).focus();
+        throw Error(names.has(label) ? '같은 심사 항목을 한 번만 입력해 주세요.' : '평가 항목명과 배점을 확인해 주세요.');
+      }
+      names.add(label);
+      rubric.push({ label, max: score.valueAsNumber });
+    }
+    return rubric;
+  };
+}
+
+export function formSettings(host, { program }, refresh, scoring) {
+  const title = scoring ? '심사 항목 설정' : '지원서 설정';
+  const c = program.policy;
+  host.innerHTML = '<section class="wm-panel wm-form-settings"><h2>' + title + '</h2><form id="formSettings">' +
+    (scoring
+      ? '<p class="hint wm-gap">심사표 항목의 이름과 배점을 입력하세요. 심사가 저장되기 전에는 접수된 지원서에도 적용됩니다.</p>' +
+        '<div id="rubricRows"></div><button type="button" id="addCriterion">평가 항목 추가</button>'
+      : field('추가 지원 문항 (한 줄에 한 문항)', 'questions', (c.questions || []).join('\n'), {
+        long: true, placeholder: '예: 이번 훈련에서 가장 개선하고 싶은 점은 무엇인가요?',
+      }) + '<p class="hint">추가한 문항은 이후 제출하는 지원서의 필수 항목입니다.</p>' +
+        '<label class="choice"><input type="checkbox" name="edit"' + (c.edit ? ' checked' : '') +
+        '>마감 전 지원자가 제출한 지원서를 수정할 수 있게 허용</label>') +
+    '<div class="wm-actions"><button type="submit" class="primary">저장</button></div></form></section>';
+  const readRubric = scoring ? rubricEditor(c.rubric || []) : null;
+  const form = byId('formSettings');
+  const save = form.querySelector('button[type="submit"]');
+  form.onsubmit = run(async () => {
+    if (save.disabled) return;
+    const d = new FormData(form);
+    const changes = scoring ? { rubric: readRubric() }
+      : { questions: d.get('questions').split('\n').map((question) => question.trim()).filter(Boolean), edit: d.has('edit') };
+    save.disabled = true;
+    try {
+      const result = await rpc(scoring ? 'scoring_settings' : 'application_settings', {
+        program: program.id, revision: program.revision, ...changes,
+      });
+      await refresh();
+      notice(scoring && result.updated
+        ? '심사 항목을 저장했습니다. 접수된 지원서 ' + result.updated + '건에 적용했습니다.'
+        : scoring && result.started
+          ? '심사 항목을 저장했습니다. 이후 제출부터 적용됩니다.'
+          : title + '을 저장했습니다.');
+    } finally {
+      save.disabled = false;
+    }
+  });
+}
+
 export function settings(host, desk, refresh) {
   const g = desk.program, c = g.policy, compact = c.min_years != null;
   const text = (k, title, long = false) => field(title, k, c[k], { long });
@@ -43,15 +115,13 @@ export function settings(host, desk, refresh) {
     '<div id="intakeYears">' + field('최소 준비 햇수', 'min_years', c.min_years ?? 1, { type: 'number', min: 1, max: 99 }) + '</div>' +
     num('min_attempts', '국내 항공사 최소 지원 횟수') +
     num('entry_fee', '신청비 (원)') + text('bank', '입금 계좌·확인 안내', true)
-  ) + choice('edit', '마감 전 제출본 수정 허용', c.edit);
+  );
   const videoReview = grid(
     text('video_question', compact ? '영상 제출 추가 안내 (선택)' : '영상면접 질문', true) +
     num('video_seconds', '영상 최대 길이 (초)', 1, 9999) +
     num('video_mb', '영상 최대 용량 (MB)', 1, 9999)
   ) + choice('file', '직접 업로드 허용', c.methods?.includes('file')) +
-    choice('youtube', 'YouTube 일부 공개 링크 허용', c.methods?.includes('youtube')) +
-    '<h3 class="wm-gap">심사 항목과 배점</h3><div id="rubricRows"></div>' +
-    '<button type="button" id="addCriterion">평가 항목 추가</button>';
+    choice('youtube', 'YouTube 일부 공개 링크 허용', c.methods?.includes('youtube'));
   const privacy = grid(
     text('consent', '심사·교육 이용 동의문', true) + num('retention_days', '영상 보관 일수', 1, 9999) +
     num('record_days', '기수·개인 활동 종료 후 지원 기록 보관 일수', 1, 9999)
@@ -74,8 +144,7 @@ export function settings(host, desk, refresh) {
     text('project', '프로젝트명') + text('series', '프로그램·기수') + text('coach', compact ? '면접관' : '지도자') +
     text('poster', '모집 포스터 주소 (HTTPS)') +
     '<label class="wm-field"><span>모집 포스터 파일</span><input type="file" id="posterFile" accept="image/jpeg,image/png,image/webp"></label>' +
-    num('seats', '최종 선발 인원 (심사 후 결정 가능)', 1) +
-    field('추가 필수 지원 문항 (한 줄에 한 문항)', 'questions', (c.questions || []).join('\n'), { long: true })
+    num('seats', '최종 선발 인원 (심사 후 결정 가능)', 1)
   ) + choice('email_enabled', '안내를 이메일로도 발송', c.email_enabled);
   const care = (desk.allcare_available === false
     ? '<p class="hint">정규반 권한 연결 준비 중입니다. 아래 설정을 저장하고 수강생의 완주를 기록할 수 있습니다.</p>'
@@ -111,6 +180,9 @@ export function settings(host, desk, refresh) {
   host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>모집 공고 설정</h2><div class="wm-actions"><a href="' +
     h(page(g.slug)) + '">지원 링크 열기</a><button type="button" id="copyLink">지원 링크 복사</button></div></div>' +
     '<p class="hint">접수 일정부터 정하세요. 작성 중에는 준비 중 상태로 저장할 수 있습니다.</p>' +
+    '<div class="wm-actions"><a class="wm-btn" data-desk-view="application-settings" href="?program=' + h(g.id) +
+    '&amp;tab=application-settings">지원서 설정</a><a id="scoringSettingsLink" class="wm-btn" data-desk-view="scoring" href="?program=' +
+    h(g.id) + '&amp;tab=scoring">심사 항목 설정</a></div>' +
     '<form id="config" class="wm-settings">' +
     section('접수 일정과 공고', schedule, true) +
     section('지원 조건과 신청비', intake) +
@@ -140,22 +212,6 @@ export function settings(host, desk, refresh) {
     for (let detail = input.closest('details'); detail; detail = detail.parentElement.closest('details')) detail.open = true;
   };
   config.addEventListener('invalid', (event) => reveal(event.target), true);
-  const rubricRows = byId('rubricRows'), addCriterion = byId('addCriterion');
-  function addRubricRow(criterion = {}, focus = false) {
-    const row = document.createElement('div');
-    row.className = 'wm-row';
-    row.innerHTML = field('평가 항목명', 'criterion', criterion.label, { placeholder: '예: 전달력' }) +
-      field('배점', 'criterion_score', criterion.max, { type: 'number', min: 1, max: 999 }) +
-      '<button type="button" data-remove aria-label="평가 항목 삭제">삭제</button>';
-    row.querySelector('button').onclick = () => {
-      row.remove();
-      addCriterion.focus();
-    };
-    rubricRows.append(row);
-    if (focus) row.querySelector('input').focus();
-  }
-  for (const criterion of c.rubric || []) addRubricRow(criterion);
-  addCriterion.onclick = () => addRubricRow({}, true);
   byId('copyLink').onclick = run(async () => {
     await navigator.clipboard.writeText(new URL(page(g.slug), location.href).href);
     notice('지원 링크를 복사했습니다.');
@@ -238,32 +294,15 @@ export function settings(host, desk, refresh) {
     } else {
       delete policy.min_years;
     }
-    policy.questions = v('questions').split('\n').map((x) => x.trim()).filter(Boolean);
     const curriculum = v('curriculum').split('\n').map((x) => x.trim()).filter(Boolean);
     if (curriculum.length) policy.curriculum = curriculum;
     else delete policy.curriculum;
-    policy.rubric = [];
-    const names = new Set();
-    for (const row of rubricRows.children) {
-      const [name, score] = row.querySelectorAll('input');
-      const label = name.value.trim();
-      if (!label && !score.value) continue;
-      if (!label || label.length > 100 || !score.value || names.has(label)) {
-        reveal(name);
-        (label && !score.value ? score : name).focus();
-        throw Error(names.has(label) ? '같은 심사 항목을 한 번만 입력해 주세요.' : '평가 항목명과 배점을 확인해 주세요.');
-      }
-      names.add(label);
-      policy.rubric.push({ label, max: score.valueAsNumber });
-    }
-    if (v('phase') === 'open' && !policy.rubric.length) {
-      reveal(addCriterion);
-      addCriterion.focus();
-      throw Error('영상면접 평가 항목과 배점을 하나 이상 추가해 주세요.');
+    if (v('phase') === 'open' && !policy.rubric?.length) {
+      byId('scoringSettingsLink').focus();
+      throw Error('심사 항목 설정에서 평가 항목을 추가해 주세요.');
     }
     policy.report_deadlines = v('report_deadlines').split('\n').map((x) => x.trim()).filter(Boolean).map(isoKst);
     policy.methods = ['file', 'youtube'].filter((k) => d.has(k));
-    policy.edit = d.has('edit');
     policy.share_preview = v('share_preview') === 'course' ? 'course' : v('share_preview') === 'link';
     if (policy.share_preview === 'course' && policy.course !== 'wondermonc') {
       reveal(config.elements.share_preview);
