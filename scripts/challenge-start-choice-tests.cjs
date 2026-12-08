@@ -32,7 +32,7 @@ async function run(){
    for(const ch of kinds){
      groups[ch]=[id(),id()];
      for(const [i,group] of groups[ch].entries()){
-       const start=i===0?today+'-2':today+'+(8-extract(isodow from '+today+')::int)';
+       const start=i===0 ? "date_trunc('week',("+today+"-1)::timestamp)::date" : today+'+(8-extract(isodow from '+today+')::int)';
        await q('insert into public.challenge_rounds(id,challenge,round,program_start,weekly_voice) values($1,$2,$3,'+start+',$4)',[group,ch,i+1,ch==='voice']);
        await q("insert into challenge_room_data.week_videos(round_id,week_no,video_id) values($1,1,'12345678901'),($1,2,'12345678901')",[group]);
        await q(`with ins as (insert into challenge_room_data.missions(id,round_id,day_no,release_date,title,body)
@@ -46,7 +46,8 @@ async function run(){
    assert.equal(await eligible(other,groups.voice[1]),true);
    const preview=await one("select public.challenge_start_preview($1)",[Object.fromEntries(kinds.map(ch=>[ch,2]))]);
    assert.deepEqual(Object.keys(preview).sort(),kinds.slice().sort());
-   for(const ch of kinds){assert.deepEqual(preview[ch].map(o=>o.mode),['now','monday']);assert.deepEqual(preview[ch].map(o=>o.opened),[3,0]);}
+   const opened=await one('select count(*)::int from challenge_room_data.missions where round_id=$1 and release_date<='+today,[groups.voice[0]]);
+   for(const ch of kinds){assert.deepEqual(preview[ch].map(o=>o.mode),['now','monday']);assert.deepEqual(preview[ch].map(o=>o.opened),[opened,0]);}
    await q("insert into public.applications(id,member_id,paid,challenges,payment_id) values($1,$2,false,$3,'multi')",[bundle,person,items(kinds)]);
    await user(person);assert.deepEqual(await call(),[]);await admin();
    await q("update public.applications set paid=true where id=$1",[bundle]);

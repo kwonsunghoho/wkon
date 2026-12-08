@@ -84,7 +84,7 @@
 
 ### recruit.js (challenges + 상세 5종 + index 공유)
 
-- `loadRecruitData()`는 Supabase `challenge_rounds`만 읽는다. 챌린지 ID는 voice·expression·spinning·answer·culture다. 보신각은 한국시간 `voiceMonday()`와 `weekly_voice/program_start`가 일치하는 기수를 선택한다. 주차가 바뀌면 상태 캐시를 갱신하고 새 시작일을 확인한 뒤 신청한다.
+- `loadRecruitData()`의 기수 원장은 Supabase `challenge_rounds`다. 챌린지 ID는 voice·expression·spinning·answer·culture다. 보신각은 한국시간 `voiceMonday()`와 `weekly_voice/program_start`가 일치하는 기수를 선택한다. 댄특완은 날짜 지정 기수의 모집 기간을 기준으로 선택하며, 현재 편성 주의 `weekly_culture` 기수에는 월요일 시작을 표시한다. 주차가 바뀌면 상태 캐시를 갱신하고 새 시작일을 확인한 뒤 신청한다.
 - `applyIndexRecruit()`는 허브 카드와 `monc:recruitready`, `applyDetailRecruit()`는 상세, `loadChallengeStatuses()`는 공통 상태, `applyGlobalRecruitCta()`는 홈 하단 CTA를 갱신한다. 상세 칩은 로딩 중 ‘모집기간 확인 중…’을 먼저 보이고 응답 후 모든 상태에서 내용을 다시 구성한다.
 
 ### 오픈 알림 대기 명단 (`waitlist.js` + `challenge_waitlist`) — 2026-07-30 신설

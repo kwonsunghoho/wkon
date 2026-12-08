@@ -37,6 +37,8 @@ async function loadRecruitDataFromSupabase() {
   if (error || !data) { console.warn('[MONC 모집] Supabase 조회 실패:', error); return null; }
 
   const today = new Date(); today.setHours(0, 0, 0, 0);
+  const dayKst = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const monday = voiceMonday();
   const byChallenge = {};
   data.forEach(r => { (byChallenge[r.challenge] = byChallenge[r.challenge] || []).push(r); });
 
@@ -44,18 +46,19 @@ async function loadRecruitDataFromSupabase() {
   Object.entries(byChallenge).forEach(([ch, rounds]) => {
     // 현재 기수 = recruit_end >= 오늘 중 가장 이른 것, 없으면 가장 최근(마지막) 것.
     // 선착순(마감 없음 = recruit_end null)은 항상 '아직 안 끝난 것'으로 친다.
-    const upcoming = rounds.filter(r => !r.recruit_end || new Date(r.recruit_end) >= today);
-    const chosen = ch === 'voice' ? rounds.find(r => r.weekly_voice && r.program_start === voiceMonday())
+    const upcoming = rounds.filter(r => !r.recruit_end || (ch === 'culture' ? r.recruit_end >= dayKst : new Date(r.recruit_end) >= today));
+    const chosen = ch === 'voice' ? rounds.find(r => r.weekly_voice && r.program_start === monday)
       : (upcoming.length ? upcoming[0] : rounds[rounds.length - 1]);
     if (!chosen) return;
+    const weeklyStart = chosen.weekly_voice || (chosen.weekly_culture && chosen.program_start === monday)
+      ? chosen.program_start : null;
     out[ch] = {
-      start: chosen.recruit_start, end: chosen.recruit_end, round: chosen.round, weeklyStart: chosen.weekly_voice ? chosen.program_start : null,
+      start: chosen.recruit_start, end: chosen.recruit_end, round: chosen.round, weeklyStart,
       // 선착순 — 개강일 대신 '인원이 모이면 시작'. 미적용 환경엔 컬럼이 없어 false 로 떨어진다.
       fcfs: chosen.start_mode === 'fcfs',
     };
   });
   // 모집 마감 뒤에도 실제로 열린 챕터가 있는 기수만 중도 합류 대상으로 삼는다.
-  const dayKst=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
   const probes={};
   for (const [ch,rows] of Object.entries(byChallenge)) {
     const advertised=out[ch];

@@ -59,6 +59,7 @@ body { background: #f5f7fb; color: #122844; }
 .mission-comments li + li { margin-top: 8px; }
 .mission-layout details > summary { cursor: pointer; min-height: 44px; padding: 8px 0; font-weight: 700; }
 .mission-layout .mission-feedback { color: #772b20; font-size: .9375rem; }
+.mission-layout .mission-feedback.is-success { color: var(--action, #18365e); }
 .mission-layout .mission-feedback:not(:empty) { padding: 8px 0; }
 @media (max-width:420px) { .mission-layout { padding: 12px 16px 64px; }.mission-heading { margin-top: 6px; } }
 
@@ -103,6 +104,8 @@ body { background: #f5f7fb; color: #122844; }
 .peer-scope legend{font-weight:700;margin-bottom:4px}
 .peer-scope label{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
 .peer-scope input{accent-color:var(--accent-ink,#1b3a6b);width:18px;height:18px}
+.mission-card [data-culture-notebook-list] .field { margin-top:12px; }
+.mission-card [data-culture-answer] { width:100%; min-width:0; min-height:44px; font:inherit; color:inherit; }
 .peer-other{margin-top:24px}
 [data-mission-panel]>.mission-card + .mission-card{margin-top:16px}
 [data-peer-panel][hidden],[data-mission-panel][hidden]{display:none}

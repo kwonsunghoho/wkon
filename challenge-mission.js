@@ -27,6 +27,7 @@
   const esc = val => String(val ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[ch]);
   const missionLink = id => 'challenge-mission.html?id=' + encodeURIComponent(id);
   const challengeOf = row => row?.challenge || 'voice';
+  const isCulture = row => challengeOf(row) === 'culture';
   const family = row => kinds[challengeOf(row)];
   const keyOf = row => row ? challengeOf(row)+':'+row.round : '';
   const labelOf = row => (family(row)?.label || '챌린지')+' '+row.round+'기';
@@ -59,7 +60,10 @@
     if (!Number.isFinite(date.getTime())) return '';
     return new Intl.DateTimeFormat('ko-KR', {timeZone:'Asia/Seoul', month:'long', day:'numeric', weekday:'short'}).format(date);
   };
-  const textError = (node, message) => { node.textContent = message; };
+  const textError = (node, message) => {
+    node.classList.remove('is-success');
+    node.textContent = message;
+  };
   const newDraft = () => ({ file:null, extension:null, url:null, requestId:crypto.randomUUID(), uploaded:false });
   const storage = () => MONC.sb.storage.from(bucketName);
 
@@ -231,6 +235,15 @@
   }
 
   function submissionForm(kind,early = false) {
+    if (isCulture(current.mission)) {
+      return '<form id="mission-submit" class="mission-card" tabindex="-1"><h2>피드백 받을 답변</h2>' +
+        '<p class="mission-hint">승준노트에서 가져오거나 직접 써 보세요. 저장한 뒤 우리 기수에 공유할 수 있어요.</p>' +
+        '<button type="button" class="mission-action" data-culture-notebook>승준노트 답변 불러오기</button>' +
+        '<div data-culture-notebook-list></div><p class="mission-feedback" data-culture-notebook-status role="status"></p>' +
+        '<label class="field"><span>답변</span><textarea id="mission-body" maxlength="2000" rows="5"></textarea></label>' +
+        '<p class="mission-feedback" id="mission-submit-feedback" role="status"></p>' +
+        '<button class="mission-action primary" type="submit">비공개로 저장</button></form>';
+    }
     const acceptsAudio=kind.audio || Boolean(current.peer) || early;
     return `<form id="mission-submit" class="mission-card" tabindex="-1"><h2>${kind === kinds.voice ? '오늘의 과제 제출' : kind.audio ? '내 답변' : acceptsAudio ? '내 연습 기록' : '연습 메모'}</h2>
       <p class="mission-hint">${acceptsAudio ? '녹음이나 글 중 하나를 남겨 주세요. 둘 다 제출할 수도 있어요.' : '오늘 연습에서 기억해 둘 점을 글로 남겨 보세요.'}</p>
@@ -256,10 +269,11 @@
 
   function shareSettings(answer, canInteract) {
     const scope = current.peer.scope;
+    const culture = isCulture(current.mission);
     const choices = Object.entries(scopeLabels).filter(([value]) =>
-      (canInteract || value==='private' || value===scope) && (value!=='peers' || answer.audio_path));
+      (canInteract || value==='private' || value===scope) && (value!=='peers' || (!culture && answer.audio_path)));
     return `<fieldset class="peer-scope"><legend>누구와 공유할까요?</legend>
-      ${choices.map(([value,label])=>`<label><input type="radio" name="peer-scope" data-peer-scope="${value}" ${scope===value?'checked':''} ${!canInteract && value===scope?'disabled':''}> ${label}</label>`).join('')}
+      ${choices.map(([value,label])=>`<label><input type="radio" name="peer-scope" data-peer-scope="${value}" ${scope===value?'checked':''} ${!canInteract && value===scope?'disabled':''}> ${culture && value==='round' ? '우리 기수에 공유하고 피드백 받기' : label}</label>`).join('')}
       </fieldset>`;
   }
 
@@ -269,8 +283,67 @@
     return `<div class="peer-nav" role="group" aria-label="미션 화면 선택">
       <button type="button" data-pane="mission" aria-pressed="true">오늘의 미션</button>
       <button type="button" data-pane="peers" aria-pressed="false">동료 피드백</button></div>
-      ${unread?`<details class="peer-inbox"><summary>내 녹음에 새 피드백 ${unread}개</summary>
+      ${unread?`<details class="peer-inbox"><summary>${isCulture(current.mission) ? '내 답변' : '내 녹음'}에 새 피드백 ${unread}개</summary>
         ${inbox.map(item=>`<a href="${esc(missionLink(item.mission_id))}&amp;feedback=received">DAY ${esc(item.day_no)} · 피드백 ${esc(item.unread)}개 읽기</a>`).join('')}</details>`:''}`;
+  }
+
+
+  async function loadCultureNotebook(button) {
+    const context = current;
+    const form = button.form;
+    const status = form.querySelector('[data-culture-notebook-status]');
+    const container = form.querySelector('[data-culture-notebook-list]');
+    button.disabled = true;
+    status.textContent = '승준노트 답변을 불러오는 중이에요.';
+    try {
+      const {data: items, error} = await MONC.sb.rpc('challenge_culture_notebook', {p_mission: context.mission.id});
+      if (error) throw error;
+      if (current !== context || !form.isConnected) return;
+      context.notebookAnswers = Array.isArray(items) ? items : [];
+      if (!context.notebookAnswers.length) {
+        container.replaceChildren();
+        status.textContent = '이 DAY의 승준노트 답변이 아직 없어요. 아래에 직접 쓸 수 있어요.';
+        return;
+      }
+      container.innerHTML = '<label class="field"><span>가져올 답변</span><select data-culture-answer>' +
+        '<option value="">답변 선택</option>' + context.notebookAnswers.map((item, index) =>
+          '<option value="' + index + '">' + esc(item.title + ' · ' + item.body.trim().slice(0, 36)) + '</option>'
+        ).join('') + '</select></label>';
+      status.classList.add('is-success');
+      status.textContent = '가져온 글을 고치거나 일부만 남긴 뒤 저장할 수 있어요.';
+      container.querySelector('select').focus();
+    } catch (_) {
+      textError(status, '승준노트 답변을 불러오지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function useCultureNotebook(select) {
+    if (select.value === '') return;
+    const item = current.notebookAnswers?.[Number(select.value)];
+    const input = select.form.querySelector('#mission-body');
+    select.value = '';
+    if (!item || (input.value.trim() && !window.confirm('입력 중인 글을 선택한 답변으로 바꿀까요?'))) return;
+    input.value = item.body;
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+    input.focus();
+  }
+
+  function restorePeerComments(panel) {
+    for (const form of panel.querySelectorAll('[data-comment]')) {
+      const saved = draft.comments?.find(([id]) => id === form.dataset.comment);
+      if (saved) form.elements.body.value = saved[1];
+    }
+  }
+
+  function renderCulturePeers(panel, context) {
+    const answers = context.answers.filter(answer => !answer.mine && answer.body && !answer.audio_path);
+    panel.innerHTML = '<h2>우리 기수 답변</h2>' + (answers.length
+      ? answers.map(answer => answerCard(answer, true)).join('')
+      : '<p class="mission-hint">우리 기수에 공유된 답변이 아직 없어요.</p>');
+    restorePeerComments(panel);
+    panel.dataset.loaded = 'ready';
   }
 
   async function openPeerPane(which) {
@@ -291,6 +364,10 @@
     root.querySelectorAll('.peer-nav [data-pane]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===which)));
     const ranking=root.querySelector('[data-recording-board]');
     if (!peers) { ChallengeRecordingLikes.stop(); ranking.hidden=true; return; }
+    if (isCulture(context.mission)) {
+      if (!panel.dataset.loaded) renderCulturePeers(panel, context);
+      return;
+    }
     ChallengeRecordingLikes.start(ranking,panel,{...context.mission,challenge:challengeOf(context.mission)});
     if (panel.dataset.loaded) return;
     const local=current.answers.filter(a=>!a.mine && a.audio_path)
@@ -303,10 +380,7 @@
       text.innerHTML='<summary>우리 기수의 글 답변 '+written.length+'개</summary>'+written.map(a=>answerCard(a,true)).join('');
       panel.append(text);
     }
-    for (const form of panel.querySelectorAll('[data-comment]')) {
-      const saved=draft.comments?.find(([id])=>id===form.dataset.comment);
-      if (saved) form.elements.body.value=saved[1];
-    }
+    restorePeerComments(panel);
     ChallengeRecordingLikes.refresh();
     const extra=document.createElement('section'); extra.className='peer-other';
     panel.append(extra);
@@ -378,11 +452,11 @@
       : `<div class="mission-controls"><button type="button" class="mission-action" data-share="${esc(answer.id)}">${answer.shared ? '공유 중단' : '같은 기수에 공유하기'}</button></div>`;
     const mayComment = canInteract && !answer.mine && answer.shared && !answer.commented_by_me && !comments.some(c => c.mine);
     return `<article class="mission-entry" data-answer="${esc(answer.id)}">
-      <h3>${esc(answer.mine ? (answer.audio_path || family(current?.mission)?.audio ? '내 답변' : '내 연습 메모') : answer.author_label)}${answer.round ? ' · '+esc(answer.round)+'기' : ''}</h3>
+      <h3>${esc(answer.mine ? (answer.audio_path || isCulture(current?.mission) || family(current?.mission)?.audio ? '내 답변' : '내 연습 메모') : answer.author_label)}${answer.round ? ' · '+esc(answer.round)+'기' : ''}</h3>
       <p class="mission-meta">${esc(dateLabel(answer.created_at))} 제출${answer.mine ? ' · ' + (current.peer ? scopeLabels[current.peer.scope] : answer.shared ? '기수에 공유' : '나만 보기') : ''}</p>
       ${answer.body ? `<p class="mission-body">${esc(answer.body)}</p>` : ''}${player}
       ${sharing}
-      ${thread}${mayComment ? `<form data-comment="${esc(answer.id)}" class="field"><label class="field"><span>${current.peer ? '어느 부분이 어떻게 들렸나요?' : '한 줄 코멘트'}</span>${current.peer ? '<textarea name="body" rows="2" maxlength="180" required></textarea>' : '<input type="text" name="body" maxlength="180" required>'}</label><div class="mission-controls"><button class="mission-action" type="submit">${current.peer ? '피드백 남기기' : '코멘트 남기기'}</button></div></form>` : ''}
+      ${thread}${mayComment ? `<form data-comment="${esc(answer.id)}" class="field"><label class="field"><span>${isCulture(current.mission) ? '답변에서 좋았던 점이나 보완할 점' : current.peer ? '어느 부분이 어떻게 들렸나요?' : '한 줄 코멘트'}</span>${current.peer ? '<textarea name="body" rows="2" maxlength="180" required></textarea>' : '<input type="text" name="body" maxlength="180" required>'}</label><div class="mission-controls"><button class="mission-action" type="submit">${current.peer ? '피드백 남기기' : '코멘트 남기기'}</button></div></form>` : ''}
       <p class="mission-feedback" role="status"></p></article>`;
   }
 
@@ -443,7 +517,7 @@
     const chapter = canInteract ? ChallengeChapter.render(visibleChapter(mission),mission.day_no) : '';
     const voice = challengeOf(mission)==='voice';
     const early = mission.admin_preview===true;
-    const assignment = mine ? `<section class="mission-card">${answerCard(mine,canInteract && !early)}${current.peer && canInteract ? '<button type="button" class="mission-action" data-pane="peers">동료 녹음 듣기</button>' : ''}</section>`
+    const assignment = mine ? `<section class="mission-card">${answerCard(mine,canInteract && !early)}${current.peer && canInteract ? '<button type="button" class="mission-action" data-pane="peers">' + (isCulture(mission) ? '동료 피드백 보기' : '동료 녹음 듣기') + '</button>' : ''}</section>`
       : (canInteract && kind ? submissionForm(kind,early) : '');
     const official = canInteract && kind && (!early || current.studentView) ? `<section class="mission-card"><h2>${esc(kind.label)} 공식 과제</h2><p class="mission-hint">${esc(kind.hint)}</p><p class="mission-controls"><a class="mission-link" href="submit.html?ch=${esc(challengeOf(mission))}&amp;round=${esc(mission.round)}">${esc(kind.task)}</a></p></section>` : '';
     const meta = (weekdayLabel ? '<strong class="mission-weekday">'+weekdayLabel+'</strong>' : '') +
@@ -716,10 +790,15 @@
     const feedback = document.getElementById('mission-submit-feedback');
     const body = document.getElementById('mission-body').value.trim();
     const shared = document.getElementById('mission-share')?.checked || false;
-    if (!body && !draft.file) { textError(feedback,(current.peer || family(current.mission)?.audio) ? '녹음이나 답변 글을 먼저 추가해 주세요.' : '연습 메모를 먼저 작성해 주세요.'); return; }
+    const culture = isCulture(current.mission);
+    if (!body && !draft.file) {
+      textError(feedback, culture ? '피드백 받을 답변을 먼저 입력해 주세요.' :
+        (current.peer || family(current.mission)?.audio) ? '녹음이나 답변 글을 먼저 추가해 주세요.' : '연습 메모를 먼저 작성해 주세요.');
+      return;
+    }
     const controls = Array.from(form.elements);
     controls.forEach(el => { el.disabled = true; });
-    const isMemo = !draft.file && !family(current.mission)?.audio;
+    const isMemo = !culture && !draft.file && !family(current.mission)?.audio;
     busy = true; feedback.textContent = isMemo ? '메모를 저장하는 중이에요.' : '답변을 제출하는 중이에요.';
     let path;
     try {
@@ -746,7 +825,7 @@
     } finally { busy = false; controls.forEach(el => { el.disabled = false; }); }
     drafts.delete(current.mission.id);
     const item = activeCohort?.missions.find(m=>m.id===current.mission.id); if (item) item.submission_id = 'saved';
-    freshDraft(); notice.textContent = isMemo ? '연습 메모를 저장했어요.' : '내 답변을 제출했어요.';
+    freshDraft(); notice.textContent = culture ? '답변을 비공개로 저장했어요.' : isMemo ? '연습 메모를 저장했어요.' : '내 답변을 제출했어요.';
     // 저장 후 조회 실패는 재제출로 이어지지 않도록 입력칸을 닫는다.
     form.replaceWith(Object.assign(document.createElement('p'),{textContent:'제출을 완료했어요.'}));
     try { await loadMission(current.mission.id); }
@@ -771,7 +850,9 @@
     catch (_) {
       textError(feedback,'코멘트를 남기지 못했어요. 다시 시도해 주세요.'); return;
     } finally { busy = false; button.disabled = false; form.elements.body.readOnly = false; }
-    form.remove(); feedback.textContent = '코멘트를 남겼어요.';
+    form.remove();
+    if (isCulture(current.mission)) feedback.classList.add('is-success');
+    feedback.textContent = isCulture(current.mission) ? '피드백을 남겼어요.' : '코멘트를 남겼어요.';
     if (draft.comments) draft.comments=draft.comments.filter(([key])=>key!==id);
     if (answer) answer.comments.push({id:saved?.id,mine:true,body});
     // 다른 답변에서 쓰던 글과 진행 중인 녹음을 보존한다.
@@ -788,6 +869,7 @@
     if (e.target.matches('[data-comment]')) saveComment(e.target);
   });
   root.addEventListener('change', async e => {
+    if (e.target.matches('[data-culture-answer]')) { useCultureNotebook(e.target); return; }
     const choice=e.target.closest('[data-peer-scope]');
     if (choice && !busy && !routing) {
       const field=choice.closest('fieldset'), card=choice.closest('[data-answer]'), feedback=card.querySelector('.mission-feedback');
@@ -800,9 +882,13 @@
         const line=card.querySelector('.mission-meta');
         line.textContent=dateLabel(answer.created_at)+' 제출 · '+scopeLabels[scope];
         feedback.textContent='공유 범위를 저장했어요.';
+        if (isCulture(current.mission)) {
+          feedback.classList.add('is-success');
+          notice.textContent = '';
+        }
       } catch (_) {
         field.querySelector('[data-peer-scope="'+current.peer.scope+'"]').checked=true;
-        feedback.textContent='공유 범위를 저장하지 못했어요. 다시 선택해 주세요.';
+        textError(feedback,'공유 범위를 저장하지 못했어요. 다시 선택해 주세요.');
       } finally { busy=false; field.disabled=false; }
       return;
     }
@@ -814,6 +900,7 @@
     if (routing) return;
     if (button.matches('[data-recording-like],[data-listen-rank],[data-rank-retry]')) { await ChallengeRecordingLikes.click(button); return; }
     if (button.hasAttribute('data-more-recordings')) { await loadSharedRecordings(current,button.closest('.peer-other')); return; }
+    if (button.hasAttribute('data-culture-notebook')) { await loadCultureNotebook(button); return; }
     if (button.dataset.pane) { await openPeerPane(button.dataset.pane); return; }
     if (button.hasAttribute('data-first-preview') && activeCohort?.admin_first_day && canNavigate()) {
       await openRoute(new URL(missionLink(activeCohort.admin_first_day),location.href),'push'); return;

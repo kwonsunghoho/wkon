@@ -115,7 +115,7 @@ async function recordingRankTest(ctx) {
    if(['nav.js','inapp.js','scroll-keep.js','challenge-push.js'].includes(f))return route.fulfill({body:'',contentType:'application/javascript'});
    const file=path.join(site,f);return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.fulfill({status:404,body:''});
  });
- for(const kind of ['voice','spinning','expression','answer','culture']){
+ for(const kind of ['voice','spinning','expression','answer']){
  const page=await ctx.newPage(); await page.addInitScript(k=>{window.fixtureKind=k},kind);page.setDefaultTimeout(5000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(origin+'/challenge-mission.html');
  await page.locator('#mission-file').setInputFiles({name:'practice.wav',mimeType:'audio/wav',buffer:Buffer.from('test')});
