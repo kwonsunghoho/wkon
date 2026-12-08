@@ -1088,6 +1088,78 @@
 .wm-review .wm-panel {
   margin-top: 0;
 }
+.wm-score-heading {
+  margin-bottom: 14px;
+}
+.wm-score-heading output {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.wm-review-marks {
+  display: grid;
+  gap: 16px;
+}
+.wm-review-criterion {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.wm-review-criterion legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.wm-score-choices {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.wm-score-choices label {
+  min-width: 0;
+  position: relative;
+  cursor: pointer;
+}
+.wm-score-choices input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: inherit;
+}
+.wm-score-choices label > span {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #7a8da6;
+  border-radius: 8px;
+  color: var(--navy);
+  font-size: 16px;
+  font-weight: 700;
+}
+.wm-score-choices input:checked + span {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+.wm-score-choices input:focus-visible + span {
+  outline: 3px solid #5489c8;
+  outline-offset: 2px;
+}
+.wm-score-choices input:disabled + span {
+  opacity: .6;
+}
+.wm-review-notes summary {
+  cursor: pointer;
+  padding-block: 10px;
+  min-height: 44px;
+  color: var(--navy);
+  font-weight: 700;
+}
 .wm-player {
   background: #12243b;
   border-radius: 12px;

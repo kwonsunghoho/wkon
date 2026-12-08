@@ -14,14 +14,34 @@ const titles = [['strength', '강점'], ['improve', '보완점'], ['growth', '�
   'question',
   '대면면접에서 확인할 질문',
 ], ['memo', '심사위원 개인 메모']];
+function scoreInput(item, index, selected) {
+  const name = 'mark' + index;
+  const title = h(item.label) + ' / ' + h(item.max) + '점';
+  if (Number(item.max) !== 10) {
+    return '<label class="wm-field"><span>' + title + '</span><input id="' + name + '" name="' + name +
+      '" type="number" min="0" max="' + h(item.max) + '" step="1" required value="' + h(selected ?? '') + '"></label>';
+  }
+  return '<fieldset class="wm-review-criterion"><legend>' + title + '</legend><div class="wm-score-choices">' +
+    Array.from({ length: 11 }, (_, score) => '<label><input type="radio" name="' + name + '" value="' + score +
+      '" aria-label="' + score + '점" required' + (String(selected) === String(score) ? ' checked' : '') +
+      '><span>' + score + '</span></label>').join('') + '</div></fieldset>';
+}
+function marksFromForm() {
+  const fields = byId('evaluation').elements;
+  return Object.fromEntries(detail.rubric.flatMap((item, index) => {
+    const value = fields.namedItem('mark' + index).value;
+    return value === '' ? [] : [[item.label, Number(value)]];
+  }));
+}
+function updateTotal() {
+  const marks = Object.values(marksFromForm());
+  const total = marks.length ? marks.reduce((sum, score) => sum + score, 0) : '–';
+  const maximum = detail.rubric.reduce((sum, item) => sum + Number(item.max), 0);
+  byId('scoreTotal').textContent = '합계 ' + total + ' / ' + maximum + '점';
+}
 function values() {
-  const marks = {};
-  detail.rubric.forEach((r, i) => {
-    const v = byId('mark' + i).value;
-    if (v !== '') marks[r.label] = Number(v);
-  });
   return {
-    marks,
+    marks: marksFromForm(),
     notes: Object.fromEntries(titles.map(([key]) => [key, byId('note-' + key).value])),
     recommendation: byId('verdict').value || null,
     flag: byId('flag').checked,
@@ -113,21 +133,18 @@ async function display(id) {
       ).join('') + '</details>'
       : '') +
     '</div></section>' +
-    '<section class="wm-panel" id="score"><h2>심사표</h2><form id="evaluation"><div class="wm-grid">' +
-    found.rubric.map((x, i) =>
-      '<label class="wm-field"><span>' + h(x.label) + ' / ' + h(x.max) + '점</span><input id="mark' + i +
-      '" type="number" min="0" max="' + h(x.max) + '" step="1" required value="' + h(r.marks?.[x.label] ?? '') +
-      '"></label>'
-    ).join('') + '</div>' +
-    titles.map(([key, title]) =>
-      '<label class="wm-field"><span>' + h(title) + '</span><textarea rows="2" id="note-' + key + '">' +
-      h(r.notes?.[key] || '') + '</textarea></label>'
-    ).join('') +
+    '<section class="wm-panel" id="score"><div class="wm-line wm-score-heading"><h2>심사표</h2>' +
+    '<output id="scoreTotal" aria-live="polite"></output></div><form id="evaluation"><div class="wm-review-marks">' +
+    found.rubric.map((item, index) => scoreInput(item, index, r.marks?.[item.label])).join('') + '</div>' +
     '<label class="wm-field"><span>추천 의견</span><select id="verdict" required>' +
     options([['', '선택'], ['recommend', '합격 추천'], ['hold', '보류'], ['reject', '불합격 추천']], r.recommendation) +
     '</select></label>' +
     '<label class="choice"><input type="checkbox" id="flag" ' + (r.flag ? 'checked' : '') +
-    '>다시 검토할 지원자</label></form></section></div>' +
+    '>다시 검토할 지원자</label><details class="wm-review-notes"><summary>평가 메모 (선택)</summary>' +
+    titles.map(([key, title]) =>
+      '<label class="wm-field"><span>' + h(title) + '</span><textarea rows="2" id="note-' + key + '">' +
+      h(r.notes?.[key] || '') + '</textarea></label>'
+    ).join('') + '</details></form></section></div>' +
     '<div class="wm-bar"><button id="prev">이전 지원자</button><button id="draft">임시 저장</button><button id="next" class="primary">저장 후 다음 지원자</button><button id="undone">다음 미심사 지원자</button><span class="hint" id="saved" role="status">' +
     (r.done ? '평가 완료' : r.revision ? '임시 저장 완료' : '미심사') + '</span></div>';
   const host = byId('player');
@@ -137,7 +154,11 @@ async function display(id) {
     });
   void load();
   byId('playAgain').onclick = run(load);
-  byId('evaluation').oninput = changed;
+  updateTotal();
+  byId('evaluation').oninput = (event) => {
+    if (event.target.name?.startsWith('mark')) updateTotal();
+    changed();
+  };
   byId('evaluation').onsubmit = (e) => e.preventDefault();
   byId('jump').onchange = run(async () => {
     const target = byId('jump').value;
