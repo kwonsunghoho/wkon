@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -625,6 +625,28 @@ try {
         '배정 밖 관리자 보류 점수를 각 심사위원에게 같은 합계로 표시');
     }
     await db.exec('reset role');
+    await db.exec('begin');
+    await q("update wonder_private.programs set policy=policy||'{\"video_review_panel_only\":true}'::jsonb where id=$1", [example.program]);
+    await q("update wonder_private.reviewers set display_name='마스터 관리자' where program_id=$1 and member_id=$2", [example.program, admin]);
+    await as(admin);
+    yes((await heldTotal()).video_total === null, '명단 기준 기수의 배정 외 점수는 합산에서 제외');
+    await db.exec('savepoint unassigned_review');
+    await assert.rejects(() => api('review_save', { ...held, revision: 2, marks: { '답변의 구체성': 7, '전달력': 0 } }),
+      { code: '42501', message: '배정된 영상 심사위원만 평가를 저장할 수 있습니다.' });
+    await db.exec('rollback to savepoint unassigned_review');
+    await api('assign', { app: example.reviewApp, member: admin });
+    const masterDesk = await api('desk', totalsScope);
+    const masterScore = masterDesk.rows.find(({ id }) => id === example.reviewApp);
+    yes(masterDesk.reviewers.some(({ name, id }) => name === '마스터 관리자' && id === admin) &&
+      masterScore.video_reviews.some(({ name, score, extra }) => name === '마스터 관리자' && score === 7 && !extra),
+      '기수 심사위원 명단과 심사 합계에서 동일한 관리자 표시 이름 사용');
+    for (const member of [admin, reviewer, second]) {
+      await as(member);
+      const row = await heldTotal();
+      yes(row.assigned === 3 && row.video_total === 7 && row.video_extra === 0 && row.video_maximum === 60,
+        '지정한 세 심사석의 배점과 기존 관리자 보류 점수 유지');
+    }
+    await db.exec('reset role; rollback');
     yes(await json("select count(v.uploaded_at)=4 and bool_and(v.expires_at-v.uploaded_at=interval '10 days') j" +
       " from wonder_private.videos v join wonder_private.applications a on a.id=v.app_id where a.program_id=$1",
     [example.program]), '검토 기수 영상은 업로드 확인 후 10일 보관');
