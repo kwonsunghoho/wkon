@@ -748,6 +748,16 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     actor = admin;
     await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp);
     const configureScoring = pg.getByRole('link', { name: '심사 항목 수정', exact: true });
+    await pg.getByRole('link', { name: '심사 합계 보기', exact: true }).click();
+    const totalRow = pg.getByRole('row').filter({ has: pg.locator('[data-app="' + example.app + '"]') });
+    await totalRow.getByText('36 / 60점', { exact: true }).waitFor();
+    await totalRow.getByText('3/3명 완료', { exact: true }).waitFor();
+    await pg.locator('[data-app="' + example.app + '"]').click();
+    await pg.locator('#person').getByText('영상면접 합산 점수', { exact: true }).waitFor();
+    await pg.locator('#person').getByText('0점', { exact: true }).waitFor();
+    await pg.setViewportSize({ width: 375, height: 812 });
+    await pg.locator('#person .wm-check').first().screenshot({ path: path.join(folder, '36-공동심사-합계-375.png') });
+    await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp);
     await configureScoring.click();
     await pg.getByRole('heading', { name: '심사 항목 설정', exact: true }).waitFor();
     actor = reviewer;

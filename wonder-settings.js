@@ -359,6 +359,7 @@ export function settings(host, desk, refresh) {
 }
 export function reviewers(host, desk, refresh) {
   const g = desk.program;
+  const jointVideo = g.policy.joint_video_review === true;
   host.innerHTML = '<section class="wm-panel"><h2>심사위원 배정</h2><ul class="wm-list">' +
     desk.reviewers.map((r) =>
       '<li>' + h(r.name) + ' · 완료 ' + r.finished + ' / ' + r.assigned + '명 (' +
@@ -366,7 +367,9 @@ export function reviewers(host, desk, refresh) {
     ).join('') + '</ul>' + (!desk.reviewers.length ? '<p>지정된 심사위원이 없습니다.</p>' : '') +
     '<form id="find" class="wm-row">' +
     field('회원 이름 또는 이메일', 'query', '', { required: true }) +
-    '<button>회원 찾기</button></form><ul id="matches" class="wm-list"></ul><button id="distribute">미배정 지원자 균등 배정</button></section>';
+    '<button>회원 찾기</button></form><ul id="matches" class="wm-list"></ul>' +
+    (jointVideo ? '<p class="hint">접수 완료된 지원자는 등록된 심사위원 모두에게 배정됩니다.</p>' :
+      '<button id="distribute">미배정 지원자 균등 배정</button>') + '</section>';
   byId('find').onsubmit = run(async () => {
     const found = await rpc('people', { query: new FormData(byId('find')).get('query') });
     const list = byId('matches');
@@ -384,7 +387,8 @@ export function reviewers(host, desk, refresh) {
       })
     );
   });
-  byId('distribute').onclick = run(async () => {
+  const distribute = byId('distribute');
+  if (distribute) distribute.onclick = run(async () => {
     const r = await rpc('distribute', { program: g.id });
     await refresh();
     notice('미배정 ' + r.count + '명을 나누어 배정했습니다.');

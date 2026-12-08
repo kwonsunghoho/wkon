@@ -14,7 +14,7 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261204-video-storage';
-import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261208-form-settings';
+import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261208-joint-review';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261205-class-work';
 const params = new URLSearchParams(location.search), host = byId('content');
@@ -64,6 +64,13 @@ const rosterViews = {
   registration: { title: '등록 명단', matches: (r) => r.final_result === 'passed' || !!r.enrollment_id, filters: ['all', 'enrolled'], columns: ['등록 응답', '수강료', '클래스'] },
 };
 const scopedRows = () => desk.rows.filter(rosterViews[tab].matches);
+const jointVideo = () => desk.program.policy.joint_video_review === true;
+const finalVideoScore = (r) => r.assigned > 0 && r.reviewed === r.assigned ? Number(r.video_total ?? -1) : -1;
+function videoScore(r) {
+  if (!r.assigned || !r.video_maximum) return '미배정';
+  return '<strong>' + h(r.video_total ?? '–') + ' / ' + h(r.video_maximum) + '점</strong>' +
+    '<p class="hint">' + h(r.reviewed) + '/' + h(r.assigned) + '명 완료</p>';
+}
 function list() {
   const rule = metrics.find((x) => x[0] === filter)?.[2] || metrics[0][2];
   return scopedRows().filter((r) =>
@@ -72,7 +79,7 @@ function list() {
   )
     .sort((a, b) =>
       sort === 'score'
-        ? (Number(b.score ?? -1) - Number(a.score ?? -1))
+        ? (jointVideo() ? finalVideoScore(b) - finalVideoScore(a) : Number(b.score ?? -1) - Number(a.score ?? -1))
         : sort === 'name'
         ? String(a.name || '').localeCompare(b.name || '', 'ko')
         : (a.number ?? Infinity) - (b.number ?? Infinity)
@@ -313,7 +320,7 @@ function overview() {
       [key, key === 'all' && tab !== 'roster' ? '전체' : title]
     ), filter) +
     '</select></label><label class="wm-field"><span>정렬</span><select id="sort">' +
-    options([['number', '지원번호순'], ['name', '이름순'], ['score', '높은 점수순']], sort) +
+    options([['number', '지원번호순'], ['name', '이름순'], ['score', jointVideo() ? '영상 합계순' : '높은 점수순']], sort) +
     '</select></label></div>' +
     '<div id="rows" class="wm-table"></div><div class="wm-actions"><button id="export">목록 다운로드</button>' +
     (tab === 'roster' ? '<button id="confirmBatch">선택한 신청비 입금 확인</button>' : '') +
@@ -334,7 +341,9 @@ function overview() {
   byId('reload').onclick = run(render);
   byId('export').onclick = () =>
     csv('원더몬크-지원자', [
-      ['지원번호', '이름', '입금자명', '신청비', '국내 지원 횟수', '평균', '1차', '최종', '등록', '환급'],
+      ['지원번호', '이름', '입금자명', '신청비', '국내 지원 횟수',
+        ...(jointVideo() ? ['영상 합계', '만점', '심사 완료 인원', '심사 배정 인원'] : ['평균']),
+        '1차', '최종', '등록', '환급'],
       ...list().map(
         (r) => [
           r.number,
@@ -342,7 +351,7 @@ function overview() {
           r.payer,
           label(r.entry_pay),
           r.attempts,
-          r.score,
+          ...(jointVideo() ? [r.video_total, r.video_maximum, r.reviewed, r.assigned] : [r.score]),
           label(r.first_result),
           label(r.final_result),
           r.enrollment_id ? '등록 완료' : label(r.reply),
@@ -393,8 +402,9 @@ function table() {
   const { title, columns } = rosterViews[tab];
   const names = new Map(desk.groups.map((group) => [group.id, group.name]));
   const fields = ['선택', '지원자', ...columns];
+  const columnLabel = (fieldName) => fieldName === '평가' && jointVideo() ? '영상 합계' : fieldName;
   box.innerHTML = '<table class="wm-roster" role="table" aria-label="' + title + '"><thead role="rowgroup"><tr role="row">' +
-    fields.map((fieldName) => '<th scope="col" role="columnheader">' + fieldName + '</th>').join('') +
+    fields.map((fieldName) => '<th scope="col" role="columnheader">' + columnLabel(fieldName) + '</th>').join('') +
     '</tr></thead><tbody role="rowgroup">' +
     rows.map((r) => {
       const values = {
@@ -409,7 +419,7 @@ function table() {
         '지원 횟수': h(r.attempts) + '회',
         '최고 전형': h(r.furthest || '미입력'),
         '담당 강사': h((r.reviewers || []).join(', ') || '미배정'),
-        평가: h(r.score ?? '미심사') + (r.disagreement ? ' · 재검토' : ''),
+        평가: (jointVideo() ? videoScore(r) : h(r.score ?? '미심사')) + (r.disagreement ? ' · 재검토' : ''),
         '1차 결과': h(label(r.first_result)),
         '면접 일정': h(names.get(r.slot_id) || '미배정'),
         '면접 응답': h(label(r.interview_reply)),
@@ -420,7 +430,7 @@ function table() {
         클래스: h(names.get(r.class_id) || '미배정'),
       };
       return '<tr role="row">' + fields.map((fieldName, i) =>
-        '<td role="cell">' + (i > 1 ? '<span class="wm-roster-label" aria-hidden="true">' + fieldName + '</span>' : '') +
+        '<td role="cell">' + (i > 1 ? '<span class="wm-roster-label" aria-hidden="true">' + columnLabel(fieldName) + '</span>' : '') +
         values[fieldName] + '</td>'
       ).join('') + '</tr>';
     }).join('') + '</tbody></table>';
@@ -484,13 +494,20 @@ function person(id) {
       (k === 'final' ? field('등록 응답 기한', 'due', localKst(r.reply_due), { type: 'datetime-local' }) : '') +
       '</div><p class="hint">발표 시각을 비워 두고 발표를 확정하면 바로 공개됩니다.</p><div class="wm-actions">' +
       btn(k, '비공개 저장') + btn('publish_' + k, '발표 미리보기') + '</div></section>';
-    if (k === 'first') {
+    if (k === 'first' && !jointVideo()) {
       controls += '<section class="wm-check"><h3>심사위원 배정</h3><div class="wm-row">' +
         sel('member', '심사위원', [['', '선택'], ...desk.reviewers.map((m) => [m.id, m.name])]) +
         btn('assign', '추가 배정') + btn('replace', '재배정') + '</div></section>';
     }
   }
-  box.innerHTML = heading + controls + '</form></div>';
+  const overviewScores = jointVideo() && ['first', 'interview', 'final'].includes(tab) && r.assigned
+    ? '<section class="wm-check"><h3>영상면접 합산 점수</h3><div class="wm-line">' + videoScore(r) +
+      '</div><ul class="wm-list">' + (r.video_reviews || []).map((review) =>
+        '<li class="wm-line"><span>' + h(review.name) + '</span><strong>' +
+        (review.score == null ? '심사 대기' : h(review.score) + '점') + '</strong></li>'
+      ).join('') + '</ul></section>'
+    : '';
+  box.innerHTML = heading + overviewScores + controls + '</form></div>';
   box.scrollIntoView({ block: 'start', behavior: 'smooth' });
   box.querySelectorAll('[data-op]').forEach((b) =>
     b.onclick = run(async () => {

@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -560,6 +560,7 @@ try {
     admin,
     student,
     reviewer,
+    second,
     other,
     program: g.id,
     app: a.id,
@@ -569,6 +570,20 @@ try {
   if (process.env.WONDER_BROWSER === '1' || process.argv.includes('--preview')) {
     const { exampleCohort } = await import('./wonder-preview-data.mjs');
     example = await exampleCohort(context);
+    await as(admin);
+    const exampleRow = async () => (await api('desk', { program: example.program })).rows.find((row) => row.id === example.app);
+    let scoreRow = await exampleRow();
+    yes(scoreRow.assigned === 3 && scoreRow.reviewed === 1 && scoreRow.video_total === 16 && scoreRow.video_maximum === 60,
+      '신규 접수 세 명 공동 배정 및 1인 완료 부분 합계');
+    for (const [member, score] of [[admin, 0], [second, 10]]) {
+      await as(member);
+      await api('review_save', { app: example.app, version: 1, stage: 'video', revision: 0,
+        marks: { '답변의 구체성': score, '전달력': score }, notes: {}, done: true, recommendation: 'recommend' });
+    }
+    await as(admin);
+    scoreRow = await exampleRow();
+    yes(scoreRow.reviewed === 3 && scoreRow.video_total === 36 && scoreRow.video_reviews.some((v) => v.score === 0),
+      '세 심사위원 합산 및 0점 정상 반영');
     await db.exec('reset role');
     yes(await json("select count(v.uploaded_at)=4 and bool_and(v.expires_at-v.uploaded_at=interval '10 days') j" +
       " from wonder_private.videos v join wonder_private.applications a on a.id=v.app_id where a.program_id=$1",

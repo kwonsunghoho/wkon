@@ -1,5 +1,5 @@
 // 오너 화면 검토용 기수를 메모리 DB에서만 만든다. 이름·날짜·입금 안내는 예시다.
-export async function exampleCohort({ as, api, json, admin, student, reviewer, program, exampleMembers }) {
+export async function exampleCohort({ as, api, json, admin, student, reviewer, second, program, exampleMembers }) {
   await as(admin);
   const original = (await api('desk', { program })).program;
   const id = await api('clone', { program, slug: 'wonder-preview', name: '원더몬크 1기' });
@@ -16,6 +16,7 @@ export async function exampleCohort({ as, api, json, admin, student, reviewer, p
     video_seconds: 180,
     retention_days: 10,
     record_days: 30,
+    joint_video_review: true,
     care_months: 3,
     coach: '몬크 수석·책임 연구원',
     curriculum: ['보이스&스피치', '영상 표현력', '답변', '기업분석', '이미지', '모의면접'],
@@ -43,7 +44,7 @@ export async function exampleCohort({ as, api, json, admin, student, reviewer, p
     closes_at: close,
     policy,
   });
-  await api('reviewer', { program: id, member: reviewer });
+  for (const member of [reviewer, second, admin]) await api('reviewer', { program: id, member });
   const group = clone.groups[0];
   await api('group', { program: id, id: group.id, kind: 'class', name: 'A반', capacity: 7, teacher: reviewer });
   const answers = {
@@ -83,7 +84,6 @@ export async function exampleCohort({ as, api, json, admin, student, reviewer, p
     });
     await as(admin);
     await api('payment', { app: submitted.id, kind: 'entry', value: 'confirmed' });
-    await api('assign', { app: submitted.id, member: reviewer });
     return submitted;
   }
   const a = await applicant(student, answers.name, answers.improve);

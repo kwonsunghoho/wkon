@@ -3,7 +3,7 @@ const route = new URLSearchParams(location.search),
   gid = route.get('program'),
   stage = route.get('stage') === 'interview' ? 'interview' : 'video',
   root = byId('content');
-let user, admin, rows = [], current, detail, timer, saves = Promise.resolve(), dirty = false, loading = false, generation = 0;
+let user, admin, jointVideo, rows = [], current, detail, timer, saves = Promise.resolve(), dirty = false, loading = false, generation = 0;
 const cursorKey = () => ['monc', 'wonder', user, gid, stage].join(':');
 const filtered = () =>
   rows.filter((r) =>
@@ -136,7 +136,9 @@ async function display(id) {
     '<section class="wm-panel" id="score"><div class="wm-line wm-score-heading"><h2>심사표</h2>' +
     '<output id="scoreTotal" aria-live="polite"></output></div>' +
     (admin ? '<p class="wm-score-settings"><a href="wonder-desk.html?program=' + encodeURIComponent(gid) +
-      '&amp;tab=scoring">심사 항목 수정</a></p>' : '') + '<form id="evaluation"><div class="wm-review-marks">' +
+      '&amp;tab=scoring">심사 항목 수정</a>' +
+      (jointVideo ? ' · <a href="wonder-desk.html?program=' + encodeURIComponent(gid) +
+        '&amp;tab=first">심사 합계 보기</a>' : '') + '</p>' : '') + '<form id="evaluation"><div class="wm-review-marks">' +
     found.rubric.map((item, index) => scoreInput(item, index, r.marks?.[item.label])).join('') + '</div>' +
     '<label class="wm-field"><span>추천 의견</span><select id="verdict" required>' +
     options([['', '선택'], ['recommend', '합격 추천'], ['hold', '보류'], ['reject', '불합격 추천']], r.recommendation) +
@@ -210,6 +212,7 @@ async function init() {
   const home = await rpc('home'), g = home.desks.find((x) => x.id === gid);
   if (!g) throw Error('배정된 모집 기수가 없습니다.');
   admin = home.admin;
+  jointVideo = home.programs?.find((program) => program.id === gid)?.policy.joint_video_review === true;
   const link = byId('deskLink');
   link.href = 'wonder-desk.html?program=' + encodeURIComponent(gid) + '&tab=' + (stage === 'interview' ? 'interview' : 'review');
   byId('round').textContent = g.name;
