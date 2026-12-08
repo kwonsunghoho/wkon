@@ -479,6 +479,7 @@ function table() {
 function person(id) {
   const r = desk.rows.find((x) => x.id === id), box = byId('person');
   if (!r) return;
+  const program = gid;
   const sel = (key, title, items, val) =>
     '<label class="wm-field"><span>' + title + '</span><select name="' + key + '">' + options(items, val) +
     '</select></label>';
@@ -494,7 +495,8 @@ function person(id) {
   const payOpts = ['pending', 'investigate', 'confirmed', 'returned'].map((v) => [v, label(v)]);
   const heading = '<div class="wm-paper"><div class="wm-line"><h2>WM-' + h(r.number) + ' · ' + h(r.name) +
     '</h2><a href="' + h(reviewUrl(tab === 'interview' || tab === 'final' ? 'interview' : 'video', id)) +
-    '">영상·평가 보기</a></div><p>' + h(r.availability || '') + '</p><form id="ops">';
+    '">영상·평가 보기</a></div><p>' + h(r.availability || '') +
+    '</p><div class="wm-row wm-gap" data-applicant-phone></div><form id="ops">';
   const payment = (kind, title) =>
     '<section class="wm-check"><h3>' + title + ' 확인</h3><p class="hint">입금자명 ' + h(r.payer) +
     '</p><div class="wm-row">' + sel(kind, title, payOpts, r[kind + '_pay']) + btn(kind, title + ' 저장') +
@@ -538,6 +540,23 @@ function person(id) {
     : '';
   box.innerHTML = heading + overviewScores + controls + '</form></div>';
   box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  const phoneBox = box.querySelector('[data-applicant-phone]');
+  async function loadPhone() {
+    phoneBox.textContent = '연락처를 불러오는 중입니다.';
+    try {
+      const { phone } = await rpc('applicant_contact', { program, app: id });
+      if (!phoneBox.isConnected) return;
+      const dial = (phone || '').replace(/[^+0-9]/g, '');
+      phoneBox.innerHTML = '<strong>지원서 연락처</strong>' +
+        (/^\+?\d{8,15}$/.test(dial) ? '<a class="wm-btn" href="tel:' + h(dial) + '">' + h(phone) + ' 전화 걸기</a>'
+          : '<span>' + h(phone || '등록된 번호 없음') + '</span>');
+    } catch (_) {
+      if (!phoneBox.isConnected) return;
+      phoneBox.innerHTML = '<button type="button">연락처 다시 불러오기</button>';
+      phoneBox.querySelector('button').onclick = loadPhone;
+    }
+  }
+  void loadPhone();
   box.querySelectorAll('[data-op]').forEach((b) =>
     b.onclick = run(async () => {
       const d = new FormData(byId('ops')), k = b.dataset.op;

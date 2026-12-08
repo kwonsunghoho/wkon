@@ -400,7 +400,6 @@ function form(onlyVideo) {
   const steps = ['지원 자격', '지원서 작성', '영상 및 제출'];
   const contact = [
     ['이름', 'name', 'text', 'name'],
-    ['연락처', 'phone', 'tel', 'tel'],
     ['이메일', 'email', 'email', 'email'],
   ];
   const year = currentKoreaYear();
@@ -437,7 +436,9 @@ function form(onlyVideo) {
     '<div id="history"></div>' + (simple() ? '' : '<datalist id="pastAirlines"></datalist>' +
       '<datalist id="interviewStages"><option value="서류"><option value="영상면접"><option value="대면면접"><option value="최종면접"></datalist>') +
     '<button type="button" id="addHistory">' + (simple() ? '항공사 추가' : '지원 이력 추가') + '</button></section>' +
-    '<section class="wm-panel" id="details" hidden><h2 tabindex="-1">지원서 작성</h2><div class="wm-grid">' +
+    '<section class="wm-panel" id="details" hidden><h2 tabindex="-1">지원서 작성</h2>' +
+    field('연락받을 휴대폰 번호 (필수)', 'phone', a.phone || profile?.phone, { required: true, type: 'tel', autocomplete: 'tel' }) +
+    '<p class="hint">면접 일정 안내를 받을 전화번호를 확인해 주세요.</p><div class="wm-grid">' +
     recruitmentFields +
     (pol.questions || []).map((q, i) => field(q, 'q' + i, a.extra?.[q], { long: true, required: true })).join('') +
     (simple() ? '<fieldset class="wm-time-slots"><legend>MONC 수강 경험</legend><div class="wm-grid">' +
@@ -452,7 +453,7 @@ function form(onlyVideo) {
         availabilityOptions.map((label) => '<label class="choice"><input type="checkbox" name="time_slot" value="' + h(label) +
           '"' + (available.includes(label) ? ' checked' : '') + '>' + h(label) + '</label>').join('') + '</div></fieldset>'
       : '') + '<details class="wm-setting"' + (contact.every(([, k]) => a[k] || profile?.[k]) ? '' : ' open') +
-    '><summary>이름·연락처·이메일</summary><div class="wm-grid">' +
+    '><summary>이름·이메일</summary><div class="wm-grid">' +
     contact.map(([title, key, type, autocomplete]) =>
       field(title, key, a[key] || profile?.[key], { required: true, type, autocomplete })).join('') +
     '</div></details></section>' +
@@ -525,9 +526,10 @@ function form(onlyVideo) {
     if (i === 1 && simple() && data.language_exams.some((x) => !x.exam || !x.score)) {
       return '추가한 어학시험의 종류와 점수·등급을 모두 입력해 주세요.';
     }
-    if (i === 1 && (!/^[0-9+() -]{8,22}$/.test(data.phone) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))) {
+    if (i === 1 && !/^[0-9+() -]{8,22}$/.test(data.phone)) return '연락받을 휴대폰 번호를 확인해 주세요.';
+    if (i === 1 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
       byId('details').querySelector('details').open = true;
-      return '연락처와 이메일을 확인해 주세요.';
+      return '이메일 주소를 확인해 주세요.';
     }
     return '';
   }

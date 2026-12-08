@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -164,9 +164,12 @@ try {
   await as(student);
   const submit = { program: g.id, video: movie, expected_version: 0, revision: a.revision, consent: true, answers };
   await deny(() => api('submit', { ...submit, consent: false }), '필수 동의');
+  await deny(() => api('submit', { ...submit, answers: { ...answers, phone: '' } }), '연락처 없는 지원서 제출 차단');
   a = await api('submit', submit);
   yes(a.number && (await api('submit', submit)).number === a.number, '중복 제출 한 건');
   await as(admin);
+  yes((await api('applicant_contact', { program: g.id, app: a.id })).phone === answers.phone, '관리자는 제출 연락처 확인');
+  yes((await api('applicant_contact', { program: a.id, app: a.id })).phone === null, '다른 기수 경로의 연락처 조회 차단');
   await api('reopen', { app: a.id, at: future });
   await as(student);
   await deny(
@@ -207,6 +210,7 @@ try {
   await editForm('scoring_settings', { rubric: pol.rubric });
   await as(reviewer);
   yes((await api('queue', { program: g.id, stage: 'video' })).length === 1, '배정 목록');
+  await deny(() => api('applicant_contact', { program: g.id, app: a.id }), '배정된 심사위원은 지원서 연락처 조회 불가');
   const rv = {
     app: a.id,
     version: 1,

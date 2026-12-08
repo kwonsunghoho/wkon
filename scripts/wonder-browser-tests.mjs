@@ -250,6 +250,11 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
       await pg.getByRole('heading', { name: '1차 결과 명단' }).waitFor();
       await pg.locator('[data-app]').first().click();
       await pg.getByRole('button', { name: '비공개 저장', exact: true }).waitFor();
+      const phone = pg.locator('[data-applicant-phone] a[href^="tel:"]');
+      await phone.waitFor();
+      assert.equal(await phone.getAttribute('href'), 'tel:01000000000');
+      await pg.setViewportSize({ width: 375, height: 812 });
+      await pg.locator('[data-applicant-phone]').screenshot({ path: path.join(folder, '38-관리자-연락처-375.png') });
       await pg.getByRole('button', { name: '발표 미리보기', exact: true }).waitFor();
       assert.equal(await pg.locator('[name=final], [name=class]').count(), 0);
       await checkStage('대면면접', '대면면접 명단');
@@ -561,6 +566,10 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await additional.getByRole('button', { name: '지원 이력 삭제' }).click();
     await pg.locator('#stepNext').click();
     await pg.locator('#details').waitFor();
+    const applicantPhone = pg.getByLabel('연락받을 휴대폰 번호 (필수)', { exact: true });
+    await applicantPhone.waitFor();
+    assert.equal(await applicantPhone.inputValue(), '010-0000-0000');
+    assert.ok(await applicantPhone.evaluate((input) => input.required && !input.closest('details')));
     assert.equal(await pg.locator('[name=motive]').count(), 0);
     await pg.locator('[name=age]').selectOption('24');
     await pg.locator('[name=school]').fill('검토 학교');
