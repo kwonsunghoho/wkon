@@ -1,4 +1,5 @@
 import {
+  applicantTitle,
   byId,
   csv,
   field,
@@ -13,7 +14,7 @@ import {
   run,
   when,
   won,
-} from './wonder-common.js?v=20261204-video-storage';
+} from './wonder-common.js?v=20261208-review-submission-order';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261208-form-edit-held-scores';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261205-class-work';
@@ -69,8 +70,6 @@ const scopedRows = () => desk.rows.filter(rosterViews[tab].matches);
 const jointVideo = () => desk.program.policy.joint_video_review === true;
 const bySubmission = (a, b) =>
   (a.submission_order ?? Infinity) - (b.submission_order ?? Infinity) || (a.number ?? Infinity) - (b.number ?? Infinity);
-const applicantTitle = (r) =>
-  (r.submission_order ? r.submission_order + '번 · ' : '') + 'WM-' + r.number + ' · ' + (r.name || '');
 const finalVideoScore = (r) =>
   r.assigned > 0 && r.reviewed === r.assigned && r.video_maximum > 0 ? r.video_total / r.video_maximum : -1;
 function videoScore(r) {

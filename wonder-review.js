@@ -1,4 +1,6 @@
-import { airlineHistory, applicantDetails, byId, field, h, label, notice, options, player, preparation, rpc, run } from './wonder-common.js?v=20261204-video-storage';
+import {
+  airlineHistory, applicantDetails, applicantTitle, byId, field, h, label, notice, options, player, preparation, rpc, run,
+} from './wonder-common.js?v=20261208-review-submission-order';
 const route = new URLSearchParams(location.search),
   gid = route.get('program'),
   stage = route.get('stage') === 'interview' ? 'interview' : 'video',
@@ -110,9 +112,11 @@ async function display(id) {
     '&amp;tab=scoring">심사 항목 수정</a>' : '';
   const totalsLink = jointVideo && stage === 'video' ? '<a id="totalsLink" href="wonder-desk.html?program=' + encodeURIComponent(gid) +
     '&amp;tab=video-totals">심사 합계 보기</a>' : '';
+  const isVideo = stage === 'video';
   root.innerHTML = '<div class="wm-line"><p class="wm-kicker">' + (index + 1) + ' / ' + entries.length +
-    '번째 · 미심사 ' + rows.filter((x) => !x.done).length + '명</p><label>지원자 이동 <select id="jump">' +
-    options(entries.map((x) => [x.id, 'WM-' + x.number + ' · ' + x.name]), id) + '</select></label></div>' +
+    '번째 · 미심사 ' + rows.filter((x) => !x.done).length + '명</p><label class="wm-field"><span id="jumpLabel">지원자 이동</span>' +
+    '<select id="jump" aria-labelledby="jumpLabel">' +
+    options(entries.map((x) => [x.id, applicantTitle(isVideo ? x : { ...x, submission_order: null })]), id) + '</select></label></div>' +
     '<div class="wm-review wm-gap"><section>' +
     (found.video?.youtube_id && found.video.duration == null
       ? '<p class="hint">YouTube 원본에서 재생 여부, 일부 공개 설정과 영상 길이를 확인해 주세요.</p>' : '') +
@@ -137,7 +141,8 @@ async function display(id) {
       ).join('') + '</details>'
       : '') +
     '</div></section>' +
-    '<section class="wm-panel" id="score"><div class="wm-line wm-score-heading"><h2>심사표</h2>' +
+    '<section class="wm-panel" id="score"><div class="wm-line wm-score-heading"><div><h2>심사표</h2>' +
+    (isVideo ? '<p class="hint" id="scoreApplicant">' + h(applicantTitle({ ...found, name: a.name })) + '</p>' : '') + '</div>' +
     '<output id="scoreTotal" aria-live="polite"></output></div>' +
     (settingsLink || totalsLink ? '<p class="wm-score-settings">' + [settingsLink, totalsLink].filter(Boolean).join(' · ') + '</p>' : '') +
     '<form id="evaluation"><div class="wm-review-marks">' +
@@ -248,7 +253,13 @@ async function init() {
   if (explicit && !rows.some((r) => r.id === explicit)) {
     const target = await rpc('review_get', { app: explicit, stage });
     if (target.program !== gid) throw Error('현재 모집에 속한 지원자를 선택해 주세요.');
-    rows.push({ id: target.app, name: target.answers.name, number: target.number, done: !!target.review?.done });
+    rows.push({
+      id: target.app, name: target.answers.name, number: target.number,
+      submission_order: target.submission_order, done: !!target.review?.done,
+    });
+    if (stage === 'video') rows.sort((a, b) =>
+      (a.submission_order ?? a.number) - (b.submission_order ?? b.number)
+    );
   }
   const preferred = explicit || localStorage.getItem(cursorKey());
   await display(rows.find((r) => r.id === preferred)?.id || rows.find((r) => !r.done)?.id || rows[0]?.id);

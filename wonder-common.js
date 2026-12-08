@@ -24,6 +24,8 @@ export const preparation = (a) => a.started_year ? a.started_year + '년 시작'
 export const airlineHistory = (a) => (a.history || []).map((x) =>
   [x.airline, ...(x.count ? [x.count + '회'] : [x.round, x.stage])].filter(Boolean).join(' · ')
 );
+export const applicantTitle = (r) =>
+  (r.submission_order ? r.submission_order + '번 · ' : '') + 'WM-' + r.number + ' · ' + (r.name || '');
 export const applicantDetails = (a) => ({
   '만 나이': a.age ? '만 ' + a.age + '세' : '',
   '학교': a.school,

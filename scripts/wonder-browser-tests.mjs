@@ -780,6 +780,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     const sequence = async () => (await totalLinks.allTextContents()).map((value) => Number(value.match(/^([0-9]+)번/)?.[1]));
     assert.deepEqual(await sequence(), [1, 2, 3, 4, 5]);
     assert.match(await totalLinks.first().getAttribute('href'), new RegExp('app=' + example.reviewApp + '$'));
+    const firstSubmissionLabel = await totalLinks.first().innerText();
     await pg.locator('#totalsSort').selectOption('score');
     assert.deepEqual(await sequence(), [2, 1, 3, 4, 5], '득점률순으로 정렬해도 최초 제출 번호는 유지');
     await pg.locator('#totalsSort').selectOption('submission');
@@ -812,6 +813,17 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp);
     await pg.locator('#score').waitFor();
     assert.equal(await configureScoring.count(), 0);
+    const scoreApplicant = pg.locator('#scoreApplicant');
+    const jump = pg.getByLabel('지원자 이동', { exact: true });
+    assert.equal(await scoreApplicant.innerText(), firstSubmissionLabel);
+    assert.equal(await jump.evaluate((input) => input.selectedOptions[0]?.textContent), firstSubmissionLabel);
+    const jumpNumbers = async () => (await jump.locator('option').allTextContents())
+      .map((name) => Number(name.match(/^(\d+)번/)?.[1]));
+    assert.deepEqual(await jumpNumbers(), [1, 2, 3, 4, 5]);
+    await jump.selectOption(example.nextReview);
+    await pg.waitForFunction(() => document.querySelector('#scoreApplicant')?.textContent.startsWith('3번 · '));
+    await jump.selectOption(example.reviewApp);
+    await pg.waitForFunction((label) => document.querySelector('#scoreApplicant')?.textContent === label, firstSubmissionLabel);
     const reviewVideo = pg.frameLocator('#player iframe').locator('video');
     await reviewVideo.evaluate((v) =>
       new Promise((resolve, reject) => {
@@ -847,6 +859,13 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await pg.getByText('17 / 60점', { exact: true }).waitFor();
     await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp);
     await pg.locator('#score').waitFor();
+    await pg.locator('#filter').selectOption('flag');
+    await pg.waitForFunction(() => document.querySelector('#jump')?.options.length === 1);
+    assert.deepEqual(await jumpNumbers(), [1]);
+    assert.equal(await scoreApplicant.innerText(), firstSubmissionLabel);
+    await pg.locator('#filter').selectOption('todo');
+    await pg.waitForFunction(() => document.querySelector('#jump')?.options.length === 4);
+    assert.deepEqual(await jumpNumbers(), [1, 3, 4, 5]);
     await pg.locator('#verdict').selectOption('recommend');
     await pg.locator('#next').click();
     await pg.waitForFunction((id) => document.querySelector('#jump')?.value === id, example.nextReview);

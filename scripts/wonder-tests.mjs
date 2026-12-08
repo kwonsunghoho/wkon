@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -608,6 +608,12 @@ try {
     assert.deepEqual(rows.map(({ submission_order }) => submission_order), [1, 3, 4]);
     assert.deepEqual(total, { id: example.app, number: scoreRow.number, submission_order: 1, name: scoreRow.name, assigned: 3, reviewed: 3,
       video_total: 36, video_maximum: 60, video_extra: 0, video_held: 1 });
+    const queue = await api('queue', { ...totalsScope, stage: 'video' });
+    assert.deepEqual(queue.map(({ id, submission_order }) => [id, submission_order]),
+      rows.map(({ id, submission_order }) => [id, submission_order]));
+    yes((await api('review_get', { app: example.app, stage: 'video' })).submission_order === total.submission_order,
+      '영상 심사표 번호가 합산 목록의 제출순 번호와 일치');
+    await deny(() => api('review_get', { app: example.reviewApp, stage: 'video' }), '미배정 영상의 심사표 조회 차단');
     await as(admin);
     await api('assign', { app: example.reviewApp, member: reviewer });
     await db.exec('reset role');
