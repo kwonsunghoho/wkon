@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -605,7 +605,8 @@ try {
     const rows = await api('review_totals', totalsScope);
     const total = rows.find((row) => row.id === example.app);
     yes(rows.length === 3 && !rows.some((row) => row.id === example.reviewApp), '합계도 배정된 지원자만 조회');
-    assert.deepEqual(total, { id: example.app, number: scoreRow.number, name: scoreRow.name, assigned: 3, reviewed: 3,
+    assert.deepEqual(rows.map(({ submission_order }) => submission_order), [1, 3, 4]);
+    assert.deepEqual(total, { id: example.app, number: scoreRow.number, submission_order: 1, name: scoreRow.name, assigned: 3, reviewed: 3,
       video_total: 36, video_maximum: 60, video_extra: 0, video_held: 1 });
     await as(admin);
     await api('assign', { app: example.reviewApp, member: reviewer });
@@ -668,6 +669,8 @@ try {
   }
   if (browserTest) {
     await db.exec('reset role');
+    await q("update wonder_private.applications set submitted_at=(select min(submitted_at)-interval '1 day'" +
+      " from wonder_private.applications where program_id=$1) where id=$2", [example.program, example.reviewApp]);
     const classProgram = await json(
       "insert into wonder_private.programs(slug,name,phase,policy)" +
         " select 'wonder-class-preview','원더몬크 1기','finished',policy from wonder_private.programs where id=$1 returning id j",

@@ -67,6 +67,10 @@ const rosterViews = {
 };
 const scopedRows = () => desk.rows.filter(rosterViews[tab].matches);
 const jointVideo = () => desk.program.policy.joint_video_review === true;
+const bySubmission = (a, b) =>
+  (a.submission_order ?? Infinity) - (b.submission_order ?? Infinity) || (a.number ?? Infinity) - (b.number ?? Infinity);
+const applicantTitle = (r) =>
+  (r.submission_order ? r.submission_order + '번 · ' : '') + 'WM-' + r.number + ' · ' + (r.name || '');
 const finalVideoScore = (r) =>
   r.assigned > 0 && r.reviewed === r.assigned && r.video_maximum > 0 ? r.video_total / r.video_maximum : -1;
 function videoScore(r) {
@@ -84,10 +88,10 @@ function list() {
   )
     .sort((a, b) =>
       sort === 'score'
-        ? (jointVideo() ? finalVideoScore(b) - finalVideoScore(a) : Number(b.score ?? -1) - Number(a.score ?? -1))
+        ? (jointVideo() ? finalVideoScore(b) - finalVideoScore(a) : Number(b.score ?? -1) - Number(a.score ?? -1)) || bySubmission(a, b)
         : sort === 'name'
         ? String(a.name || '').localeCompare(b.name || '', 'ko')
-        : (a.number ?? Infinity) - (b.number ?? Infinity)
+        : bySubmission(a, b)
     );
 }
 async function openView(key) {
@@ -207,24 +211,37 @@ async function render() {
 async function videoTotalsPage() {
   const program = gid;
   host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>영상면접 합산 점수</h2>' +
-    '<button type="button" id="refreshTotals">새로고침</button></div>' +
+    '<div class="wm-line"><select id="totalsSort" aria-label="정렬">' +
+    options([['submission', '제출순'], ['score', '영상 득점률순']], 'submission') + '</select>' +
+    '<button type="button" id="refreshTotals">새로고침</button></div></div>' +
     '<div id="reviewTotalsList">합산 점수를 불러오는 중입니다.</div></section>';
   const list = byId('reviewTotalsList');
+  const sort = byId('totalsSort');
+  let rows;
+  const draw = () => {
+    if (!rows) return;
+    const ordered = [...rows].sort((a, b) =>
+      (sort.value === 'score' ? finalVideoScore(b) - finalVideoScore(a) : 0) || bySubmission(a, b)
+    );
+    list.innerHTML = ordered.length ? '<ul class="wm-list">' + ordered.map((r) =>
+      '<li class="wm-line"><a href="' + h(reviewUrl('video', r.id)) + '">' + h(applicantTitle(r)) +
+      '</a><div>' + videoScore(r) + '</div></li>'
+    ).join('') + '</ul>' : '<p>배정된 지원자가 없습니다.</p>';
+  };
   const refresh = run(async () => {
     try {
-      const rows = await rpc('review_totals', { program });
+      const fresh = await rpc('review_totals', { program });
       if (!list.isConnected || program !== gid || tab !== 'video-totals') return;
-      const ordered = [...rows].sort((a, b) => finalVideoScore(b) - finalVideoScore(a) || a.number - b.number);
-      list.innerHTML = ordered.length ? '<ul class="wm-list">' + ordered.map((r) =>
-        '<li class="wm-line"><a href="' + h(reviewUrl('video', r.id)) + '">WM-' + h(r.number) + ' · ' + h(r.name) +
-        '</a><div>' + videoScore(r) + '</div></li>'
-      ).join('') + '</ul>' : '<p>배정된 지원자가 없습니다.</p>';
+      rows = fresh;
+      draw();
     } catch (error) {
       if (!list.isConnected) return;
+      rows = null;
       list.textContent = '새로고침을 눌러 합산 점수를 다시 불러와 주세요.';
       throw error;
     }
   });
+  sort.onchange = draw;
   byId('refreshTotals').onclick = refresh;
   await refresh();
 }
@@ -352,7 +369,7 @@ function overview() {
       [key, key === 'all' && tab !== 'roster' ? '전체' : title]
     ), filter) +
     '</select></label><label class="wm-field"><span>정렬</span><select id="sort">' +
-    options([['number', '지원번호순'], ['name', '이름순'], ['score', jointVideo() ? '영상 득점률순' : '높은 점수순']], sort) +
+    options([['number', '제출순'], ['name', '이름순'], ['score', jointVideo() ? '영상 득점률순' : '높은 점수순']], sort) +
     '</select></label></div>' +
     '<div id="rows" class="wm-table"></div><div class="wm-actions"><button id="export">목록 다운로드</button>' +
     (tab === 'roster' ? '<button id="confirmBatch">선택한 신청비 입금 확인</button>' : '') +
@@ -443,7 +460,7 @@ function table() {
         선택: tab === 'roster' && r.version
           ? '<label class="wm-roster-select"><input type="checkbox" data-check="' + h(r.id) + '" aria-label="' + h(r.name) + ' 선택"></label>'
           : '',
-        지원자: (r.version ? '<button data-app="' + h(r.id) + '">WM-' + h(r.number) + ' · ' + h(r.name) + '</button>' : '작성 중') +
+        지원자: (r.version ? '<button data-app="' + h(r.id) + '">' + h(applicantTitle(r)) + '</button>' : '작성 중') +
           (tab === 'roster' && r.removable_test ? '<button type="button" data-delete-test="' + h(r.id) + '">테스트 지원 삭제</button>' : ''),
         입금: h(label(r.entry_pay)),
         영상: r.version ? '<a href="' + h(reviewUrl('video', r.id)) + '">' + h(label(r.video_state)) + '</a>' : h(label(r.video_state)),
@@ -496,7 +513,7 @@ function person(id) {
     ]),
   ];
   const payOpts = ['pending', 'investigate', 'confirmed', 'returned'].map((v) => [v, label(v)]);
-  const heading = '<div class="wm-paper"><div class="wm-line"><h2>WM-' + h(r.number) + ' · ' + h(r.name) +
+  const heading = '<div class="wm-paper"><div class="wm-line"><h2>' + h(applicantTitle(r)) +
     '</h2><a href="' + h(reviewUrl(tab === 'interview' || tab === 'final' ? 'interview' : 'video', id)) +
     '">영상·평가 보기</a></div><p>' + h(r.availability || '') +
     '</p><div class="wm-row wm-gap" data-applicant-phone></div><form id="ops">';
