@@ -20,6 +20,20 @@
 #room textarea,#editor textarea{min-height:80px;resize:vertical}.actions{margin:12px 0}.actions .primary{flex:1}
 #room .task-select{margin-bottom:14px}
 #room .task-select label{margin-bottom:6px}
+#room .task-progress{color:#1b3a6b;font-size:14px;font-weight:700}
+#editor [hidden]{display:none!important}
+#editor select{width:100%;min-width:0;border:1px solid #acbbcb;border-radius:8px;padding:10px;font:inherit;font-size:16px;color:inherit;background:white}
+#editor fieldset{min-width:0;margin:14px 0;padding:0;border:0}
+#editor legend{padding:0;font-size:14px;font-weight:700}
+#editor .task-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#editor .task-dates input{min-width:0}
+#editor .task-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:4px}
+#editor .task-weekdays label{position:relative;display:grid;place-items:center;min-height:44px;margin:0;border:1px solid #acbbcb;border-radius:8px;cursor:pointer}
+#editor .task-weekdays label:has(input:checked){border-color:#1b3a6b;background:#1b3a6b;color:white}
+#editor .task-weekdays label:focus-within{outline:2px solid #1b3a6b;outline-offset:2px}
+#editor .task-weekdays input{position:absolute;width:1px;height:1px;padding:0;margin:0;clip-path:inset(50%)}
+#editor .task-help{margin:4px 0;color:#536274;font-size:13px}
+@media(max-width:374px){#editor .task-dates{grid-template-columns:1fr;gap:0}}
 #room .task-content{white-space:pre-wrap;line-height:1.65}
 #room .answer-tools label{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:8px 14px;border:1px solid #bac7d8;border-radius:9px;color:#1b3a6b;font-size:15px;cursor:pointer}
 #room .answer-tools label:focus-within{outline:3px solid #1b3a6b;outline-offset:3px}

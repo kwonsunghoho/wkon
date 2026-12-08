@@ -15,11 +15,26 @@
   const board = window.createStudyRoomBoard({roomId,esc,fmt});
   const button = (cmd,label,attrs='') => `<button type="button" data-cmd="${cmd}" ${attrs}>${label}</button>`;
   const drafts = new Map();
+  const tasksById = new Map(), slotsByTask = new Map();
+  const repeatFields = document.getElementById('task-repeat');
+  const weekdayFields = document.getElementById('task-weekdays');
   let uid, room, taskId, tab=fromLog?'log':'board', peerId, editId, requestId, busy=false, recorder, mic, micTicket=0;
   let message='', error='', started=false;
-  const task = () => room.tasks.find(t=>t.id===taskId);
+  const task = () => tasksById.get(taskId);
   const taskName = t => t.title || `과제 ${t.week}`;
   const mine = t => t?.answers.find(a=>a.mine);
+  const parentTask = t => tasksById.get(t.parent_id)||t;
+  const slotsFor = t => slotsByTask.get(t.id)||[];
+  const canSubmit = (t,now=Date.now()) => !t.repetition && room.status!=='ended'
+    && (!t.opens||Date.parse(t.opens)<=now) && Date.parse(t.due)>now;
+  const slotName = (t,parent) => t.id===parent.id?'기존 제출':parent.repetition.mode==='count'?`${t.slot}회차`
+    : new Date(t.opens).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'});
+  function preferredSlot(t,now=Date.now()) {
+    if(!t?.repetition) return t;
+    const slots=slotsFor(t);
+    return slots.find(slot=>canSubmit(slot,now)&&!mine(slot)) || slots.findLast(slot=>canSubmit(slot,now))
+      || slots.find(slot=>Date.parse(slot.opens)>now) || slots.at(-1) || t;
+  }
   function draft(){
     if(!drafts.has(taskId)) {
       const answer = mine(task());
@@ -42,6 +57,14 @@
     const s=`${e?.message||''} ${e?.code||''}`;
     if(/task_not_editable/.test(s))return '이 과제를 수정할 권한이 없습니다.';
     if(/forbidden|login_required|42501/.test(s))return '이 스터디의 승인된 참여자만 이용할 수 있습니다.';
+    if(/schedule_has_answers/.test(s))return '이미 제출한 회차가 있어요. 그 회차가 포함되도록 일정이나 횟수를 설정해 주세요.';
+    if(/schedule_weekdays/.test(s))return '제출할 요일을 선택해 주세요.';
+    if(/schedule_no_days/.test(s))return '설정한 기간에 선택한 요일이 없어요. 날짜나 요일을 바꿔 주세요.';
+    if(/schedule_period/.test(s))return '종료일은 시작일 이후로, 제출 기간은 366일 이내로 설정해 주세요.';
+    if(/schedule_count/.test(s))return '목표 제출 횟수를 1~100회로 입력해 주세요.';
+    if(/schedule_invalid|22007|22008/.test(s))return '제출 시작일, 종료일과 마감 시각을 확인해 주세요.';
+    if(/archived_submission/.test(s))return '기존 제출 기록이에요. 과제의 새 제출 회차를 선택해 주세요.';
+    if(/submission_not_open/.test(s))return '아직 제출을 시작할 수 없는 회차입니다.';
     if(/deadline/.test(s))return '제출 마감 시간이 지났습니다.';
     if(/already_submitted|duplicate key/.test(s))return '제출된 답변이 있습니다. 새로고침해서 확인해 주세요.';
     if(/changed/.test(s))return '다른 화면에서 제출을 변경했습니다. 새로고침해서 확인해 주세요.';
@@ -49,21 +72,39 @@
     if(/size/.test(s))return '40MB 이하의 파일을 선택해 주세요.';
     return e?.userMessage||'처리하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.';
   }
-  async function refresh(){
-    const data=await rpc('read');
+  async function refresh(selectId){
+    const data=await rpc('read',{scheduled:true});
     if(!started)return;
     room=data;
+    tasksById.clear();slotsByTask.clear();
+    for(const t of room.tasks) {
+      tasksById.set(t.id,t);
+      if(t.parent_id) {
+        if(!slotsByTask.has(t.parent_id)) slotsByTask.set(t.parent_id,[]);
+        slotsByTask.get(t.parent_id).push(t);
+      }
+    }
+    for(const [draftId,pending] of drafts) {
+      if(!tasksById.has(draftId)) {clearDraft(pending);drafts.delete(draftId);}
+    }
     if(room.role==='observer' && tab==='log')tab='team';
-    if(!task()){
-      const next=room.tasks.findLast(t=>!mine(t)&&Date.parse(t.due)>Date.now());
-      const latest=room.tasks.at(-1);
-      taskId=(tab==='log'?latest:(next||latest))?.id;
+    if(selectId||!task()){
+      const roots=room.tasks.filter(t=>!t.parent_id);
+      const now=Date.now();
+      const next=roots.findLast(t=>{const slot=preferredSlot(t,now);return canSubmit(slot,now)&&!mine(slot);});
+      const selected=tasksById.get(selectId)||(tab==='log'?roots.at(-1):(next||roots.at(-1)));
+      taskId=preferredSlot(selected,now)?.id;
     }
     render();
   }
   function notice(text){return `<p role="status">${esc(text)}</p>`;}
-  function history(before=Infinity){
-    return room.tasks.filter(t=>t.week<before).flatMap(t=>(mine(t)?.notes||[]).map(n=>({...n,task:taskName(t)})));
+  function history(before){
+    const earlier=before?room.tasks.slice(0,room.tasks.indexOf(before)):room.tasks;
+    return earlier.flatMap(t=>{
+      const parent=parentTask(t);
+      const label=parent.repetition?`${taskName(parent)} · ${slotName(t,parent)}`:taskName(t);
+      return (mine(t)?.notes||[]).map(n=>({...n,task:label}));
+    });
   }
   function notes(list){
     return list.map(n=>`<div class="note"><b>${esc(n.name)}</b>${n.task?` · ${esc(n.task)}`:''}<p>${esc(n.body)}</p></div>`).join('');
@@ -75,12 +116,14 @@
   }
   function homework(t){
     if(room.role==='observer')return notice('관리자 열람 중입니다. 팀원 답변에서 제출물과 피드백을 확인할 수 있습니다.');
-    const a=mine(t), open=room.status!=='ended' && Date.parse(t.due)>Date.now();
+    const a=mine(t), open=canSubmit(t);
     if(a && (!open || !drafts.get(t.id)?.editing))return `<h3>내 제출물</h3>${asset(a)}
-      ${open?`<div class="actions">${button('edit-answer','제출 수정')}</div>`:notice('제출 수정 기간이 지났습니다.')}
+      ${open?`<div class="actions">${button('edit-answer','제출 수정')}</div>`:notice(t.repetition?'반복 설정 전의 제출 기록입니다.':'제출 수정 기간이 지났습니다.')}
       <hr><h3>받은 피드백</h3>${notes(a.notes)||notice('팀원의 첫 피드백을 기다리고 있어요.')}`;
+    if(t.repetition)return notice('이 회차에 남긴 기존 제출이 없습니다.');
+    if(t.opens&&Date.parse(t.opens)>Date.now())return notice(`${fmt(t.opens)}부터 제출할 수 있습니다.`);
     if(!open)return notice('제출이 마감되었습니다.');
-    const d=draft(),previous=history(t.week).at(-1);
+    const d=draft(),previous=history(t).at(-1);
     const tip=previous&&!a?`<blockquote><b>이전 과제에서 받은 피드백</b><p>${esc(previous.body)}</p></blockquote>`:'';
     const filename=d.file?.name||(!d.removeFile?a?.file_name:null);
     return `${tip}<h3>${a?'제출 수정':'과제 제출'}</h3>
@@ -100,7 +143,7 @@
       return `<h2>받은 피드백</h2>${list.length?`<p>${list.length}개</p>${notes(list)}`:notice('내 과제에 팀원이 남긴 피드백을 모아 볼 수 있습니다.')}`;
     }
     if(!t)return notice('아직 올라온 과제가 없습니다.');
-    if(tab==='task')return `<h2>${esc(taskName(t))}</h2><p class="muted">${esc(t.author?`${t.author} · `:'')}${esc(fmt(t.due))} 마감</p><p class="task-content">${esc(t.question)}</p><hr>${homework(t)}`;
+    if(tab==='task')return `<h2>${esc(taskName(t))}</h2><p class="muted">${esc(t.author?`${t.author} · `:'')}${t.repetition?'기존 제출 기록':`${esc(fmt(t.due))} 마감`}</p><p class="task-content">${esc(t.question)}</p><hr>${homework(t)}`;
     const a=t.answers.find(a=>a.id===peerId)||t.answers.find(a=>!a.mine)||t.answers[0];
     if(!a)return '<h2>팀원 답변</h2>'+notice('이 과제에 제출한 답변이 없습니다.');
     peerId=a.id;
@@ -108,15 +151,26 @@
       ${asset(a)}<hr><h3>한 줄 피드백</h3>${notes(a.notes)||notice('아직 남긴 피드백이 없습니다.')}
       ${room.role!=='observer'&&!a.mine&&room.status!=='ended'?`<form id="note"><label>이 답변에서 어떤 점이 궁금했나요?<textarea name="body" maxlength="300" required></textarea></label><button class="primary">피드백 남기기</button></form>`:''}`;
   }
+  function taskChooser(t,parent){
+    if(!t||tab==='log')return '';
+    const roots=room.tasks.filter(item=>!item.parent_id);
+    const choices=roots.length>1?`<label for="task-select">과제 선택</label><select id="task-select">${[...roots].reverse().map(item=>`<option value="${esc(item.id)}"${item.id===parent.id?' selected':''}>${esc(taskName(item))}</option>`).join('')}</select>`:'';
+    if(!parent.repetition) return choices?`<div class="task-select">${choices}</div>`:'';
+    const slots=slotsFor(parent);
+    const entries=parent.answers.length?[...slots,parent]:slots;
+    const entriesHTML=entries.map(slot=>`<option value="${esc(slot.id)}"${slot.id===t.id?' selected':''}>${esc(slotName(slot,parent))}${slot.parent_id&&mine(slot)?' · 제출 완료':''}</option>`).join('');
+    const progress=room.role==='observer'?'':`<p class="task-progress" aria-live="polite">${slots.filter(mine).length}/${slots.length}회 완료</p>`;
+    return `<div class="task-select">${choices}<label for="slot-select">제출 회차</label><select id="slot-select">${entriesHTML}</select>${progress}</div>`;
+  }
   function render(){
     if(!room)return;
-    const t=task(),ongoing=room.status!=='ended',canPost=room.role!=='observer'&&ongoing;
+    const t=task(),parent=t&&parentTask(t),ongoing=room.status!=='ended',canPost=room.role!=='observer'&&ongoing;
     root.innerHTML=`<header${tab==='board'?' class="room-board-header"':''}><div class="wrap">${back}<h1>${esc(room.title)}</h1>
       <p class="muted">${room.members.length}명 참여 · ${esc(room.schedule)}</p>
       <nav class="tabs" aria-label="스터디 메뉴">${Object.entries(tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
       ${tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content${tab==='log'?' feedback-content':''}"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
-      ${canPost&&tab==='task'?`<div class="actions">${button('add','과제 올리기')}${t?.editable?button('edit','과제 수정'):''}</div>`:''}
-      ${t&&tab!=='log'&&room.tasks.length>1?`<div class="task-select"><label for="task-select">과제 선택</label><select id="task-select">${[...room.tasks].reverse().map(v=>`<option value="${esc(v.id)}"${v.id===taskId?' selected':''}>${esc(taskName(v))}</option>`).join('')}</select></div>`:''}
+      ${canPost&&tab==='task'?`<div class="actions">${button('add','과제 올리기')}${parent?.editable?button('edit','과제 수정'):''}</div>`:''}
+      ${taskChooser(t,parent)}
       ${panel(t)}</section>
       ${tab!=='log'?`<aside><h3>모임 안내</h3><p>${esc(t?.notice||'등록된 공지가 없습니다.')}</p>${t?`<hr><h3>팀 제출 현황</h3><p>${t.answers.filter(a=>room.members.some(m=>m.id===a.member)).length} / ${room.members.length}명</p>
       ${room.role==='owner'&&ongoing?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside>`:''}</div>`}`;
@@ -165,12 +219,35 @@
     }finally{control.disabled=false;progress.hidden=true;}
   }
   function showEditor(edit){
-    const t=edit?task():null;editId=t?.id;requestId=editId||id();
+    const t=edit?parentTask(task()):null;editId=t?.id;requestId=editId||id();
     form.querySelector('h2').textContent=edit?'과제 수정':'과제 올리기';
     form.elements.title.value=t?.title||'';form.elements.question.value=t?.question||'';form.elements.notice.value=t?.notice||'';
     form.elements.due.value=t?new Date(Date.parse(t.due)+9*3600000).toISOString().slice(0,16):'';
+    const repetition=t?.repetition;
+    document.getElementById('task-submission-mode').hidden=!room.assignment_scheduling;
+    form.elements.submission_mode.value=repetition?.mode||'single';
+    form.elements.start.value=repetition?.start||new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+    form.elements.end.value=repetition?.end||'';
+    form.elements.time.value=repetition?.time||'23:59';
+    form.elements.count.value=repetition?.count||'3';
+    const selectedDays=repetition?.weekdays||[1,2,3,4,5];
+    for(const day of form.querySelectorAll('[name=weekdays]')) day.checked=selectedDays.includes(Number(day.value));
+    document.getElementById('task-previous-answers').hidden=!t?.answers.length;
+    updateEditorMode();
     form.querySelector('[data-error]').textContent='';editor.showModal();
   }
+  function updateEditorMode(){
+    const mode=form.elements.submission_mode.value;
+    const single=mode==='single',weekdays=mode==='weekdays',count=mode==='count';
+    document.getElementById('task-single-due').hidden=!single;
+    form.elements.due.disabled=!single;
+    repeatFields.hidden=repeatFields.disabled=single;
+    weekdayFields.hidden=weekdayFields.disabled=!weekdays;
+    document.getElementById('task-target-count').hidden=!count;
+    form.elements.count.disabled=!count;
+    document.getElementById('task-repeat-time-label').textContent=count?'종료일 마감 시각':'하루 마감 시각';
+  }
+  form.elements.submission_mode.addEventListener('change',updateEditorMode);
   async function run(fn){
     if(busy)return;busy=true;error='';message='';
     try{await fn();}catch(e){error=human(e);const target=editor.open?form.querySelector('[data-error]'):document.getElementById('error');if(target)target.textContent=error;}
@@ -216,7 +293,12 @@
   });
   root.addEventListener('input',e=>{if(e.target.id==='body')draft().text=e.target.value;});
   root.addEventListener('change',e=>{
-    if(e.target.id==='task-select'&&!busy){stopMic();taskId=e.target.value;peerId=null;render();root.querySelector('#task-select')?.focus();}
+    if((e.target.id==='task-select'||e.target.id==='slot-select')&&!busy){
+      stopMic();
+      const chosen=tasksById.get(e.target.value);
+      taskId=(e.target.id==='task-select'?preferredSlot(chosen):chosen)?.id;
+      peerId=null;render();root.querySelector('#'+e.target.id)?.focus();
+    }
     if(e.target.id==='peer'&&!busy){peerId=e.target.value;render();}
     if(e.target.id==='upload')run(()=>pickFile(e.target.files[0]));
   });
@@ -229,8 +311,18 @@
   editor.querySelector('[data-cmd=close]').onclick=()=>{if(!busy)editor.close()};
   form.onsubmit=e=>{e.preventDefault();run(async()=>{
     const question=form.elements.question.value.trim();if(!question)throw {userMessage:'과제 내용을 입력해 주세요.'};
-    await rpc(editId?'edit-task':'create-task',{id:requestId,title:form.elements.title.value.trim(),question,due:form.elements.due.value+':00+09:00',notice:form.elements.notice.value.trim()});
-    taskId=requestId;editor.close();message='과제를 저장했습니다.';await refresh();
+    const mode=form.elements.submission_mode.value;
+    const data={id:requestId,title:form.elements.title.value.trim(),question,notice:form.elements.notice.value.trim()};
+    if(room.assignment_scheduling) data.schedule={mode};
+    if(mode==='single') data.due=form.elements.due.value+':00+09:00';
+    else {
+      const {start,end,time,count}=form.elements;
+      Object.assign(data.schedule,{start:start.value,end:end.value,time:time.value});
+      if(mode==='count') data.schedule.count=Number(count.value);
+      if(mode==='weekdays') data.schedule.weekdays=new FormData(form).getAll('weekdays').map(Number);
+    }
+    await rpc(editId?'edit-task':'create-task',data);
+    editor.close();message='과제를 저장했습니다.';await refresh(requestId);
   });};
   function lock(){
     stopMic();for(const d of drafts.values())clearDraft(d);drafts.clear();started=false;room=null;editor.close();board.lock();root.innerHTML='';
