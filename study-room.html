@@ -20,9 +20,9 @@
   <script src="inapp.js?v=20260827" defer></script>
 <title>우리 스터디 — MONC 몬크</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="study-room.css?v=20261208-recurring-assignments">
+<link rel="stylesheet" href="study-room.css?v=20261208-task-management">
 <script defer src="study-room-board.js?v=20261204-assignments"></script>
-<script defer src="study-room.js?v=20261208-recurring-assignments"></script>
+<script defer src="study-room.js?v=20261208-task-management"></script>
 </head><body data-nav-offset>
 <main id="main" tabindex="-1"><div id="room"><div class="wrap"><p role="status">스터디를 불러오는 중입니다.</p></div></div></main>
 <dialog id="editor" aria-labelledby="task-editor-title"><form id="task-form"><h2 id="task-editor-title">과제 올리기</h2>
@@ -49,6 +49,12 @@
 </fieldset>
 <label>모임 안내·공지<textarea name="notice" maxlength="600"></textarea></label>
 <p data-error role="alert"></p><div class="actions"><button type="button" data-cmd="close">취소</button><button class="primary">저장</button></div></form></dialog>
+<dialog id="task-confirm" class="board-dialog" aria-labelledby="task-confirm-title"><form>
+  <h2 id="task-confirm-title">과제 삭제</h2><p data-task-delete-name></p>
+  <p data-task-delete-description></p>
+  <p role="alert"></p>
+  <div class="board-dialog-actions"><button type="button" data-task-delete-cancel autofocus>취소</button><button class="task-danger">과제 삭제</button></div>
+</form></dialog>
 <dialog id="board-editor" class="board-dialog" aria-labelledby="board-editor-title"><form>
   <h2 id="board-editor-title" data-board-title>팀 게시판 글쓰기</h2>
   <label for="board-post-body">내용</label>

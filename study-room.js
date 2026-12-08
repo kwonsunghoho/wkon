@@ -3,6 +3,8 @@
   const root = document.getElementById('room');
   const editor = document.getElementById('editor');
   const form = document.getElementById('task-form');
+  const taskConfirm = document.getElementById('task-confirm');
+  const deleteForm = taskConfirm.querySelector('form');
   const params = new URLSearchParams(location.search);
   const roomId = params.get('id');
   const fromLog = params.get('tab') === 'log';
@@ -18,22 +20,36 @@
   const tasksById = new Map(), slotsByTask = new Map();
   const repeatFields = document.getElementById('task-repeat');
   const weekdayFields = document.getElementById('task-weekdays');
-  let uid, room, taskId, tab=fromLog?'log':'board', peerId, editId, requestId, busy=false, recorder, mic, micTicket=0;
+  let uid, room, taskId, tab=fromLog?'log':'board', peerId, editId, requestId, deleteId, busy=false, recorder, mic, micTicket=0;
   let message='', error='', started=false;
   const task = () => tasksById.get(taskId);
   const taskName = t => t.title || `과제 ${t.week}`;
   const mine = t => t?.answers.find(a=>a.mine);
   const parentTask = t => tasksById.get(t.parent_id)||t;
   const slotsFor = t => slotsByTask.get(t.id)||[];
-  const canSubmit = (t,now=Date.now()) => !t.repetition && room.status!=='ended'
+  const visibleSlots = t => t.deleted_at?slotsFor(t).filter(slot=>slot.answers.length):slotsFor(t);
+  const canSubmit = (t,now=Date.now()) => !t.deleted_at && !t.repetition && room.status!=='ended'
     && (!t.opens||Date.parse(t.opens)<=now) && Date.parse(t.due)>now;
   const slotName = (t,parent) => t.id===parent.id?'기존 제출':parent.repetition.mode==='count'?`${t.slot}회차`
     : new Date(t.opens).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'});
   function preferredSlot(t,now=Date.now()) {
     if(!t?.repetition) return t;
-    const slots=slotsFor(t);
+    const slots=visibleSlots(t);
     return slots.find(slot=>canSubmit(slot,now)&&!mine(slot)) || slots.findLast(slot=>canSubmit(slot,now))
       || slots.find(slot=>Date.parse(slot.opens)>now) || slots.at(-1) || t;
+  }
+  function taskRoots(){
+    return room.tasks.filter(t=>!t.parent_id&&(!t.deleted_at || (tab==='team'&&(t.answers.length||visibleSlots(t).length))));
+  }
+  function selectVisibleTask(selectId){
+    const roots=taskRoots();
+    const current=task();
+    if(!selectId&&current&&roots.includes(parentTask(current))&&(!current.deleted_at||current.answers.length))return;
+    const now=Date.now();
+    const next=roots.findLast(t=>{const slot=preferredSlot(t,now);return canSubmit(slot,now)&&!mine(slot);});
+    const selected=roots.find(t=>t.id===selectId)||(tab==='log'?roots.at(-1):(next||roots.at(-1)));
+    taskId=preferredSlot(selected,now)?.id;
+    peerId=null;
   }
   function draft(){
     if(!drafts.has(taskId)) {
@@ -63,6 +79,7 @@
     if(/schedule_period/.test(s))return '종료일은 시작일 이후로, 제출 기간은 366일 이내로 설정해 주세요.';
     if(/schedule_count/.test(s))return '목표 제출 횟수를 1~100회로 입력해 주세요.';
     if(/schedule_invalid|22007|22008/.test(s))return '제출 시작일, 종료일과 마감 시각을 확인해 주세요.';
+    if(/task_deleted/.test(s))return '삭제된 과제입니다. 새로고침하면 과제 목록을 다시 볼 수 있습니다.';
     if(/archived_submission/.test(s))return '기존 제출 기록이에요. 과제의 새 제출 회차를 선택해 주세요.';
     if(/submission_not_open/.test(s))return '아직 제출을 시작할 수 없는 회차입니다.';
     if(/deadline/.test(s))return '제출 마감 시간이 지났습니다.';
@@ -73,7 +90,7 @@
     return e?.userMessage||'처리하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.';
   }
   async function refresh(selectId){
-    const data=await rpc('read',{scheduled:true});
+    const data=await rpc('read',{scheduled:true,task_archive:true});
     if(!started)return;
     room=data;
     tasksById.clear();slotsByTask.clear();
@@ -85,16 +102,10 @@
       }
     }
     for(const [draftId,pending] of drafts) {
-      if(!tasksById.has(draftId)) {clearDraft(pending);drafts.delete(draftId);}
+      if(!tasksById.has(draftId)||tasksById.get(draftId).deleted_at) {clearDraft(pending);drafts.delete(draftId);}
     }
     if(room.role==='observer' && tab==='log')tab='team';
-    if(selectId||!task()){
-      const roots=room.tasks.filter(t=>!t.parent_id);
-      const now=Date.now();
-      const next=roots.findLast(t=>{const slot=preferredSlot(t,now);return canSubmit(slot,now)&&!mine(slot);});
-      const selected=tasksById.get(selectId)||(tab==='log'?roots.at(-1):(next||roots.at(-1)));
-      taskId=preferredSlot(selected,now)?.id;
-    }
+    selectVisibleTask(selectId);
     render();
   }
   function notice(text){return `<p role="status">${esc(text)}</p>`;}
@@ -149,27 +160,31 @@
     peerId=a.id;
     return `<h2>팀원 답변</h2><label>확인할 답변<select id="peer">${t.answers.map(v=>`<option value="${esc(v.id)}" ${v.id===a.id?'selected':''}>${esc(v.name)}${v.mine?' (나)':''}</option>`).join('')}</select></label>
       ${asset(a)}<hr><h3>한 줄 피드백</h3>${notes(a.notes)||notice('아직 남긴 피드백이 없습니다.')}
-      ${room.role!=='observer'&&!a.mine&&room.status!=='ended'?`<form id="note"><label>이 답변에서 어떤 점이 궁금했나요?<textarea name="body" maxlength="300" required></textarea></label><button class="primary">피드백 남기기</button></form>`:''}`;
+      ${room.role!=='observer'&&!a.mine&&room.status!=='ended'&&!t.deleted_at?`<form id="note"><label>이 답변에서 어떤 점이 궁금했나요?<textarea name="body" maxlength="300" required></textarea></label><button class="primary">피드백 남기기</button></form>`:''}`;
   }
   function taskChooser(t,parent){
     if(!t||tab==='log')return '';
-    const roots=room.tasks.filter(item=>!item.parent_id);
-    const choices=roots.length>1?`<label for="task-select">과제 선택</label><select id="task-select">${[...roots].reverse().map(item=>`<option value="${esc(item.id)}"${item.id===parent.id?' selected':''}>${esc(taskName(item))}</option>`).join('')}</select>`:'';
-    if(!parent.repetition) return choices?`<div class="task-select">${choices}</div>`:'';
-    const slots=slotsFor(parent);
+    const roots=taskRoots();
+    const archive=parent.deleted_at?`<p class="muted">${esc(taskName(parent))} · 삭제된 과제의 제출 기록</p>`:'';
+    const choices=roots.length>1?`<label for="task-select">과제 선택</label><select id="task-select">${[...roots].reverse().map(item=>`<option value="${esc(item.id)}"${item.id===parent.id?' selected':''}>${esc(taskName(item))}${item.deleted_at?' · 삭제됨':''}</option>`).join('')}</select>`:'';
+    if(!parent.repetition) return choices||archive?`<div class="task-select">${choices}${archive}</div>`:'';
+    const slots=visibleSlots(parent);
     const entries=parent.answers.length?[...slots,parent]:slots;
     const entriesHTML=entries.map(slot=>`<option value="${esc(slot.id)}"${slot.id===t.id?' selected':''}>${esc(slotName(slot,parent))}${slot.parent_id&&mine(slot)?' · 제출 완료':''}</option>`).join('');
-    const progress=room.role==='observer'?'':`<p class="task-progress" aria-live="polite">${slots.filter(mine).length}/${slots.length}회 완료</p>`;
-    return `<div class="task-select">${choices}<label for="slot-select">제출 회차</label><select id="slot-select">${entriesHTML}</select>${progress}</div>`;
+    const progress=room.role==='observer'||parent.deleted_at?'':`<p class="task-progress" aria-live="polite">${slots.filter(mine).length}/${slots.length}회 완료</p>`;
+    return `<div class="task-select">${choices}${archive}<label for="slot-select">제출 회차</label><select id="slot-select">${entriesHTML}</select>${progress}</div>`;
   }
   function render(){
     if(!room)return;
     const t=task(),parent=t&&parentTask(t),ongoing=room.status!=='ended',canPost=room.role!=='observer'&&ongoing;
+    const taskActions=tab==='task'&&(canPost||parent?.editable)?`<div class="actions">
+      ${canPost?button('add','과제 올리기'):''}${parent?.editable?button('edit','과제 수정'):''}
+      ${parent?.editable&&room.assignment_management?button('delete-task','과제 삭제','class="task-danger"'):''}</div>`:'';
     root.innerHTML=`<header${tab==='board'?' class="room-board-header"':''}><div class="wrap">${back}<h1>${esc(room.title)}</h1>
       <p class="muted">${room.members.length}명 참여 · ${esc(room.schedule)}</p>
       <nav class="tabs" aria-label="스터디 메뉴">${Object.entries(tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
       ${tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content${tab==='log'?' feedback-content':''}"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
-      ${canPost&&tab==='task'?`<div class="actions">${button('add','과제 올리기')}${parent?.editable?button('edit','과제 수정'):''}</div>`:''}
+      ${taskActions}
       ${taskChooser(t,parent)}
       ${panel(t)}</section>
       ${tab!=='log'?`<aside><h3>모임 안내</h3><p>${esc(t?.notice||'등록된 공지가 없습니다.')}</p>${t?`<hr><h3>팀 제출 현황</h3><p>${t.answers.filter(a=>room.members.some(m=>m.id===a.member)).length} / ${room.members.length}명</p>
@@ -250,7 +265,11 @@
   form.elements.submission_mode.addEventListener('change',updateEditorMode);
   async function run(fn){
     if(busy)return;busy=true;error='';message='';
-    try{await fn();}catch(e){error=human(e);const target=editor.open?form.querySelector('[data-error]'):document.getElementById('error');if(target)target.textContent=error;}
+    try{await fn();}catch(e){
+      error=human(e);
+      const target=taskConfirm.open?deleteForm.querySelector('[role=alert]'):editor.open?form.querySelector('[data-error]'):document.getElementById('error');
+      if(target)target.textContent=error;
+    }
     finally{busy=false;}
   }
   root.addEventListener('click',e=>{
@@ -260,6 +279,7 @@
       if(cmd==='tab'){
         stopMic();
         tab=b.dataset.tab;
+        selectVisibleTask();
         render();root.querySelector('[aria-current=page]')?.focus();return;
       }
       if(cmd==='record')await record();
@@ -271,6 +291,17 @@
       }
       if(cmd==='send')await saveAnswer(b);
       if(cmd==='add'||cmd==='edit')showEditor(cmd==='edit');
+      if(cmd==='delete-task'){
+        const parent=parentTask(task());
+        if(!parent.editable)return;
+        deleteId=parent.id;
+        deleteForm.querySelector('[data-task-delete-name]').textContent=taskName(parent);
+        deleteForm.querySelector('[data-task-delete-description]').textContent=parent.repetition
+          ? '모든 회차를 과제 목록에서 내리고 새 제출을 마감합니다. 기존 제출과 피드백은 계속 볼 수 있습니다.'
+          : '과제 목록에서 내리고 새 제출을 마감합니다. 기존 제출과 피드백은 계속 볼 수 있습니다.';
+        deleteForm.querySelector('[role=alert]').textContent='';
+        taskConfirm.showModal();
+      }
       if(cmd==='file-open'){
         const a=task().answers.find(a=>a.id===b.dataset.id);
         const box=b.closest('[data-asset]').querySelector('.media');
@@ -309,6 +340,18 @@
       f.dataset.request||=id();await rpc('note',{id:f.dataset.request,answer:peerId,body});message='피드백을 남겼습니다.';await refresh();});
   });
   editor.querySelector('[data-cmd=close]').onclick=()=>{if(!busy)editor.close()};
+  deleteForm.querySelector('[data-task-delete-cancel]').onclick=()=>{if(!busy)taskConfirm.close();};
+  taskConfirm.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+  deleteForm.onsubmit=event=>{event.preventDefault();run(async()=>{
+    const submit=deleteForm.querySelector('button.task-danger');
+    submit.disabled=true;
+    deleteForm.querySelector('[role=alert]').textContent='';
+    try {
+      await rpc('delete-task',{id:deleteId});
+      taskConfirm.close();message='과제를 삭제했습니다.';await refresh();
+      (root.querySelector('#task-select, [data-cmd=add]')||root.querySelector('[aria-current=page]'))?.focus();
+    } finally {submit.disabled=false;}
+  });};
   form.onsubmit=e=>{e.preventDefault();run(async()=>{
     const question=form.elements.question.value.trim();if(!question)throw {userMessage:'과제 내용을 입력해 주세요.'};
     const mode=form.elements.submission_mode.value;
@@ -325,7 +368,7 @@
     editor.close();message='과제를 저장했습니다.';await refresh(requestId);
   });};
   function lock(){
-    stopMic();for(const d of drafts.values())clearDraft(d);drafts.clear();started=false;room=null;editor.close();board.lock();root.innerHTML='';
+    stopMic();for(const d of drafts.values())clearDraft(d);drafts.clear();started=false;room=null;editor.close();taskConfirm.close();board.lock();root.innerHTML='';
   }
   window.addEventListener('pagehide',lock);
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});

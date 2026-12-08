@@ -178,6 +178,9 @@ body:has(#study-board) { background: white; }
 .board-dialog button:disabled { opacity: .6; cursor: wait; }
 .board-dialog [role=alert] { color: #923c31; }
 .board-dialog-actions { justify-content: flex-end; margin-top: 18px; }
+#room .task-danger { border-color:#d7b0aa; color:#923c31; }
+#task-confirm button.task-danger { border-color:#923c31; background:#923c31; color:white; }
+#task-confirm [data-task-delete-name] { font-weight:700; }
 .board-editor-files { list-style: none; margin: 10px 0 0; padding: 0; }
 .board-editor-files li { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--room-border); padding-block: 4px; }
 .board-editor-files button { flex: none; }
