@@ -50,12 +50,14 @@ const metrics = [
 ];
 const stages = [
   ['접수', [['roster', '지원자 목록'], ['application-settings', '지원서 설정'], ['bank', '입금 대조']]],
-  ['영상면접', [['review', '영상 심사'], ['first', '1차 결과'], ['reviewers', '심사위원 배정']]],
+  ['영상면접', [['review', '영상 심사'], ['video-totals', '합산 점수'], ['first', '1차 결과'], ['reviewers', '심사위원 배정']]],
   ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
   ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석 체크'], ['missions', '미션 현황'], ['students', '교육·환급']]],
 ];
 const staffViews = ['review', 'interview', 'class-training', 'missions', 'students'];
 const viewParents = { archive: 'students', classes: 'registration', scoring: 'review' };
+const canSeeVideoTotals = () => me.desks.some((program) => program.id === gid && program.joint_video_review);
+const canOpenView = (key) => key === 'video-totals' ? canSeeVideoTotals() : me.admin || staffViews.includes(key);
 const rosterViews = {
   roster: { title: '지원자 목록', matches: () => true, filters: ['all', 'submitted', 'qualified', 'video', 'confirmed', 'pending', 'issue', 'test'], columns: ['입금', '영상', '준비 기간', '지원 횟수', '최고 전형'] },
   first: { title: '1차 결과 명단', matches: (r) => r.version > 0, filters: ['all', 'todo', 'reviewed', 'dispute', 'first'], columns: ['영상', '담당 강사', '평가', '1차 결과'] },
@@ -104,8 +106,7 @@ async function openView(key) {
   return true;
 }
 function renderNavigation() {
-  const allowed = (key) => me.admin || staffViews.includes(key);
-  const available = stages.map(([title, views]) => [title, views.filter(([key]) => allowed(key))])
+  const available = stages.map(([title, views]) => [title, views.filter(([key]) => canOpenView(key))])
     .filter(([, views]) => views.length);
   const active = viewParents[tab] ?? tab;
   const current = available.find(([, views]) => views.some(([key]) => key === active));
@@ -131,9 +132,9 @@ function renderNavigation() {
   });
 }
 async function render() {
-  const valid = me.admin ? [...stages.flatMap(([, views]) => views.map(([key]) => key)), ...Object.keys(viewParents), 'settings', 'quotes'] : staffViews;
-  if (!valid.includes(tab)) tab = me.admin ? 'roster' : 'review';
-  if (me.admin) {
+  const valid = [...stages.flatMap(([, views]) => views.map(([key]) => key)), ...Object.keys(viewParents), 'settings', 'quotes'];
+  if (!valid.includes(tab) || !canOpenView(tab)) tab = me.admin ? 'roster' : 'review';
+  if (me.admin && tab !== 'video-totals') {
     const program = gid, view = tab;
     const fresh = await rpc('desk', { program });
     if (program !== gid || view !== tab) return;
@@ -167,6 +168,10 @@ async function render() {
     host.innerHTML = reviewSummary(tab === 'interview');
     return;
   }
+  if (tab === 'video-totals') {
+    await videoTotalsPage();
+    return;
+  }
   if (tab === 'students') {
     await studentsPage();
     return;
@@ -195,6 +200,30 @@ async function render() {
     return;
   }
   overview();
+}
+async function videoTotalsPage() {
+  const program = gid;
+  host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>영상면접 합산 점수</h2>' +
+    '<button type="button" id="refreshTotals">새로고침</button></div>' +
+    '<div id="reviewTotalsList">합산 점수를 불러오는 중입니다.</div></section>';
+  const list = byId('reviewTotalsList');
+  const refresh = run(async () => {
+    try {
+      const rows = await rpc('review_totals', { program });
+      if (!list.isConnected || program !== gid || tab !== 'video-totals') return;
+      const ordered = [...rows].sort((a, b) => finalVideoScore(b) - finalVideoScore(a) || a.number - b.number);
+      list.innerHTML = ordered.length ? '<ul class="wm-list">' + ordered.map((r) =>
+        '<li class="wm-line"><a href="' + h(reviewUrl('video', r.id)) + '">WM-' + h(r.number) + ' · ' + h(r.name) +
+        '</a><div>' + videoScore(r) + '</div></li>'
+      ).join('') + '</ul>' : '<p>배정된 지원자가 없습니다.</p>';
+    } catch (error) {
+      if (!list.isConnected) return;
+      list.textContent = '새로고침을 눌러 합산 점수를 다시 불러와 주세요.';
+      throw error;
+    }
+  });
+  byId('refreshTotals').onclick = refresh;
+  await refresh();
 }
 function reviewSummary(inPerson) {
   const title = inPerson ? '대면면접 평가' : '영상면접 심사';

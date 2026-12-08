@@ -106,6 +106,10 @@ async function display(id) {
   localStorage.setItem(cursorKey(), id);
   const a = found.answers, r = found.review || {}, entries = filtered(), index = entries.findIndex((x) => x.id === id);
   const attempts = (a.history || []).reduce((total, x) => total + (Number(x.count) || 1), 0);
+  const settingsLink = admin ? '<a href="wonder-desk.html?program=' + encodeURIComponent(gid) +
+    '&amp;tab=scoring">심사 항목 수정</a>' : '';
+  const totalsLink = jointVideo ? '<a href="wonder-desk.html?program=' + encodeURIComponent(gid) +
+    '&amp;tab=video-totals">심사 합계 보기</a>' : '';
   root.innerHTML = '<div class="wm-line"><p class="wm-kicker">' + (index + 1) + ' / ' + entries.length +
     '번째 · 미심사 ' + rows.filter((x) => !x.done).length + '명</p><label>지원자 이동 <select id="jump">' +
     options(entries.map((x) => [x.id, 'WM-' + x.number + ' · ' + x.name]), id) + '</select></label></div>' +
@@ -135,10 +139,8 @@ async function display(id) {
     '</div></section>' +
     '<section class="wm-panel" id="score"><div class="wm-line wm-score-heading"><h2>심사표</h2>' +
     '<output id="scoreTotal" aria-live="polite"></output></div>' +
-    (admin ? '<p class="wm-score-settings"><a href="wonder-desk.html?program=' + encodeURIComponent(gid) +
-      '&amp;tab=scoring">심사 항목 수정</a>' +
-      (jointVideo ? ' · <a href="wonder-desk.html?program=' + encodeURIComponent(gid) +
-        '&amp;tab=first">심사 합계 보기</a>' : '') + '</p>' : '') + '<form id="evaluation"><div class="wm-review-marks">' +
+    (admin || jointVideo ? '<p class="wm-score-settings">' + [settingsLink, totalsLink].filter(Boolean).join(' · ') + '</p>' : '') +
+    '<form id="evaluation"><div class="wm-review-marks">' +
     found.rubric.map((item, index) => scoreInput(item, index, r.marks?.[item.label])).join('') + '</div>' +
     '<label class="wm-field"><span>추천 의견</span><select id="verdict" required>' +
     options([['', '선택'], ['recommend', '합격 추천'], ['hold', '보류'], ['reject', '불합격 추천']], r.recommendation) +
@@ -212,7 +214,7 @@ async function init() {
   const home = await rpc('home'), g = home.desks.find((x) => x.id === gid);
   if (!g) throw Error('배정된 모집 기수가 없습니다.');
   admin = home.admin;
-  jointVideo = home.programs?.find((program) => program.id === gid)?.policy.joint_video_review === true;
+  jointVideo = g.joint_video_review === true;
   const link = byId('deskLink');
   link.href = 'wonder-desk.html?program=' + encodeURIComponent(gid) + '&tab=' + (stage === 'interview' ? 'interview' : 'review');
   byId('round').textContent = g.name;

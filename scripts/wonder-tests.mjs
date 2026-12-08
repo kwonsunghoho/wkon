@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -584,6 +584,23 @@ try {
     scoreRow = await exampleRow();
     yes(scoreRow.reviewed === 3 && scoreRow.video_total === 36 && scoreRow.video_reviews.some((v) => v.score === 0),
       '세 심사위원 합산 및 0점 정상 반영');
+    const totalsScope = { program: example.program };
+    await as(student);
+    await deny(() => api('review_totals', totalsScope), '지원자가 공개 주소로 합계 조회 불가');
+    await as(reviewer);
+    const reviewerHome = await api('home');
+    yes(reviewerHome.desks.find(({ id }) => id === example.program).joint_video_review, '공동 심사위원에게 합산 메뉴 노출');
+    await deny(() => api('review_totals', { program: g.id }), '다른 기수의 합산 점수는 해당 공동 심사에서만 조회');
+    await db.exec('reset role');
+    await q('delete from wonder_private.assignments where app_id=$1 and member_id=$2', [example.reviewApp, reviewer]);
+    await as(reviewer);
+    const rows = await api('review_totals', totalsScope);
+    const total = rows.find((row) => row.id === example.app);
+    yes(rows.length === 3 && !rows.some((row) => row.id === example.reviewApp), '합계도 배정된 지원자만 조회');
+    assert.deepEqual(total, { id: example.app, number: scoreRow.number, name: scoreRow.name, assigned: 3, reviewed: 3,
+      video_total: 36, video_maximum: 60 });
+    await as(admin);
+    await api('assign', { app: example.reviewApp, member: reviewer });
     await db.exec('reset role');
     yes(await json("select count(v.uploaded_at)=4 and bool_and(v.expires_at-v.uploaded_at=interval '10 days') j" +
       " from wonder_private.videos v join wonder_private.applications a on a.id=v.app_id where a.program_id=$1",
