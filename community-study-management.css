@@ -253,22 +253,22 @@
   .sm-detail-active > .sm-room-actions,.sm-detail-active > .sm-room-settings,.sm-detail-active > .sm-admin-application { display:none; }
 }
 
-.cm-activity-body .sm-room-actions { margin:12px 0 0; }
+.cm-detail-main > .sm-recruit-actions { margin:0; }
 .sm-admin-row .sm-room-actions { margin:0; }
 @media(max-width:700px) {
   .sm-admin-row .sm-row-actions { flex-wrap:wrap; }
   .sm-admin-row .sm-room-actions { flex:1 0 100%; }
 }
 
-/* 목록의 관리 동작은 카드 안에서 폭과 높이를 공유한다. */
-.cm-activity-manage {
-  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
-  align-items:stretch; gap:4px; padding:4px 12px;
-}
-.cm-activity-manage > a, .cm-activity-manage > button {
-  box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
-  min-width:0; min-height:44px; margin:0; padding:4px; text-align:center; text-decoration:none;
-}
+.cm-activity-manage { position:relative; flex:none; }
+.cm-activity-manage summary { display:flex; align-items:center; gap:6px; min-height:44px; padding-inline:8px; color:var(--text-muted); font-size:13px; cursor:pointer; list-style:none; }
+.cm-activity-manage summary::-webkit-details-marker { display:none; }
+.cm-activity-manage summary::after { content:''; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg) translateY(-2px); }
+.cm-activity-manage[open] summary::after { transform:rotate(225deg) translateY(-2px); }
+.cm-activity-menu { position:absolute; z-index:3; inset:100% 0 auto auto; min-width:120px; padding:4px; border:1px solid var(--border-strong); border-radius:8px; background:white; }
+.cm-activity-menu > :is(a,button) { display:flex; align-items:center; width:100%; min-height:44px; padding:8px; margin:0; border:0; border-radius:6px; text-decoration:none; font-size:13px; }
+.cm-activity-menu > :is(a,button):hover { background:var(--action-tint); }
+.cm-activity-manage summary:focus-visible,.cm-activity-menu > :is(a,button):focus-visible { outline:3px solid var(--action); outline-offset:2px; }
 .sm-root > .sm-breadcrumb { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .sm-detail-active > .sm-breadcrumb { display:none; }
 @media(min-width:701px) { .sm-detail-active > .sm-breadcrumb { display:flex; } }

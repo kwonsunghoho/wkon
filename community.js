@@ -40,7 +40,7 @@
     'application-reject':'스터디 지원 제외'
   };
   let conditionSequence = 0;
-  let ownedStudies=new Set();
+  let studyActivity=null;
   let operator=false, adminQuery='', adminStatus='', adminOffset=0, adminNext=false, pendingOperation=null;
   let me = null, session = null, consent = false, items = [], current = null, ownState = {}, sequence = 0, previousFocus;
   let commentThread = null;
@@ -58,6 +58,11 @@
   const empty = (text, help='') => `<div class="cm-empty"><b>${esc(text)}</b>${esc(help)}</div>`;
   const route = () => { const q=new URLSearchParams(location.search); return {view:q.get('view')||'home',id:q.get('id')||''}; };
   const path = (view,id='') => `community.html?view=${encodeURIComponent(view)}${id?'&id='+encodeURIComponent(id):''}`;
+  function studyPath(id,panel) {
+    const query=new URLSearchParams(location.search);
+    query.set('view','study');query.set('id',id);query.set('panel',panel);
+    return 'community.html?'+query.toString();
+  }
   const field = (name,label,value='',type='text',max=100,required=false) => `<div class="cm-field"><label class="cm-label" for="f-${name}">${esc(label)}</label>${type==='textarea'?`<textarea id="f-${name}" name="${name}" maxlength="${max}" ${required?'required':''}>${esc(value)}</textarea>`:`<input id="f-${name}" name="${name}" type="${type}" value="${esc(value)}" maxlength="${max}" ${required?'required':''}>`}</div>`;
   const select = (name,label,options,value='') => `<div class="cm-field"><label class="cm-label" for="f-${name}">${esc(label)}</label><select id="f-${name}" name="${name}">${Object.entries(options).map(([v,t])=>`<option value="${esc(v)}" ${String(value)===v?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`;
   const checks = (name,selected=[]) => `<div class="cm-radio-list">${Object.entries(skills).map(([v,t])=>`<label class="cm-check"><input type="checkbox" name="${name}" value="${v}" ${selected.includes(v)?'checked':''}>${t}</label>`).join('')}</div>`;
@@ -212,6 +217,7 @@
       ||(from==='experiences'&&view==='thread')||(fromExperienceThread&&(view==='experiences'||fromExperiences));
     const query=sameList?new URLSearchParams(location.search):new URLSearchParams();
     query.set('view',view);if(id)query.set('id',id);else query.delete('id');
+    if(view!=='study')query.delete('panel');
     if(view==='thread'&&(fromExperiences||from==='experiences'))query.set('source','experiences');else query.delete('source');
     goToCommunity('community.html?'+query.toString());
   }
@@ -307,7 +313,10 @@
           url.searchParams.set('panel','settings');
           replaceUrl(url);
         }
-        app.classList.toggle('sm-mode',!!ownState.can_manage);main.innerHTML=current?studyHTML(current,true):empty('볼 수 없는 모집글입니다.');
+        const showManagement=ownState.can_manage&&url.searchParams.get('panel')!=='info';
+        app.classList.toggle('sm-mode',!!showManagement);
+        main.innerHTML=current?(showManagement?MONCStudyManagement.render(current,ownState):studyDetailHTML(current)):empty('볼 수 없는 모집글입니다.');
+        if(!showManagement&&url.searchParams.get('panel')==='info')main.querySelector('.cm-detail-hero h2')?.focus({preventScroll:true});
         if(reopening&&ownState.can_manage&&current?.status==='closed'){
           main.querySelector('[data-action="study-reopen"]')?.focus({preventScroll:true});
           studyReopenForm(current);
@@ -328,12 +337,20 @@
   }
   async function listing(main,view,turn) {
     if(view==='studies'&&filters.study_category==='volunteer'&&new URLSearchParams(location.search).get('companions')!=='all'){await window.MONCVolunteer.render(main,{rpc,loggedIn:!!session&&consent,login:()=>member(),create:async i=>{if(await member(true))studyForm({study_category:'volunteer',volunteer_item:i,mode:'offline',title:i.title,description:'',activity_date:i.start_date===i.end_date?i.start_date:'',volunteer_id:i.id,volunteer_url:activity.sourceURL(i)});}});return;}
-    const studies=view==='studies',data=await rpc('read',studies?'studies':'posts',filters);if(turn!==sequence)return;
-    ownedStudies=new Set();if(studies&&session&&consent&&!operator){try{const mine=await rpc('member','activity');if(turn!==sequence)return;ownedStudies=new Set((mine.studies||[]).filter(s=>s.role==='owner').map(s=>s.id));}catch(_){/* 권한 확인 실패 시 관리 바로가기를 표시하지 않는다. */}}
-    if(studies)await loadRoomEntries(data.items.slice(0,data.limit));
+    const studies=view==='studies';
+    const membership=studies&&session&&consent?rpc('member','activity').catch(()=>null):null;
+    const data=await rpc('read',studies?'studies':'posts',filters);if(turn!==sequence)return;
+    if(studies){
+      const [mine]=await Promise.all([membership,loadRoomEntries(data.items.slice(0,data.limit))]);
+      if(turn!==sequence)return;
+      studyActivity=mine?{
+        members:new Map((mine.studies||[]).map(s=>[s.id,s.role])),
+        pending:new Set((mine.applications||[]).filter(a=>a.status==='pending').map(a=>a.study_id))
+      }:null;
+    }
     if(turn!==sequence)return;
     items=data.items.slice(0,data.limit);next=data.items.length>data.limit?items.at(-1):null;
-    main.innerHTML=(studies&&operator?btn('study-admin','전체 스터디 관리','',true):'')+(studies?`<div class="cm-recruitment-tabs" aria-label="모집 상태">${[['all','전체'],['open','모집 중'],['closed','모집 마감'],['ended','스터디 종료']].map(([v,t])=>btn('recruitment',t,v,true,`aria-pressed="${filters.recruitment===v}"`)).join('')}</div>`+studyHelpHTML()+'<section class="cm-study-search-panel" aria-label="스터디 검색과 필터">':'')+searchHTML(studies)+(studies?`<div class="cm-study-filters">${[['','전체'],['online','온라인'],['offline','오프라인']].map(([v,t])=>btn('mode',t,v,true,`aria-pressed="${filters.mode===v}"`)).join('')}${!filters.study_category||filters.study_category==='interview'?btn('verified','인증 필수','',true,`aria-pressed="${filters.verified}"`):''}</div>${filters.verified?'<p class="cm-help">면접 경험 인증이나 몬크 실력 레벨을 참여 조건으로 둔 스터디만 보여요.</p>':''}</section>`:'')+`<div class="cm-toolbar"><span class="cm-caption">최신순</span>${btn(studies?'study-create':'post-create',studies?'모임 모집하기':'글쓰기')}</div><div id="community-list" class="${studies?'cm-studies-list':'cm-thread-list'}">${items.length?items.map(studies?(s,i)=>studyHTML(s,false,i+1):postHTML).join(''):empty(filters.q||filters.topic||filters.mode||filters.verified?'조건에 맞는 결과가 없어요.':studies?'해당 상태의 스터디가 없어요.':'아직 올라온 글이 없어요.',filters.q||filters.topic||filters.mode||filters.verified?'검색어나 선택한 조건을 바꿔 보세요.':studies?'함께 준비하고 싶은 스터디를 직접 모집할 수 있어요.':'궁금한 점이나 함께 나눌 정보를 첫 글로 남겨 주세요.')}</div>${next?btn('more','더 보기','',true):''}`;
+    main.innerHTML=(studies&&operator?btn('study-admin','전체 스터디 관리','',true):'')+(studies?`<div class="cm-recruitment-tabs" aria-label="모집 상태">${[['all','전체'],['open','모집 중'],['closed','모집 마감'],['ended','스터디 종료']].map(([v,t])=>btn('recruitment',t,v,true,`aria-pressed="${filters.recruitment===v}"`)).join('')}</div>`+studyHelpHTML()+'<section class="cm-study-search-panel" aria-label="스터디 검색과 필터">':'')+searchHTML(studies)+(studies?`<div class="cm-study-filters">${[['','전체'],['online','온라인'],['offline','오프라인']].map(([v,t])=>btn('mode',t,v,true,`aria-pressed="${filters.mode===v}"`)).join('')}${!filters.study_category||filters.study_category==='interview'?btn('verified','인증 필수','',true,`aria-pressed="${filters.verified}"`):''}</div>${filters.verified?'<p class="cm-help">면접 경험 인증이나 몬크 실력 레벨을 참여 조건으로 둔 스터디만 보여요.</p>':''}</section>`:'')+`<div class="cm-toolbar"><span class="cm-caption">최신순</span>${btn(studies?'study-create':'post-create',studies?'모임 모집하기':'글쓰기')}</div><div id="community-list" class="${studies?'cm-studies-list':'cm-thread-list'}">${items.length?items.map(studies?(s,i)=>studyHTML(s,i+1):postHTML).join(''):empty(filters.q||filters.topic||filters.mode||filters.verified?'조건에 맞는 결과가 없어요.':studies?'해당 상태의 스터디가 없어요.':'아직 올라온 글이 없어요.',filters.q||filters.topic||filters.mode||filters.verified?'검색어나 선택한 조건을 바꿔 보세요.':studies?'함께 준비하고 싶은 스터디를 직접 모집할 수 있어요.':'궁금한 점이나 함께 나눌 정보를 첫 글로 남겨 주세요.')}</div>${next?btn('more','더 보기','',true):''}`;
   }
   function nicknameHTML(value) {
     return value?`<strong class="cm-nickname">${esc(value)}</strong>`:'';
@@ -552,33 +569,105 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     for(const row of rows)row.room_entry=rooms.get(row.id);
   }
   function studyDeleteButton(s) {
-    return operator||ownedStudies.has(s.id)||s.role==='owner'?btn('study-delete','스터디 삭제',s.id,true,`data-study-title="${esc(s.title)}"`):'';
+    return operator||studyActivity?.members.get(s.id)==='owner'||s.role==='owner'?btn('study-delete','스터디 삭제',s.id,true,`data-study-title="${esc(s.title)}"`):'';
   }
   function studySettingsLink(s,className='') {
     const closed=s.status==='closed';
     return `<a class="${className}" href="${esc(path('study',s.id)+'&panel='+(closed?'reopen':'settings'))}">${closed?'다시 모집하기':'모집 설정'}</a>`;
   }
-  function studyHTML(s,detail=false,number=0) {
-    if(detail)return studyDetailHTML(s);
+  function hasOpenSeat(s) {
+    return s.status==='open'&&s.members<s.capacity;
+  }
+  function studyHTML(s,number) {
     const proof=[s.experience_count?'면접 경험 인증 '+s.experience_count+'명':'',s.skill_count?'실력검증 '+s.skill_count+'명':''].filter(Boolean);
     const raw=studySchedule(s.schedule)||'',match=/^(.*?)\s*·?\s*(\d{2}:\d{2}\s*[~～–-]\s*\d{2}:\d{2})$/.exec(raw);
     const when=match?match[1].replace(/\s*·\s*$/,''):raw,time=match?match[2]:'상세 일정 확인';
-    const manage=operator||ownedStudies.has(s.id)||s.role==='owner';
-    return `<article class="cm-study cm-activity-card"><div class="cm-activity-body"><div class="cm-activity-head"><span class="cm-activity-kind">${esc(activity.categories[s.study_category]||'면접 준비')}</span><span class="cm-activity-status ${s.status==='open'?'':'is-closed'}">${esc(statuses[s.status])}</span>${number?'<span class="cm-activity-number" aria-label="목록 순번 '+number+'">No. '+number+'</span>':''}</div><button type="button" data-action="study" data-id="${esc(s.id)}" class="cm-study-title">${esc(s.title)}</button><dl class="cm-activity-facts"><dt>일정</dt><dd><strong>${esc(when||'요일 미정')}</strong></dd><dt>시간</dt><dd>${esc(time)}</dd><dt>장소</dt><dd>${esc(s.location||(s.mode==='online'?'온라인':'장소 미정'))}${s.location?' · '+(s.mode==='online'?'온라인':'오프라인'):''}</dd></dl>${studyOrganizer(s)}${s.room_entry?MONCStudyManagement.roomEntry(s.id):''}${conditionTags(s)}${(!s.study_category||s.study_category==='interview')&&proof.length?`<div class="cm-study-proof">${proof.map(v=>`<span>${v}</span>`).join('')}</div>`:''}</div><div class="cm-activity-footer"><span>참여 <strong>${s.members} / ${s.capacity}</strong>명</span>${btn('study','모집글 보기',s.id,true)}</div>${manage?`<div class="cm-activity-manage"><a class="cm-btn-ghost" href="community.html?view=study&id=${encodeURIComponent(s.id)}&panel=applicants">${s.status==='open'?'지원자 관리':'스터디 관리'}</a>${studySettingsLink(s)}${studyDeleteButton(s)}</div>`:''}</article>`;
-
+    const detail=esc(studyPath(s.id,'info')), role=s.role||studyActivity?.members.get(s.id);
+    const pending=s.status==='open'&&studyActivity?.pending.has(s.id);
+    const canApply=hasOpenSeat(s)&&!role&&!pending&&(!session||studyActivity);
+    const full=s.status==='open'&&!hasOpenSeat(s);
+    const cardStatus=full?'정원 마감':statuses[s.status];
+    let action=`<a class="cm-btn-ghost" data-study-route href="${detail}">${pending?'지원 상태 보기':'자세히 보기'}</a>`;
+    if(canApply)action=`<a class="cm-btn" data-study-route href="${detail}">지원하기</a>`;
+    else if(s.room_entry&&!pending) {
+      const label=role||!operator?'스터디룸 들어가기':'스터디룸 열람';
+      action=`<a class="cm-btn" href="study-room.html?id=${encodeURIComponent(s.id)}">${label}</a>`;
+    }
+    const manage=operator||role==='owner';
+    return `<article class="cm-study cm-activity-card">
+      <div class="cm-activity-body">
+        <div class="cm-activity-head">
+          <span class="cm-activity-kind">${esc(activity.categories[s.study_category]||'면접 준비')}</span>
+          <span class="cm-activity-status ${s.status==='open'&&!full?'':'is-closed'}">${esc(cardStatus)}</span>
+          <span class="cm-activity-number" aria-label="목록 순번 ${number}">No. ${number}</span>
+          ${manage?`<details class="cm-activity-manage" name="study-management"><summary aria-label="${esc(s.title)} 관리">관리</summary>
+            <div class="cm-activity-menu">
+              ${s.status==='open'?`<a href="${esc(studyPath(s.id,'applicants'))}">지원자 관리</a>`:''}
+              <a href="${esc(studyPath(s.id,'settings'))}">모집 설정</a>
+              ${s.status==='closed'?`<a href="${esc(studyPath(s.id,'reopen'))}">다시 모집하기</a>`:''}
+              ${studyDeleteButton(s)}
+            </div>
+          </details>`:''}
+        </div>
+        <h3 class="cm-study-title"><a data-study-route href="${detail}">${esc(s.title)}</a></h3>
+        <dl class="cm-activity-facts">
+          <dt>일정</dt><dd><strong>${esc(when||'요일 미정')}</strong></dd>
+          <dt>시간</dt><dd>${esc(time)}</dd>
+          <dt>장소</dt><dd>${esc(s.location||(s.mode==='online'?'온라인':'장소 미정'))}${s.location?' · '+(s.mode==='online'?'온라인':'오프라인'):''}</dd>
+        </dl>
+        ${studyOrganizer(s)}${conditionTags(s)}
+        ${(!s.study_category||s.study_category==='interview')&&proof.length?`<div class="cm-study-proof">${proof.map(v=>`<span>${v}</span>`).join('')}</div>`:''}
+      </div>
+      <div class="cm-activity-footer"><span>참여 <strong>${s.members} / ${s.capacity}</strong>명</span>${action}</div>
+    </article>`;
   }
 
   function studyDetailHTML(s) {
     const st=ownState, members=st.members||[];
-    if(st.can_manage)return MONCStudyManagement.render(s,st);
     const restrictions=[s.min_level?`몬크 Lv.${s.min_level} 이상`:'',s.require_experience?'면접 진출 경험 인증 필수':'',...(s.required_skills||[]).map(v=>skills[v])].filter(Boolean);
+    const pending=st.application?.status==='pending';
+    const canApply=hasOpenSeat(s)&&!st.owner&&!st.joined&&!pending;
+    const observer=st.administrator&&!st.owner&&!st.joined;
     const unavailable=s.status!=='open'?(s.status==='ended'?'스터디 활동이 종료됐어요':'모집이 마감됐어요'):s.members>=s.capacity?'정원이 찼어요':'';
-    const action=st.room_available||st.owner?'':st.joined?'<span class="cm-detail-state">참여 중인 스터디</span>':st.application?.status==='pending'?'<span class="cm-detail-state">참여 승인 대기 중</span>':unavailable?`<span class="cm-detail-state">${unavailable}</span>`:btn(session?'apply':'study-login',session?'스터디 지원하기':'로그인하고 지원하기',s.id);
+    const detailStatus=st.joined?(st.room_available||st.owner?'':'참여 중인 스터디'):pending?'참여 승인 대기 중':unavailable;
+    const apply=canApply?btn(session?'apply':'study-login',session?'지원서 작성':'로그인하고 지원하기',s.id):'';
+    const roomHeading=st.room_available&&!apply?MONCStudyManagement.roomEntry(s.id,'',{observer}):'';
+    const applyActions=apply?(st.room_available?MONCStudyManagement.roomEntry(s.id,'',{observer,application:apply}):`<div class="cm-study-apply">${apply}</div>`):'';
     const people=members.map(v=>v.profile?`<div class="cm-detail-person"><span class="cm-avatar" aria-hidden="true">${esc(v.profile.nickname.slice(0,1))}</span><div><strong>${esc(v.profile.nickname)}</strong>${v.role==='owner'?'<span class="cm-person-role">모집자</span>':''}${v.profile.assessment||v.profile.certificates.length?`<p class="cm-caption">${[v.profile.assessment?'몬크 Lv.'+v.profile.assessment.level:'',v.profile.certificates.length?'면접 경험 인증':''].filter(Boolean).join(' · ')}</p>`:''}</div>${btn('profile','프로필',v.profile.id,true)}</div>`:'<p class="cm-muted">이용이 제한된 프로필입니다.</p>').join('');
     const guide=st.joined?`<section class="cm-detail-block"><div class="cm-detail-section-head"><h3>참여 안내</h3><span class="cm-caption">참여자에게만 공개</span></div>${st.member_guide?`<p class="cm-detail-copy">${esc(st.member_guide)}</p>`:!st.owner?'<p class="cm-muted">모집자가 모임 안내를 준비하고 있어요.</p>':''}${st.owner?btn('study-guide',st.member_guide?'안내 수정':'참여 안내 작성',s.id,true):''}</section>`:'';
-
-    const roomHeading=st.room_available?`<p class="sm-room-schedule">${esc([studySchedule(s.schedule),s.location].filter(Boolean).join(' · '))}</p>${MONCStudyManagement.roomEntry(s.id)}`:'';
-    return `<article class="cm-study-detail"><div class="cm-detail-back">${btn('studies','← 스터디 목록','',true)}</div><header class="cm-detail-hero"><div class="cm-detail-status">${tag(activity.categories[s.study_category]||'면접 준비',true)}${tag(statuses[s.status],s.status!=='open')}<span><strong>${s.members}</strong> / ${s.capacity}명 참여</span></div><h2>${esc(s.title)}</h2>${studyOrganizer(s)}${roomHeading}${s.status==='closed'&&!st.room_available?'<p class="cm-muted">모집은 마감됐지만 기존 참여자의 스터디는 계속됩니다.</p>':s.status==='ended'?'<p class="cm-muted">활동이 종료된 스터디입니다.</p>':''}${(s.tags||[]).length?`<div class="cm-detail-tags" aria-label="스터디 태그">${s.tags.map(v=>btn('study-tag-search','#'+v,v,true)).join('')}</div>`:''}<dl class="cm-detail-facts"><div><dt>진행 방식</dt><dd>${s.mode==='online'?'온라인':'오프라인'}</dd></div>${st.room_available?'':`<div><dt>모임 시간</dt><dd>${esc(studySchedule(s.schedule))}</dd></div>${s.mode==='offline'||s.location?`<div><dt>장소</dt><dd>${esc(s.location||'장소 미정')}</dd></div>`:''}`}${s.goals?`<div><dt>${activity.goals(s.study_category)}</dt><dd>${esc(s.goals)}</dd></div>`:''}</dl>${action?`<div class="cm-detail-action">${action}</div>`:''}${!st.owner&&(st.joined||st.application?.status==='pending')&&!st.contact_shared&&['open','closed'].includes(s.status)?`<div class="cm-contact-request"><p>조장이 실명·연락처를 확인할 수 있도록 제공 동의를 확인해 주세요.</p>${btn('contact-consent','실명·연락처 제공 동의',s.id,true)}</div>`:''}${st.application&&!st.joined&&st.application.status!=='pending'?`<p class="cm-muted">내 지원: ${esc(statuses[st.application.status])}</p>`:''}</header>${activity.sourceHTML(s)}${s.study_category==='volunteer'&&(s.meetup_time||s.meetup_place)?`<section class="cm-detail-block"><h3>우리 모임 집결 안내</h3><p>${esc((s.meetup_time||'').slice(0,5))} ${esc(s.meetup_place||'')}</p></section>`:''}<div class="cm-detail-layout"><div class="cm-detail-main"><section class="cm-detail-block"><h3>스터디 소개</h3><p class="cm-detail-copy">${esc(s.description)}</p></section>${(s.recruitment_conditions||[]).length||restrictions.length?`<section class="cm-detail-block"><h3>모집 조건</h3>${(s.recruitment_conditions||[]).length?`<ul class="cm-detail-conditions">${s.recruitment_conditions.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`:''}${restrictions.length?`<div class="cm-detail-restrictions"><h4>지원에 필요한 인증·준비 조건</h4><ul>${restrictions.map(v=>`<li>${esc(v)}</li>`).join('')}</ul></div>`:''}</section>`:''}${guide}</div><aside class="cm-detail-aside" aria-label="참여자와 모집 관리"><section class="cm-detail-block"><div class="cm-detail-section-head"><h3>함께하는 사람</h3><span class="cm-caption">${s.members}명</span></div>${session?people:'<p class="cm-muted">로그인하면 참여자 프로필을 확인할 수 있어요.</p>'}</section></aside></div><footer class="cm-detail-footer">${!st.owner&&st.joined?btn('study-leave','스터디 나가기',s.id,true):st.application?.status==='pending'?btn('application-withdraw','지원 철회',st.application.id,true):''}${btn('report','신고',s.id,true,'data-type="study"')}</footer></article>`;
+    const manage=st.can_manage?`<a class="cm-btn-ghost" href="${esc(studyPath(s.id,s.status==='open'?'applicants':'settings'))}">스터디 관리</a>`:'';
+    return `<article class="cm-study-detail">
+      <div class="cm-detail-back">${btn('studies','← 스터디 목록','',true)}${manage}</div>
+      <header class="cm-detail-hero">
+        <div class="cm-detail-status">${tag(activity.categories[s.study_category]||'면접 준비',true)}${tag(statuses[s.status],s.status!=='open')}<span><strong>${s.members}</strong> / ${s.capacity}명 참여</span></div>
+        <h2 tabindex="-1">${esc(s.title)}</h2>
+        ${studyOrganizer(s)}${roomHeading}
+        ${detailStatus?`<p class="cm-detail-state">${detailStatus}</p>`:''}
+        ${(s.tags||[]).length?`<div class="cm-detail-tags" aria-label="스터디 태그">${s.tags.map(v=>btn('study-tag-search','#'+v,v,true)).join('')}</div>`:''}
+        <dl class="cm-detail-facts">
+          <div><dt>진행 방식</dt><dd>${s.mode==='online'?'온라인':'오프라인'}</dd></div>
+          <div><dt>모임 시간</dt><dd>${esc(studySchedule(s.schedule))}</dd></div>
+          ${s.mode==='offline'||s.location?`<div><dt>장소</dt><dd>${esc(s.location||'장소 미정')}</dd></div>`:''}
+          ${s.goals?`<div><dt>${activity.goals(s.study_category)}</dt><dd>${esc(s.goals)}</dd></div>`:''}
+        </dl>
+        ${!st.owner&&(st.joined||pending)&&!st.contact_shared&&['open','closed'].includes(s.status)?`<div class="cm-contact-request"><p>조장이 실명·연락처를 확인할 수 있도록 제공 동의를 확인해 주세요.</p>${btn('contact-consent','실명·연락처 제공 동의',s.id,true)}</div>`:''}
+        ${st.application&&!st.joined&&!pending?`<p class="cm-muted">내 지원: ${esc(statuses[st.application.status])}</p>`:''}
+      </header>
+      ${activity.sourceHTML(s)}
+      ${s.study_category==='volunteer'&&(s.meetup_time||s.meetup_place)?`<section class="cm-detail-block"><h3>우리 모임 집결 안내</h3><p>${esc((s.meetup_time||'').slice(0,5))} ${esc(s.meetup_place||'')}</p></section>`:''}
+      <div class="cm-detail-layout">
+        <div class="cm-detail-main">
+          <section class="cm-detail-block"><h3>스터디 소개</h3><p class="cm-detail-copy">${esc(s.description)}</p></section>
+          ${(s.recruitment_conditions||[]).length||restrictions.length?`<section class="cm-detail-block"><h3>모집 조건</h3>
+            ${(s.recruitment_conditions||[]).length?`<ul class="cm-detail-conditions">${s.recruitment_conditions.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`:''}
+            ${restrictions.length?`<div class="cm-detail-restrictions"><h4>지원에 필요한 인증·준비 조건</h4><ul>${restrictions.map(v=>`<li>${esc(v)}</li>`).join('')}</ul></div>`:''}
+          </section>`:''}
+          ${applyActions}${guide}
+        </div>
+        <aside class="cm-detail-aside" aria-label="참여자"><section class="cm-detail-block"><div class="cm-detail-section-head"><h3>함께하는 사람</h3><span class="cm-caption">${s.members}명</span></div>${session?people:'<p class="cm-muted">로그인하면 참여자 프로필을 확인할 수 있어요.</p>'}</section></aside>
+      </div>
+      <footer class="cm-detail-footer">${!st.owner&&st.joined?btn('study-leave','스터디 나가기',s.id,true):pending?btn('application-withdraw','지원 철회',st.application.id,true):''}${btn('report','신고',s.id,true,'data-type="study"')}</footer>
+    </article>`;
   }
   function profileHTML(p) {
     const a=p.assessment,certs=p.certificates;
@@ -731,7 +820,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
   }
   async function act(action,id,node) {
     if(action==='study-delete') {
-      const owner=route().view==='study'?current?.id===id && ownState.owner:ownedStudies.has(id);
+      const owner=route().view==='study'?current?.id===id&&ownState.owner:studyActivity?.members.get(id)==='owner';
       if(!operator && !owner)return;
       try {
         if(!await MONCStudyDelete(id,node.dataset.studyTitle))return;
@@ -784,7 +873,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       const page=data.items.slice(0,data.limit);
       if(studies)await loadRoomEntries(page);
       if(turn!==sequence || !list.isConnected)return;
-      list.insertAdjacentHTML('beforeend',page.map(studies?(s,i)=>studyHTML(s,false,items.length+i+1):postHTML).join(''));
+      list.insertAdjacentHTML('beforeend',page.map(studies?(s,i)=>studyHTML(s,items.length+i+1):postHTML).join(''));
       items.push(...page);
       next=data.items.length>data.limit?page.at(-1):null;
       node.hidden=!next;
@@ -859,11 +948,15 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     }
     const experienceThread=e.target.closest('[data-experience-thread]');
     const category=e.target.closest('[data-community-category]');
+    const studyLink=e.target.closest('[data-study-route]');
     const link=e.target.closest('[data-route]'),node=e.target.closest('[data-action]');
-    if(experienceThread||category||link) {
+    const openMenu=app.querySelector('.cm-activity-manage[open]');
+    if(openMenu&&!openMenu.contains(e.target))openMenu.open=false;
+    if(experienceThread||category||studyLink||link) {
       if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
       e.preventDefault();
       if(experienceThread)navigate('thread',experienceThread.dataset.experienceThread,true);
+      else if(studyLink)goToCommunity(studyLink.href);
       else if(category) {
         const keyboard=e.detail===0;
         goToCommunity(category.href);
@@ -948,7 +1041,12 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       if(problem)showStudyErrors(f,[problem]);error.textContent=problem?problem[1]:errorText(err);error.hidden=false;
     }finally{submit.disabled=false;}
   });
-  document.addEventListener('keydown',e=>{if(e.target.id==='f-study-tag'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();addStudyTag(e.target.value);}});
+  document.addEventListener('keydown',e=>{
+    if(e.target.id==='f-study-tag'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();addStudyTag(e.target.value);}
+    if(e.key!=='Escape')return;
+    const menu=e.target.closest('.cm-activity-manage[open]');
+    if(menu){menu.open=false;menu.querySelector('summary').focus();}
+  });
   addEventListener('popstate',()=>{
     // 메뉴만 열고 닫은 경우에는 보고 있던 목록과 검색 조건을 유지한다.
     if(currentUrl===location.href)return;
