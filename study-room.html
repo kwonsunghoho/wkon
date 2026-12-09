@@ -20,9 +20,9 @@
   <script src="inapp.js?v=20260827" defer></script>
 <title>우리 스터디 — MONC 몬크</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="study-room.css?v=20261208-task-delete-button">
-<script defer src="study-room-board.js?v=20261204-assignments"></script>
-<script defer src="study-room.js?v=20261208-task-delete-button"></script>
+<link rel="stylesheet" href="study-room.css?v=20261209-board-index">
+<script defer src="study-room-board.js?v=20261209-board-index"></script>
+<script defer src="study-room.js?v=20261209-board-index"></script>
 </head><body data-nav-offset>
 <main id="main" tabindex="-1"><div id="room"><div class="wrap"><p role="status">스터디를 불러오는 중입니다.</p></div></div></main>
 <dialog id="editor" aria-labelledby="task-editor-title"><form id="task-form"><h2 id="task-editor-title">과제 올리기</h2>
@@ -57,8 +57,10 @@
 </form></dialog>
 <dialog id="board-editor" class="board-dialog" aria-labelledby="board-editor-title"><form>
   <h2 id="board-editor-title" data-board-title>팀 게시판 글쓰기</h2>
+  <label for="board-post-title">제목</label>
+  <input id="board-post-title" name="title" type="text" maxlength="100" required autofocus>
   <label for="board-post-body">내용</label>
-  <textarea id="board-post-body" name="body" rows="5" maxlength="5000" placeholder="연습한 내용이나 팀원에게 물어볼 것을 적어보세요." autofocus></textarea>
+  <textarea id="board-post-body" name="body" rows="5" maxlength="5000" placeholder="연습한 내용이나 팀원에게 물어볼 것을 적어보세요."></textarea>
   <div data-board-files>
     <ul class="board-editor-files" data-board-existing aria-label="기존 첨부" hidden></ul>
     <label for="board-file-input">파일 첨부 <span>최대 3개 · 합계 40MB</span></label>

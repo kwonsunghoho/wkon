@@ -22,7 +22,7 @@
   const repeatFields = document.getElementById('task-repeat');
   const weekdayFields = document.getElementById('task-weekdays');
   let uid, room, taskId, tab=fromLog?'log':'board', peerId, editId, requestId, deleteId, busy=false, recorder, mic, micTicket=0;
-  let message='', error='', started=false;
+  let message='', error='', started=false, teamAnswer=false;
   const task = () => tasksById.get(taskId);
   const taskName = t => t.title || `과제 ${t.week}`;
   const mine = t => t?.answers.find(a=>a.mine);
@@ -141,7 +141,7 @@
     const filename=d.file?.name||(!d.removeFile?a?.file_name:null);
     return `${tip}<h3>${a?'제출 수정':'과제 제출'}</h3>
       <label>답변<textarea id="body" maxlength="10000" rows="4" placeholder="답변을 적거나 영상·녹음을 첨부해 주세요.">${esc(d.text)}</textarea></label>
-      <div class="actions answer-tools"><label>${filename?'파일 바꾸기':'파일 첨부'}<input id="upload" type="file" ${recorder?'disabled':''}
+      <div class="actions answer-tools"><label>${filename?'파일 바꾸기':tab==='team'?'영상·파일 첨부':'파일 첨부'}<input id="upload" type="file" ${recorder?'disabled':''}
         aria-describedby="answer-file-limit" accept="audio/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.pdf,.docx,.hwp,.hwpx,.txt"></label>
         ${button(recorder?'stop':'record',recorder?'녹음 마치기':'직접 녹음')}</div>
       <p id="answer-file-limit" class="muted">사진·영상·녹음·문서, 최대 40MB</p>
@@ -160,10 +160,15 @@
       <p class="muted">${esc(t.author?`${t.author} · `:'')}${t.repetition?'기존 제출 기록':`${esc(fmt(t.due))} 마감`}</p>
       ${parent.editable?`<div class="actions">${button('edit','과제 수정')}${canDelete(parent)?button('delete-task','과제 삭제','class="task-danger"'):''}</div>`:''}
       <p class="task-content">${esc(t.question)}</p><hr>${homework(t)}`;
+    const canAnswer=room.role!=='observer'&&canSubmit(t);
+    if(canAnswer&&teamAnswer)return `<div class="actions">${button('close-team-answer','팀원 답변 보기')}</div>
+      <h2 id="team-answer-heading" tabindex="-1">${esc(taskName(parent))}</h2>${homework(t)}`;
+    const teamHeader=`<div class="team-answer-head"><h2>팀원 답변</h2>
+      ${canAnswer?button('open-team-answer',mine(t)?'내 답변 수정':'내 답변 올리기','class="primary"'):''}</div>`;
     const a=t.answers.find(a=>a.id===peerId)||t.answers.find(a=>!a.mine)||t.answers[0];
-    if(!a)return '<h2>팀원 답변</h2>'+notice('이 과제에 제출한 답변이 없습니다.');
+    if(!a)return teamHeader+notice('이 과제에 제출한 답변이 없습니다.');
     peerId=a.id;
-    return `<h2>팀원 답변</h2><label>확인할 답변<select id="peer">${t.answers.map(v=>`<option value="${esc(v.id)}" ${v.id===a.id?'selected':''}>${esc(v.name)}${v.mine?' (나)':''}</option>`).join('')}</select></label>
+    return `${teamHeader}<label>확인할 답변<select id="peer">${t.answers.map(v=>`<option value="${esc(v.id)}" ${v.id===a.id?'selected':''}>${esc(v.name)}${v.mine?' (나)':''}</option>`).join('')}</select></label>
       ${asset(a)}<hr><h3>한 줄 피드백</h3>${notes(a.notes)||notice('아직 남긴 피드백이 없습니다.')}
       ${room.role!=='observer'&&!a.mine&&room.status!=='ended'&&!t.deleted_at?`<form id="note"><label>이 답변에서 어떤 점이 궁금했나요?<textarea name="body" maxlength="300" required></textarea></label><button class="primary">피드백 남기기</button></form>`:''}`;
   }
@@ -233,7 +238,10 @@
         for(const [key,value] of Object.entries(payload))if(value!==null)fd.set(key,value);
         await fileCall(fd);
       }else await rpc('save-answer',{...payload,remove_file:d.removeFile});
-      clearDraft(d);drafts.delete(t.id);message=existing?'제출물을 수정했습니다.':'과제를 제출했습니다.';await refresh();
+      clearDraft(d);drafts.delete(t.id);
+      if(tab==='team'){teamAnswer=false;peerId=d.id;}
+      message=existing?'제출물을 수정했습니다.':'과제를 제출했습니다.';await refresh();
+      if(tab==='team')root.querySelector('[data-cmd=open-team-answer]')?.focus();
     }finally{control.disabled=false;progress.hidden=true;}
   }
   function showEditor(edit){
@@ -292,14 +300,24 @@
       const cmd=b.dataset.cmd;
       if(cmd==='tab'){
         stopMic();
+        teamAnswer=false;
         tab=b.dataset.tab;
-        selectVisibleTask();
-        render();root.querySelector('[aria-current=page]')?.focus();return;
+        if(tab==='team'){
+          try {await refresh();}
+          catch(failure) {selectVisibleTask();render();throw failure;}
+        } else {selectVisibleTask();render();}
+        root.querySelector('[aria-current=page]')?.focus();return;
       }
       if(cmd==='record')await record();
       if(cmd==='stop'&&recorder?.state==='recording')recorder.stop();
+      if(cmd==='open-team-answer'&&tab==='team'&&room.role!=='observer'&&canSubmit(task())){
+        teamAnswer=true;draft().editing=true;render();root.querySelector('#team-answer-heading')?.focus();
+      }
+      if(cmd==='close-team-answer'){
+        stopMic();teamAnswer=false;render();root.querySelector('[data-cmd=open-team-answer]')?.focus();
+      }
       if(cmd==='edit-answer'){draft().editing=true;render();root.querySelector('#body')?.focus();}
-      if(cmd==='cancel-answer'){stopMic();clearDraft(drafts.get(taskId));drafts.delete(taskId);render();}
+      if(cmd==='cancel-answer'){stopMic();clearDraft(drafts.get(taskId));drafts.delete(taskId);teamAnswer=false;render();if(tab==='team')root.querySelector('[data-cmd=open-team-answer]')?.focus();}
       if(cmd==='remove-answer-file'){
         const d=draft();clearDraft(d);d.file=d.url=null;d.removeFile=true;render();
       }
@@ -330,6 +348,7 @@
   root.addEventListener('change',e=>{
     if((e.target.id==='task-select'||e.target.id==='slot-select')&&!busy){
       stopMic();
+      teamAnswer=false;
       const chosen=tasksById.get(e.target.value);
       taskId=(e.target.id==='task-select'?preferredSlot(chosen):chosen)?.id;
       peerId=null;render();root.querySelector('#'+e.target.id)?.focus();

@@ -1,7 +1,7 @@
 // 과제와 팀 게시판 첨부는 비공개 버킷에서만 다룬다.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.117.3';
 
-const FN_VERSION = '2026-12-04-assignments';
+const FN_VERSION = '2026-12-09-board-titles';
 const bucket = 'study-room-private';
 const limit = 40 * 1024 * 1024;
 const headers = {
@@ -57,16 +57,18 @@ function saveError(error: {code?: string; message?: string}) {
 }
 
 async function uploadBoard(svc: SupabaseClient, actor: string, form: FormData, editing: boolean) {
-  const room = form.get('room'), id = form.get('id'), body = form.get('body');
+  const room = form.get('room'), id = form.get('id'), body = form.get('body'), title = form.get('title');
   const change = form.get('change'), revision = form.get('revision'), keep = form.getAll('keep');
   const files = form.getAll('files').filter((entry): entry is File => entry instanceof File);
   if (!uuid(room) || !uuid(id) || typeof body !== 'string' || body.length > 5000) return reply({ok:false,code:'request'},400);
+  if (title !== null && (typeof title !== 'string' || !title.trim() || title.trim().length > 100)) return reply({ok:false,code:'request'},400);
   if (editing && (!uuid(change) || (revision !== null && typeof revision !== 'string') || !keep.every(uuid))) return reply({ok:false,code:'request'},400);
   if ((!editing && !files.length) || files.length + keep.length > 3 || files.some(file => !file.size)
       || files.reduce((size,file) => size + file.size,0) > limit) return reply({ok:false,code:'size'},400);
 
   const args = {p_actor:actor,p_room:room};
-  const changeData = editing ? {id,body,change,revision,keep} : {id,body};
+  const post = {id,body,...(typeof title === 'string' ? {title:title.trim()} : {})};
+  const changeData = editing ? {...post,change,revision,keep} : post;
   const grant = await svc.rpc('study_room_board_file',{...args,p_action:editing?'edit-check':'upload-check',p_data:changeData});
   if (grant.error) return saveError(grant.error);
   if (grant.data?.saved) return reply({ok:true,id});

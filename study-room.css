@@ -21,6 +21,7 @@
 #room .task-select{margin-bottom:14px}
 #room .task-select label{margin-bottom:6px}
 #room .task-progress{color:#1b3a6b;font-size:14px;font-weight:700}
+#room .team-answer-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
 #editor [hidden]{display:none!important}
 #editor select{width:100%;min-width:0;border:1px solid #acbbcb;border-radius:8px;padding:10px;font:inherit;font-size:16px;color:inherit;background:white}
 #editor fieldset{min-width:0;margin:14px 0;padding:0;border:0}
@@ -77,23 +78,27 @@ body:has(#study-board) { background: white; }
 #room .board-heading [data-board=refresh] { width: 44px; display: grid; place-items: center; border: 0; padding: 0; color: var(--room-muted); }
 #room .board-heading [data-board=refresh]:hover, #room .board-post-menu summary:hover { color: var(--room-navy); }
 #room .board-empty, #room .board-state { padding: 17px 0; }
-#room .board-pinned { background: var(--room-tint); border-radius: 8px; margin-bottom: 12px; padding-inline: 12px; }
-#room .board summary { list-style: none; cursor: pointer; }
-#room .board summary::-webkit-details-marker { display: none; }
-#room .board-pinned > summary { display: flex; align-items: center; gap: 8px; min-height: 47px; color: var(--room-navy); }
-#room .board-pinned > summary svg { width: 17px; height: 17px; flex: 0 0 17px; }
-#room .board-pinned[open] > summary svg:last-child { transform: rotate(90deg); }
-#room .board-pin-title { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 750; }
-#room .board-pin-label { white-space: nowrap; color: #456087; font-size: 12px; font-weight: 650; }
-#room .board-pinned > .board-post { border-top: 1px solid var(--room-border); }
-#room .board-post { padding: 7px 0 10px; }
-#room .board > .board-post + .board-post { border-top: 1px solid var(--room-border); }
+#room .board-index { margin: 0 0 10px; padding: 0; list-style: none; }
+#room .board-index > li { border-bottom: 1px solid var(--room-border); }
+#room .board-index-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 66px; padding: 10px 4px; border: 0; border-radius: 0; color: var(--room-ink); text-align: left; }
+#room .board-index-row:hover { background: var(--room-tint); }
+#room .board-index-row > svg { flex: none; width: 17px; height: 17px; color: var(--room-muted); }
+#room .board-index-copy { display: grid; gap: 3px; min-width: 0; }
+#room .board-index-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 16px; }
+#room .board-index-meta { color: var(--room-muted); font-size: 13px; font-weight: 450; }
+#room .board-index-pin { display: inline-flex; gap: 3px; align-items: center; color: var(--room-navy); font-size: 12px; font-weight: 750; }
+#room .board-index-pin svg { width: 13px; height: 13px; }
+#room .board-detail-back button { padding-inline: 0; border: 0; background: transparent; }
+#room .board-post { padding: 9px 0 10px; }
+#room .board-post h2 { overflow-wrap: anywhere; }
+#room .board-post-head + .board-body { padding-block-start: 14px; border-top: 1px solid var(--room-border); }
 #room .board-post-head { justify-content: space-between; min-height: 44px; }
 #room .board-author { gap: 8px; line-height: 1.35; flex-wrap: wrap; }
 #room .board-author b { color: var(--room-ink); font-size: 15px; }
 #room .board-author :is(time, span) { color: var(--room-muted); font-size: 12px; }
 #room .board-post-menu { position: relative; }
-#room .board-post-menu summary { color: var(--room-muted); display: grid; place-items: center; width: 44px; min-height: 44px; margin-right: -8px; }
+#room .board-post-menu summary { color: var(--room-muted); display: grid; place-items: center; width: 44px; min-height: 44px; margin-right: -8px; list-style: none; cursor: pointer; }
+#room .board-post-menu summary::-webkit-details-marker { display: none; }
 #room .board-post-menu > div { position: absolute; z-index: 2; top: 40px; right: 0; min-width: 105px; padding-inline: 8px; border: 1px solid var(--room-border); border-radius: 8px; background: white; box-shadow: 0 3px 12px #142c5217; }
 #room .board-post-menu button { width: 100%; text-align: left; white-space: nowrap; border: 0; padding-inline: 5px; font-size: 14px; }
 #room .board-body { margin: 0; color: var(--room-ink); font-size: 16px; white-space: pre-wrap; }
