@@ -102,6 +102,8 @@ node scripts/community-file-tests.mjs
 node scripts/community-preview-server.mjs --deps <임시 PGlite 설치 경로> --source <레포 루트>
 ```
 
+서버를 실행한 뒤 `http://127.0.0.1:5518/community.html`에서 확인한다.
+
 ## 운영 적용 순서
 
 최초 설치에만 `20261013090000_community.sql` → `community-file`(JWT 검증 ON) → `20261013091000_community_cleanup.sql` 순서로 적용한다. Vault의 기존 `monc_lab_cleanup_service_role`을 사용한다. 후속 기능은 해당 마이그레이션과 함수를 먼저 적용한 뒤 화면을 배포한다. 모집 조건·태그, 지원 이유 선택, 내보내기, 재모집, 연락처 동의 SQL은 `20261103*community*.sql`, 관리자 운영은 `20261105062252_community_study_management.sql`, 활동 유형·동행은 `20261110102840_community_activity_categories.sql`·`20261111131238_volunteer_companions.sql`에 있다. 최초 설치의 회원 쓰기·서류 업로드·최종 심사는 오너의 실제 계정에서 확인한다. 운영 반영·권한 확인 범위는 [implementation-status.md](implementation-status.md)에서 확인한다.

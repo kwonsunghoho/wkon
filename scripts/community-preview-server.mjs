@@ -95,7 +95,6 @@ const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.webp
 const json=(res,v)=>{res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(v));};
 const server=http.createServer(async(req,res)=>{try{
   const url=new URL(req.url,'http://127.0.0.1');
-  if(url.pathname==='/board.html'||url.pathname==='/selected.html'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(await fs.readFile(path.join(root,'scripts/'+(url.pathname==='/selected.html'?'community-home-preview.html':'community-preview-board.html')),'utf8'));return;}
   if(url.pathname==='/__api/rpc') {const chunks=[];for await(const c of req){chunks.push(c);if(Buffer.concat(chunks).length>100000)throw new Error('요청 크기');}const data=JSON.parse(Buffer.concat(chunks));if(!['community_read','community_member','community_admin'].includes(data.fn))throw new Error('함수 이름');try{const r=await lock(()=>rpc(data.who,data.fn,data.p_action,data.p_data));json(res,{data:r,error:null});}catch(e){json(res,{data:null,error:{message:e.message,code:e.code}});}return;}
   if(url.pathname==='/__api/file') {const request=new Request(url,{method:'POST',headers:req.headers,body:req,duplex:'half'}),isForm=req.headers['content-type']?.includes('multipart/form-data');const form=isForm?await request.formData():null,data=form?Object.fromEntries(form):await request.json(),who=url.searchParams.get('who');try{const result=await lock(async()=>{
     if(!ids[who])throw new Error('community:login_required');
@@ -126,4 +125,4 @@ const server=http.createServer(async(req,res)=>{try{
   const local=['community-volunteer.js','community-activity.js','community-activity.css','community-study-management.js','community-study-management.css','community.js','community.css','community-home.js','community-home.css','nav.js','nav.css','index.css'];const shared=['tokens.css','inapp.js'];if(!local.includes(name)&&!shared.includes(name)&&!name.endsWith('.css')&&!name.startsWith('images/')&&!name.startsWith('fonts/')){res.writeHead(404);res.end();return;}
   const p=path.join(local.includes(name)?root:source,name);const content=await fs.readFile(p);res.writeHead(200,{'Content-Type':mime[path.extname(p)]||'application/octet-stream'});res.end(content);
 }catch(e){res.writeHead(500);res.end('로컬 확인 서버 오류');}});
-const downloads=new Map();server.listen(port,'127.0.0.1',()=>process.stdout.write('운영 호출이 차단된 확인 화면: http://127.0.0.1:'+port+'/selected.html\n'));
+const downloads=new Map();server.listen(port,'127.0.0.1',()=>process.stdout.write('운영 호출이 차단된 확인 화면: http://127.0.0.1:'+port+'/community.html\n'));
