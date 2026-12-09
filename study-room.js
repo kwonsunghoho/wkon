@@ -139,8 +139,7 @@
     const d=draft(),previous=history(t).at(-1);
     const tip=previous&&!a?`<blockquote><b>이전 과제에서 받은 피드백</b><p>${esc(previous.body)}</p></blockquote>`:'';
     const filename=d.file?.name||(!d.removeFile?a?.file_name:null);
-    return `${tip}<h3>${a?'제출 수정':'과제 제출'}</h3>
-      <label>답변<textarea id="body" maxlength="10000" rows="4" placeholder="답변을 적거나 영상·녹음을 첨부해 주세요.">${esc(d.text)}</textarea></label>
+    return `${tip}<label>답변<textarea id="body" maxlength="10000" rows="4" placeholder="답변을 적거나 영상·녹음을 첨부해 주세요.">${esc(d.text)}</textarea></label>
       <div class="actions answer-tools"><label>${filename?'파일 바꾸기':tab==='team'?'영상·파일 첨부':'파일 첨부'}<input id="upload" type="file" ${recorder?'disabled':''}
         aria-describedby="answer-file-limit" accept="audio/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.pdf,.docx,.hwp,.hwpx,.txt"></label>
         ${button(recorder?'stop':'record',recorder?'녹음 마치기':'직접 녹음')}</div>
@@ -161,7 +160,7 @@
       ${parent.editable?`<div class="actions">${button('edit','과제 수정')}${canDelete(parent)?button('delete-task','과제 삭제','class="task-danger"'):''}</div>`:''}
       <p class="task-content">${esc(t.question)}</p><hr>${homework(t)}`;
     const canAnswer=room.role!=='observer'&&canSubmit(t);
-    if(canAnswer&&teamAnswer)return `<div class="actions">${button('close-team-answer','팀원 답변 보기')}</div>
+    if(canAnswer&&teamAnswer)return `<div class="actions">${button('close-team-answer','목록으로','aria-label="팀원 답변 목록으로"')}</div>
       <h2 id="team-answer-heading" tabindex="-1">${esc(taskName(parent))}</h2>${homework(t)}`;
     const teamHeader=`<div class="team-answer-head"><h2>팀원 답변</h2>
       ${canAnswer?button('open-team-answer',mine(t)?'내 답변 수정':'내 답변 올리기','class="primary"'):''}</div>`;
