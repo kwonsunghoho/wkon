@@ -34,7 +34,12 @@
   }
   function applicants(s,st){
     const rows=st.applications||[];
-    if(!rows.length){selected='';detailOpen=false;return '<div class="sm-empty"><h2>승인 대기 중인 지원자가 없어요</h2><p>새 지원이 들어오면 이곳에서 준비 상태와 지원 이유를 확인할 수 있어요.</p></div>';}
+    if(!rows.length){
+      selected='';detailOpen=false;
+      const next=s.members>1?`<p>승인된 분은 참여자 목록에서 확인할 수 있어요.</p>${button('sm-tab','승인된 참여자 보기','members')}`
+        :'<p>새 지원이 들어오면 이곳에서 준비 상태와 지원 이유를 확인할 수 있어요.</p>';
+      return `<div class="sm-empty"><h2>승인 대기 중인 지원자가 없어요</h2>${next}</div>`;
+    }
     if(!rows.some(a=>a.id===selected)){selected=rows[0].id;detailOpen=false;}
     const a=rows.find(v=>v.id===selected);
     return `<div class="sm-workspace ${detailOpen?'has-detail':''}"><section class="sm-master" aria-label="지원자 목록"><div class="sm-section-head"><h2>지원자</h2><span class="sm-meta">최근 신청순</span></div><div class="sm-list-head" aria-hidden="true"><span>지원자</span><span>목표 · 준비 상태</span><span>신청일</span></div><div class="sm-applicants">${rows.map(v=>`<button type="button" class="sm-applicant ${v.id===selected?'is-selected':''}" data-action="sm-select" data-id="${e(v.id)}" aria-pressed="${v.id===selected}" aria-controls="sm-applicant-detail"><strong>${e(v.profile?.nickname||'프로필 확인 불가')}</strong><span class="sm-applicant-info"><b>${e(v.profile?.goals||'목표 미입력')}</b><span>${e(skillText(v.profile))}</span><small>${e(proof(v.profile))}</small></span><time datetime="${e(v.created_at)}">${day(v.created_at)}</time></button>`).join('')}</div><p class="sm-meta sm-list-help">지원자를 선택하면 상세 내용을 확인할 수 있어요.</p></section><section id="sm-applicant-detail" class="sm-detail" aria-label="선택한 지원자 상세"><div class="sm-desktop-detail">${applicantDetail(a,s,st)}</div>${mobileDetail(a,s,st)}</section></div>`;
@@ -69,7 +74,7 @@
     const settingButton=button('sm-tab','모집 설정','settings',`aria-pressed="${tab==='settings'}"`);
     const tabs=[['members','참여자 '+s.members],['guide','참여 안내'],['info','모집 정보']];
     const reopen=s.status==='closed'?button('study-reopen','다시 모집하기',s.id):'';
-    const secondary=reopen||(showApplicants?button('sm-tab',`지원자 ${pending}명`,'applicants',`aria-pressed="${tab==='applicants'}" aria-controls="sm-content"`):'');
+    const secondary=reopen||(showApplicants?button('sm-tab',`승인 대기 ${pending}명`,'applicants',`aria-pressed="${tab==='applicants'}" aria-controls="sm-content"`):'');
     const observer=st.administrator&&!st.owner&&!st.joined;
     const application=observer&&s.status==='open'&&s.members<s.capacity&&st.application?.status!=='pending'
       ?button('apply','지원하기',s.id):'';

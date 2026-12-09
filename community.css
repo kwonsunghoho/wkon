@@ -597,8 +597,9 @@ input, textarea { caret-color: var(--action); }
 .cm-activity-card .cm-study-tags { margin-top:14px; }
 .cm-activity-card .cm-study-tags:empty { display:none; }
 .cm-activity-card .cm-study-tags button { font-size:12px; padding:4px 0; min-height:32px; background:white; color:#545c68; }
-.cm-activity-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 16px; border-top:1px solid var(--border); font-size:13px; }
+.cm-activity-footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 16px; border-top:1px solid var(--border); font-size:13px; }
 .cm-activity-footer strong { font-size:16px; font-variant-numeric:tabular-nums; }
+.cm-activity-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-inline-start:auto; }
 .cm-activity-footer a { min-height:44px; padding:8px 12px; text-align:center; }
 .cm-study-search-panel { padding:0; border:0; border-radius:0; background:white; }
 

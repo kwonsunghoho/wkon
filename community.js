@@ -597,6 +597,8 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       action=`<a class="cm-btn" href="study-room.html?id=${encodeURIComponent(s.id)}">${label}</a>`;
     }
     const manage=operator||role==='owner';
+    const applicants=manage&&s.status==='open'
+      ?`<a class="cm-btn-ghost" href="${esc(studyPath(s.id,'applicants'))}">지원자 관리</a>`:'';
     return `<article class="cm-study cm-activity-card">
       <div class="cm-activity-body">
         <div class="cm-activity-head">
@@ -605,7 +607,6 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
           <span class="cm-activity-number" aria-label="목록 순번 ${number}">No. ${number}</span>
           ${manage?`<details class="cm-activity-manage" name="study-management"><summary aria-label="${esc(s.title)} 관리">관리</summary>
             <div class="cm-activity-menu">
-              ${s.status==='open'?`<a href="${esc(studyPath(s.id,'applicants'))}">지원자 관리</a>`:''}
               <a href="${esc(studyPath(s.id,'settings'))}">모집 설정</a>
               ${s.status==='closed'?`<a href="${esc(studyPath(s.id,'reopen'))}">다시 모집하기</a>`:''}
               ${studyDeleteButton(s)}
@@ -622,7 +623,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
         ${conditionTags(s)}
         ${(!s.study_category||s.study_category==='interview')&&proof.length?`<div class="cm-study-proof">${proof.map(v=>`<span>${v}</span>`).join('')}</div>`:''}
       </div>
-      <div class="cm-activity-footer"><span>참여 <strong>${s.members} / ${s.capacity}</strong>명</span>${action}</div>
+      <div class="cm-activity-footer"><span>참여 <strong>${s.members} / ${s.capacity}</strong>명</span><div class="cm-activity-actions">${applicants}${action}</div></div>
     </article>`;
   }
 
