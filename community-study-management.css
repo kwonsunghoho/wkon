@@ -230,6 +230,14 @@
 .sm-room-actions .sm-room-link:hover { background:var(--accent-dark); }
 .sm-room-actions .sm-button { flex:none; padding:8px 12px; }
 .sm-room-actions .sm-button[aria-pressed=true] { background:var(--action-tint); }
+.sm-recruit-actions > :is(.sm-room-link,[data-action="apply"]) {
+  flex:1; min-width:0; min-height:52px; border:1px solid var(--action); padding:8px 12px;
+  font-size:15px; text-align:center;
+}
+.sm-recruit-actions [data-action="apply"] { background:var(--action); color:var(--action-ink); }
+.sm-recruit-actions [data-action="apply"]:hover:not(:disabled) { background:var(--accent-dark); }
+.sm-recruit-actions .sm-room-link { background:white; color:var(--action); }
+.sm-recruit-actions .sm-room-link:hover { background:var(--action-tint); }
 .sm-room-manage .sm-summary { margin:12px 0 0; }
 .sm-room-manage .sm-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0; }
 .sm-room-settings { display:flex; justify-content:flex-end; align-items:center; gap:16px; margin-top:20px; }

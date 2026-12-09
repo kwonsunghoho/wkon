@@ -41,17 +41,16 @@
   }
   function members(s,st){return `<section class="sm-members"><div class="sm-section-head"><h2>참여자 ${s.members}명</h2><span class="sm-meta">조장 포함</span></div>${(st.members||[]).map(v=>`<article class="sm-member"><div><h3>${e(v.profile?.nickname||'프로필 확인 불가')}${v.role==='owner'?'<span class="sm-owner-label">조장</span>':''}</h3><p class="sm-meta">${e(v.profile?.goals||'목표 미입력')} · ${e(proof(v.profile))}</p>${v.contact?`<p class="sm-member-contact">${e(v.contact.name)} · ${e(v.contact.phone)}</p>`:v.role!=='owner'?'<p class="sm-meta">실명·연락처 제공 동의 전</p>':''}</div><div class="sm-member-actions">${v.profile?button('sm-profile','프로필 보기',v.profile.id):''}${v.role!=='owner'&&v.profile&&['open','closed'].includes(s.status)?`<details><summary>참여 관리</summary><div>${button('study-transfer','조장 인계',v.profile.id)}${button('study-remove-member','내보내기',v.profile.id)}</div></details>`:''}</div></article>`).join('')}</section>`;}
   function settings(s,st){return `<section class="sm-settings"><h2>모집 설정</h2><p>${s.status==='open'?`현재 ${Math.max(0,s.capacity-s.members)}명이 더 참여할 수 있어요.`:s.status==='closed'?'모집은 마감됐지만 기존 참여자와 안내는 유지됩니다.':s.status==='hidden'?'숨김 상태입니다. 관리자 콘텐츠 관리에서 숨김을 해제할 수 있습니다.':'스터디 활동이 종료됐습니다. 기존 기록은 보관됩니다.'}</p><div class="sm-setting-actions">${['open','closed'].includes(s.status)?button('study-edit','모집글 수정',s.id):''}${s.status==='open'?button('study-close','모집 마감',s.id):''}</div>${['open','closed'].includes(s.status)?`<details class="sm-end"><summary>활동 종료 관리</summary><p>모집 마감과 달리 실제 스터디 활동을 종료합니다. 종료 후에는 다시 모집할 수 없습니다.</p>${button('study-end','스터디 활동 종료',s.id)}</details>`:''}${st.room_deletable?button('delete-empty-room','미모집 스터디룸 삭제',s.id):''}${st.administrator?'<p class="sm-meta">작업 내용과 작업자는 관리 이력에 자동으로 기록됩니다.</p>':''}</section>`;}
-  function roomEntry(id, secondary='', observer=false) {
-    return `<div class="sm-room-actions"><a class="sm-room-link" href="study-room.html?id=${encodeURIComponent(id)}">${observer?'스터디룸 열람':'스터디룸 열기'}<span aria-hidden="true">→</span></a>${secondary}</div>`;
+  function roomEntry(id, secondary='', {observer=false, application=''}={}) {
+    const label=application?'스터디룸 들어가기':observer?'스터디룸 열람':'스터디룸 열기';
+    return `<div class="sm-room-actions${application?' sm-recruit-actions':''}">${application}<a class="sm-room-link" href="study-room.html?id=${encodeURIComponent(id)}">${label}<span aria-hidden="true">→</span></a>${secondary}</div>`;
   }
-  function adminApplication(s,st){
+  function adminApplicationStatus(s,st){
     if(!st.administrator||st.owner)return '';
     let application='';
     if(st.joined) application='<span class="cm-detail-state">참여 중인 스터디</span>';
-    else if(s.status==='open'){
-      if(st.application?.status==='pending') application=`<span class="cm-detail-state">참여 승인 대기 중</span>${button('application-withdraw','지원 철회',st.application.id)}`;
-      else if(s.members<s.capacity) application=button('apply','스터디 지원하기',s.id);
-    }
+    else if(s.status==='open'&&st.application?.status==='pending') application=`<span class="cm-detail-state">참여 승인 대기 중</span>${button('application-withdraw','지원 철회',st.application.id)}`;
+    else if(s.status==='open'&&s.members>=s.capacity) application='<span class="cm-detail-state">정원이 찼어요.</span>';
     return application?`<div class="sm-setting-actions sm-admin-application">${application}</div>`:'';
   }
   function render(s,st){
@@ -71,14 +70,21 @@
     const tabs=[['members','참여자 '+s.members],['guide','참여 안내'],['info','모집 정보']];
     const reopen=s.status==='closed'?button('study-reopen','다시 모집하기',s.id):'';
     const secondary=reopen||(showApplicants?button('sm-tab',`지원자 ${pending}명`,'applicants',`aria-pressed="${tab==='applicants'}" aria-controls="sm-content"`):'');
+    const observer=st.administrator&&!st.owner&&!st.joined;
+    const application=observer&&s.status==='open'&&s.members<s.capacity&&st.application?.status!=='pending'
+      ?button('apply','지원하기',s.id):'';
+    const roomActions=room?roomEntry(s.id,application?'':secondary,{observer,application}):'';
     if(!room)tabs.unshift(['applicants','지원자 '+pending]);
     return `<article class="sm-root ${room?'sm-room-manage':''} ${tab==='applicants'&&detailOpen?'sm-detail-active':''}">
       <div class="sm-breadcrumb">${button(st.administrator?'study-admin':'studies',st.administrator?'전체 스터디 관리':'스터디 목록')}${st.administrator||st.owner?button('study-delete','스터디 삭제',s.id,`data-study-title="${e(s.title)}"`):''}</div>
       <header class="sm-header"><div><p class="sm-meta">${e(window.MONCActivity?.categories[s.study_category]||'면접 준비')}</p><h2>${e(s.title)}</h2><p>${e(s.schedule)}${s.location?' · '+e(s.location):''}</p></div>${room?'':settingButton}</header>
       ${st.administrator&&!room?'<p class="sm-admin-label">운영 관리자 · 전체 스터디 관리 권한</p>':''}
       <div class="sm-summary"><strong>${e(status[s.status]||s.status)}</strong><span>참여 ${s.members} / ${s.capacity}명</span>${room?'':`<span>승인 대기 ${pending}명</span>`}</div>
-      ${room?roomEntry(s.id,secondary,st.administrator&&!st.owner&&!st.joined):reopen?`<div class="sm-setting-actions">${reopen}</div>`:''}
-      ${adminApplication(s,st)}
+      ${roomActions}
+      ${room&&application?`<div class="sm-setting-actions sm-admin-application">${secondary}</div>`:''}
+      ${!room&&application?`<div class="sm-room-actions sm-recruit-actions">${application}</div>`:''}
+      ${!room&&reopen?`<div class="sm-setting-actions">${reopen}</div>`:''}
+      ${adminApplicationStatus(s,st)}
       <nav class="sm-tabs" aria-label="스터디 관리 메뉴">${tabs.map(([k,label])=>button('sm-tab',label,k,`aria-pressed="${tab===k}"`)).join('')}</nav>
       <div id="sm-content">${s.study_category==='volunteer'&&(s.meetup_time||s.meetup_place)?'<p class="sm-meta">집결 · '+e((s.meetup_time||'').slice(0,5))+' '+e(s.meetup_place||'')+'</p>':''}${content}</div>
       ${room?`<footer class="sm-room-settings">${st.administrator?'<span class="sm-meta">운영 관리자</span>':''}${settingButton}</footer>`:''}
