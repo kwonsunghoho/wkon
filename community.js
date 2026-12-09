@@ -581,7 +581,10 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
   function studyHTML(s,number) {
     const proof=[s.experience_count?'면접 경험 인증 '+s.experience_count+'명':'',s.skill_count?'실력검증 '+s.skill_count+'명':''].filter(Boolean);
     const raw=studySchedule(s.schedule)||'',match=/^(.*?)\s*·?\s*(\d{2}:\d{2}\s*[~～–-]\s*\d{2}:\d{2})$/.exec(raw);
-    const when=match?match[1].replace(/\s*·\s*$/,''):raw,time=match?match[2]:'상세 일정 확인';
+    const when=match?match[1].replace(/\s*·\s*$/,''):raw;
+    const time=match?match[2].replace(/\s*[~～–-]\s*/,' – '):'상세 일정 확인';
+    const mode=s.mode==='online'?'온라인':'오프라인';
+    const place=s.location?`${s.location} · ${mode}`:s.mode==='online'?mode:'장소 미정';
     const detail=esc(studyPath(s.id,'info')), role=s.role||studyActivity?.members.get(s.id);
     const pending=s.status==='open'&&studyActivity?.pending.has(s.id);
     const canApply=hasOpenSeat(s)&&!role&&!pending&&(!session||studyActivity);
@@ -611,11 +614,12 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
         </div>
         <h3 class="cm-study-title"><a data-study-route href="${detail}">${esc(s.title)}</a></h3>
         <dl class="cm-activity-facts">
-          <dt>일정</dt><dd><strong>${esc(when||'요일 미정')}</strong></dd>
-          <dt>시간</dt><dd>${esc(time)}</dd>
-          <dt>장소</dt><dd>${esc(s.location||(s.mode==='online'?'온라인':'장소 미정'))}${s.location?' · '+(s.mode==='online'?'온라인':'오프라인'):''}</dd>
+          <div><dt>일정</dt><dd>${esc(when||'요일 미정')}</dd></div>
+          <div><dt>시간</dt><dd class="cm-activity-time">${esc(time)}</dd></div>
+          <div><dt>장소</dt><dd>${esc(place)}</dd></div>
+          <div><dt>모집자</dt><dd>${esc(s.owner_nickname||'정보 없음')}</dd></div>
         </dl>
-        ${studyOrganizer(s)}${conditionTags(s)}
+        ${conditionTags(s)}
         ${(!s.study_category||s.study_category==='interview')&&proof.length?`<div class="cm-study-proof">${proof.map(v=>`<span>${v}</span>`).join('')}</div>`:''}
       </div>
       <div class="cm-activity-footer"><span>참여 <strong>${s.members} / ${s.capacity}</strong>명</span>${action}</div>

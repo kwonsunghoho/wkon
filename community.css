@@ -262,7 +262,6 @@ input, textarea { caret-color: var(--action); }
 .cm-thread-author .cm-byline { display:grid; gap:0; }
 .cm-thread-author .cm-nickname { font-size:14px; line-height:20px; }
 .cm-thread-author .cm-caption { font-size:12px; line-height:18px; }
-.cm-study .cm-study-organizer { margin-top:12px; }
 .cm-detail-hero .cm-study-organizer { margin-top:7px; }
 .cm-text-link { display:flex; align-items:center; min-height:44px; font-size:14px; font-weight:700; text-decoration:none; }
 .cm-program-entry { display:flex; align-items:center; min-height:48px; margin-top:28px; padding:12px 0; border-top:1px solid var(--border); font-size:14px; text-decoration:none; }
@@ -587,10 +586,14 @@ input, textarea { caret-color: var(--action); }
 .cm-activity-card .cm-study-title { margin:0 0 12px; font-size:19px; font-weight:750; line-height:1.45; word-break:keep-all; overflow-wrap:anywhere; }
 .cm-activity-card .cm-study-title a { display:flex; align-items:center; min-height:44px; color:var(--ink); text-decoration:none; }
 .cm-activity-card .cm-study-title a:hover { text-decoration:underline; }
-.cm-activity-facts { display:grid; grid-template-columns:34px minmax(0,1fr); gap:8px 12px; margin:0; font-size:14px; line-height:1.55; }
-.cm-activity-facts dt { color:#545c68; }
-.cm-activity-facts dd { margin:0; word-break:keep-all; overflow-wrap:anywhere; }
-.cm-activity-facts strong { font-weight:650; font-variant-numeric:tabular-nums; }
+.cm-activity-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); margin:8px 0 0; border-block-start:1px solid var(--border); line-height:1.5; }
+.cm-activity-facts > div { min-width:0; padding-block:12px; }
+.cm-activity-facts > div:nth-child(odd) { padding-inline-end:12px; }
+.cm-activity-facts > div:nth-child(even) { padding-inline-start:12px; border-inline-start:1px solid var(--border); }
+.cm-activity-facts > div:nth-child(n+3) { border-block-start:1px solid var(--border); padding-block-end:2px; }
+.cm-activity-facts dt { color:var(--text-muted); font-size:12px; font-weight:500; }
+.cm-activity-facts dd { margin:3px 0 0; color:var(--ink); font-size:15px; font-weight:700; word-break:keep-all; overflow-wrap:anywhere; }
+.cm-activity-time { font-variant-numeric:tabular-nums; }
 .cm-activity-card .cm-study-tags { margin-top:14px; }
 .cm-activity-card .cm-study-tags:empty { display:none; }
 .cm-activity-card .cm-study-tags button { font-size:12px; padding:4px 0; min-height:32px; background:white; color:#545c68; }
