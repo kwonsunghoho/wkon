@@ -599,9 +599,17 @@
     <h2 class="sheet-title" id="shPdfTitle"></h2>
     <p class="fl-desc" id="shPdfFile" hidden></p>
     <button class="pdf-choice-close" id="shPdfCancel" type="button" aria-label="닫기">×</button>
-    <div class="pdf-choice-buttons">
+    <div class="pdf-choice-buttons" id="shPdfModes">
       <button class="opt on" id="shPdfView" type="button" data-mode="view">열람</button>
       <button class="opt" type="button" data-mode="download">다운로드</button>
+    </div>
+    <div id="shPdfRecovery" hidden>
+      <p class="fl-desc" id="shPdfError" role="status"></p>
+      <div class="pdf-choice-buttons">
+        <button class="opt on" id="shPdfRetry" type="button" data-mode="view">다시 열기</button>
+        <button class="opt" id="shPdfNative" type="button" data-mode="native">기본 뷰어로 열기</button>
+        <button class="opt" id="shPdfDownload" type="button" data-mode="download">다운로드</button>
+      </div>
     </div>
     <p class="fl-desc" id="shPdfHint" role="status" hidden></p>
   </div>
@@ -1375,9 +1383,9 @@
 
   /* ── 읽기 화면(뷰어) — PDF 는 받기 전에 화면에서 먼저 읽는다 (2026-08-10 오너 확정) ──
      부품(lab-viewer.js + vendor/pdfjs)은 뷰어를 처음 여는 순간에만 받는다.
-     뷰어를 쓸 수 없거나 첫 페이지를 그리지 못하면 같은 탭에서 브라우저로 PDF를 연다.
+     열람에 실패하면 자료실 안에서 오류와 가능한 동작을 안내한다.
      ⚠️ lab-viewer.js 를 고치면 아래 ?v= 도 같이 올린다. */
-  var VIEWER_SRC = 'lab-viewer.js?v=20261210-mobile-pdf';
+  var VIEWER_SRC = 'lab-viewer.js?v=20261211-pdf-read';
   var viewerLoad = null;
   function viewerSupported() {
     return !!(window.IntersectionObserver && window.Promise &&
@@ -1432,7 +1440,7 @@
   var pdfRequest = null;
   var pdfOpener = null;
 
-  function choosePdfAction(request, showSaveHint) {
+  function choosePdfAction(request, showSaveHint, readError) {
     hideOpening();
     if (pdfRequest) return;
     pdfRequest = request;
@@ -1442,9 +1450,26 @@
     $('shPdfFile').hidden = !request.fileLabel;
     $('shPdfHint').textContent = INAPP_SAVE_HINT;
     $('shPdfHint').hidden = !showSaveHint;
+    var unsupported = readError === 'viewer_unsupported';
+    $('shPdfRecovery').hidden = !readError;
+    $('shPdfModes').hidden = !!readError;
+    $('shPdfRetry').hidden = unsupported;
+    $('shPdfNative').hidden = !unsupported && request.row.delivery !== 'view';
+    $('shPdfDownload').hidden = request.row.delivery !== 'download';
+    if (readError) {
+      var reason = 'PDF 첫 페이지를 표시하지 못했어요.';
+      if (unsupported) reason = '이 브라우저에서는 자료실 뷰어를 지원하지 않아요.';
+      else if (readError === 'pdf_invalid' || readError === 'InvalidPDFException') reason = '받은 파일을 PDF로 읽을 수 없어요.';
+      else if (readError === 'PasswordException') reason = '이 PDF에는 파일 자체의 열기 암호가 있어요.';
+      else if (readError === 'viewer_load') reason = '자료실 뷰어를 불러오지 못했어요.';
+      else if (readError === 'pdf_fetch_failed') reason = '브라우저가 파일을 끝까지 받지 못했어요.';
+      else if (readError === 'pdf_timeout') reason = '파일을 여는 데 시간이 오래 걸려 중단했어요.';
+      else if (readError === 'pdf_http_403' || readError === 'pdf_http_401') reason = '파일 열람 주소를 다시 받아야 해요.';
+      $('shPdfError').textContent = reason;
+    }
     if (pdfDialog.showModal) pdfDialog.showModal();
     else pdfDialog.setAttribute('open', '');
-    $('shPdfView').focus();
+    $(readError ? (unsupported ? 'shPdfNative' : 'shPdfRetry') : 'shPdfView').focus();
   }
 
   function finishPdfChoice(mode) {
@@ -1460,8 +1485,10 @@
     if (pdfOpener && pdfOpener.isConnected) pdfOpener.focus();
     pdfOpener = null;
     if (mode) {
-      showOpening(request.row.title, '', mode);
-      openDocGo(Object.assign({}, request, { mode: mode }));
+      var nativeView = mode === 'native';
+      var selectedMode = nativeView ? 'view' : mode;
+      showOpening(request.row.title, '', selectedMode);
+      openDocGo(Object.assign({}, request, { mode: selectedMode, nativeView: nativeView }));
     }
   }
 
@@ -1541,7 +1568,7 @@
     if (chooseMode && (!hasMode || inAppDownload)) { choosePdfAction(request, inAppDownload); return; }
     var mode = (isPdf || row.is_link || row.delivery === 'view') ? 'view' : 'download';
     if (chooseMode && hasMode) mode = request.mode;
-    var useViewer = isPdf && mode === 'view' && !request.direct && viewerSupported();
+    var useViewer = isPdf && mode === 'view' && !request.nativeView && viewerSupported();
 
     busy = true;
     window.MONC.sb.functions.invoke('lab-file', {
@@ -1634,13 +1661,13 @@
       $('shToast').hidden = true;
       if (sheetKind === 'pw' || sheetKind === 'file') closeSheet();
 
-      // 읽기 화면이 실패하면 새 열람 주소를 받아 브라우저로 연다.
-      // ⚠️ 'closed'(로딩 중 사용자가 뒤로가기로 취소)는 실패가 아니다 — 재시도하지 않는다.
+      // 저장소 주소로 바로 이동하는 동작은 이용자가 기본 뷰어를 명시적으로 선택했을 때만 수행한다.
       if (isPdf && d.mode === 'view' && !d.external) {
-        if (!useViewer) {
+        if (request.nativeView) {
           location.assign(d.url);
           return;
         }
+        if (!useViewer) { choosePdfAction(request, false, 'viewer_unsupported'); return; }
         ensureViewer().then(function (v) {
           hideOpening();   // 여기부터는 읽기 화면이 제 안내('자료를 여는 중…')를 띄운다
           return v.open({
@@ -1652,7 +1679,8 @@
         }).catch(function (e) {
           hideOpening();
           if (e && e.message === 'closed') return;
-          openDoc(Object.assign({}, request, { direct: true, mode: 'view' }));
+          var readError = e && (e.name === 'InvalidPDFException' || e.name === 'PasswordException' ? e.name : e.message);
+          choosePdfAction(request, false, readError || 'render_failed');
         });
         return;
       }

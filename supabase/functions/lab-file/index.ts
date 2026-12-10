@@ -16,9 +16,9 @@
 // =============================================================================
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { PDFDocument, StandardFonts, rgb, degrees } from "npm:pdf-lib@1.17.1";
+import { PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, StandardFonts, rgb, degrees, type PDFObject } from "npm:pdf-lib@1.17.1";
 
-const FN_VERSION = "2026-10-06a";
+const FN_VERSION = "2026-12-11b";
 const FN_FEATURES = ["signed_url", "password", "watermark", "view_mode", "audit", "external_url", "paid", "multi_file", "admin_free", "immutable_watermark"];
 
 const cors = {
@@ -42,8 +42,46 @@ function json(body: unknown, status = 200) {
 // PDF 각 페이지에 '받은 사람'을 흐리게 얹는다. 퍼졌을 때 어디서 나갔는지 드러나는 게 목적.
 // ⚠️ pdf-lib 기본 폰트는 한글을 못 그린다 — 그래서 이메일·날짜 같은 ASCII 만 찍는다.
 //    한글 이름까지 넣으려면 폰트 파일 임베드가 필요하다(2단계).
-async function stampPdf(bytes: Uint8Array, mark: string): Promise<Uint8Array> {
-  const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
+// 여러 번 저장한 PDF에는 같은 객체 번호의 이전 세대가 남기도 한다.
+// pdf-lib이 두 세대를 한 위치표에 쓰면 뒤쪽 페이지 참조 전체가 한 칸씩 밀린다.
+function removeObsoleteGenerations(pdf: PDFDocument): boolean {
+  const context = pdf.context;
+  const objects = context.enumerateIndirectObjects();
+  const numbers = new Set<number>();
+  const duplicates = new Set<number>();
+  for (const [ref] of objects) {
+    if (numbers.has(ref.objectNumber)) duplicates.add(ref.objectNumber);
+    numbers.add(ref.objectNumber);
+  }
+  if (!duplicates.size) return false;
+
+  const visited = new Set<PDFObject>();
+  const pending: (PDFObject | undefined)[] = Object.values(context.trailerInfo);
+  while (pending.length) {
+    const object = pending.pop();
+    if (!object || visited.has(object)) continue;
+    visited.add(object);
+    if (object instanceof PDFRef) pending.push(context.lookup(object));
+    else if (object instanceof PDFStream) pending.push(object.dict);
+    else if (object instanceof PDFDict || object instanceof PDFArray) {
+      const values = object instanceof PDFDict ? object.values() : object.asArray();
+      for (const value of values) pending.push(value);
+    }
+  }
+  const activeNumbers = new Set<number>();
+  for (const [ref] of objects) {
+    if (!duplicates.has(ref.objectNumber)) continue;
+    if (!visited.has(ref)) context.delete(ref);
+    else if (activeNumbers.has(ref.objectNumber)) throw new Error("ambiguous_pdf_reference");
+    else activeNumbers.add(ref.objectNumber);
+  }
+  return true;
+}
+
+export async function stampPdf(bytes: Uint8Array, mark: string): Promise<Uint8Array> {
+  // pdf-lib은 암호화 PDF를 재저장하면 본문이 깨질 수 있어 기존 원본 전달 경로로 넘긴다.
+  const pdf = await PDFDocument.load(bytes);
+  const revised = removeObsoleteGenerations(pdf);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const pages = pdf.getPages();
   for (const page of pages) {
@@ -68,7 +106,7 @@ async function stampPdf(bytes: Uint8Array, mark: string): Promise<Uint8Array> {
       opacity: 0.42,
     });
   }
-  return await pdf.save();
+  return await pdf.save({ useObjectStreams: !revised });
 }
 
 // 워터마크 문구 — ASCII 로만. 회원 식별에 필요한 최소치(이메일 + 회원 id 앞자리 + 날짜)

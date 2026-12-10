@@ -3,26 +3,43 @@
    노출: window.MONC_LAB_VIEWER = { open(opts), close() }
    open(opts): { url, title, canSave, onSave } → Promise
    - 첫 페이지가 그려지면 resolve. 로드·파싱·첫 렌더 실패면 reject —
-     호출 쪽(lab-shelf)이 같은 탭에서 브라우저로 PDF를 연다.
-   ⚠️ 서명 URL 은 60초 만료 — disableRange:true 로 한 번에 받는다(range 재요청이 만료를 밟는다).
+     호출 쪽(lab-shelf)이 오류와 복구 방법을 표시한다.
+   서명 URL이 만료되기 전에 파일을 한 번에 받아 PDF.js에 넘긴다.
    공용 헤더(1000) 위에 뷰어(1100)를 놓고 저장 안내 토스트(1150)를 그 위에 띄운다. */
 (function () {
   'use strict';
   if (window.MONC_LAB_VIEWER) return;
 
-  var VENDOR = 'vendor/pdfjs/';
+  var VENDOR = new URL('vendor/pdfjs/', document.baseURI).href;
+  var OPEN_TIMEOUT_MS = 90000;
   var MAX_LIVE = 16;                 // 살아 있는 캔버스 상한 — 구형 폰 메모리 보호
   var pdfjsLoad = null;
 
   function loadPdfjs() {
     if (!pdfjsLoad) {
-      pdfjsLoad = import('./' + VENDOR + 'pdf.min.mjs').then(function (m) {
+      pdfjsLoad = import(VENDOR + 'pdf.min.mjs').then(function (m) {
         m.GlobalWorkerOptions.workerSrc = VENDOR + 'pdf.worker.min.mjs';
         return m;
       });
       pdfjsLoad.catch(function () { pdfjsLoad = null; });   // 일시 실패가 영구화되지 않게
     }
     return pdfjsLoad;
+  }
+
+  async function fetchPdfBytes(url, signal) {
+    var response, bytes;
+    try {
+      response = await fetch(url, { signal: signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (response.ok) bytes = new Uint8Array(await response.arrayBuffer());
+    } catch (err) {
+      if (signal.aborted) throw err;
+      throw new Error('pdf_fetch_failed');
+    }
+    if (!response.ok) throw new Error('pdf_http_' + response.status);
+    if (String.fromCharCode.apply(null, bytes.subarray(0, 1024)).indexOf('%PDF-') < 0) {
+      throw new Error('pdf_invalid');
+    }
+    return bytes;
   }
 
   /* ── DOM — 처음 열 때 한 번만 만든다. 색은 팔레트 그대로:
@@ -94,7 +111,7 @@
   }
 
   /* ── 상태 ── */
-  var S = { open: false, closing: false, doc: null, io: null, wraps: [], live: [], onSave: null, pushed: false,
+  var S = { open: false, closing: false, loading: null, doc: null, io: null, wraps: [], live: [], onSave: null, pushed: false,
             cssW: 0, ratio: 1.414, prevFocus: null, prevOverflow: '', gen: 0 };
 
   function setNote(t) { note.textContent = t || ''; note.hidden = !t; }
@@ -169,9 +186,9 @@
   function renderPage(n) {
     var gen = S.gen;
     var w = S.wraps[n - 1];
-    if (!S.doc || !w || w.dataset.done === '1' || w.dataset.busy === '1') return Promise.resolve();
-    w.dataset.busy = '1';
-    return S.doc.getPage(n).then(function (page) {
+    if (!S.doc || !w || w.dataset.done === '1') return Promise.resolve();
+    if (w.renderPromise) return w.renderPromise;
+    w.renderPromise = S.doc.getPage(n).then(function (page) {
       if (gen !== S.gen) return;                       // 닫혔거나 재배치됨
       var cssW = S.cssW;
       var vp1 = page.getViewport({ scale: 1 });
@@ -185,7 +202,7 @@
         .promise.then(function () {
           if (gen !== S.gen) return;
           w.style.height = 'auto';
-          w.dataset.done = '1'; w.dataset.busy = '';
+          w.dataset.done = '1';
           w.classList.remove('err');
           if (S.live.indexOf(n) < 0) S.live.push(n);
           evictFar(n);
@@ -198,9 +215,10 @@
         });
     }).catch(function (err) {
       if (gen !== S.gen) return;
-      w.dataset.busy = ''; w.classList.add('err');
+      w.classList.add('err');
       throw err;
-    });
+    }).finally(function () { w.renderPromise = null; });
+    return w.renderPromise;
   }
 
   function layout(numPages) {
@@ -246,13 +264,24 @@
   function closeUI() {
     if (!S.open || S.closing) return;
     S.closing = true;
+    stopLoading();
     if (S.pushed) { history.back(); return; }          // popstate 가 teardown 한다
     teardown();
   }
+  function stopLoading() {
+    var load = S.loading;
+    if (!load) return;
+    S.loading = null;
+    clearTimeout(load.timer);
+    if (load.interrupt) load.interrupt(new Error('closed'));
+    load.controller.abort();
+    if (load.task) load.task.destroy().catch(function () {});
+  }
   function teardown() {
     S.gen++; S.open = false;
+    stopLoading();
     if (S.io) { S.io.disconnect(); S.io = null; }
-    if (S.doc) { try { S.doc.destroy(); } catch (e) {} S.doc = null; }
+    S.doc = null;
     S.wraps = []; S.live = []; S.onSave = null;
     body.innerHTML = ''; setNote('');
     root.hidden = true;
@@ -263,7 +292,9 @@
 
   function open(opts) {
     ensureDom();
-    if (S.open) closeUI();
+    if (S.open && S.closing) return Promise.reject(new Error('closed'));
+    var reuseEntry = S.open && S.pushed;
+    if (S.open) teardown();
     S.open = true; S.closing = false; S.gen++;
     var gen = S.gen;
     S.onSave = opts.canSave ? (opts.onSave || null) : null;
@@ -274,41 +305,51 @@
     document.body.style.overflow = 'hidden';
     root.hidden = false;
     closeBtn.focus();
-    try { history.pushState({ moncLabViewer: 1 }, ''); S.pushed = true; }
-    catch (e) { S.pushed = false; }
+    if (!reuseEntry) {
+      try { history.pushState({ moncLabViewer: 1 }, ''); S.pushed = true; }
+      catch (e) { S.pushed = false; }
+    }
     setNote('자료를 여는 중…');
 
-    return loadPdfjs().then(function (pdfjs) {
-      if (gen !== S.gen) throw new Error('closed');
-      var task = pdfjs.getDocument({
-        url: opts.url,
-        disableRange: true,
+    var load = { controller: new AbortController(), task: null, timer: null, interrupt: null };
+    S.loading = load;
+    var interrupted = new Promise(function (_, reject) {
+      load.interrupt = reject;
+      load.timer = setTimeout(function () { reject(new Error('pdf_timeout')); }, OPEN_TIMEOUT_MS);
+    });
+    function checkOpen() {
+      if (gen !== S.gen || S.closing) throw new Error('closed');
+    }
+    var ready = Promise.all([loadPdfjs(), fetchPdfBytes(opts.url, load.controller.signal)]).then(function (results) {
+      checkOpen();
+      setNote('첫 페이지를 표시하는 중…');
+      load.task = results[0].getDocument({
+        data: results[1],
         cMapUrl: VENDOR + 'cmaps/', cMapPacked: true,
         standardFontDataUrl: VENDOR + 'standard_fonts/'
       });
-      task.onProgress = function (p) {
-        if (gen !== S.gen || !p || !p.total) return;
-        setNote('자료를 여는 중… ' +
-          Math.min(99, Math.round(p.loaded / p.total * 100)) + '%');
-      };
-      return task.promise;
+      return load.task.promise;
     }).then(function (doc) {
-      if (gen !== S.gen) { try { doc.destroy(); } catch (e) {} throw new Error('closed'); }
+      checkOpen();
       S.doc = doc;
       return doc.getPage(1).then(function (p1) {
-        if (gen !== S.gen) throw new Error('closed');
+        checkOpen();
         var vp = p1.getViewport({ scale: 1 });
         S.ratio = vp.height / vp.width;
         layout(doc.numPages);
         return renderPage(1);
       });
-    }).then(function () {
-      if (gen !== S.gen) throw new Error('closed');
+    });
+    return Promise.race([ready, interrupted]).then(function () {
+      checkOpen();
       setNote('');
     }).catch(function (err) {
       if (gen !== S.gen || !S.open || S.closing) throw new Error('closed');
       closeUI();
       throw err;
+    }).finally(function () {
+      clearTimeout(load.timer);
+      load.interrupt = null;
     });
   }
 
