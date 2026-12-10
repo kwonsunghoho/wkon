@@ -419,6 +419,33 @@
   .fl-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.45; }
   .fl-meta { flex: none; font-size: 12px; font-weight: 700; color: var(--text-dim); }
 
+  /* PDF 선택창 — 휴대폰에서는 아래에, 넓은 화면에서는 가운데에 놓는다. */
+  .pdf-choice {
+    position:fixed; inset:0; z-index:1110; width:100%; height:100%; max-width:none; max-height:none;
+    margin:0; padding:0; border:0; background:rgba(23,42,71,.45); color:var(--text);
+    align-items:end; justify-items:center;
+  }
+  .pdf-choice[open] { display:grid; }
+  .pdf-choice:not([open]) { display:none; }
+  .pdf-choice::backdrop { background:transparent; }
+  .pdf-choice-card {
+    position:relative; width:min(100%,440px); padding:24px 20px calc(22px + env(safe-area-inset-bottom,0px));
+    max-height:90%; overflow:auto; background:var(--surface); border-radius:22px 22px 0 0;
+    box-shadow:0 12px 44px rgba(23,42,71,.22);
+  }
+  .pdf-choice-card .sheet-title { margin:0; padding-right:42px; line-height:1.5; overflow-wrap:anywhere; }
+  .pdf-choice-card .fl-desc { margin:6px 0 0; overflow-wrap:anywhere; }
+  .pdf-choice-close {
+    position:absolute; top:12px; right:10px; width:44px; height:44px; border:0;
+    border-radius:50%; background:transparent; color:var(--text-muted); font:inherit; font-size:26px; cursor:pointer;
+  }
+  .pdf-choice-close:focus-visible { outline:3px solid var(--action); }
+  .pdf-choice-buttons { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:20px; }
+  @media (min-width:640px) {
+    .pdf-choice[open] { align-items:center; }
+    .pdf-choice-card { border-radius:20px; padding:24px; }
+  }
+
   /* 읽기 화면(1100) 위에 저장 안내를 띄운다. */
   .toast {
     position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1150;
@@ -567,11 +594,24 @@
   </div>
 </div>
 
+<dialog class="pdf-choice" id="shPdfChoice" aria-labelledby="shPdfTitle" aria-modal="true">
+  <div class="pdf-choice-card">
+    <h2 class="sheet-title" id="shPdfTitle"></h2>
+    <p class="fl-desc" id="shPdfFile" hidden></p>
+    <button class="pdf-choice-close" id="shPdfCancel" type="button" aria-label="닫기">×</button>
+    <div class="pdf-choice-buttons">
+      <button class="opt on" id="shPdfView" type="button" data-mode="view">열람</button>
+      <button class="opt" type="button" data-mode="download">다운로드</button>
+    </div>
+    <p class="fl-desc" id="shPdfHint" role="status" hidden></p>
+  </div>
+</dialog>
+
 <div class="toast" id="shToast" role="status" aria-live="polite" hidden></div>
 <div class="opening" id="shOpening" role="status" aria-live="polite" hidden>
   <div class="op-card">
     <span class="op-spin" aria-hidden="true"></span>
-    <p class="op-tit">자료를 여는 중이에요</p>
+    <p class="op-tit" id="shOpeningTitle">자료를 여는 중이에요</p>
     <p class="op-doc" id="shOpeningDoc" hidden></p>
     <p class="op-sub" id="shOpeningSub">잠시만 기다려 주세요. 곧 화면에 뜹니다.</p>
   </div>
@@ -665,7 +705,7 @@
 
   var rows = [], fAir = 'all', fType = 'all';
   var sheetKind = null;          // 'air' | 'type' | 'pw' | null
-  var pwTarget = null;           // 비밀번호 시트가 열려 있는 자료
+  var pwTarget = null;           // 비밀번호 입력을 기다리는 파일 요청
 
   /* ── 토스트 ── */
   var toastTimer = null;
@@ -680,10 +720,12 @@
      ⚠️ 15초 뒤엔 스스로 걷힌다 — 어느 경로가 걷는 걸 빠뜨려도 화면이 영영 막히지 않게. */
   var OPENING_SUB = '잠시만 기다려 주세요. 곧 화면에 뜹니다.';
   var openingTimer = null;
-  function showOpening(title, sub) {
+  function showOpening(title, sub, mode) {
+    $('shOpeningTitle').textContent = mode === 'download' ? '다운로드를 준비하고 있어요' : '자료를 여는 중이에요';
     $('shOpeningDoc').textContent = title ? '「' + title + '」' : '';
     $('shOpeningDoc').hidden = !title;
     $('shOpeningSub').textContent = sub || OPENING_SUB;
+    $('shOpeningSub').hidden = mode === 'download' && !sub;
     $('shOpening').hidden = false;
     clearTimeout(openingTimer);
     openingTimer = setTimeout(hideOpening, 15000);
@@ -744,10 +786,11 @@
         buildOpts();
         render();
         // 결제 확인 직후의 재로딩이면 그 자료를 바로 열어 준다(resumePay 가 걸어 둔다)
-        if (autoOpenId) {
-          var bought = rows.filter(function (r) { return r.id === autoOpenId; })[0];
-          autoOpenId = null;
-          if (bought) { pwTarget = bought; lastPw = ''; openDoc(bought, ''); }
+        if (paidReturn) {
+          var paid = paidReturn;
+          paidReturn = null;
+          var bought = rows.filter(function (r) { return r.id === paid.resourceId; })[0];
+          if (bought) openDoc({ row: bought, mode: paid.pdfMode, fileId: paid.fileId, ext: paid.fileExt });
         } else openDeep();
       })
       .catch(function () { $('shSkel').hidden = true; fail('자료를 불러오지 못했어요.'); });
@@ -1256,10 +1299,10 @@
       : (kind === 'air' ? '항공사 선택' : branchType() + ' 선택')));
 
     if (isBuy) {
-      buyTarget = opts.row;
-      $('shBuyTit').textContent = '「' + opts.row.title + '」';
+      buyTarget = opts.request;
+      $('shBuyTit').textContent = '「' + buyTarget.row.title + '」';
       // 재학생(2026-09-09) — 값 대신 '무료', 결제 대신 받기. 비교 기준 한 줄은 낼 돈이 없어 숨긴다.
-      $('shBuyPrice').textContent = isStudent ? '무료' : fmtWon(opts.row.price);
+      $('shBuyPrice').textContent = isStudent ? '무료' : fmtWon(buyTarget.row.price);
       $('shBuyNote').hidden = isStudent;
       // 청약철회 제한 고지는 '결제한 사람'에게 하는 말이다 — 무료 수령엔 해당이 없다
       $('shBuyWarn').hidden = isStudent;
@@ -1268,8 +1311,8 @@
     } else if (isFile) {
       // 자료 하나에 파일이 여러 개(상·하편) — 무엇을 받을지 고른다.
       // 파일 목록은 서버가 준 것만 쓴다(경로는 아예 오지 않는다).
-      fileTarget = opts.row;
-      $('shFileDesc').textContent = '「' + opts.row.title + '」에는 파일이 ' + opts.files.length + '개 있어요.';
+      fileTarget = opts.request;
+      $('shFileDesc').textContent = '「' + fileTarget.row.title + '」에는 파일이 ' + opts.files.length + '개 있어요.';
       $('shFileList').innerHTML = opts.files.map(function (f) {
         var meta = [];
         if (f.ext) meta.push(String(f.ext).toUpperCase());
@@ -1292,6 +1335,7 @@
       var btn = kind === 'air' ? $('pkAir') : $('pkType');
       btn.setAttribute('aria-expanded', 'true');
     } else {
+      pwTarget = opts.request;
       $('shPwDesc').textContent = '「' + opts.title + '」은 비밀번호가 필요한 자료예요.';
       $('shPwErr').hidden = true;
       $('shPwInput').value = '';
@@ -1308,7 +1352,9 @@
     $('shScrim').classList.remove('open'); $('shSheet').classList.remove('open');
     $('pkAir').setAttribute('aria-expanded', 'false');
     $('pkType').setAttribute('aria-expanded', 'false');
-    setTimeout(function () { $('shScrim').hidden = true; $('shSheet').hidden = true; }, 220);
+    setTimeout(function () {
+      if (!sheetKind) { $('shScrim').hidden = true; $('shSheet').hidden = true; }
+    }, 220);
     sheetKind = null; pwTarget = null; buyTarget = null; fileTarget = null;
   }
 
@@ -1358,16 +1404,17 @@
   /* 뷰어의 '저장' — 받기 경로는 현행과 완전히 같다(mode:'download' → location.href).
      ⚠️ 인앱(인스타·카톡)은 파일 저장을 조용히 막는다 — 시도 대신 안내한다. */
   var saveBusy = false;
-  function saveDoc(row, fileId) {
+  var INAPP_SAVE_HINT = '인스타·카톡 브라우저에서는 저장이 막혀요. 오른쪽 위 메뉴의 ‘다른 브라우저로 열기’를 눌러 주세요.';
+  function saveDoc(request) {
     if (window.MONC_INAPP) {
-      toast('인스타·카톡 브라우저에서는 저장이 막혀요. 오른쪽 위 메뉴의 ‘다른 브라우저로 열기’를 눌러 주세요.', 4600);
+      toast(INAPP_SAVE_HINT, 4600);
       return;
     }
     if (saveBusy) return;
     saveBusy = true;
     toast('파일을 준비하는 중…', 8000);
     window.MONC.sb.functions.invoke('lab-file', {
-      body: { resourceId: row.id, mode: 'download', password: lastPw || '', fileId: fileId || '' }
+      body: { resourceId: request.row.id, mode: 'download', password: request.password || '', fileId: request.fileId || '' }
     }).then(function (res) {
       saveBusy = false;
       var d = (res && res.data) || {};
@@ -1381,9 +1428,51 @@
   }
 
   var fileTarget = null;
-  // 비밀번호 자료가 파일까지 여러 개면, 파일을 고른 뒤 다시 부를 때 또 물어보면 안 된다.
-  // 방금 통과한 비밀번호를 들고 있다가 같이 보낸다(자료를 바꾸면 지운다).
-  var lastPw = '';
+  var pdfDialog = $('shPdfChoice');
+  var pdfRequest = null;
+  var pdfOpener = null;
+
+  function choosePdfAction(request, showSaveHint) {
+    hideOpening();
+    if (pdfRequest) return;
+    pdfRequest = request;
+    pdfOpener = document.activeElement;
+    $('shPdfTitle').textContent = request.row.title;
+    $('shPdfFile').textContent = request.fileLabel || '';
+    $('shPdfFile').hidden = !request.fileLabel;
+    $('shPdfHint').textContent = INAPP_SAVE_HINT;
+    $('shPdfHint').hidden = !showSaveHint;
+    if (pdfDialog.showModal) pdfDialog.showModal();
+    else pdfDialog.setAttribute('open', '');
+    $('shPdfView').focus();
+  }
+
+  function finishPdfChoice(mode) {
+    if (!pdfRequest) return;
+    if (mode === 'download' && window.MONC_INAPP) {
+      $('shPdfHint').hidden = false;
+      return;
+    }
+    var request = pdfRequest;
+    pdfRequest = null;
+    if (pdfDialog.close) pdfDialog.close();
+    else pdfDialog.removeAttribute('open');
+    if (pdfOpener && pdfOpener.isConnected) pdfOpener.focus();
+    pdfOpener = null;
+    if (mode) {
+      showOpening(request.row.title, '', mode);
+      openDocGo(Object.assign({}, request, { mode: mode }));
+    }
+  }
+
+  pdfDialog.addEventListener('click', function (e) {
+    var button = e.target.closest('button');
+    if (button || e.target === pdfDialog) finishPdfChoice(button && button.getAttribute('data-mode'));
+  });
+  pdfDialog.addEventListener('cancel', function (e) { e.preventDefault(); finishPdfChoice(); });
+  pdfDialog.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finishPdfChoice(); }
+  });
   /* 본인인증 게이트(2026-08-26 오너 지시) — 연구실 자료 열람·받기는 인증 회원만.
      requireVerified 는 fail-open(조회 실패·인프라 다운이면 통과)이라 잠금 사고가 없다.
      목록·서가 열람은 그대로 열어 두고 자료를 여는 순간에만 세운다. */
@@ -1422,36 +1511,43 @@
         deepState('login');
       }
       // 비회원은 곧 로그인 화면으로 넘어간다 — 왜 넘어가는지 덮개에 먼저 말해 둔다
-      pwTarget = row; lastPw = '';
-      openDoc(row, '', '', session ? null : { sub: '로그인 화면으로 이동합니다. 로그인하면 이 자료가 바로 열려요.' });
+      openDoc({ row: row }, session ? '' : '로그인 화면으로 이동합니다. 로그인하면 이 자료가 바로 열려요.');
     }).catch(function () { hideOpening(); });
   }
 
-  function openDoc(row, password, fileId, o) {
-    if (busy) return;
+  function openDoc(request, sub) {
+    if (busy || pdfRequest) return;
+    busy = true;
     // 누른 즉시 가운데 덮개 — 로그인·인증 확인(네트워크 왕복) 동안에도 '열리는 중'이 보여야 한다.
     // ok=false 는 로그인·본인인증 화면으로 넘어가는 중이라 걷지 않는다(돌아오면 pageshow·새 로드가 정리).
-    showOpening(row.title, o && o.sub);
+    showOpening(request.row.title, sub, request.mode);
     window.MONC.requireVerified().then(function (ok) {
-      if (ok) openDocGo(row, password, fileId, o);
-    }).catch(function () { hideOpening(); });
+      busy = false;
+      if (ok) openDocGo(request);
+    }).catch(function () { busy = false; hideOpening(); });
   }
-  function openDocGo(row, password, fileId, o) {
-    if (busy) return;
-    busy = true;
+  function openDocGo(request) {
+    var row = request.row;
+    var password = request.password || '';
+    var fileId = request.fileId || '';
     if (row.id === deepId) deepState('opened');   // 로그인·인증 게이트를 다 지난 자리 — 이 방문에선 다시 자동으로 열지 않는다
-    if (password) lastPw = password;
 
-    // PDF 열람과 저장은 별도 동작이다. 뷰어 지원 여부는 PDF를 그릴 위치만 정한다.
-    var direct = !!(o && o.direct);
-    var ext = String((o && o.ext) || row.file_ext || '').toLowerCase();
+    var ext = String(request.ext == null ? (row.file_ext || '') : request.ext).trim().toLowerCase();
     var isPdf = !row.is_link && ext === 'pdf';
-    var useViewer = isPdf && !direct && viewerSupported();
+    var chooseMode = isPdf && row.delivery === 'download' && (!!fileId || Number(row.file_count || 0) <= 1);
+    var hasMode = request.mode === 'view' || request.mode === 'download';
+    // 파일과 방식을 고르기 전에는 서명 URL이나 이용 이력을 만들지 않는다.
+    var inAppDownload = request.mode === 'download' && window.MONC_INAPP;
+    if (chooseMode && (!hasMode || inAppDownload)) { choosePdfAction(request, inAppDownload); return; }
+    var mode = (isPdf || row.is_link || row.delivery === 'view') ? 'view' : 'download';
+    if (chooseMode && hasMode) mode = request.mode;
+    var useViewer = isPdf && mode === 'view' && !request.direct && viewerSupported();
 
+    busy = true;
     window.MONC.sb.functions.invoke('lab-file', {
       body: {
         resourceId: row.id,
-        mode: (isPdf || row.is_link || row.delivery === 'view') ? 'view' : 'download',
+        mode: mode,
         password: password || '',
         fileId: fileId || ''
       }
@@ -1483,12 +1579,12 @@
           row._freeTried = true;
           window.MONC.claimFreeResource(row.id).then(function (r) {
             r = r || {};
-            if (r.ok) { load(); openDoc(row, ''); return; }
+            if (r.ok) { load(); openDoc(request); return; }
             $('shToast').hidden = true; hideOpening();
             if (r.code === 'not_student') {
               // 명단에서 빠졌거나 인증 번호가 바뀌었다 — 유료 화면으로 되돌리고 결제 시트를 연다
               isStudent = false; render();
-              openSheet('buy', { row: row });
+              openSheet('buy', { request: request });
               return;
             }
             toast('자료를 받지 못했어요. 잠시 뒤 다시 시도해 주세요.');
@@ -1510,25 +1606,25 @@
           verifyPay(pend.paymentId, row.id, true).then(function (v) {
             if (v.done) dropPend(pend.paymentId);
             $('shToast').hidden = true;
-            if (v.ok) { load(); openDoc(row, ''); return; }
-            openSheet('buy', { row: row });
+            if (v.ok) { load(); openDoc(request); return; }
+            openSheet('buy', { request: request });
           });
           return;
         }
-        openSheet('buy', { row: row });
+        openSheet('buy', { request: request });
         return;
       }
       // 자료 하나에 파일이 여러 개(상·하편) — 무엇을 받을지 고르게 한다.
       // 값·구매는 자료 단위라 여기서 다시 결제가 일어나지 않는다.
       if (d.code === 'pick_file') {
         $('shToast').hidden = true;
-        openSheet('file', { row: row, files: d.files || [] });
+        openSheet('file', { request: request, files: d.files || [] });
         return;
       }
-      if (d.code === 'need_password') { $('shToast').hidden = true; openSheet('pw', { title: row.title }); return; }
+      if (d.code === 'need_password') { $('shToast').hidden = true; openSheet('pw', { title: row.title, request: request }); return; }
       if (d.code === 'bad_password' || d.code === 'locked') {
         $('shToast').hidden = true;
-        if (sheetKind !== 'pw') openSheet('pw', { title: row.title });
+        if (sheetKind !== 'pw') openSheet('pw', { title: row.title, request: request });
         $('shPwErr').textContent = d.error; $('shPwErr').hidden = false;
         $('shPwGo').disabled = (d.code === 'locked');
         return;
@@ -1551,12 +1647,12 @@
             url: d.url,
             title: (d.title || row.title) + (d.fileLabel ? ' — ' + d.fileLabel : ''),
             canSave: row.delivery !== 'view',
-            onSave: function () { saveDoc(row, fileId || ''); }
+            onSave: function () { saveDoc(request); }
           });
         }).catch(function (e) {
           hideOpening();
           if (e && e.message === 'closed') return;
-          openDoc(row, password, fileId, { direct: true, ext: ext });
+          openDoc(Object.assign({}, request, { direct: true, mode: 'view' }));
         });
         return;
       }
@@ -1582,7 +1678,7 @@
   var isStudent = false;
   var buyTarget = null;
   var payRestore = null;
-  var autoOpenId = null;   // 결제 확인이 끝난 자료 — 목록을 다시 받은 뒤 바로 열어 준다
+  var paidReturn = null;   // 결제 복귀 시 같은 자료와 선택한 방식으로 이어 간다.
 
   /* ── 미결 결제 기록 — localStorage 배열 (2026-08-10) ──
      sessionStorage 는 탭 단위라 앱 전환·인앱 복귀에서 자주 빈손으로 돌아온다 — 그러면
@@ -1673,7 +1769,7 @@
     });
   }
 
-  function buyDoc(row) {
+  function buyDoc(request) {
     if (busy) return;
     if (!window.PortOne || !window.moncPay) { alert('결제 모듈을 불러오지 못했어요. 새로고침 후 다시 시도해 주세요.'); return; }
     // 본인인증 게이트(2026-08-26) — 인증 없이 결제부터 받으면 돈 받고 막는 꼴이 된다(구매도 세운다)
@@ -1682,14 +1778,15 @@
       // 결제수단 선택(토스페이·카카오페이) — 버튼 잠금·미결 기록보다 앞. 닫으면 아무 일 없다.
       window.moncPay.choose().then(function (channelKey) {
         if (!channelKey || busy) return;
-        startBuy(row, channelKey);
+        startBuy(request, channelKey);
       });
     });
   }
 
   /* 재학생 무료 받기(2026-09-09) — 결제창도 미결 기록도 없다. 서버가 재학생인지 다시 보고
      lab_purchases 에 0원 기록을 넣으면, 그 다음은 산 자료와 완전히 같은 길이다. */
-  function claimFreeDoc(row) {
+  function claimFreeDoc(request) {
+    var row = request.row;
     if (busy) return;
     busy = true;
     var btn = $('shBuyGo');
@@ -1702,7 +1799,7 @@
         closeSheet();
         toast('받았어요. 자료를 열어 드릴게요.', 2600);
         load();                                   // 목록의 '구매함' 표시를 갱신
-        setTimeout(function () { openDoc(row, ''); }, 500);
+        setTimeout(function () { openDoc(request); }, 500);
         return;
       }
       restore();
@@ -1721,7 +1818,8 @@
     });
   }
 
-  function startBuy(row, channelKey) {
+  function startBuy(request, channelKey) {
+    var row = request.row;
     busy = true;
     var btn = $('shBuyGo');
     btn.disabled = true; btn.textContent = '결제 진행 중…';
@@ -1753,7 +1851,8 @@
         var profile = got[1];
         // 모바일은 결제창으로 페이지가 아예 떠난다 — 돌아왔을 때 이어서 확인하려고
         // 결제창을 열기 전에 남긴다(확답을 받을 때까지 안 지운다).
-        addPend({ paymentId: paymentId, resourceId: row.id, uid: uid, ts: Date.now() });
+        addPend({ paymentId: paymentId, resourceId: row.id, uid: uid, ts: Date.now(),
+          pdfMode: request.mode, fileId: request.fileId, fileExt: request.ext });
         return window.PortOne.requestPayment({
           storeId: window.moncPay.storeId, channelKey: channelKey,
           paymentId: paymentId, orderName: '몬크 연구실 · ' + row.title,
@@ -1785,7 +1884,7 @@
           closeSheet();
           toast('구매가 완료됐어요. 자료를 열어 드릴게요.', 2600);
           load();                                   // 목록의 '구매함' 표시를 갱신
-          setTimeout(function () { openDoc(row, ''); }, 500);
+          setTimeout(function () { openDoc(request); }, 500);
         });
       })
       .catch(function (e) {
@@ -1842,7 +1941,7 @@
               if (v.done) dropPend(p.paymentId);
               if (v.ok) {
                 got = true;
-                if (loud) autoOpenId = p.resourceId;   // 결제 직후엔 바로 열어 준다
+                if (loud) paidReturn = p;
               }
             });
           });
@@ -1953,7 +2052,7 @@
     var btn = e.target.closest('.doc, .vid, .gv');
     if (!btn) return;
     var row = rows.filter(function (r) { return r.id === btn.getAttribute('data-id'); })[0];
-    if (row) { pwTarget = row; lastPw = ''; openDoc(row, ''); }
+    if (row) openDoc({ row: row });
   });
 
   // 파일 고르기 — 자료 하나에 파일이 여럿일 때만 뜬다
@@ -1961,7 +2060,8 @@
     var b = e.target.closest('.fl-item');
     if (!b || !fileTarget) return;
     // ext 를 같이 넘긴다 — 상·하편에서 PDF 만 읽기 화면으로 간다
-    openDoc(fileTarget, lastPw, b.getAttribute('data-fid'), { ext: b.getAttribute('data-ext') || '' });
+    openDoc({ row: fileTarget.row, password: fileTarget.password, fileId: b.getAttribute('data-fid'),
+      ext: b.getAttribute('data-ext'), fileLabel: b.querySelector('.fl-name').textContent });
   });
 
   $('pkAir').addEventListener('click', function () { openSheet('air'); });
@@ -1978,7 +2078,7 @@
   $('shPwGo').addEventListener('click', function () {
     var pw = $('shPwInput').value.trim();
     if (!pw) { $('shPwErr').textContent = '비밀번호를 입력해 주세요.'; $('shPwErr').hidden = false; return; }
-    if (pwTarget) openDoc(pwTarget, pw);
+    if (pwTarget) openDoc(Object.assign({}, pwTarget, { password: pw }));
   });
   $('shPwInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('shPwGo').click(); });
 
