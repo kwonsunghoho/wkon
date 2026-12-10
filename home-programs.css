@@ -152,11 +152,19 @@ img { display: block; max-width: 100%; }
 
 .faculty-viewport { overflow: auto hidden; }
 .faculty-carousel.is-ready .faculty-viewport { overflow: hidden; touch-action: pan-y pinch-zoom; }
-.faculty-profiles { --visible-profiles: 2; --profile-step: calc((100% + var(--gap)) / var(--visible-profiles)); display: flex; gap: var(--gap); }
-.faculty-profiles figure { flex: 0 0 calc(var(--profile-step) - var(--gap)); min-width: 0; }
+.faculty-profiles {
+  --visible-profiles: 2;
+  --profile-gap: clamp(10px, 1.45vw, 18px);
+  --profile-step: calc((100% + var(--profile-gap)) / var(--visible-profiles));
+  display: flex;
+  gap: var(--profile-gap);
+}
+.faculty-profiles:has(figure:nth-child(4)) { --visible-profiles: 3; }
+.faculty-profiles figure { flex: 0 0 calc(var(--profile-step) - var(--profile-gap)); min-width: 0; }
 .faculty-carousel.is-ready .faculty-profiles { transform: translateX(calc(-1 * var(--profile-step))); }
-.faculty-photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 25%; border-radius: var(--radius); background: var(--soft); }
+.faculty-photo img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; object-position: center 25%; border-radius: var(--radius); background: var(--soft); }
 .faculty-profiles figcaption { display: grid; gap: 2px; margin-top: 9px; }
+.faculty-profiles h3 { font-size: 16px; }
 .faculty-profiles small, .faculty-profiles p { font-size: 13px; line-height: 1.42; }
 .faculty-profiles small { color: var(--subtext); }
 
@@ -282,8 +290,9 @@ img { display: block; max-width: 100%; }
   .course-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
   .course-card { display: block; }
   .course-copy { margin-top: 10px; }
-  .course-copy h3, .faculty-profiles h3 { font-size: 18px; }
-  .faculty-profiles:has(figure:nth-child(4)) { --visible-profiles: 3; }
+  .course-copy h3 { font-size: 18px; }
+  .faculty-photo img { aspect-ratio: 5 / 4; }
+  .faculty-profiles:has(figure:nth-child(5)) { --visible-profiles: 4; }
   .contact-inner { display: grid; grid-template-columns: 1fr 1.25fr; align-items: center; gap: var(--gap); }
   .contact-links { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
   .footer-sitemap { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px var(--gap); }
@@ -298,7 +307,7 @@ img { display: block; max-width: 100%; }
 @media (min-width: 1060px) {
   #main h2:not(.recruit-title) { font-size: 31px; }
   #main > section:not(.release) { padding-block: 44px 48px; }
-  .faculty-photo img { aspect-ratio: 1.65; }
+  .faculty-profiles:has(figure:nth-child(6)) { --visible-profiles: 5; }
   .contact-inner { padding-block: 34px; }
 }
 #homeReviewStatus { color: var(--subtext); font-size: 14px; }
