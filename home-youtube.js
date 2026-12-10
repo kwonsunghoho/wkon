@@ -5,21 +5,22 @@ if (section) mount(section);
 
 function mount(root) {
   root.innerHTML = `
-    <header class="mhv-heading"><h2 id="youtubeTitle">몬크 유튜브</h2>
-      <a href="https://www.youtube.com/@monc_lab" target="_blank" rel="noopener">채널 보기 <span aria-hidden="true">↗</span></a></header>
+    <div class="shell">
+    <header class="section-head"><h2 id="youtubeTitle">몬크 유튜브</h2>
+      <a href="https://www.youtube.com/@monc_lab" target="_blank" rel="noopener">채널 보기 <i class="arrow" aria-hidden="true"></i></a></header>
     <div class="mhv-track" role="region" aria-roledescription="캐러셀" aria-labelledby="youtubeTitle"></div>
     <nav class="mhv-controls" aria-label="영상 이동" hidden>
-      <button type="button" class="mhv-arrow" aria-label="이전 영상"><span aria-hidden="true">‹</span></button>
-      <div class="mhv-dots"></div>
-      <button type="button" class="mhv-arrow" aria-label="다음 영상"><span aria-hidden="true">›</span></button>
+      <span class="mhv-count" aria-hidden="true"></span>
+      <button type="button" class="mhv-arrow mhv-prev" aria-label="이전 영상"><i class="arrow" aria-hidden="true"></i></button>
+      <button type="button" class="mhv-arrow" aria-label="다음 영상"><i class="arrow" aria-hidden="true"></i></button>
     </nav>
-    <p class="mhv-position" role="status" aria-atomic="true"></p>
-    <div class="mhv-notice" role="status" hidden><span></span> <button type="button">다시 불러오기</button></div>`;
+    <p class="accessible-text mhv-position" role="status" aria-atomic="true"></p>
+    <div class="mhv-notice" role="status" hidden><span></span> <button type="button">다시 불러오기</button></div></div>`;
 
   const track = root.querySelector('.mhv-track');
   const controls = root.querySelector('.mhv-controls');
   const [previous, next] = controls.querySelectorAll('.mhv-arrow');
-  const dots = controls.querySelector('.mhv-dots');
+  const count = controls.querySelector('.mhv-count');
   const position = root.querySelector('.mhv-position');
   const notice = root.querySelector('.mhv-notice');
   const player = document.createElement('div');
@@ -30,9 +31,13 @@ function mount(root) {
   const screen = player.querySelector('.mhv-screen');
   const close = player.querySelector('.mhv-close');
   let active = -1;
+  let shown = 0;
   let rendered, request = 0, scheduled = 0;
   let openAtVideos = location.hash === '#' + root.id;
   let drag, skipMouseClick = false;
+  const wide = matchMedia('(min-width: 680px)');
+  const visibleCount = () => Math.min(wide.matches ? 3 : 1, track.children.length);
+  const lastIndex = () => Math.max(0, track.children.length - visibleCount());
 
   function stopPlayer(restoreFocus = false) {
     const slide = player.parentElement;
@@ -44,30 +49,34 @@ function mount(root) {
   }
 
   function setActive(index) {
-    if (index === active) return;
-    const oldSlide = track.children[active];
-    const slide = track.children[index];
-    const moveFocus = oldSlide?.contains(document.activeElement);
-    if (player.parentElement && player.parentElement !== slide) stopPlayer();
+    const visible = visibleCount();
+    if (index === active && shown === visible) return;
+    shown = visible;
+    const slides = Array.from(track.children);
+    const slide = slides[index];
+    const focused = document.activeElement?.closest('.mhv-slide');
+    const onScreen = slides.slice(index, index + visible);
+    const moveFocus = focused && track.contains(focused) && !onScreen.includes(focused);
+    if (player.parentElement && !onScreen.includes(player.parentElement)) stopPlayer();
     active = index;
-    Array.from(track.children).forEach((item, i) => {
-      item.inert = i !== active;
-      dots.children[i].setAttribute('aria-current', String(i === active));
-    });
+    slides.forEach(item => { item.inert = !onScreen.includes(item); });
     previous.disabled = index <= 0;
-    next.disabled = index >= track.children.length - 1;
+    next.disabled = index >= lastIndex();
+    controls.hidden = lastIndex() === 0;
+    count.textContent = [index + 1, track.children.length].map(n => String(n).padStart(2, '0')).join(' / ');
     position.textContent = slide ? slide.getAttribute('aria-label') + ' · ' + slide.querySelector('.mhv-caption').textContent : '';
     if (moveFocus && slide) slide.querySelector('.mhv-card').focus({preventScroll: true});
   }
 
   function sync() {
     if (!track.children.length || !track.clientWidth) return;
-    const index = Math.round(track.scrollLeft / track.clientWidth);
-    setActive(Math.max(0, Math.min(index, track.children.length - 1)));
+    const step = track.children[1]?.offsetLeft || track.clientWidth;
+    const index = Math.round(track.scrollLeft / step);
+    setActive(Math.max(0, Math.min(index, lastIndex())));
   }
 
   function goTo(index, focusSlide = false) {
-    const slide = track.children[index];
+    const slide = track.children[Math.max(0, Math.min(index, lastIndex()))];
     if (!slide) return;
     if (player.parentElement && player.parentElement !== slide) stopPlayer();
     const animate = !focusSlide && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -82,7 +91,7 @@ function mount(root) {
   track.addEventListener('pointerdown', event => {
     skipMouseClick = false;
     if (event.pointerType !== 'mouse' || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    if (track.children.length < 2 || !event.target.closest('.mhv-card')) return;
+    if (!lastIndex() || !event.target.closest('.mhv-card')) return;
     drag = {id: event.pointerId, x: event.clientX, y: event.clientY, left: track.scrollLeft, index: active, moved: false};
   });
   track.addEventListener('dragstart', event => { if (drag) event.preventDefault(); });
@@ -124,6 +133,7 @@ function mount(root) {
       stopPlayer(true);
     }
     if (!['ArrowRight', 'ArrowLeft'].includes(event.key) || !track.children.length) return;
+    if (!lastIndex()) return;
     event.preventDefault();
     goTo(active + (event.key === 'ArrowRight' ? 1 : -1), track.contains(event.target));
   });
@@ -191,8 +201,11 @@ function mount(root) {
     const title = document.createElement('span');
     title.className = 'mhv-caption';
     title.textContent = video.title;
-    poster.append(image, play);
-    card.append(poster, title);
+    poster.append(image);
+    const caption = document.createElement('span');
+    caption.className = 'mhv-title-row';
+    caption.append(play, title);
+    card.append(poster, caption);
     slide.append(card);
     return slide;
   }
@@ -208,14 +221,7 @@ function mount(root) {
       if (newContent !== rendered) {
         stopPlayer();
         track.replaceChildren(...videos.map(makeSlide));
-        dots.replaceChildren(...videos.map((video, index) => {
-          const dot = document.createElement('button');
-          dot.type = 'button';
-          dot.setAttribute('aria-label', (index + 1) + '번째 영상 보기 · ' + video.title);
-          dot.addEventListener('click', () => goTo(index));
-          return dot;
-        }));
-        controls.hidden = videos.length < 2;
+        controls.hidden = true;
         active = -1;
         if (videos.length) {
           track.scrollTo({left: 0, behavior: 'instant'});

@@ -9,13 +9,15 @@ const open = document.getElementById('wonderOpenEntry');
 if (open && window.MONC) {
   const template = document.getElementById('homeProgramCard');
   const format = new Intl.DateTimeFormat('ko-KR', {
-    timeZone:'Asia/Seoul', month:'numeric', day:'numeric', weekday:'short',
+    timeZone:'Asia/Seoul', month:'2-digit', day:'2-digit', weekday:'short',
     hour:'2-digit', minute:'2-digit', hourCycle:'h23'
   });
   function dateLabel(iso, withTime) {
     if (!iso || !Number.isFinite(Date.parse(iso))) return '';
     const parts = Object.fromEntries(format.formatToParts(new Date(iso)).map(p => [p.type,p.value]));
-    return parts.month + '.' + parts.day + '(' + parts.weekday + ')' + (withTime ? ' ' + parts.hour + ':' + parts.minute : '');
+    return withTime
+      ? Number(parts.day) + '일(' + parts.weekday + ') ' + parts.hour + ':' + parts.minute + ' 마감'
+      : parts.month + '.' + parts.day;
   }
   MONC.sb.rpc('wonder_catalog', { p_slug: '' }).then(({ data, error }) => {
     if (error) return;
@@ -23,13 +25,11 @@ if (open && window.MONC) {
       const href = 'wonder.html?program=' + encodeURIComponent(g.slug);
       if (template) {
         const card = template.content.firstElementChild.cloneNode(true);
-        const title = card.querySelector('h1');
+        const title = card.querySelector('.recruit-title');
         title.id = 'campaignTitle' + (open.childElementCount || '');
         card.setAttribute('aria-labelledby', title.id);
-        const name = (g.name || '').trim().split(/\s+/);
-        const group = /^\d+기$/.test(name[1] || '') ? 2 : 1;
-        title.querySelector('.team-name').textContent = name.slice(0, group).join(' ');
-        title.querySelector('.cohort-name').textContent = name.slice(group).join(' ') || '모집';
+        const name = (g.name || '').trim();
+        title.textContent = name ? name + (name.endsWith('모집') ? '' : ' 모집') : '모집 중인 프로그램';
         const project = card.querySelector('.project-name');
         project.textContent = g.policy?.project || '';
         project.hidden = !project.textContent;
@@ -47,8 +47,9 @@ if (open && window.MONC) {
             project.replaceChildren(mark);
           }
         }
-        const period = [dateLabel(g.starts_at,false), dateLabel(g.closes_at,true)].filter(Boolean).join(' ~ ');
+        const period = [dateLabel(g.starts_at,false), dateLabel(g.closes_at,false)].filter(Boolean).join(' – ');
         card.querySelector('.dates-value').textContent = period;
+        card.querySelector('.dates-deadline').textContent = dateLabel(g.closes_at,true);
         card.querySelector('.dates-copy').hidden = !period;
         card.querySelector('.recruit-link').href = href;
         open.append(card);

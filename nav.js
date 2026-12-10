@@ -360,7 +360,7 @@
   }
   function mountFooterSocial() {
     var f = document.querySelector('footer');
-    if (!f || document.getElementById('moncSocial')) return;
+    if (!f || f.querySelector('.footer-social') || document.getElementById('moncSocial')) return;
     var inner = f.querySelector('.footer-inner');
     var host = inner || f;
     var box = document.createElement('div');

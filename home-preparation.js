@@ -3,32 +3,17 @@ import { classReviewList, readClassReviews, excerpt } from './class-review-data.
 const host = document.getElementById('homeReviews');
 const status = document.getElementById('homeReviewStatus');
 const retry = document.getElementById('homeReviewRetry');
+const link = document.getElementById('homeReviewLink');
+const preferred = '899048dd-cc28-4213-9331-01237e081d0c';
 
 function card(review) {
-  const anchor = document.createElement('a');
-  anchor.className = 'sample-review';
-  anchor.href = classReviewList + '#review-' + encodeURIComponent(review.id);
-  const words = document.createElement('span');
-  words.className = 'words';
-  const {text, emphasis} = excerpt(review);
-  if (emphasis) {
-    const at = text.indexOf(emphasis);
-    const mark = document.createElement('strong');
-    mark.textContent = emphasis;
-    words.append(text.slice(0, at), mark, text.slice(at + emphasis.length));
-  } else words.textContent = text;
-  const foot = document.createElement('span');
-  foot.className = 'sample-foot';
-  const signed = document.createElement('span');
-  signed.className = 'signed';
-  signed.textContent = review.byline;
-  const arrow = document.createElement('span');
-  arrow.className = 'read-arrow';
-  arrow.setAttribute('aria-hidden','true');
-  arrow.textContent = '원문 보기';
-  foot.append(signed, arrow);
-  anchor.append(words, foot);
-  return anchor;
+  const figure = document.createElement('figure');
+  const quotation = document.createElement('blockquote');
+  const caption = document.createElement('figcaption');
+  quotation.textContent = '“' + excerpt(review).text + '”';
+  caption.textContent = '몬크 수강생';
+  figure.append(quotation, caption);
+  return figure;
 }
 
 async function load() {
@@ -36,8 +21,11 @@ async function load() {
   retry.hidden = true;
   try {
     const reviews = await readClassReviews(true);
-    host.replaceChildren(...reviews.map(card));
-    status.textContent = reviews.length ? '' : '아직 공개된 수업 후기가 없습니다.';
+    const review = reviews.find(item => item.id === preferred) || reviews[0];
+    host.replaceChildren(...(review ? [card(review)] : []));
+    link.href = review ? classReviewList + '#review-' + encodeURIComponent(review.id) : classReviewList;
+    link.firstChild.textContent = review ? '원문 읽기 ' : '전체 보기 ';
+    status.textContent = review ? '' : '아직 공개된 수업 후기가 없습니다.';
   } catch {
     status.textContent = '후기를 불러오지 못했습니다.';
     retry.hidden = false;
@@ -45,6 +33,7 @@ async function load() {
     host.setAttribute('aria-busy', 'false');
   }
 }
+
 if (host) {
   retry.addEventListener('click', load);
   load();
