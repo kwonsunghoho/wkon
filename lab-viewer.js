@@ -3,9 +3,9 @@
    노출: window.MONC_LAB_VIEWER = { open(opts), close() }
    open(opts): { url, title, canSave, onSave } → Promise
    - 첫 페이지가 그려지면 resolve. 로드·파싱·첫 렌더 실패면 reject —
-     호출 쪽(lab-shelf)이 현행 방식(새 탭/받기)으로 폴백한다.
+     호출 쪽(lab-shelf)이 같은 탭에서 브라우저로 PDF를 연다.
    ⚠️ 서명 URL 은 60초 만료 — disableRange:true 로 한 번에 받는다(range 재요청이 만료를 밟는다).
-   ⚠️ z-index 는 lab-shelf 와 한 벌: 뷰어 900 < 토스트(#shToast) 950. */
+   공용 헤더(1000) 위에 뷰어(1100)를 놓고 저장 안내 토스트(1150)를 그 위에 띄운다. */
 (function () {
   'use strict';
   if (window.MONC_LAB_VIEWER) return;
@@ -32,7 +32,7 @@
     if (root) return;
     var st = document.createElement('style');
     st.textContent =
-      '#lvRoot{position:fixed;inset:0;z-index:900;background:#1C2A3A;display:flex;flex-direction:column;}' +
+      '#lvRoot{position:fixed;inset:0;z-index:1100;background:#1C2A3A;display:flex;flex-direction:column;}' +
       '#lvRoot[hidden]{display:none;}' +
       '#lvBar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;' +
         'padding-top:calc(8px + env(safe-area-inset-top,0px));' +
@@ -94,7 +94,7 @@
   }
 
   /* ── 상태 ── */
-  var S = { open: false, doc: null, io: null, wraps: [], live: [], onSave: null, pushed: false,
+  var S = { open: false, closing: false, doc: null, io: null, wraps: [], live: [], onSave: null, pushed: false,
             cssW: 0, ratio: 1.414, prevFocus: null, prevOverflow: '', gen: 0 };
 
   function setNote(t) { note.textContent = t || ''; note.hidden = !t; }
@@ -244,7 +244,8 @@
     teardown();
   }
   function closeUI() {
-    if (!S.open) return;
+    if (!S.open || S.closing) return;
+    S.closing = true;
     if (S.pushed) { history.back(); return; }          // popstate 가 teardown 한다
     teardown();
   }
@@ -263,7 +264,7 @@
   function open(opts) {
     ensureDom();
     if (S.open) closeUI();
-    S.open = true; S.gen++;
+    S.open = true; S.closing = false; S.gen++;
     var gen = S.gen;
     S.onSave = opts.canSave ? (opts.onSave || null) : null;
     tit.textContent = opts.title || '자료';
@@ -305,8 +306,9 @@
       if (gen !== S.gen) throw new Error('closed');
       setNote('');
     }).catch(function (err) {
-      if (gen === S.gen && S.open) closeUI();          // 실패한 덮개는 남기지 않는다
-      throw err;                                        // 호출 쪽 폴백 신호
+      if (gen !== S.gen || !S.open || S.closing) throw new Error('closed');
+      closeUI();
+      throw err;
     });
   }
 

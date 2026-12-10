@@ -419,9 +419,9 @@
   .fl-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.45; }
   .fl-meta { flex: none; font-size: 12px; font-weight: 700; color: var(--text-dim); }
 
-  /* 처리 중·안내 토스트 — z 는 읽기 화면(lab-viewer, 900) 위: 뷰어의 '저장' 안내가 여기로 뜬다 */
+  /* 읽기 화면(1100) 위에 저장 안내를 띄운다. */
   .toast {
-    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 950;
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1150;
     max-width: min(92%, 420px); padding: 12px 16px; border-radius: 999px;
     background: var(--bg-dark); color: var(--text-on-dark);
     font-size: 14px; font-weight: 700; line-height: 1.5; text-align: center;
@@ -1329,9 +1329,9 @@
 
   /* ── 읽기 화면(뷰어) — PDF 는 받기 전에 화면에서 먼저 읽는다 (2026-08-10 오너 확정) ──
      부품(lab-viewer.js + vendor/pdfjs)은 뷰어를 처음 여는 순간에만 받는다.
-     구형 폰·로드 실패·그리기 실패는 전부 현행 경로(openUrl/받기)로 조용히 돌아간다.
+     뷰어를 쓸 수 없거나 첫 페이지를 그리지 못하면 같은 탭에서 브라우저로 PDF를 연다.
      ⚠️ lab-viewer.js 를 고치면 아래 ?v= 도 같이 올린다. */
-  var VIEWER_SRC = 'lab-viewer.js?v=20261204-back-history';
+  var VIEWER_SRC = 'lab-viewer.js?v=20261210-mobile-pdf';
   var viewerLoad = null;
   function viewerSupported() {
     return !!(window.IntersectionObserver && window.Promise &&
@@ -1442,17 +1442,16 @@
     if (row.id === deepId) deepState('opened');   // 로그인·인증 게이트를 다 지난 자리 — 이 방문에선 다시 자동으로 열지 않는다
     if (password) lastPw = password;
 
-    // 뷰어 대상: 링크가 아니고 PDF 일 때(ext 는 목록 행 또는 파일 고르기 시트에서 안다).
-    // ext 를 모르는 레거시 행과 direct(뷰어 실패 후 재시도)는 현행 경로로 간다.
+    // PDF 열람과 저장은 별도 동작이다. 뷰어 지원 여부는 PDF를 그릴 위치만 정한다.
     var direct = !!(o && o.direct);
     var ext = String((o && o.ext) || row.file_ext || '').toLowerCase();
-    var useViewer = !direct && !row.is_link && ext === 'pdf' && viewerSupported();
+    var isPdf = !row.is_link && ext === 'pdf';
+    var useViewer = isPdf && !direct && viewerSupported();
 
     window.MONC.sb.functions.invoke('lab-file', {
       body: {
         resourceId: row.id,
-        mode: useViewer ? 'view'
-          : ((row.is_link || row.delivery === 'view') ? 'view' : 'download'),
+        mode: (isPdf || row.is_link || row.delivery === 'view') ? 'view' : 'download',
         password: password || '',
         fileId: fileId || ''
       }
@@ -1539,9 +1538,13 @@
       $('shToast').hidden = true;
       if (sheetKind === 'pw' || sheetKind === 'file') closeSheet();
 
-      // 읽기 화면 — 성공하면 여기서 끝난다. 실패는 현행 경로로 재시도(direct).
+      // 읽기 화면이 실패하면 새 열람 주소를 받아 브라우저로 연다.
       // ⚠️ 'closed'(로딩 중 사용자가 뒤로가기로 취소)는 실패가 아니다 — 재시도하지 않는다.
-      if (useViewer && d.mode === 'view' && !d.external) {
+      if (isPdf && d.mode === 'view' && !d.external) {
+        if (!useViewer) {
+          location.assign(d.url);
+          return;
+        }
         ensureViewer().then(function (v) {
           hideOpening();   // 여기부터는 읽기 화면이 제 안내('자료를 여는 중…')를 띄운다
           return v.open({
@@ -1553,7 +1556,7 @@
         }).catch(function (e) {
           hideOpening();
           if (e && e.message === 'closed') return;
-          openDoc(row, lastPw, fileId, { direct: true, ext: ext });
+          openDoc(row, password, fileId, { direct: true, ext: ext });
         });
         return;
       }
