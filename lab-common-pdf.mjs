@@ -88,7 +88,10 @@ export async function validateCommonPdf(bytes) {
       const viewport = page.getViewport({ scale: Math.min(1, 480 / Math.max(size.width, size.height)) });
       canvas.width = Math.max(1, Math.ceil(viewport.width));
       canvas.height = Math.max(1, Math.ceil(viewport.height));
-      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      // 열람용 그리기 명령을 먼저 읽고 검사용 캔버스는 화면 갱신을 기다리지 않고 그린다.
+      // 관리자가 다른 탭을 보면 display 렌더의 requestAnimationFrame이 장시간 멈출 수 있다.
+      await page.getOperatorList({ intent: 'display' });
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport, intent: 'print' }).promise;
       const content = await page.getTextContent();
       if (!content.items.some(item => item.str?.trim() === 'MONC')) {
         throw new Error(i + '쪽의 MONC 표시를 확인하지 못했어요.');

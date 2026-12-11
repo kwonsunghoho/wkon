@@ -71,6 +71,8 @@ async function main() {
     }
     console.log(engine, '한글 문자표 2개와 첫 페이지 글자 표시 확인. 진한 픽셀 수', darkPixels);
     const prepared = await page.evaluate(async () => {
+      // 백그라운드 탭처럼 화면 갱신이 멈춰도 업로드 검사가 끝나야 한다.
+      window.requestAnimationFrame = () => 0;
       const { prepareCommonPdf } = await import('/lab-common-pdf.mjs');
       const original = await (await fetch('/korean.pdf')).blob();
       const target = 'common-v1/question/sample.pdf';

@@ -8634,7 +8634,7 @@
         .filter(f => f.storage_path && (String(f.file_ext).toLowerCase() === 'pdf' || /\.pdf$/i.test(f.storage_path)))
         .map(f => f.storage_path));
       if (!paths.size) return 0;
-      const { prepareCommonPdf } = await import('./lab-common-pdf.mjs');
+      const { prepareCommonPdf } = await import('./lab-common-pdf.mjs?v=20261211-2');
       for (const path of paths) {
         if (progress) progress(resource.title);
         await prepareCommonPdf(MONC.sb.storage.from('lab-files'), path);
@@ -8673,7 +8673,7 @@
           done.push({ path, ext, size: f.size, label: f.name.replace(/\.[^.]+$/, '') });
           if (watermark && ext === 'pdf') {
             lrSay('MONC 표시와 페이지 확인 중 · ' + f.name, 'info');
-            const { prepareCommonPdf } = await import('./lab-common-pdf.mjs');
+            const { prepareCommonPdf } = await import('./lab-common-pdf.mjs?v=20261211-2');
             await prepareCommonPdf(bucket, path, f);
           }
         } catch (error) {
