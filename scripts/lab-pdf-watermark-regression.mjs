@@ -1,8 +1,9 @@
 // Node 24+, pdf-lib@1.17.1, @napi-rs/canvas 설치 후 node scripts/lab-pdf-watermark-regression.mjs
 // 증분 저장으로 1번 객체를 재사용하는 공개 가능한 한 쪽짜리 문서만 메모리에서 만든다.
 import assert from 'node:assert/strict';
-import { createRequire, registerHooks } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { stampPdf } from '../lab-common-pdf.mjs';
 import { getDocument, GlobalWorkerOptions } from '../vendor/pdfjs/pdf.min.mjs';
 
 const require = createRequire(import.meta.url);
@@ -11,16 +12,6 @@ const { PDFDocument } = require('pdf-lib');
 assert.equal(require('pdf-lib/package.json').version, '1.17.1');
 GlobalWorkerOptions.workerSrc = new URL('../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
 
-// 실제 Edge 함수 모듈을 로드하되 HTTP 서버와 운영 클라이언트는 실행하지 않는다.
-const hooks = registerHooks({ resolve(id, context, resolve) {
-  if (id === 'npm:pdf-lib@1.17.1') return { url: pathToFileURL(require.resolve('pdf-lib')).href, shortCircuit: true };
-  if (id === 'npm:@supabase/supabase-js@2') return { url: 'data:text/javascript,export function createClient(){throw Error("offline test")}', shortCircuit: true };
-  return resolve(id, context);
-} });
-globalThis.Deno = { serve() {} };
-const { stampPdf } = await import('../supabase/functions/lab-file/index.ts');
-delete globalThis.Deno;
-hooks.deregister();
 
 function incrementalPdf() {
   const catalog = '<< /Type /Catalog /Pages 2 0 R >>';
@@ -86,7 +77,6 @@ assert.deepEqual(legacy.context.enumerateIndirectObjects().map(([ref]) => ref)
   .filter(ref => ref.objectNumber === 1).map(ref => ref.generationNumber), [0, 1]);
 const broken = await legacy.save();
 await assert.rejects(() => readPage(broken), { name: 'InvalidPDFException' });
-const mark = 'MONC TEST';
-const stampedText = await readPage(await stampPdf(original, mark));
-assert.equal(stampedText.filter(text => text === mark).length, 2);
+const stampedText = await readPage(await stampPdf(original));
+assert.deepEqual(stampedText.filter(text => text.trim()), ['MONC', 'MONC']);
 console.log('이전 저장 오류 재현, 수정 후 첫 페이지 도형과 워터마크 두 곳 확인');

@@ -5,7 +5,7 @@
 // 버킷(lab-files)은 비공개라 서명 URL 없이는 열리지 않는다.
 //
 // 흐름: JWT 로 회원 확인 → 자료 조회(service_role) → (필요시) 비밀번호 대조
-//       → PDF 면 받는 사람 표시(워터마크) → 60초 서명 URL 발급 → 기록 남기기
+//       → 원본 또는 준비된 MONC 공통 표시본에 60초 서명 URL 발급 → 기록 남기기
 //
 // ⚠️ 판정은 전부 서버가 한다. 브라우저가 보낸 delivery·access·회원 여부를 믿지 않는다.
 // ⚠️ 실패도 HTTP 200 + code 로 답한다 — non-2xx 면 supabase-js 가 본문을 감춰
@@ -16,10 +16,9 @@
 // =============================================================================
 
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, StandardFonts, rgb, degrees, type PDFObject } from "npm:pdf-lib@1.17.1";
 
-const FN_VERSION = "2026-12-11b";
-const FN_FEATURES = ["signed_url", "password", "watermark", "view_mode", "audit", "external_url", "paid", "multi_file", "admin_free", "immutable_watermark"];
+const FN_VERSION = "2026-12-11c";
+const FN_FEATURES = ["signed_url", "password", "watermark", "view_mode", "audit", "external_url", "paid", "multi_file", "admin_free", "common_watermark"];
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -38,83 +37,6 @@ function json(body: unknown, status = 200) {
   });
 }
 
-// ── 워터마크 ────────────────────────────────────────────────────────────────
-// PDF 각 페이지에 '받은 사람'을 흐리게 얹는다. 퍼졌을 때 어디서 나갔는지 드러나는 게 목적.
-// ⚠️ pdf-lib 기본 폰트는 한글을 못 그린다 — 그래서 이메일·날짜 같은 ASCII 만 찍는다.
-//    한글 이름까지 넣으려면 폰트 파일 임베드가 필요하다(2단계).
-// 여러 번 저장한 PDF에는 같은 객체 번호의 이전 세대가 남기도 한다.
-// pdf-lib이 두 세대를 한 위치표에 쓰면 뒤쪽 페이지 참조 전체가 한 칸씩 밀린다.
-function removeObsoleteGenerations(pdf: PDFDocument): boolean {
-  const context = pdf.context;
-  const objects = context.enumerateIndirectObjects();
-  const numbers = new Set<number>();
-  const duplicates = new Set<number>();
-  for (const [ref] of objects) {
-    if (numbers.has(ref.objectNumber)) duplicates.add(ref.objectNumber);
-    numbers.add(ref.objectNumber);
-  }
-  if (!duplicates.size) return false;
-
-  const visited = new Set<PDFObject>();
-  const pending: (PDFObject | undefined)[] = Object.values(context.trailerInfo);
-  while (pending.length) {
-    const object = pending.pop();
-    if (!object || visited.has(object)) continue;
-    visited.add(object);
-    if (object instanceof PDFRef) pending.push(context.lookup(object));
-    else if (object instanceof PDFStream) pending.push(object.dict);
-    else if (object instanceof PDFDict || object instanceof PDFArray) {
-      const values = object instanceof PDFDict ? object.values() : object.asArray();
-      for (const value of values) pending.push(value);
-    }
-  }
-  const activeNumbers = new Set<number>();
-  for (const [ref] of objects) {
-    if (!duplicates.has(ref.objectNumber)) continue;
-    if (!visited.has(ref)) context.delete(ref);
-    else if (activeNumbers.has(ref.objectNumber)) throw new Error("ambiguous_pdf_reference");
-    else activeNumbers.add(ref.objectNumber);
-  }
-  return true;
-}
-
-export async function stampPdf(bytes: Uint8Array, mark: string): Promise<Uint8Array> {
-  // pdf-lib은 암호화 PDF를 재저장하면 본문이 깨질 수 있어 기존 원본 전달 경로로 넘긴다.
-  const pdf = await PDFDocument.load(bytes);
-  const revised = removeObsoleteGenerations(pdf);
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const pages = pdf.getPages();
-  for (const page of pages) {
-    const { width, height } = page.getSize();
-    // 대각선 큰 글씨 — 화면 캡처로도 같이 찍힌다
-    page.drawText(mark, {
-      x: width * 0.08,
-      y: height * 0.34,
-      size: Math.max(12, Math.min(26, width / 22)),
-      font,
-      color: rgb(0.11, 0.23, 0.42),
-      opacity: 0.13,
-      rotate: degrees(32),
-    });
-    // 하단 고정 줄 — 대각선을 잘라내도 남는다
-    page.drawText(mark, {
-      x: 24,
-      y: 16,
-      size: 8,
-      font,
-      color: rgb(0.11, 0.23, 0.42),
-      opacity: 0.42,
-    });
-  }
-  return await pdf.save({ useObjectStreams: !revised });
-}
-
-// 워터마크 문구 — ASCII 로만. 회원 식별에 필요한 최소치(이메일 + 회원 id 앞자리 + 날짜)
-function markText(email: string, uid: string): string {
-  const safe = (email || "").replace(/[^\x20-\x7E]/g, "") || "MONC member";
-  const day = new Date().toISOString().slice(0, 10);
-  return `${safe} | ${uid.slice(0, 8)} | ${day} | MONC LAB`;
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -320,26 +242,9 @@ Deno.serve(async (req) => {
 
     const isPdf = (picked.file_ext || "").toLowerCase() === "pdf" ||
       String(picked.storage_path).toLowerCase().endsWith(".pdf");
-    let signPath = picked.storage_path as string;
-
-    // 워터마크 — PDF 만. 원본을 건드리지 않고 사본을 만들어 그 사본을 내준다
-    if (res.watermark && isPdf) {
-      const { data: file, error: dlErr } = await admin.storage.from(BUCKET).download(picked.storage_path);
-      if (dlErr || !file) {
-        return json({ error: "파일을 준비하지 못했어요.", code: "file_missing" });
-      }
-      try {
-        const stamped = await stampPdf(new Uint8Array(await file.arrayBuffer()), markText(user.email ?? "", user.id));
-        // 생성마다 새 경로를 쓴다. 오래된 사본 정리와 동시 열람이 겹쳐도 새 파일은 보존된다.
-        // 48시간 지난 사본은 lab-storage-cleanup의 서버 일정으로 정리한다.
-        signPath = `wm/${user.id}/${res.id}-${picked.id}-${crypto.randomUUID()}.pdf`;
-        const { error: upErr } = await admin.storage.from(BUCKET)
-          .upload(signPath, stamped, { contentType: "application/pdf", upsert: false });
-        if (upErr) signPath = picked.storage_path;   // 사본 실패 시 원본으로 — 열람은 막지 않는다
-      } catch (_e) {
-        signPath = picked.storage_path;              // 손상·암호화 PDF 등
-      }
-    }
+    // 업로드 시 검사한 불변 배포본을 열람·다운로드가 함께 사용한다.
+    const useCommon = !!res.watermark && isPdf;
+    const signPath = useCommon ? `common-v1/${picked.storage_path}` : picked.storage_path;
 
     // 받는 파일 이름 — 파일이 여럿이면 제목만으로는 뭘 받았는지 구분이 안 된다
     const dlName = (list.length > 1 && picked.label)
@@ -370,7 +275,7 @@ Deno.serve(async (req) => {
       title: res.title,
       fileLabel: list.length > 1 ? (picked.label || null) : null,
       mode: wantDownload ? "download" : "view",
-      watermarked: !!(res.watermark && isPdf && signPath !== picked.storage_path),
+      watermarked: useCommon,
     });
   } catch (e) {
     return json({ error: "잠시 뒤에 다시 시도해 주세요.", code: "unexpected", detail: String(e) });

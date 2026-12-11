@@ -510,7 +510,7 @@
 
   <div class="empty" id="shEmpty" hidden><p id="shEmptyMsg">아직 올라온 자료가 없어요.</p></div>
 
-  <p class="foot-note" id="shFoot" hidden>무료 자료는 로그인 후, 값이 붙은 자료는 구매 후 열 수 있어요. 받은 파일에는 받으신 분 정보가 표시됩니다.</p>
+  <p class="foot-note" id="shFoot" hidden>무료 자료는 로그인 후, 값이 붙은 자료는 구매 후 열 수 있어요.</p>
 
   <!-- 제보함 — 채용 캘린더 서가에서만 켠다(JS). 회차가 0건일 때도 보인다(그때가 가장 필요하다).
        ⚠️ 이름·연락처 칸을 만들지 않는다 — 일정만 받는다. 로그인 상태면 계정만 조용히 붙는다. -->
@@ -1428,7 +1428,7 @@
       var d = (res && res.data) || {};
       if (!d.ok || !d.url) { toast(d.error || '파일을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return; }
       location.href = d.url;
-      toast(d.watermarked ? '받으신 분 정보가 표시된 파일이에요.' : '파일 받기를 시작했어요.', 3200);
+      toast('파일 받기를 시작했어요.', 3200);
     }).catch(function () {
       saveBusy = false;
       toast('파일을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.');
@@ -1686,8 +1686,7 @@
       }
 
       openUrl(d.url, d.mode === 'view' || d.external === true);
-      if (d.watermarked) toast('받으신 분 정보가 표시된 파일이에요.', 3200);
-      else if (d.mode !== 'view') toast('파일 받기를 시작했어요.', 2600);
+      if (d.mode !== 'view') toast('파일 받기를 시작했어요.', 2600);
     }).catch(function () {
       busy = false; hideOpening();
       toast('자료를 열지 못했어요. 잠시 뒤 다시 시도해 주세요.');

@@ -2276,7 +2276,7 @@
             내용 확인용으로 눌러도 결제창이 안 떠요.</p>
           <p><b>돈은 냈는데 자료가 안 열리는 회원</b>은 목록 아래 <b>'자료 직접 지급'</b>으로
             살리세요 — 포트원 결제 내역에서 이름·금액을 확인한 뒤 그 회원에게 지급하면 됩니다.</p>
-          <p><b>PDF 는 받는 사람 정보(이메일·회원번호·날짜)가 자동으로 찍힙니다.</b>
+          <p><b>공통 워터마크를 켜면 올릴 때 각 페이지에 MONC를 표시하고 파일이 열리는지 검사해요.</b>
             열람 방식을 <b>화면 열람</b>으로 두면 파일 받기 버튼 없이 새 창에서 열려요.</p>
           <p><b>가격을 넣으면 유료 자료가 됩니다</b>(0 이면 무료 — 로그인만 하면 열려요).
             값은 언제든 고칠 수 있고, 이미 산 회원의 결제 금액은 그대로 남습니다.
@@ -2343,9 +2343,9 @@
           <div class="field"><label for="lrPrice">가격(원)</label><input id="lrPrice" type="number" min="0" step="100" value="0" placeholder="0 = 무료"></div>
           <!-- placeholder 는 짧게 — 긴 문장은 좁은 칸에서 잘려 '누구ᅡ' 처럼 보인다(2026-08-02 오너 화면) -->
           <div class="field"><label for="lrPw">비밀번호(선택)</label><input id="lrPw" placeholder="비우면 회원 누구나"></div>
-          <div class="field"><label for="lrWm">받는 사람 표시</label>
+          <div class="field"><label for="lrWm">PDF 공통 워터마크</label>
             <select id="lrWm">
-              <option value="1">찍는다 (PDF)</option>
+              <option value="1">MONC 표시</option>
               <option value="0">찍지 않는다</option>
             </select></div>
         </div>
@@ -2382,6 +2382,7 @@
         <button class="btn btn-action lr-go" type="submit" id="lrSubmit">자료 올리기</button>
         <!-- 진단은 '안 올라갈 때'만 쓰는 도구다 — 주 버튼과 같은 무게로 두지 않는다 -->
         <button class="btn lr-diag" type="button" id="lrDiag">안 올라가나요? 업로드 진단</button>
+        <button class="btn lr-diag" type="button" id="lrPrepareCommon">기존 PDF 공통 표시본 준비</button>
         <!-- 오류는 눈에 띄게 — 작은 회색 글씨면 못 보고 '그냥 안 올라간다'가 된다 -->
         <p id="lrMsg" hidden style="margin-top:2px;padding:10px 12px;border-radius:var(--radius-xs);font-size:13.5px;font-weight:700;line-height:1.6;white-space:pre-wrap;"></p>
       </form>
@@ -8166,7 +8167,14 @@
       listEl.querySelectorAll('.lab-pub').forEach(b => b.addEventListener('click', async () => {
         const on = b.dataset.pub !== '1';
         const patch = { published: on };
-        if (on) patch.published_at = new Date().toISOString();
+        if (on) {
+          const resource = _labRows.find(r => r.id === b.dataset.id);
+          if (resource?.watermark && !resource.external_url) {
+            try { await labPrepareExisting(resource); }
+            catch (error) { alert('공개 전 PDF 확인 실패 — ' + error.message); return; }
+          }
+          patch.published_at = new Date().toISOString();
+        }
         const { error } = await MONC.sb.from('lab_resources').update(patch).eq('id', b.dataset.id);
         if (error) { alert('변경 실패: ' + error.message); return; }
         toast(on ? '공개했어요' : '숨겼어요'); loadLabFiles();
@@ -8175,6 +8183,8 @@
       // 삭제는 파일까지 지운다 — 남겨두면 저장소에 유실된 파일이 쌓인다
       listEl.querySelectorAll('.lab-del').forEach(b => b.addEventListener('click', async () => {
         if (!confirm('자료와 파일을 함께 지울까요? 되돌릴 수 없습니다.')) return;
+        const attached = await MONC.sb.from('lab_resource_files').select('storage_path').eq('resource_id', b.dataset.id);
+        if (attached.error && attached.error.code !== 'PGRST205') { alert('파일 목록을 확인하지 못했어요.'); return; }
         const { error } = await MONC.sb.from('lab_resources').delete().eq('id', b.dataset.id);
         if (error) {
           // 구매 기록이 있는 자료는 FK(on delete restrict)가 막는다 — 영수증을 지우지 않기 위한 설계다.
@@ -8183,7 +8193,7 @@
             : '삭제 실패: ' + error.message);
           return;
         }
-        if (b.dataset.path) await MONC.sb.storage.from('lab-files').remove([b.dataset.path]);
+        await labRemoveUploads([b.dataset.path, ...(attached.data || []).map(f => f.storage_path)]);
         if (_labEditId === b.dataset.id) labEditCancel();
         if (_labLogFor === b.dataset.id) _labLogFor = null;
         toast('삭제됨'); loadLabFiles();
@@ -8449,7 +8459,7 @@
         if (!confirm('이 파일을 자료에서 지울까요? 되돌릴 수 없습니다.')) return;
         const { error: delErr } = await MONC.sb.from('lab_resource_files').delete().eq('id', b.dataset.fid);
         if (delErr) { alert('삭제 실패: ' + delErr.message); return; }
-        await MONC.sb.storage.from('lab-files').remove([b.dataset.path]);
+        await labRemoveUploads([b.dataset.path]);
         // 대표 경로(storage_path)를 지웠으면 남은 첫 파일로 옮긴다 — 레거시 폴백이 죽지 않게.
         const left = await MONC.sb.from('lab_resource_files').select('*')
           .eq('resource_id', resourceId).order('sort_order', { ascending: true }).limit(1);
@@ -8610,19 +8620,66 @@
 
     /* 파일 여러 개를 lab-files 버킷에 올린다. 하나라도 실패하면 올린 것을 되돌린다
        — 자료 행을 만들기 전에 다 올려야 실패했을 때 빈 자료가 남지 않는다. */
-    async function labUploadFiles(files, shelf) {
+    async function labRemoveUploads(paths) {
+      const originals = [...new Set(paths.filter(Boolean))];
+      if (originals.length) await MONC.sb.storage.from('lab-files').remove(
+        originals.flatMap(path => /\.pdf$/i.test(path) ? [path, 'common-v1/' + path] : [path])
+      );
+    }
+
+    async function labPrepareExisting(resource, progress) {
+      const linked = await MONC.sb.from('lab_resource_files').select('storage_path,file_ext').eq('resource_id', resource.id);
+      if (linked.error && linked.error.code !== 'PGRST205') throw linked.error;
+      const paths = new Set([resource, ...(linked.data || [])]
+        .filter(f => f.storage_path && (String(f.file_ext).toLowerCase() === 'pdf' || /\.pdf$/i.test(f.storage_path)))
+        .map(f => f.storage_path));
+      if (!paths.size) return 0;
+      const { prepareCommonPdf } = await import('./lab-common-pdf.mjs');
+      for (const path of paths) {
+        if (progress) progress(resource.title);
+        await prepareCommonPdf(MONC.sb.storage.from('lab-files'), path);
+      }
+      return paths.size;
+    }
+
+    document.getElementById('lrPrepareCommon').addEventListener('click', async function () {
+      this.disabled = true;
+      let count = 0;
+      const failed = [];
+      try {
+        const resources = await fetchAll(() => MONC.sb.from('lab_resources')
+          .select('id,title,file_ext,storage_path').eq('watermark', true).order('id'));
+        if (resources.error || resources.truncated) throw resources.error || new Error('자료 목록이 너무 커서 전체를 확인하지 못했어요.');
+        for (const resource of resources.data) {
+          try {
+            count += await labPrepareExisting(resource, title => lrSay('공통 표시본 준비 중 · ' + title, 'info'));
+          } catch (error) { failed.push(resource.title + ' — ' + error.message); }
+        }
+        lrSay('공통 표시본 준비 완료 · PDF ' + count + '개' + (failed.length ? '\n확인 필요\n' + failed.join('\n') : ''), failed.length ? 'err' : 'ok');
+      } catch (error) { lrSay('공통 표시본 준비 실패 — ' + error.message, 'err'); }
+      finally { this.disabled = false; }
+    });
+
+    async function labUploadFiles(files, shelf, watermark) {
       const done = [];
       for (const f of files) {
         const ext = (f.name.split('.').pop() || '').toLowerCase();
         // 경로는 서가/연월/난수 — 파일명으로 내용을 추측할 수 없게 한다
         const path = `${shelf}/${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
-        const up = await MONC.sb.storage.from('lab-files').upload(path, f, { contentType: f.type || undefined });
-        if (up.error) {
-          for (const d of done) await MONC.sb.storage.from('lab-files').remove([d.path]);
-          return { error: '파일 업로드가 막혔어요 — ' + up.error.message };
+        try {
+          const bucket = MONC.sb.storage.from('lab-files');
+          const up = await bucket.upload(path, f, { contentType: f.type || undefined });
+          if (up.error) throw up.error;
+          done.push({ path, ext, size: f.size, label: f.name.replace(/\.[^.]+$/, '') });
+          if (watermark && ext === 'pdf') {
+            lrSay('MONC 표시와 페이지 확인 중 · ' + f.name, 'info');
+            const { prepareCommonPdf } = await import('./lab-common-pdf.mjs');
+            await prepareCommonPdf(bucket, path, f);
+          }
+        } catch (error) {
+          await labRemoveUploads(done.map(d => d.path));
+          return { error: f.name + ' 등록 실패 — ' + error.message };
         }
-        // label = 화면에 보이는 이름. 저장 경로는 난수라 원본 파일명을 여기 남긴다.
-        done.push({ path, ext, size: f.size, label: f.name.replace(/\.[^.]+$/, '') });
       }
       return { files: done };
     }
@@ -8648,7 +8705,7 @@
        값·구매는 자료 단위라 상·하편을 한 번에 사고 한 번에 받는다.
        실패하면 사유 문자열, 성공하면 null. */
     async function labCreateResource(baseRow, files, title, shelf, pw) {
-      const up = await labUploadFiles(files, shelf);
+      const up = await labUploadFiles(files, shelf, baseRow.watermark);
       if (up.error) return up.error;
       const uploaded = up.files;
 
@@ -8664,7 +8721,7 @@
 
       const ins = await MONC.sb.from('lab_resources').insert(row).select('id').maybeSingle();
       if (ins.error) {
-        for (const u of uploaded) await MONC.sb.storage.from('lab-files').remove([u.path]);
+        await labRemoveUploads(uploaded.map(u => u.path));
         return /price/.test(ins.error.message || '')
           ? '가격 칸이 아직 없어요(마이그레이션 20260801160000_lab_paid 를 먼저 실행하세요)'
           : ins.error.message;
@@ -8749,9 +8806,14 @@
         //    (교체가 아니다 — 상·하편에 3편을 붙이는 게 자연스러운 동작이다.
         //     파일을 빼려면 아래 파일 목록에서 개별로 지운다.) ──────────────────
         const row = Object.assign({}, baseRow, { title });
+        const before = _labRows.filter(x => x.id === _labEditId)[0] || {};
+        if (row.watermark && (!before.watermark || (row.published && !before.published))) {
+          try { await labPrepareExisting(Object.assign({}, before, { id: _labEditId })); }
+          catch (error) { btn.disabled = false; lrSay('기존 PDF 표시본 준비 실패 — ' + error.message, 'err'); return; }
+        }
         let addedFiles = [];
         if (!isVideo && files.length) {
-          const up = await labUploadFiles(files, shelf);
+          const up = await labUploadFiles(files, shelf, baseRow.watermark);
           if (up.error) {
             btn.disabled = false;
             lrSay(up.error + '\n\n[업로드 진단] 버튼을 눌러 어느 단계가 막혔는지 확인하세요.', 'err');
@@ -8760,7 +8822,6 @@
           addedFiles = up.files;
         }
         // 공개로 바꾸는 순간에만 게시 시각을 새로 찍는다(이미 공개면 그대로 둔다)
-        const before = _labRows.filter(x => x.id === _labEditId)[0] || {};
         if (row.published && !before.published) row.published_at = new Date().toISOString();
         if (!row.published) row.published_at = null;
         row.updated_at = new Date().toISOString();
@@ -8775,7 +8836,7 @@
         const upd = await MONC.sb.from('lab_resources').update(row).eq('id', _labEditId);
         if (upd.error) {
           btn.disabled = false;
-          for (const u of addedFiles) await MONC.sb.storage.from('lab-files').remove([u.path]);
+          await labRemoveUploads(addedFiles.map(u => u.path));
           lrSay(/price/.test(upd.error.message || '')
             ? '가격 칸이 아직 없어요 — 마이그레이션(20260801160000_lab_paid.sql)을 먼저 실행하세요.'
             : '수정 저장이 막혔어요: ' + upd.error.message, 'err');

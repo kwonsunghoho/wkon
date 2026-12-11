@@ -42,7 +42,8 @@ async function main() {
     if (name === '/korean.pdf') return res.writeHead(200, { 'Content-Type': 'application/pdf' }).end(koreanPdf());
     const file = path.resolve(root, '.' + name);
     const vendorRoot = path.join(root, 'vendor', 'pdfjs') + path.sep;
-    if ((file !== path.join(root, 'lab-viewer.js') && !file.startsWith(vendorRoot)) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+    const allowed = ['/lab-viewer.js', '/lab-common-pdf.mjs', '/vendor/pdf-lib/pdf-lib.esm.min.js'].includes(name) || file.startsWith(vendorRoot);
+    if (!allowed || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       return res.writeHead(404).end();
     }
     loaded.add(name);
@@ -69,6 +70,29 @@ async function main() {
       assert(loaded.has('/vendor/pdfjs/cmaps/' + cmap + '.bcmap'), cmap + ' 문자표를 정상 경로에서 읽어야 합니다.');
     }
     console.log(engine, '한글 문자표 2개와 첫 페이지 글자 표시 확인. 진한 픽셀 수', darkPixels);
+    const prepared = await page.evaluate(async () => {
+      const { prepareCommonPdf } = await import('/lab-common-pdf.mjs');
+      const original = await (await fetch('/korean.pdf')).blob();
+      const target = 'common-v1/question/sample.pdf';
+      const writes = [];
+      const bucket = {
+        list: async () => ({ data: writes.length ? [{ name: 'sample.pdf' }] : [] }),
+        upload: async (path, bytes, options) => {
+          writes.push({ path, bytes: bytes.byteLength, replace: options.upsert });
+          return { error: null };
+        }
+      };
+      await prepareCommonPdf(bucket, 'question/sample.pdf', original);
+      await prepareCommonPdf(bucket, 'question/sample.pdf');
+      let rejected = false;
+      try { await prepareCommonPdf(bucket, 'question/invalid.pdf', new Blob(['invalid'])); }
+      catch { rejected = true; }
+      return { target, writes, rejected };
+    });
+    assert.equal(prepared.writes.length, 1);
+    assert.equal(prepared.writes[0].path, prepared.target);
+    assert.equal(prepared.writes[0].replace, false);
+    assert(prepared.writes[0].bytes > 0 && prepared.rejected);
   } finally {
     if (browser) await browser.close();
     await new Promise(resolve => server.close(resolve));
