@@ -3,8 +3,7 @@
 body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--text); font-family: 'SUIT Variable', SUIT, 'Apple SD Gothic Neo', sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 .card { width: min(100%, 420px); margin: auto; padding: 36px 30px 28px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
-.logo { display: flex; align-items: center; width: fit-content; min-height: 44px; margin-block: -9px; }
-.logo img { display: block; height: 26px; width: auto; }
+.card .home-logo-link { display: flex; width: fit-content; margin-block: -9px; }
 h1, h2, p { margin: 0; }
 h1, h2 { color: var(--ink); font-weight: 800; letter-spacing: -.04em; line-height: 1.35; }
 h1 { margin-top: 26px; font-size: 28px; }

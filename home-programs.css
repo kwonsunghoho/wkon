@@ -175,6 +175,10 @@ html.home-programs-page { --home-header-height: 67px; --home-inapp-space: 0px; }
 }
 @media (max-width: 350px) {
   #homeSectionNav .primary-rail { gap: 7px; }
+  /* 좁은 화면에서도 관리자 바로가기와 홈 로고의 터치 영역을 확보한다. */
+  .home-catalog #navbar .nav-inner:has(.nav-admin) { column-gap: 2px; }
+  .home-catalog #navbar .nav-admin { margin-inline-end: 0; padding-inline: 0; }
+  .home-catalog #navbar .nav-admin ~ :is(.nav-study, .nav-my) { min-width: 44px; padding-inline: 4px; }
 }
 
 .home-catalog { --gutter: clamp(20px, 4.3vw, 55px); }

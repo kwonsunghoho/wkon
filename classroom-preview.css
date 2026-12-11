@@ -42,14 +42,3 @@ html:fullscreen{background:#fff;overflow:auto}html:fullscreen .watch-shell,html:
 .outline-toggle{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid #798798;border-radius:8px;background:#fff;color:#1b3a6b;white-space:nowrap}.outline-toggle svg{width:18px;height:18px}.outline-toggle[aria-expanded=false] svg{transform:scaleX(-1)}
 @media(min-width:641px){.watch-grid.is-outline-collapsed{grid-template-columns:minmax(0,1fr)}.watch-grid.is-outline-collapsed .lesson-panel{display:none!important}.watch-grid.is-outline-collapsed .player-wrap{border-radius:8px}.watch-grid.is-outline-collapsed .lesson-info,.watch-grid.is-outline-collapsed .materials-panel{padding-right:0}}
 @media(max-width:640px){.outline-toggle{display:none}}
-.oc-video-stage .watch-home-logo { display: none; }
-.oc-video-stage:fullscreen .watch-home-logo {
-  position: absolute;
-  z-index: 3;
-  top: max(12px, env(safe-area-inset-top));
-  left: max(12px, env(safe-area-inset-left));
-  display: inline-flex;
-  padding-inline: 8px;
-  border-radius: 6px;
-  background: #fff;
-}

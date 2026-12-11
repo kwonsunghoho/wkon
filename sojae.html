@@ -32,7 +32,7 @@
   <meta name="theme-color" content="#102B56">
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
-  <link rel="stylesheet" href="nav.css?v=home-logo-1">
+  <link rel="stylesheet" href="nav.css?v=home-logo-2">
   <script src="nav.js?v=20261204-back-history" defer></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
@@ -66,10 +66,11 @@
     .appbar .back { display: inline-flex; align-items: center; gap: 6px;
       font-size: 16px; font-weight: 700; color: var(--text); text-decoration: none;
       min-height: 44px; }
-    .appbar .back svg { width: 18px; height: 18px; }
+    .appbar .back svg { width: 18px; height: 18px; flex: none; }
     .appbar-home { display: none; }
-    body:is(.chat-focus, .kb-open) .appbar-home { display: inline-flex; margin-left: auto; }
-    .appbar-home img { width: 67px; }
+    body:is(.chat-focus, .kb-open) .appbar-home { display: inline-flex; }
+    body:is(.chat-focus, .kb-open) .appbar { justify-content: flex-start; gap: 8px; padding-inline: 20px; }
+    body:is(.chat-focus, .kb-open) .appbar .back { flex: none; white-space: nowrap; }
     .badge { display: inline-flex; align-items: center; background: var(--accent-tint);
       color: var(--accent-ink); font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px;
       border: none; font-family: inherit; cursor: pointer; position: relative; color-scheme: light; }
@@ -78,6 +79,13 @@
     .badge::before { content: ''; position: absolute; inset: -11px -8px; }
     /* ⚠️ display:inline-flex 가 [hidden] 을 이기므로 명시한다(문제 확정 전에는 안 보여야 한다) */
     .badge[hidden] { display: none; }
+    body:is(.chat-focus, .kb-open) .appbar .badge { margin-inline-start: auto; min-width: 0; text-align: left; line-height: 1.25; }
+    body:is(.chat-focus, .kb-open) .appbar .badge::before { inset-inline: 0; }
+    @media (max-width: 350px) {
+      body:is(.chat-focus, .kb-open) .appbar .back { justify-content: center; width: 44px; }
+      body:is(.chat-focus, .kb-open) .appbar .back span { display: none; }
+      body:is(.chat-focus, .kb-open) .appbar .badge { padding-inline: 8px; }
+    }
 
     /* 진행 단계 */
     .stepbar { display: flex; align-items: center; gap: 6px; padding: 0 16px 12px;
@@ -432,14 +440,14 @@
        ⚠️ 지우지 말 것: h1 이 없으면 낭독기 사용자가 "여기가 어디인지"를 못 듣는다. -->
   <h1 class="sr-only">답변 소재 발굴</h1>
   <div class="appbar">
-    <a class="back" href="mypage.html">
+    <a class="home-logo-link appbar-home" href="index.html" aria-label="몬크 홈으로"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC" width="88" height="29"></a>
+    <a class="back" href="mypage.html" aria-label="마이페이지로 돌아가기">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-      소재 발굴
+      <span>소재 발굴</span>
     </a>
     <!-- 지금 푸는 문제의 난이도·유형. 누르면 난이도 고르는 화면으로 돌아간다
          (대화는 서버에 저장돼 있어 같은 문제로 다시 들어오면 그대로 이어진다). -->
     <button class="badge" id="catBadge" type="button" hidden aria-label="난이도·문제 바꾸기"></button>
-    <a class="home-logo-link appbar-home" href="index.html" aria-label="몬크 홈으로"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC" width="67" height="22"></a>
   </div>
 
   <main id="main" tabindex="-1" class="mainflow">
