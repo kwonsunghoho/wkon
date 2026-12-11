@@ -3,13 +3,43 @@
   'use strict';
   if (document.getElementById('navbar')) return;
   var LOGO = 'images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp';
+  var STUDY = 'community.html?view=activity';
+  var YOUTUBE = 'https://www.youtube.com/@monc_lab';
+  var KAKAO = 'https://pf.kakao.com/_iajxnX/chat';
+  var onHome = document.documentElement.classList.contains('home-programs-page');
   var groups = [
-    ['교육 과정', [['challenges.html','챌린지'],['online-courses.html','온라인 강의'],['lectures.html','특강'],['wonder.html','원더몬크','new']]],
-    ['승준 도구', [['sojae.html','답변 소재 발굴','hot'],['polish.html','답변 첨삭'],['games.html','역량검사 연습']]],
-    ['자료·정보', [['lab-airline.html','면접 자료·기출'],['news.html','항공사 뉴스·산업분석']]],
-    ['커뮤니티', [['community.html','커뮤니티 홈'],['community.html?view=board','게시판'],['community.html?view=experiences','합격 노하우'],['community.html?view=studies&study_category=interview','면접 스터디'],['community.html?view=studies&study_category=language','어학 스터디'],['community.html?view=studies&study_category=volunteer','봉사활동'],['community.html?view=activity','내 활동']]],
-    ['수강 후기', [['reviews-list.html?kind=challenge','챌린지 후기'],['reviews-list.html?kind=ke20','수업 후기']]]
+    { id: 'courses', label: '교육 과정', sections: [{ links: [
+      ['online-courses.html', '온라인 강의'], ['challenges.html', '챌린지'],
+      ['lectures.html', '특강'], ['wonder.html', '원더몬크', 'new']
+    ] }] },
+    { id: 'tools', label: '승준 도구', sections: [{ links: [
+      ['sojae.html', '답변 소재 발굴', 'hot'], ['polish.html', '답변 첨삭'], ['games.html', '역량검사 연습']
+    ] }] },
+    { id: 'community', label: '커뮤니티', sections: [
+      { label: '게시판·스터디', links: [
+        ['community.html', '커뮤니티 홈'], ['community.html?view=board', '게시판'],
+        ['community.html?view=experiences', '합격 노하우'],
+        ['community.html?view=studies&study_category=interview', '면접 스터디'],
+        ['community.html?view=studies&study_category=language', '어학 스터디'],
+        ['community.html?view=studies&study_category=volunteer', '봉사활동'], [STUDY, '내 스터디']
+      ] },
+      { label: '자료·정보', links: [
+        ['lab-airline.html', '면접 자료·기출'], ['news.html', '항공사 뉴스·산업분석']
+      ] }
+    ] },
+    { id: 'reviews', label: '수강 후기', sections: [{ links: [
+      ['reviews-list.html?kind=ke20', '수업 후기'], ['reviews-list.html?kind=challenge', '챌린지 후기']
+    ] }] },
+    { id: 'intro', label: '몬크 소개', sections: [{ links: [
+      ['researchers.html', '몬크·연구진 소개'], [YOUTUBE, '몬크 유튜브']
+    ] }] },
+    { id: 'support', label: '상담 신청', sections: [{ links: [
+      ['consult.html', '네이버 1:1 상담 예약'], [KAKAO, '카카오톡 채널 상담']
+    ] }] }
   ];
+  var chevron = '<svg class="menu-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  var hotBadge = '<span class="tool-hot-badge" aria-hidden="true">HOT</span>';
+  var newsTopics = {'community.html?view=board':'','community.html?view=experiences':'knowhow'};
   var onCommunity = /(?:^|\/)community\.html$/.test(location.pathname);
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
@@ -19,7 +49,7 @@
   var SOCIAL = [
     ['https://www.instagram.com/monc.point/', '인스타그램',
       '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C8.74 0 8.333.015 7.053.072 5.775.132 4.905.333 4.14.63c-.789.306-1.459.717-2.126 1.384S.935 3.35.63 4.14C.333 4.905.131 5.775.072 7.053.012 8.333 0 8.74 0 12s.015 3.667.072 4.947c.06 1.277.261 2.148.558 2.913.306.788.717 1.459 1.384 2.126.667.666 1.336 1.079 2.126 1.384.766.296 1.636.499 2.913.558C8.333 23.988 8.74 24 12 24s3.667-.015 4.947-.072c1.277-.06 2.148-.262 2.913-.558.788-.306 1.459-.718 2.126-1.384.666-.667 1.079-1.335 1.384-2.126.296-.765.499-1.636.558-2.913.06-1.28.072-1.687.072-4.947s-.015-3.667-.072-4.947c-.06-1.277-.262-2.149-.558-2.913-.306-.789-.718-1.459-1.384-2.126C21.319 1.347 20.651.935 19.86.63c-.765-.297-1.636-.499-2.913-.558C15.667.012 15.26 0 12 0zm0 2.16c3.203 0 3.585.016 4.85.071 1.17.055 1.805.249 2.227.415.562.217.96.477 1.382.896.419.42.679.819.896 1.381.164.422.36 1.057.413 2.227.057 1.266.07 1.646.07 4.85s-.015 3.585-.074 4.85c-.061 1.17-.256 1.805-.421 2.227-.224.562-.479.96-.899 1.382-.419.419-.824.679-1.38.896-.42.164-1.065.36-2.235.413-1.274.057-1.649.07-4.859.07-3.211 0-3.586-.015-4.859-.074-1.171-.061-1.816-.256-2.236-.421-.569-.224-.96-.479-1.379-.899-.421-.419-.69-.824-.9-1.38-.165-.42-.359-1.065-.42-2.235-.045-1.26-.061-1.649-.061-4.844 0-3.196.016-3.586.061-4.861.061-1.17.255-1.814.42-2.234.21-.57.479-.96.9-1.381.419-.419.81-.689 1.379-.898.42-.166 1.051-.361 2.221-.421 1.275-.045 1.65-.06 4.859-.06l.045.03zm0 3.678c-3.405 0-6.162 2.76-6.162 6.162 0 3.405 2.76 6.162 6.162 6.162 3.405 0 6.162-2.76 6.162-6.162 0-3.405-2.76-6.162-6.162-6.162zM12 16c-2.209 0-4-1.79-4-4 0-2.209 1.79-4 4-4 2.209 0 4 1.79 4 4 0 2.209-1.79 4-4 4zm7.846-10.405c0 .795-.646 1.44-1.44 1.44-.795 0-1.44-.646-1.44-1.44 0-.794.646-1.439 1.44-1.439.793-.001 1.44.645 1.44 1.439z"/></svg>'],
-    ['https://www.youtube.com/@monc_lab', '유튜브',
+    [YOUTUBE, '유튜브',
       '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>'],
     /* 네이버 블로그 (2026-08-09 오너 지시) — N 마크도 currentColor(브랜드 초록 금지 규칙 동일) */
     ['https://blog.naver.com/mtccm', '네이버 블로그',
@@ -40,7 +70,7 @@
        비공개라 홈 주소는 '페이지를 찾을 수 없습니다'가 뜬다(pages.md).
        ⚠️ 아이콘은 여기서도 currentColor 다 — 노랑은 결제 화면 버튼(.kakao-ask) 몫이고,
           이 줄은 다섯이 같은 회색으로 서야 목록으로 읽힌다(브랜드색 금지 규칙 그대로). */
-    ['https://pf.kakao.com/_iajxnX/chat', '카카오톡 문의',
+    [KAKAO, '카카오톡 문의',
       '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.9 3 2.8 6.2 2.8 10.2c0 2.5 1.7 4.7 4.2 6l-1 3.6c-.1.3.3.6.6.4l4.3-2.8c.4 0 .7.1 1.1.1 5.1 0 9.2-3.2 9.2-7.2S17.1 3 12 3z"/></svg>']
   ];
   /* ⚠️ `rel` 에 noopener 는 필수 — target=_blank 로 연 창이 opener 로 이 페이지를 조작할 수 있다.
@@ -99,7 +129,8 @@
 
   function myHtml(hint) {
     var platform = document.body.hasAttribute('data-platform');
-    return '<a class="nav-my" aria-label="' + (platform ? (hint ? '내 정보' : '내 정보 로그인') : (hint ? '마이페이지' : '마이: 로그인')) + '" href="' + (hint ? 'mypage.html' : loginHref()) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>' + (platform ? '내 정보' : '마이') + '</span></a>';
+    var study = onHome ? '<a class="nav-study" href="' + STUDY + '" data-home-action="home_shortcut">내 스터디</a>' : '';
+    return study + '<a class="nav-my" aria-label="' + (platform ? (hint ? '내 정보' : '내 정보 로그인') : (hint ? '마이페이지' : '마이: 로그인')) + '" href="' + (hint ? 'mypage.html' : loginHref()) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>' + (platform ? '내 정보' : '마이') + '</span></a>';
   }
   function accountHtml(hint) {
     return hint ? '<a href="mypage.html"><span class="mm-name">' + esc(hint.name || '회원') + ' 님</span><span>내 정보 →</span></a>'
@@ -116,7 +147,7 @@
   var boardNewsCheckedAt = 0;
   var boardNewsPulsed = new Set();
   var boardNewsObserver = createBadgeObserver(function (badge) {
-    var section = badge.closest('#mobileMenu, .cm-section-nav, .cm-category-nav, .cm-filter-tabs');
+    var section = badge.closest('#mobileMenu, #homeSectionNav, .cm-section-nav, .cm-category-nav, .cm-filter-tabs');
     var key = (section?.id || section?.className || '') + ':' + badge.dataset.topic;
     if (boardNewsPulsed.has(key)) return false;
     boardNewsPulsed.add(key);
@@ -174,36 +205,63 @@
     } catch (_) {}
     syncBoardNews();
   }
-  function menuHtml() {
-    var hotBadge = '<span class="tool-hot-badge" aria-hidden="true">HOT</span>';
-    return groups.map(function (group,index) {
-      var heading = esc(group[0]);
-      if (group[1].some(function (item) { return item[2] === 'hot'; })) {
-        heading = '<span class="mm-tool-group-label">' + heading + ' ' + hotBadge + '</span>';
-      }
-      return '<section class="mm-group"' + (group[0] === '커뮤니티' ? ' data-community-menu' : '') + '><h2><button type="button" class="mm-group-toggle" aria-expanded="false" aria-controls="menuGroup' + index + '">' + heading + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2><ul id="menuGroup' + index + '" hidden>' + group[1].map(function (item) {
-        var label = esc(item[1]);
-        var newsTopics = {'community.html?view=board':'','community.html?view=experiences':'knowhow'};
-        if (Object.hasOwn(newsTopics,item[0])) {
-          label += '<span class="board-news-badge" data-board-news data-topic="' + newsTopics[item[0]] + '" hidden>NEW</span>';
+  function groupLinks(sections) {
+    return sections.map(function (section) {
+      var links = section.links.map(function ([href, name, badge]) {
+        var isHot = badge === 'hot';
+        var booking = onHome && href === 'consult.html';
+        var label = '<span' + (isHot ? ' class="mm-feature-label"' : '') + '>' + esc(name) + '</span>';
+        if (Object.hasOwn(newsTopics,href)) {
+          label += '<span class="board-news-badge" data-board-news data-topic="' + newsTopics[href] + '" hidden>NEW</span>';
         }
-        var isHot = item[2] === 'hot';
-        if (isHot) label = '<span class="mm-feature-label">' + label + '</span>' + hotBadge;
-        if (item[2] === 'new') label += ' <span class="course-new-badge" lang="en">NEW</span>';
-        return '<li><a href="' + esc(item[0]) + '"' + (isHot ? ' class="mm-feature-link"' : '') + ' data-menu-destination>' + label + '</a></li>';
-      }).join('') + '</ul></section>';
+        if (isHot) label += hotBadge;
+        if (badge === 'new') label += '<span class="course-new-badge" lang="en">NEW</span>';
+        return '<li><a href="' + esc(href) + '"' + (isHot ? ' class="mm-feature-link"' : '') +
+          (booking ? ' data-consult-booking' : '') + (onHome && href === YOUTUBE ? ' data-home-youtube' : '') +
+          (booking || href.startsWith('https:') ? ' target="_blank" rel="noopener"' : '') +
+          ' data-menu-destination>' + label + '</a></li>';
+      }).join('');
+      return '<div class="menu-list">' + (section.label ? '<h3>' + esc(section.label) + '</h3>' : '') +
+        '<ul>' + links + '</ul></div>';
     }).join('');
+  }
+  function menuHtml() {
+    return groups.map(function (group) {
+      var heading = esc(group.label);
+      if (group.id === 'tools') heading = '<span class="mm-tool-group-label">' + heading + ' ' + hotBadge + '</span>';
+      return '<section class="mm-group"' + (group.id === 'community' ? ' data-community-menu' : '') +
+        '><h2><button type="button" class="mm-group-toggle" aria-expanded="false" aria-controls="menuGroup-' +
+        group.id + '">' + heading + chevron + '</button></h2><div class="mm-group-content" id="menuGroup-' +
+        group.id + '" hidden>' + groupLinks(group.sections) + '</div></section>';
+    }).join('');
+  }
+  function homeMenuHtml() {
+    var items = groups.slice(0, 3).concat({
+      id: 'more', label: '더보기',
+      sections: groups.slice(3).map(function (group) { return { label: group.label, links: group.sections[0].links }; })
+    });
+    var buttons = items.map(function (item) {
+      return '<button class="primary-toggle" type="button" id="primary-title-' + item.id +
+        '" aria-expanded="false" aria-controls="primary-menu-' + item.id +
+        '"><span class="primary-label">' + esc(item.label) + '</span>' + chevron + '</button>';
+    }).join('');
+    var panels = items.map(function (item) {
+      return '<div class="primary-panel' + (item.sections.length > 1 ? ' has-columns' : '') +
+        '" id="primary-menu-' + item.id + '" role="group" aria-labelledby="primary-title-' +
+        item.id + '" hidden>' + groupLinks(item.sections) + '</div>';
+    }).join('');
+    return '<nav id="homeSectionNav" aria-label="주요 메뉴"><div class="primary-rail">' + buttons + '</div>' + panels + '</nav>';
   }
   function mount() {
     var holder = document.createElement('div');
     holder.innerHTML = '<a class="skip-link sr-only" href="#main">본문 바로가기</a>' +
-      '<nav id="navbar" aria-label="공용 헤더"><div class="nav-inner">' +
+      '<header id="navbar"><div class="nav-inner">' +
       '<a class="logo" href="index.html" aria-label="MONC 메인"><img src="' + LOGO + '" alt="MONC" width="96" height="32"></a>' +
+      (onHome ? homeMenuHtml() : '') +
       '<div class="nav-right">' + myHtml(authHint) + '</div>' +
-      '<button type="button" class="hamburger" id="hamburger" aria-label="전체 메뉴 열기" aria-controls="mobileMenu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button></div></nav>' +
+      '<button type="button" class="hamburger" id="hamburger" aria-label="전체 메뉴 열기" aria-controls="mobileMenu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg></button></div></header>' +
       '<dialog id="mobileMenu" aria-label="전체 메뉴"><div class="mm-head"><a class="logo" href="index.html" aria-label="MONC 메인"><img src="' + LOGO + '" alt="MONC" width="96" height="32"></a><button id="menuClose" type="button" aria-label="전체 메뉴 닫기" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg></button></div>' +
-      '<div class="mm-scroll"><div class="mm-account">' + accountHtml(authHint) + '</div><nav class="mm-personal" aria-label="내 학습"><a href="classroom.html" data-menu-destination>내 강의실</a><a href="answers.html" data-menu-destination>저장한 답변</a><a href="mypage.html" data-menu-destination>마이페이지</a></nav><nav aria-label="전체 기능">' + menuHtml() + '<a class="mm-intro" href="researchers.html" data-menu-destination><span>몬크·연구진 소개</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a></nav>' +
-      '<nav class="mm-support" aria-label="상담 및 문의"><a class="mm-consult" href="consult.html" data-menu-destination>1:1 상담 예약</a><a class="mm-kakao" href="https://pf.kakao.com/_iajxnX/chat" target="_blank" rel="noopener" data-menu-destination>카카오톡 문의</a></nav>' +
+      '<div class="mm-scroll"><div class="mm-account">' + accountHtml(authHint) + '</div><nav class="mm-personal" aria-label="내 학습"><a href="classroom.html" data-menu-destination>내 강의실</a><a href="answers.html" data-menu-destination>저장한 답변</a><a href="mypage.html" data-menu-destination>마이페이지</a></nav><nav aria-label="전체 기능">' + menuHtml() + '</nav>' +
       '<div class="mm-social">' + SOCIAL.slice(0,3).map(function (s) { return '<a href="' + s[0] + '" target="_blank" rel="noopener">' + esc(s[1]) + '</a>'; }).join('') + '</div></div></dialog>';
     var anchor = document.body.firstChild;
     while (holder.firstChild) document.body.insertBefore(holder.firstChild,anchor);
@@ -225,6 +283,7 @@
     window.addEventListener('hashchange',syncCurrent);
     wire();
     initAuth();
+    if (onHome) wireHomeMenu();
   }
   function syncCurrent() {
     var here = location.pathname.split('/').pop() || 'index.html';
@@ -254,12 +313,14 @@
   function wire() {
     var dialog = document.getElementById('mobileMenu');
     var opener = document.getElementById('hamburger');
+    // 홈의 스티키 헤더를 유지하려면 본문 대신 문서 스크롤을 잠근다.
+    var scrollRoot = onHome ? document.documentElement : document.body;
     var savedOverflow = '', savedPadding = '';
     function menuEntry() { return history.state && history.state.moncNavMenu; }
     function hide() {
       if (!dialog.open) return;
       dialog.close();
-      document.body.style.overflow = savedOverflow;
+      scrollRoot.style.overflow = savedOverflow;
       document.body.style.paddingRight = savedPadding;
       opener.setAttribute('aria-expanded','false');
       opener.focus({preventScroll:true});
@@ -285,11 +346,11 @@
       if (dialog.open) return;
       syncBoardNews();
       refreshBoardNews();
-      savedOverflow = document.body.style.overflow;
+      savedOverflow = scrollRoot.style.overflow;
       savedPadding = document.body.style.paddingRight;
       var gap = window.innerWidth - document.documentElement.clientWidth;
       if (gap) document.body.style.paddingRight = (parseFloat(getComputedStyle(document.body).paddingRight) + gap) + 'px';
-      document.body.style.overflow = 'hidden';
+      scrollRoot.style.overflow = 'hidden';
       // 커뮤니티에서는 같은 공간의 링크가 바로 보이게 한다.
       var group = onCommunity && dialog.querySelector('[data-community-menu]');
       expandGroup(group ? group.querySelector('.mm-group-toggle') : null);
@@ -327,7 +388,7 @@
         // 메뉴가 열렸던 칸을 목적지로 쓰므로 뒤로가면 메뉴를 연 페이지가 바로 나온다.
         var replace = !!menuEntry();
         hide();
-        if (onCommunity && link.closest('[data-community-menu]')) {
+        if (onCommunity && new URL(link.href).pathname === location.pathname && link.closest('[data-community-menu]')) {
           var navigation = new CustomEvent('monc:community-navigate',{detail:{href:link.href,replace:replace},cancelable:true});
           if (!window.dispatchEvent(navigation)) { event.preventDefault(); return; }
         }
@@ -349,6 +410,54 @@
     window.addEventListener('popstate',syncMenu);
     window.addEventListener('pageshow',syncMenu);
     window.addEventListener('pagehide',hide);
+  }
+  function wireHomeMenu() {
+    var nav = document.getElementById('homeSectionNav');
+    var open = null;
+    function panelFor(button) { return document.getElementById(button.getAttribute('aria-controls')); }
+    function close(restoreFocus) {
+      if (!open) return;
+      var toggle = open;
+      open = null;
+      toggle.setAttribute('aria-expanded', 'false');
+      panelFor(toggle).hidden = true;
+      if (restoreFocus) toggle.focus({preventScroll:true});
+    }
+    nav.addEventListener('click', function (event) {
+      var toggle = event.target.closest('.primary-toggle');
+      if (toggle) {
+        var wasOpen = toggle === open;
+        close(false);
+        if (wasOpen) return;
+        open = toggle;
+        toggle.setAttribute('aria-expanded', 'true');
+        var panel = panelFor(toggle);
+        panel.hidden = false;
+        panel.scrollTop = 0;
+        if (toggle.id === 'primary-title-community') {
+          syncBoardNews();
+          refreshBoardNews();
+        }
+        if (event.detail === 0) panel.querySelector('a').focus({preventScroll:true});
+        return;
+      }
+      var link = event.target.closest('a[data-menu-destination]');
+      if (!link) return;
+      if (typeof window.moncBeacon === 'function') window.moncBeacon('menu_destination', {destination:link.getAttribute('href')});
+      close(true);
+    });
+    document.addEventListener('click', function (event) {
+      if (!nav.contains(event.target)) close(false);
+    });
+    document.addEventListener('focusin', function (event) {
+      if (!nav.contains(event.target) && event.target.matches(':focus-visible')) close(false);
+    });
+    nav.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || !open) return;
+      event.preventDefault();
+      close(true);
+    });
+    window.addEventListener('pagehide', function () { close(false); });
   }
   function applyAuthUI(hint) {
     var right=document.querySelector('#navbar .nav-right');

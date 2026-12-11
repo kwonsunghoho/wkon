@@ -34,8 +34,9 @@
 #mobileMenu .mm-group-toggle[aria-expanded=true] svg { transform:rotate(180deg); }
 #mobileMenu .mm-group ul { list-style:none; padding:0 0 12px; margin:0; display:grid; gap:0; }
 #mobileMenu .mm-group li { margin:0; padding:0; }
-#mobileMenu .mm-group a, #mobileMenu .mm-support a { display:flex; align-items:center; min-height:44px; padding:8px 0; font-size:16px; font-weight:500; }
-#mobileMenu .mm-group a { padding-inline:12px; gap:8px; }
+#mobileMenu .mm-group a { display:flex; align-items:center; min-height:44px; padding:8px 0; gap:8px; font-size:16px; font-weight:500; }
+#mobileMenu .mm-group h3 { margin:0 0 2px; font-size:13px; line-height:18px; font-weight:700; color:var(--text-muted); }
+#mobileMenu .menu-list + .menu-list { padding-top:10px; border-top:1px solid var(--border); }
 #mobileMenu .mm-group .mm-feature-link:hover { text-decoration:none; }
 #mobileMenu .mm-feature-link:hover .mm-feature-label { text-decoration:underline; text-underline-offset:5px; }
 
@@ -61,13 +62,6 @@
   }
 }
 #mobileMenu a[aria-current=page] { color:var(--action); font-weight:700; text-decoration:underline; text-underline-offset:5px; }
-#mobileMenu .mm-intro { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:56px; padding:10px 0; border-bottom:1px solid var(--border); color:var(--ink); font:750 18px/1.5 'SUIT Variable',sans-serif; letter-spacing:-.02em; }
-#mobileMenu .mm-intro svg { flex:none; width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
-#mobileMenu .mm-support { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; padding-top:24px; }
-#mobileMenu .mm-support a { font-size:15px; }
-/* 연구진 소개는 주요 메뉴 위계로, 상담 두 경로는 별도 영역의 같은 크기 버튼으로 둔다. */
-#mobileMenu .mm-support .mm-consult, #mobileMenu .mm-support .mm-kakao { justify-content:center; padding:8px 12px; border:1px solid var(--text-dim); border-radius:var(--radius-xs); background:var(--bg,#fff); color:var(--text); font-weight:700; text-align:center; }
-#mobileMenu .mm-support .mm-kakao { border-color:#fee500; background:#fee500; color:#191919; }
 #mobileMenu [hidden] { display:none !important; }
 #mobileMenu .mm-social { display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:16px; }
 #mobileMenu .mm-social a { display:flex; align-items:center; min-height:44px; font-size:14px; color:var(--text-muted); }
@@ -99,7 +93,6 @@ footer > #moncSocial { justify-content:center; margin-top:14px; }
 .course-new-badge, .board-news-badge { display:inline-flex; align-items:center; justify-content:center; flex:none; padding:1px 4px; border-radius:4px; background:var(--action-tint,#E7EEF8); color:var(--action,#1B3A6B); font:800 12px/1.15 system-ui,sans-serif; text-decoration:none; }
 .course-new-badge { letter-spacing:.025em; }
 .board-news-badge[hidden] { display:none; }
-#mobileMenu [data-community-menu] .board-news-badge { margin-inline-start:7px; }
 
 /* NEW 배지는 처음 화면에 들어올 때 배경색만 한 번 강조한다. */
 @media (prefers-reduced-motion: no-preference) {
