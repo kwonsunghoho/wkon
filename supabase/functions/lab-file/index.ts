@@ -17,8 +17,8 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const FN_VERSION = "2026-12-11c";
-const FN_FEATURES = ["signed_url", "password", "watermark", "view_mode", "audit", "external_url", "paid", "multi_file", "admin_free", "common_watermark"];
+const FN_VERSION = "2026-12-11d";
+const FN_FEATURES = ["signed_url", "password", "watermark", "view_mode", "audit", "external_url", "paid", "multi_file", "admin_free", "common_watermark", "watermark_a6"];
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -243,8 +243,8 @@ Deno.serve(async (req) => {
     const isPdf = (picked.file_ext || "").toLowerCase() === "pdf" ||
       String(picked.storage_path).toLowerCase().endsWith(".pdf");
     // 업로드 시 검사한 불변 배포본을 열람·다운로드가 함께 사용한다.
-    const useCommon = !!res.watermark && isPdf;
-    const signPath = useCommon ? `common-v1/${picked.storage_path}` : picked.storage_path;
+    const useCommon = isPdf;
+    const signPath = useCommon ? `common-a6-v2/${picked.storage_path}` : picked.storage_path;
 
     // 받는 파일 이름 — 파일이 여럿이면 제목만으로는 뭘 받았는지 구분이 안 된다
     const dlName = (list.length > 1 && picked.label)

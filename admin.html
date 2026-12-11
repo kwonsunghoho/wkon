@@ -2276,7 +2276,7 @@
             내용 확인용으로 눌러도 결제창이 안 떠요.</p>
           <p><b>돈은 냈는데 자료가 안 열리는 회원</b>은 목록 아래 <b>'자료 직접 지급'</b>으로
             살리세요 — 포트원 결제 내역에서 이름·금액을 확인한 뒤 그 회원에게 지급하면 됩니다.</p>
-          <p><b>공통 워터마크를 켜면 올릴 때 각 페이지에 MONC를 표시하고 파일이 열리는지 검사해요.</b>
+          <p><b>PDF를 올리면 모든 페이지에 6% MONC 로고와 무단 복제·배포 금지 문구를 넣고 열리는지 검사해요.</b>
             열람 방식을 <b>화면 열람</b>으로 두면 파일 받기 버튼 없이 새 창에서 열려요.</p>
           <p><b>가격을 넣으면 유료 자료가 됩니다</b>(0 이면 무료 — 로그인만 하면 열려요).
             값은 언제든 고칠 수 있고, 이미 산 회원의 결제 금액은 그대로 남습니다.
@@ -2344,10 +2344,7 @@
           <!-- placeholder 는 짧게 — 긴 문장은 좁은 칸에서 잘려 '누구ᅡ' 처럼 보인다(2026-08-02 오너 화면) -->
           <div class="field"><label for="lrPw">비밀번호(선택)</label><input id="lrPw" placeholder="비우면 회원 누구나"></div>
           <div class="field"><label for="lrWm">PDF 공통 워터마크</label>
-            <select id="lrWm">
-              <option value="1">MONC 표시</option>
-              <option value="0">찍지 않는다</option>
-            </select></div>
+            <input id="lrWm" value="MONC 6% · 자동 적용" readonly></div>
         </div>
         <!-- 수정 중 + 비밀번호 걸린 자료일 때만 보인다(labEditStart 가 토글).
              비밀번호 칸은 해시라 되읽지 못해 수정 모드에선 늘 비어 있고, 비운 채 저장 = '유지'다.
@@ -8169,7 +8166,7 @@
         const patch = { published: on };
         if (on) {
           const resource = _labRows.find(r => r.id === b.dataset.id);
-          if (resource?.watermark && !resource.external_url) {
+          if (resource && !resource.external_url) {
             try { await labPrepareExisting(resource); }
             catch (error) { alert('공개 전 PDF 확인 실패 — ' + error.message); return; }
           }
@@ -8381,7 +8378,6 @@
       set('lrTitle', r.title || '');
       set('lrSummary', r.summary || '');
       set('lrDelivery', r.delivery || 'download');
-      set('lrWm', r.watermark ? '1' : '0');
       set('lrPw', '');
       // 비밀번호가 걸린 자료면 '풀기' 체크를 보여준다 — 칸 비움은 '유지'라서 푸는 길이 따로 필요하다
       const pwEl = F.querySelector('#lrPw');
@@ -8573,7 +8569,8 @@
       const dv = document.getElementById('lrDelivery');
       const wm = document.getElementById('lrWm');
       dv.disabled = isVideo; wm.disabled = isVideo;
-      if (isVideo) { dv.value = 'view'; wm.value = '0'; }
+      wm.value = isVideo ? '외부 링크 제외' : 'MONC 6% · 자동 적용';
+      if (isVideo) dv.value = 'view';
       lrTypeSync(shelf);
     }
 
@@ -8623,7 +8620,7 @@
     async function labRemoveUploads(paths) {
       const originals = [...new Set(paths.filter(Boolean))];
       if (originals.length) await MONC.sb.storage.from('lab-files').remove(
-        originals.flatMap(path => /\.pdf$/i.test(path) ? [path, 'common-v1/' + path] : [path])
+        originals.flatMap(path => /\.pdf$/i.test(path) ? [path, 'common-v1/' + path, 'common-a6-v2/' + path] : [path])
       );
     }
 
@@ -8634,7 +8631,7 @@
         .filter(f => f.storage_path && (String(f.file_ext).toLowerCase() === 'pdf' || /\.pdf$/i.test(f.storage_path)))
         .map(f => f.storage_path));
       if (!paths.size) return 0;
-      const { prepareCommonPdf } = await import('./lab-common-pdf.mjs?v=20261211-2');
+      const { prepareCommonPdf } = await import('./lab-common-pdf.mjs?v=a6-v2');
       for (const path of paths) {
         if (progress) progress(resource.title);
         await prepareCommonPdf(MONC.sb.storage.from('lab-files'), path);
@@ -8648,7 +8645,7 @@
       const failed = [];
       try {
         const resources = await fetchAll(() => MONC.sb.from('lab_resources')
-          .select('id,title,file_ext,storage_path').eq('watermark', true).order('id'));
+          .select('id,title,file_ext,storage_path').order('id'));
         if (resources.error || resources.truncated) throw resources.error || new Error('자료 목록이 너무 커서 전체를 확인하지 못했어요.');
         for (const resource of resources.data) {
           try {
@@ -8660,7 +8657,7 @@
       finally { this.disabled = false; }
     });
 
-    async function labUploadFiles(files, shelf, watermark) {
+    async function labUploadFiles(files, shelf) {
       const done = [];
       for (const f of files) {
         const ext = (f.name.split('.').pop() || '').toLowerCase();
@@ -8671,9 +8668,9 @@
           const up = await bucket.upload(path, f, { contentType: f.type || undefined });
           if (up.error) throw up.error;
           done.push({ path, ext, size: f.size, label: f.name.replace(/\.[^.]+$/, '') });
-          if (watermark && ext === 'pdf') {
+          if (ext === 'pdf') {
             lrSay('MONC 표시와 페이지 확인 중 · ' + f.name, 'info');
-            const { prepareCommonPdf } = await import('./lab-common-pdf.mjs?v=20261211-2');
+            const { prepareCommonPdf } = await import('./lab-common-pdf.mjs?v=a6-v2');
             await prepareCommonPdf(bucket, path, f);
           }
         } catch (error) {
@@ -8705,7 +8702,7 @@
        값·구매는 자료 단위라 상·하편을 한 번에 사고 한 번에 받는다.
        실패하면 사유 문자열, 성공하면 null. */
     async function labCreateResource(baseRow, files, title, shelf, pw) {
-      const up = await labUploadFiles(files, shelf, baseRow.watermark);
+      const up = await labUploadFiles(files, shelf);
       if (up.error) return up.error;
       const uploaded = up.files;
 
@@ -8785,7 +8782,7 @@
         external_url: url,
         duration_sec: dur,
         delivery: isVideo ? 'view' : fv('lrDelivery'),
-        watermark: isVideo ? false : fv('lrWm') === '1',
+        watermark: !isVideo,
         published: !!F.querySelector('#lrPublish').checked
       };
       /* 값(2026-08-01). ⚠️ **새로 올릴 때만** 0이면 안 넣는다 — 유료 마이그레이션
@@ -8813,7 +8810,7 @@
         }
         let addedFiles = [];
         if (!isVideo && files.length) {
-          const up = await labUploadFiles(files, shelf, baseRow.watermark);
+          const up = await labUploadFiles(files, shelf);
           if (up.error) {
             btn.disabled = false;
             lrSay(up.error + '\n\n[업로드 진단] 버튼을 눌러 어느 단계가 막혔는지 확인하세요.', 'err');

@@ -1,5 +1,17 @@
 // 관리자 업로드·기존 자료 준비에서만 로드한다. 학생이 여는 파일은 다시 저장하지 않는다.
-import { PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, StandardFonts, rgb, degrees } from './vendor/pdf-lib/pdf-lib.esm.min.js';
+import { BlendMode, PDFArray, PDFDict, PDFDocument, PDFRef, PDFStream, degrees } from './vendor/pdf-lib/pdf-lib.esm.min.js';
+
+export const COMMON_PREFIX = 'common-a6-v2/';
+export const FOOTER = '© MONC · 무단 복제·배포 금지';
+let artPromise;
+function loadArt() {
+  if (!artPromise) artPromise = fetch(new URL('./images/lab-watermark-a6-v2.pdf', import.meta.url))
+    .then(response => {
+      if (!response.ok) throw new Error('워터마크 도안을 불러오지 못했어요.');
+      return response.arrayBuffer();
+    }).catch(error => { artPromise = null; throw error; });
+  return artPromise;
+}
 
 // 여러 번 저장한 PDF에는 같은 객체 번호의 이전 세대가 남기도 한다.
 // pdf-lib이 두 세대를 한 위치표에 쓰면 뒤쪽 페이지 참조 전체가 한 칸씩 밀린다.
@@ -37,33 +49,32 @@ function removeObsoleteGenerations(pdf) {
   return true;
 }
 
-export async function stampPdf(bytes) {
+export async function stampPdf(bytes, artBytes) {
   // 암호화 문서를 강제로 저장하면 본문이 깨질 수 있어 업로드 단계에서 중단한다.
   const pdf = await PDFDocument.load(bytes);
   const revised = removeObsoleteGenerations(pdf);
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  const [logo, footer] = await pdf.embedPdf(artBytes || await loadArt(), [0, 1]);
   const pages = pdf.getPages();
   for (const page of pages) {
-    const { width, height } = page.getSize();
-    // 대각선 큰 글씨 — 화면 캡처로도 같이 찍힌다
-    page.drawText("MONC", {
-      x: width * 0.08,
-      y: height * 0.34,
-      size: Math.max(12, Math.min(26, width / 22)),
-      font,
-      color: rgb(0.11, 0.23, 0.42),
-      opacity: 0.13,
-      rotate: degrees(32),
+    const box = page.getCropBox();
+    const turn = ((page.getRotation().angle % 360) + 360) % 360;
+    const sideways = turn === 90 || turn === 270;
+    const w = sideways ? box.height : box.width, h = sideways ? box.width : box.height;
+    // 보이는 종이의 왼쪽 아래를 기준으로 잡아 회전·재단된 원본에서도 위치를 유지한다.
+    const at = (u, v) => ({
+      x: box.x + (turn === 90 ? box.width-v : turn === 180 ? box.width-u : turn === 270 ? v : u),
+      y: box.y + (turn === 90 ? u : turn === 180 ? box.height-v : turn === 270 ? box.height-u : v)
     });
-    // 하단 고정 줄 — 대각선을 잘라내도 남는다
-    page.drawText("MONC", {
-      x: 24,
-      y: 16,
-      size: 8,
-      font,
-      color: rgb(0.11, 0.23, 0.42),
-      opacity: 0.42,
-    });
+    const lw = Math.min(w * 61/108, h * 0.82), lh = lw * logo.height/logo.width;
+    const angle = 19 * Math.PI / 180;
+    const x = w/2 - (lw*Math.cos(angle) - lh*Math.sin(angle))/2;
+    const y = h*0.49 - (lw*Math.sin(angle) + lh*Math.cos(angle))/2;
+    // 6%는 도안 안의 벡터 채움에 한 번만 적용한다.
+    page.drawPage(logo, { ...at(x,y), width:lw, height:lh, rotate:degrees(turn+19),
+      blendMode:BlendMode.Multiply });
+    const s = Math.min(w/(108*72/25.4), h/(160*72/25.4));
+    page.drawPage(footer, { ...at(w*9/108,h*5.1/192), width:footer.width*s,
+      height:footer.height*s, rotate:degrees(turn), blendMode:BlendMode.Multiply });
   }
   return await pdf.save({ useObjectStreams: !revised });
 }
@@ -93,7 +104,7 @@ export async function validateCommonPdf(bytes) {
       await page.getOperatorList({ intent: 'display' });
       await page.render({ canvasContext: canvas.getContext('2d'), viewport, intent: 'print' }).promise;
       const content = await page.getTextContent();
-      if (!content.items.some(item => item.str?.trim() === 'MONC')) {
+      if (!content.items.map(item => item.str || '').join('').replace(/\s/g, '').includes(FOOTER.replace(/\s/g, ''))) {
         throw new Error(i + '쪽의 MONC 표시를 확인하지 못했어요.');
       }
       page.cleanup();
@@ -114,7 +125,7 @@ async function hasCommonPdf(bucket, target) {
 }
 
 export async function prepareCommonPdf(bucket, sourcePath, uploadedFile) {
-  const target = 'common-v1/' + sourcePath;
+  const target = COMMON_PREFIX + sourcePath;
   if (!uploadedFile && await hasCommonPdf(bucket, target)) return;
   let source = uploadedFile;
   if (!source) {

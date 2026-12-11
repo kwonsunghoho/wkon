@@ -24,7 +24,7 @@
 
 - `lab-files`는 비공개다. 공개 목록 RPC에 `storage_path`, `password_hash`, `external_url`을 내지 않는다. 로그인 회원 전체에 원본 표·버킷·구매표 쓰기 권한을 주지 않는다. 자료 관리·이력·비밀번호 설정은 `is_admin()`으로 제한한다. 관리자 화면도 회원 세션을 사용한다.
 - `lab-file`이 권한 확인 후 60초 서명 URL을 발급한다. 비밀번호 대조 `lab_check_password()`는 service_role 전용이고 최근 10분간 같은 회원·자료의 실패가 5회 이상이면 추가 시도를 막는다. 열람·다운로드·실패는 `lab_downloads`에 기록한다.
-- 워터마크를 켠 PDF는 관리자 업로드 시 `lab-common-pdf.mjs`가 원본을 보존하고 각 쪽에 `MONC`를 넣는다. 학생용 PDF.js로 모든 페이지를 렌더하고 표시를 확인한 사본만 비공개 `lab-files/common-v1/<원본 경로>`에 저장한다. 신규 파일마다 원본 경로는 새 UUID다. 표시본 생성·검사 실패 시 업로드를 완료하지 않는다. 기존 자료는 관리자 [기존 PDF 공통 표시본 준비]로 누락분을 준비할 수 있다. 열람·다운로드는 권한 확인 후 같은 저장 파일에 서명한다. 표시를 끈 PDF와 다른 형식은 원본을 쓴다.
+- 업로드하는 모든 PDF에 승인된 A안을 적용한다. 원본을 보관하고 각 페이지 중앙에 19도 기울인 네이비 로고를 6% 농도로 넣는다. 하단 왼쪽에는 ‘© MONC · 무단 복제·배포 금지’를 표시한다. `images/lab-watermark-a6-v2.pdf`에는 공식 단색 벡터 로고와 Pretendard 문구만 들어 있다. 학생용 PDF.js로 모든 페이지를 렌더하고 문구를 확인한 사본만 비공개 `lab-files/common-a6-v2/<원본 경로>`에 저장한다. 생성·검사 실패 시 업로드를 완료하지 않는다. 기존 자료는 [기존 PDF 공통 표시본 준비]로 원본에서 다시 만들 수 있다. 열람·다운로드는 권한 확인 후 같은 파일을 제공한다. 외부 링크와 PDF 이외 파일의 전달 방식은 그대로다.
 - `lab-storage-cleanup`은 `wm/`의 규격에 맞는 사본 중 48시간 이상 경과한 것만 Storage API로 정리한다. 두 자료 표에 원본으로 등록된 경로는 제외하고 새 사본 경로에는 생성 UUID를 붙인다. service_role·JWT 검증을 유지한다. 수동 실행은 기본 미리보기 결과의 `cutoff`, `digest`, `expectedCount`와 `execute:true`가 필요하다. 서버 일정 `lab-watermark-cleanup-daily`는 한국 시간 04:00, 실행 이력은 회원에게 닫힌 `lab_storage_cleanup_runs`에 30일 보관한다. 키는 Vault에 둔다. 중지·재설정은 마이그레이션 `20261006020000_lab_storage_cleanup_schedule.sql`을 따른다.
 
 ### 유료 자료와 재학생 무료 받기

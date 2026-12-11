@@ -42,7 +42,7 @@ async function main() {
     if (name === '/korean.pdf') return res.writeHead(200, { 'Content-Type': 'application/pdf' }).end(koreanPdf());
     const file = path.resolve(root, '.' + name);
     const vendorRoot = path.join(root, 'vendor', 'pdfjs') + path.sep;
-    const allowed = ['/lab-viewer.js', '/lab-common-pdf.mjs', '/vendor/pdf-lib/pdf-lib.esm.min.js'].includes(name) || file.startsWith(vendorRoot);
+    const allowed = ['/lab-viewer.js', '/lab-common-pdf.mjs', '/images/lab-watermark-a6-v2.pdf', '/vendor/pdf-lib/pdf-lib.esm.min.js'].includes(name) || file.startsWith(vendorRoot);
     if (!allowed || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       return res.writeHead(404).end();
     }
@@ -75,7 +75,7 @@ async function main() {
       window.requestAnimationFrame = () => 0;
       const { prepareCommonPdf } = await import('/lab-common-pdf.mjs');
       const original = await (await fetch('/korean.pdf')).blob();
-      const target = 'common-v1/question/sample.pdf';
+      const target = 'common-a6-v2/question/sample.pdf';
       const writes = [];
       const bucket = {
         list: async () => ({ data: writes.length ? [{ name: 'sample.pdf' }] : [] }),

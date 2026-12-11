@@ -2,8 +2,9 @@
 // 증분 저장으로 1번 객체를 재사용하는 공개 가능한 한 쪽짜리 문서만 메모리에서 만든다.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { stampPdf } from '../lab-common-pdf.mjs';
+import { stampPdf, FOOTER } from '../lab-common-pdf.mjs';
 import { getDocument, GlobalWorkerOptions } from '../vendor/pdfjs/pdf.min.mjs';
 
 const require = createRequire(import.meta.url);
@@ -63,7 +64,7 @@ async function readPage(bytes) {
     const context = canvas.getContext('2d');
     await page.render({ canvasContext: context, viewport }).promise;
     const [red, green, blue] = context.getImageData(65, 45, 1, 1).data;
-    assert(red < 32 && green > 40 && green < 90 && blue > 155, '본문의 파란 사각형이 있어야 합니다');
+    assert(red < 32 && green > 40 && green < 90 && blue > 155, '본문의 파란 사각형이 있어야 합니다 '+[red,green,blue]);
     return (await page.getTextContent()).items.map(item => item.str);
   } finally {
     await task.destroy();
@@ -77,6 +78,39 @@ assert.deepEqual(legacy.context.enumerateIndirectObjects().map(([ref]) => ref)
   .filter(ref => ref.objectNumber === 1).map(ref => ref.generationNumber), [0, 1]);
 const broken = await legacy.save();
 await assert.rejects(() => readPage(broken), { name: 'InvalidPDFException' });
-const stampedText = await readPage(await stampPdf(original));
-assert.deepEqual(stampedText.filter(text => text.trim()), ['MONC', 'MONC']);
-console.log('이전 저장 오류 재현, 수정 후 첫 페이지 도형과 워터마크 두 곳 확인');
+const art = await readFile(new URL('../images/lab-watermark-a6-v2.pdf', import.meta.url));
+const stampedText = await readPage(await stampPdf(original, art));
+const compact = s => s.replace(/\s+/g, '');
+assert.equal(compact(stampedText.join('')), compact(FOOTER));
+const sample = await PDFDocument.create();
+for (const angle of [0,90,180,270]) {
+  const p = sample.addPage([600,650]);
+  p.setCropBox(38,47,angle%180 ? 420 : 300,angle%180 ? 300 : 420);
+  p.setRotation(require('pdf-lib').degrees(angle));
+}
+const task = getDocument({data:await stampPdf(await sample.save(), art)});
+try {
+  const doc = await task.promise;
+  let first;
+  for(let i=1;i<=4;i++){
+    const p = await doc.getPage(i);
+    const v = p.getViewport({scale:1});
+    const canvas = createCanvas(v.width,v.height);
+    const ctx = canvas.getContext('2d');
+    await p.render({canvasContext:ctx,viewport:v}).promise;
+    const image = ctx.getImageData(0,0,v.width,v.height).data;
+    let navy=0, foot=0, off=0;
+    for(let y=0;y<v.height;y++) for(let x=0;x<v.width;x++){
+      const k=(y*v.width+x)*4, r=image[k], g=image[k+1], b=image[k+2];
+      if(y>v.height*.30&&y<v.height*.72&&x>v.width*.16&&x<v.width*.84){
+        if(Math.abs(r-241)<=2&&Math.abs(g-242)<=2&&Math.abs(b-246)<=2) navy++;
+        if(r<236) off++;
+      }
+      if(y>v.height*.89&&x<v.width*.58&&r<216) foot++;
+    }
+    assert(navy>300 && !off && foot>30, JSON.stringify({i,navy,off,foot}));
+    assert.equal(compact((await p.getTextContent()).items.map(x=>x.str).join('')),compact(FOOTER));
+    if(first) assert(Math.abs(navy-first)<12); else first=navy;
+  }
+} finally { await task.destroy(); }
+console.log('깨짐 재현 문서, 4개 회전·재단면의 6% 로고 픽셀 및 하단 한글 확인');
