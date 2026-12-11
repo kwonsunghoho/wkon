@@ -25,6 +25,7 @@
   <meta name="theme-color" content="#102B56">
 
   <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="nav.css?v=home-logo-1">
   <style>
     /* ══════════════════════════════════════════════════════════════
        연구원 검수 데스크 (2026-07-30) — admin 처럼 사이트 nav 없이 단독 화면.
@@ -44,8 +45,9 @@
                  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
                  border-bottom: 1px solid var(--border-soft); padding: 12px 0; }
     .top-in { display: flex; align-items: center; gap: 12px; max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+    .top-identity { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; }
     .top-t { font-family: var(--serif); font-size: 18px; font-weight: 700; }
-    .top-back { margin-left: auto; font-size: 14px; font-weight: 700; text-decoration: none; opacity: .8; min-height: 44px; display: inline-flex; align-items: center; }
+    .top-back { margin-left: auto; font-size: 14px; font-weight: 700; text-decoration: none; opacity: .8; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
 
     .demo-bar { margin: 12px 0 0; padding: 10px 14px; background: var(--accent); color: #fff;
                 border-radius: var(--radius-sm); font-size: 13px; font-weight: 700; }
@@ -112,8 +114,11 @@
   <h1 class="sr-only">연구원 검수 데스크</h1>
   <header class="top">
     <div class="top-in">
-      <div class="top-t">연구원 검수 데스크</div>
-      <span id="qCount" style="font-size:13px;color:var(--text-muted);"></span>
+      <a class="home-logo-link" href="index.html" aria-label="몬크 홈으로"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC" width="76" height="25"></a>
+      <div class="top-identity">
+        <div class="top-t">연구원 검수 데스크</div>
+        <span id="qCount" style="font-size:13px;color:var(--text-muted);"></span>
+      </div>
       <a class="top-back" href="tools.html">← 승준 도구</a>
     </div>
   </header>

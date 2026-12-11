@@ -32,7 +32,7 @@
   <meta name="theme-color" content="#102B56">
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
-  <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
+  <link rel="stylesheet" href="nav.css?v=home-logo-1">
   <script src="nav.js?v=20261204-back-history" defer></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
@@ -54,7 +54,7 @@
 
     /* ── 대화 화면 몰입 모드(2026-08-19 오너 "상단 네비 때문에 답변 볼 화면이 작다") ──
        대화가 시작되면(chat-focus) 공용 nav 를 걷어 그 높이(57px)를 대화에 준다.
-       나가는 길은 상단 앱바(← 소재 발굴)와 난이도 알약이 맡는다 — admin·review-desk 처럼
+       나가는 길은 상단 앱바(← 소재 발굴·몬크 로고)와 난이도 알약이 맡는다 — admin·review-desk 처럼
        단독 화면 문법. 고르기 화면(pickView)은 사이트 맥락이라 nav 를 유지한다.
        ⚠️ 인앱 안내(.iab)도 같이 걷는다(kb-open 과 같은 취급) — 로그인을 이미 통과한 화면이다. */
     body.chat-focus #navbar, body.chat-focus .iab, body.chat-focus .iab-space { display: none; }
@@ -67,6 +67,9 @@
       font-size: 16px; font-weight: 700; color: var(--text); text-decoration: none;
       min-height: 44px; }
     .appbar .back svg { width: 18px; height: 18px; }
+    .appbar-home { display: none; }
+    body:is(.chat-focus, .kb-open) .appbar-home { display: inline-flex; margin-left: auto; }
+    .appbar-home img { width: 67px; }
     .badge { display: inline-flex; align-items: center; background: var(--accent-tint);
       color: var(--accent-ink); font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px;
       border: none; font-family: inherit; cursor: pointer; position: relative; color-scheme: light; }
@@ -436,6 +439,7 @@
     <!-- 지금 푸는 문제의 난이도·유형. 누르면 난이도 고르는 화면으로 돌아간다
          (대화는 서버에 저장돼 있어 같은 문제로 다시 들어오면 그대로 이어진다). -->
     <button class="badge" id="catBadge" type="button" hidden aria-label="난이도·문제 바꾸기"></button>
+    <a class="home-logo-link appbar-home" href="index.html" aria-label="몬크 홈으로"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC" width="67" height="22"></a>
   </div>
 
   <main id="main" tabindex="-1" class="mainflow">
@@ -1880,6 +1884,25 @@
       renderPick();
     });
 
+    // 대화 중 이동할 때 기존 저장 상태를 먼저 확인한다.
+    async function saveBeforeLeaving() {
+      if (writer && !await writer.flush()) return false;
+      if (!transcript.some(m => m.role === 'user')) return true;
+      await syncServer();
+      if (_srvSynced >= transcript.length) return true;
+      sysBubble('방금 보낸 말을 저장하지 못했어요. 잠시 후 다시 시도해주세요.');
+      return false;
+    }
+    document.querySelector('.appbar-home').addEventListener('click', async event => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      if (!document.body.classList.contains('chat-focus')) return;
+      event.preventDefault();
+      const href = event.currentTarget.href;
+      if (await saveBeforeLeaving() || confirm('저장하지 못한 내용이 있습니다. 몬크 홈으로 이동할까요?')) {
+        location.assign(href);
+      }
+    });
+
     // ── 대화 시작(문제 확정 후) ──
     async function startChat(q) {
       document.body.classList.remove('booting');   // 갈림길 도착 — 대화 화면을 켠다
@@ -1894,15 +1917,7 @@
       badge.hidden = false;
       badge.textContent = LEVEL_LABEL[level] + ' · ' + CAT_LABEL[category] + ' ▾';
       badge.addEventListener('click', async () => {
-        if (writer && !await writer.flush()) return;
-        if (transcript.some(m => m.role === 'user')) {
-          await syncServer();
-          if (_srvSynced < transcript.length) {
-            sysBubble('방금 보낸 말을 저장하지 못했어요. 잠시 후 난이도를 다시 바꿔주세요.');
-            return;
-          }
-        }
-        location.href = 'sojae.html';
+        if (await saveBeforeLeaving()) location.href = 'sojae.html';
       });
       if (q?.notebook_flow && ['basic', 'mid', 'advanced'].includes(level)) {
         try { await openNotebook(q); } catch (_) { sysBubble('저장 상태를 불러오지 못했어요. <a href="">다시 열기</a>'); }

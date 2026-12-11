@@ -1,4 +1,7 @@
 /* 공용 헤더와 한 열 전체 메뉴. 페이지별 스타일보다 우선하도록 ID로 범위를 제한한다. */
+.home-logo-link { display:inline-flex; align-items:center; min-height:44px; flex:none; }
+.home-logo-link img { display:block; width:76px; height:auto; }
+.home-logo-link:focus-visible { outline:3px solid var(--action,#1b3a6b); outline-offset:2px; }
 #navbar, #mobileMenu { font-family:'SUIT Variable',-apple-system,BlinkMacSystemFont,'Malgun Gothic',sans-serif; color:var(--text); font-size:16px; line-height:1.5; letter-spacing:0; box-sizing:border-box; }
 #navbar *, #mobileMenu * { box-sizing:border-box; }
 #navbar { position:fixed; inset:0 0 auto; z-index:1000; height:57px; background:var(--bg,#fff); border-bottom:1px solid var(--border-soft); }

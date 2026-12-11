@@ -28,6 +28,11 @@ let gid = params.get('program'),
   sort = 'number';
 const deskUrl = (view) => '?program=' + encodeURIComponent(gid) + '&tab=' + view;
 const canLeaveAttendance = () => !host.querySelector('[data-unsaved]') || confirm('저장하지 않은 출석 체크가 있습니다. 이동할까요?');
+document.querySelector('.wm-home-nav .home-logo-link')?.addEventListener('click', (event) => {
+  if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && !canLeaveAttendance()) {
+    event.preventDefault();
+  }
+});
 const reviewUrl = (stage, app) =>
   'wonder-review.html?program=' + encodeURIComponent(gid) + '&stage=' + stage +
   (app ? '&app=' + encodeURIComponent(app) : '');

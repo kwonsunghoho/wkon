@@ -69,6 +69,15 @@
   margin-bottom: 12px;
   text-decoration: none;
 }
+.wm-home-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  margin-bottom: 12px;
+}
+.wm-home-nav .wm-back { margin-bottom: 0; }
 .wm-heading,
 .wm-line,
 .wm-actions,
