@@ -415,7 +415,8 @@ function overview() {
     '</select></label><label class="wm-field"><span>정렬</span><select id="sort">' +
     options([['number', '제출순'], ['name', '이름순'], ['score', jointVideo() ? '종합 점수 높은 순' : '높은 점수순']], sort) +
     '</select></label></div>' +
-    '<div id="rows" class="wm-table"></div><div class="wm-actions"><button id="export">목록 다운로드</button>' +
+    '<div id="rows" class="wm-table"></div><div class="wm-actions"><button id="export">' +
+    (tab === 'roster' ? '연락처 명단 다운로드' : '목록 다운로드') + '</button>' +
     (tab === 'roster' ? '<button id="confirmBatch">선택한 신청비 입금 확인</button>' : '') +
     '</div><p class="hint" id="paymentTotal"></p><p id="batchNote" role="status"></p></section><section id="person"></section>';
   byId('search').oninput = (e) => {
@@ -432,7 +433,25 @@ function overview() {
     table();
   };
   byId('reload').onclick = run(render);
-  byId('export').onclick = () =>
+  byId('export').onclick = run(async () => {
+    if (tab === 'roster') {
+      const rows = list().filter((r) => r.version > 0);
+      if (!rows.length) throw Error('다운로드할 제출 건이 없습니다.');
+      const phones = await rpc('applicant_contacts', { program: desk.program.id, apps: rows.map((r) => r.id) });
+      const submitted = rows.filter((r) => Object.hasOwn(phones, r.id));
+      if (!submitted.length) throw Error('제출된 지원자를 찾지 못했습니다. 새로고침 후 다시 시도해 주세요.');
+      csv('원더몬크-지원자-연락처', [
+        ['제출순', '지원번호', '이름', '연락처', '1차 결과'],
+        ...submitted.map((r) => {
+          const phone = phones[r.id] || '';
+          const digits = phone.replace(/\D/g, '').replace(/^821(?=\d{8,9}$)/, '01');
+          const mobile = digits.match(/^(01\d)(\d{3,4})(\d{4})$/);
+          return [r.submission_order, 'WM-' + r.number, r.name, mobile ? mobile.slice(1).join('-') : phone,
+            r.first_result ? label(r.first_result) : '미정'];
+        }),
+      ]);
+      return;
+    }
     csv('원더몬크-지원자', [
       ['지원번호', '이름', '입금자명', '신청비', '국내 지원 횟수',
         ...(jointVideo() ? ['영상 합계', '만점', '심사 완료 인원', '심사 배정 인원'] : ['평균']),
@@ -452,6 +471,7 @@ function overview() {
         ],
       ),
     ]);
+  });
   const batch = byId('confirmBatch');
   if (batch) batch.onclick = run(async () => {
     const ids = [...host.querySelectorAll('[data-check]:checked')].map((b) => b.dataset.check);

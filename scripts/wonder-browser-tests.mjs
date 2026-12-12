@@ -231,6 +231,19 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       await as(exampleMembers[1]);
       assert.ok(!(await api('start', { program: example.program })).first_result,
         '비공개 저장 결과는 지원자에게 보이지 않음');
+      await pg.goto(deskUrl + 'roster');
+      await pg.locator('#search').fill('예시 지원자 나');
+      assert.equal(await pg.locator('#rows [data-app]').count(), 1);
+      const [download] = await Promise.all([
+        pg.waitForEvent('download'),
+        pg.getByRole('button', { name: '연락처 명단 다운로드', exact: true }).click(),
+      ]);
+      const contents = await fs.readFile(await download.path(), 'utf8');
+      const lines = contents.replace(/^\uFEFF/, '').split('\r\n');
+      assert.equal(download.suggestedFilename(), '원더몬크-지원자-연락처.csv');
+      assert.equal(lines.length, 2);
+      assert.equal(lines[0], '"제출순","지원번호","이름","연락처","1차 결과"');
+      assert.match(lines[1], /^"3","WM-\d+","예시 지원자 나","010-1234-5678","불합격"$/);
       return;
     }
     if (testProgram) {

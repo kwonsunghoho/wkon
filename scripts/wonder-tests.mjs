@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql', '_wonder_score_only_review.sql', '_wonder_score_decisions.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql', '_wonder_score_only_review.sql', '_wonder_score_decisions.sql', '_wonder_roster_contact_export.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -170,6 +170,8 @@ try {
   await as(admin);
   yes((await api('applicant_contact', { program: g.id, app: a.id })).phone === answers.phone, '관리자는 제출 연락처 확인');
   yes((await api('applicant_contact', { program: a.id, app: a.id })).phone === null, '다른 기수 경로의 연락처 조회 차단');
+  assert.deepEqual(await api('applicant_contacts', { program: g.id, apps: [a.id, a.id] }), { [a.id]: answers.phone });
+  assert.deepEqual(await api('applicant_contacts', { program: a.id, apps: [a.id] }), {});
   await api('reopen', { app: a.id, at: future });
   await as(student);
   await deny(
@@ -215,6 +217,7 @@ try {
   await as(reviewer);
   yes((await api('queue', { program: g.id, stage: 'video' })).length === 1, '배정 목록');
   await deny(() => api('applicant_contact', { program: g.id, app: a.id }), '배정된 심사위원은 지원서 연락처 조회 불가');
+  await deny(() => api('applicant_contacts', { program: g.id, apps: [a.id] }), '심사위원은 지원자 연락처 파일을 내려받을 수 없음');
   const rv = {
     app: a.id,
     version: 1,
@@ -707,6 +710,7 @@ try {
       await db.exec('reset role');
       await q("update wonder_private.reviewers set display_name='마스터 관리자' where program_id=$1 and member_id=$2",
         [example.program, admin]);
+      await q("update wonder_private.versions set answers=jsonb_set(answers,'{phone}',to_jsonb('01012345678'::text)) where app_id=$1", [example.nextReview]);
       await q("update wonder_private.applications set submitted_at=(select min(submitted_at)-interval '1 day'" +
         " from wonder_private.applications where program_id=$1) where id=$2", [example.program, example.reviewApp]);
     }
