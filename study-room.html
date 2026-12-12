@@ -20,9 +20,11 @@
   <script src="inapp.js?v=20260827" defer></script>
 <title>우리 스터디 — MONC 몬크</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="study-room.css?v=20261209-board-index">
-<script defer src="study-room-board.js?v=20261209-board-index"></script>
-<script defer src="study-room.js?v=20261209-answer-labels"></script>
+<link rel="stylesheet" href="study-room.css?v=20261212-feed">
+<script defer src="study-room-files.js?v=20261212-feed"></script>
+<script defer src="study-room-feed.js?v=20261212-feed"></script>
+<script defer src="study-room-board.js?v=20261212-feed"></script>
+<script defer src="study-room.js?v=20261212-feed"></script>
 </head><body data-nav-offset>
 <main id="main" tabindex="-1"><div id="room"><div class="wrap"><p role="status">스터디를 불러오는 중입니다.</p></div></div></main>
 <dialog id="editor" aria-labelledby="task-editor-title"><form id="task-form"><h2 id="task-editor-title">과제 올리기</h2>
@@ -64,11 +66,11 @@
   <div data-board-files>
     <ul class="board-editor-files" data-board-existing aria-label="기존 첨부" hidden></ul>
     <label for="board-file-input">파일 첨부 <span>최대 3개 · 합계 40MB</span></label>
-    <p id="board-formats">사진, 영상, 녹음, 문서를 올릴 수 있습니다.</p>
+    <p id="board-formats">사진·영상·녹음·문서를 올릴 수 있습니다. 큰 영상은 남은 용량에 맞춰 자동 압축합니다.</p>
     <input type="file" id="board-file-input" name="files" multiple aria-describedby="board-formats" accept="audio/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.pdf,.docx,.hwp,.hwpx,.txt">
     <p data-board-selected></p><button type="button" data-board-clear hidden>첨부 비우기</button>
   </div>
-  <p role="alert"></p><p role="status"></p>
+  <p role="alert"></p><p role="status"></p><button type="button" data-compression-cancel hidden>압축 취소</button>
   <div class="board-dialog-actions"><button type="button" data-board-cancel>취소</button><button class="primary" data-board-save>글 올리기</button></div>
 </form></dialog>
 <dialog id="board-confirm" class="board-dialog" aria-labelledby="board-confirm-title"><form>

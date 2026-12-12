@@ -475,4 +475,40 @@ assert.equal(editedVideo.title,'영상 제목 수정');
 await boardFile(admin,'edit',{...videoEdit,revision:editedVideo.revision,change:randomUUID(),title:undefined,body:'구버전에서 수정'},newStudy);
 assert.equal((await getVideo()).title,'영상 제목 수정','구버전 수정 뒤 저장된 제목 보존');
 console.log('통과: 팀 게시판 제목·목록·상세, 기존 글과 첨부 보존, 열람 권한과 제목 없는 구버전 호환');
+await applyMigration('20261212083452_study_room_feed.sql');
+async function memberQuery(user,sql,args,role='authenticated') {
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user||'']);
+  await db.exec('set role '+role);
+  try {return (await db.query(sql,args)).rows[0].result;}
+  finally {await db.exec('reset role');}
+}
+const feed=(user,filters={},r=existing)=>memberQuery(user,'select public.study_room_feed($1,$2) result',[r,JSON.stringify(filters)]);
+const timeline=await feed(student);
+assert.deepEqual(new Set(timeline.items.map(i=>i.kind)),new Set(['post','answer']));
+assert(timeline.items.every((item,i,rows)=>!i || Date.parse(rows[i-1].created_at)>=Date.parse(item.created_at)));
+assert(!JSON.stringify(timeline).includes(legacyAsset.path));
+const authorId=timeline.authors.find(a=>a.name==='팀원가').id;
+const selected=await feed(student,{kind:'answer',task:firstDaily.id,author:authorId});
+assert.deepEqual(new Set(selected.items.map(i=>i.id)),new Set([legacySubmission.id,monday.id,tuesday.id]));
+assert.equal(selected.items.find(i=>i.id===monday.id).replies,1);
+assert.equal(selected.items.find(i=>i.id===tuesday.id).files[0].name,legacyAsset.name);
+assert((await feed(admin)).items.every(i=>i.kind==='answer'));
+const observerBoard=await feed(admin,{kind:'post'});
+assert.deepEqual(observerBoard.items,[]);
+assert(!observerBoard.authors.some(a=>a.name==='조장'),'게시판에만 글을 쓴 작성자도 관찰자에게 비공개');
+await assert.rejects(()=>feed(outside),/forbidden/);
+await assert.rejects(()=>memberQuery(null,'select public.study_room_feed($1) result',[existing],'anon'),/permission denied/);
+const boardBudget=(user,keep)=>memberQuery(user,'select public.study_room_board_upload_budget($1,$2,$3) result',[newStudy,titledAttachment,keep]);
+assert.equal(Number(await boardBudget(admin,[attachedVideo])),41943040-boardVideo.size);
+assert.equal(Number(await boardBudget(admin,[])),41943040);
+await assert.rejects(()=>boardBudget(leader,[attachedVideo]),/forbidden/);
+await db.query("insert into monc_community.room_board_posts(id,study_id,user_id,body,created_at) select gen_random_uuid(),$1,$2,'같은 시각의 글',now() from generate_series(1,23)",[existing,leader]);
+const firstPage=await feed(student);
+assert.equal(firstPage.items.length,20);assert.equal(firstPage.more,true);
+const last=firstPage.items.at(-1);
+const secondPage=await feed(student,{before_time:last.created_at,before_kind:last.kind,before_id:last.id});
+assert.equal(secondPage.more,false);
+const all=[...firstPage.items,...secondPage.items];
+assert.equal(new Set(all.map(i=>i.kind+i.id)).size,timeline.items.length+23);
+console.log('통과: 통합 피드 정렬·이전 글·작성자·반복/삭제 과제 필터·팀 외 관리자 범위와 게시글 잔여 첨부 용량');
 await db.close();

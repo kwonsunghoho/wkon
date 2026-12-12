@@ -13,15 +13,16 @@
   const back = fromLog ? '<a class="back" href="mypage.html#sec-study-log">마이페이지 · 내 기록</a>' : `<a class="back" href="community.html?view=study&amp;id=${encodeURIComponent(roomId||'')}">${backIcon}모집글</a>`;
   const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const id = () => crypto.randomUUID();
-  const tabs = {board:'팀 게시판',task:'과제',team:'팀원 답변',log:'받은 피드백'};
+  const tabs = {feed:'전체 글',board:'팀 게시판',task:'과제',team:'팀원 답변',log:'받은 피드백'};
   const fmt = s => new Date(s).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-  const board = window.createStudyRoomBoard({roomId,esc,fmt});
+  const sessionScope = new AbortController();
   const button = (cmd,label,attrs='') => `<button type="button" data-cmd="${cmd}" ${attrs}>${label}</button>`;
   const drafts = new Map();
   const tasksById = new Map(), slotsByTask = new Map();
   const repeatFields = document.getElementById('task-repeat');
   const weekdayFields = document.getElementById('task-weekdays');
-  let uid, room, taskId, tab=fromLog?'log':'board', peerId, editId, requestId, deleteId, busy=false, recorder, mic, micTicket=0;
+  let uid, room, taskId, tab=fromLog?'log':'feed', peerId, editId, requestId, deleteId, busy=false, recorder, mic, micTicket=0;
+  let feedSource = null;
   let message='', error='', started=false, teamAnswer=false;
   const task = () => tasksById.get(taskId);
   const taskName = t => t.title || `과제 ${t.week}`;
@@ -34,6 +35,14 @@
     && (!t.opens||Date.parse(t.opens)<=now) && Date.parse(t.due)>now;
   const slotName = (t,parent) => t.id===parent.id?'기존 제출':parent.repetition.mode==='count'?`${t.slot}회차`
     : new Date(t.opens).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'});
+  const feed = window.createStudyRoomFeed({roomId,esc,fmt,attachment,answerTitle(item) {
+    const t = tasksById.get(item.task_id);
+    if (!t) return item.title;
+    const parent = parentTask(t);
+    return [taskName(parent), parent.repetition && slotName(t,parent), t.deleted_at && '삭제된 과제'].filter(Boolean).join(' · ');
+  }});
+  const board = window.createStudyRoomBoard({roomId,esc,fmt,session:sessionScope.signal,
+    onChange:() => feed.invalidate(), onBackToFeed:backToFeed});
   function preferredSlot(t,now=Date.now()) {
     if(!t?.repetition) return t;
     const slots=visibleSlots(t);
@@ -122,10 +131,14 @@
   function notes(list){
     return list.map(n=>`<div class="note"><b>${esc(n.name)}</b>${n.task?` · ${esc(n.task)}`:''}<p>${esc(n.body)}</p></div>`).join('');
   }
+  function attachment(file, action='read'){
+    const label = /^(audio|video)\//.test(file.mime) ? '재생' : '열기';
+    return `<div class="feed-attachment" data-asset="${esc(file.id)}" data-action="${action}" data-mime="${esc(file.mime)}" data-name="${esc(file.name)}">
+      ${button('file-open',`<span>${esc(file.name)}</span><b>${label}</b>`,`data-id="${esc(file.id)}" aria-label="${esc(file.name)} ${label}"`)}<div class="media"></div></div>`;
+  }
   function asset(a){
-    const text = a.body ? `<p class="answer">${esc(a.body)}</p>` : '';
-    const file = a.file_name ? `<div data-asset="${esc(a.id)}"><p>${esc(a.file_name)}</p><div class="actions">${button('file-open','첨부 열기',`data-id="${esc(a.id)}"`)}</div><div class="media"></div></div>` : '';
-    return text+file;
+    return (a.body ? `<p class="answer">${esc(a.body)}</p>` : '') +
+      (a.file_name ? attachment({id:a.id,name:a.file_name,mime:a.mime}) : '');
   }
   function homework(t){
     if(room.role==='observer')return notice('관리자 열람 중입니다. 팀원 답변에서 제출물과 피드백을 확인할 수 있습니다.');
@@ -143,10 +156,10 @@
       <div class="actions answer-tools"><label>${filename?'파일 바꾸기':tab==='team'?'영상·파일 첨부':'파일 첨부'}<input id="upload" type="file" ${recorder?'disabled':''}
         aria-describedby="answer-file-limit" accept="audio/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.pdf,.docx,.hwp,.hwpx,.txt"></label>
         ${button(recorder?'stop':'record',recorder?'녹음 마치기':'직접 녹음')}</div>
-      <p id="answer-file-limit" class="muted">사진·영상·녹음·문서, 최대 40MB</p>
+      <p id="answer-file-limit" class="muted">파일 1개 · 최대 40MB. 큰 영상은 제출할 때 자동으로 압축합니다.</p>
       ${filename?`<div class="answer-file"><span>${esc(filename)}</span>${button('remove-answer-file','첨부 제거',recorder?'disabled':'')}</div>`:''}
       ${d.file?.type.startsWith('audio/')?`<audio controls controlslist="nodownload" src="${esc(d.url)}"></audio>`:''}
-      <p id="submit-progress" role="status" hidden></p>
+      <p id="submit-progress" role="status" hidden></p><button type="button" id="cancel-compression" hidden>압축 취소</button>
       <div class="actions">${a?button('cancel-answer','취소'):''}${button('send',a?'변경 저장':'과제 제출',`class="primary" ${recorder?'disabled':''}`)}</div>`;
   }
   function panel(t,parent){
@@ -187,20 +200,28 @@
     if(!room)return;
     const t=task(),parent=t&&parentTask(t),ongoing=room.status!=='ended',canPost=room.role!=='observer'&&ongoing;
     const createTask=tab==='task'&&canPost?`<div class="actions">${button('add','과제 올리기')}</div>`:'';
-    root.innerHTML=`<header${tab==='board'?' class="room-board-header"':''}><div class="wrap">${back}<h1>${esc(room.title)}</h1>
+    root.innerHTML=`<header${tab==='board'||tab==='feed'?' class="room-board-header"':''}><div class="wrap">${back}<h1>${esc(room.title)}</h1>
       <p class="muted">${room.members.length}명 참여 · ${esc(room.schedule)}</p>
       <nav class="tabs" aria-label="스터디 메뉴">${Object.entries(tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
-      ${tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content${tab==='log'?' feedback-content':''}"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
+      ${tab==='feed'?`<section class="wrap board" aria-label="전체 글" id="study-feed"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}<div id="feed-content"></div></section>`:
+      tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content${tab==='log'?' feedback-content':''}"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
+      ${tab==='team'&&feedSource?button('feed-back','‹ 전체 글로','class="feed-back"'):''}
       ${createTask}
       ${taskChooser(t,parent)}
       ${panel(t,parent)}</section>
       ${tab!=='log'?`<aside><h3>모임 안내</h3><p>${esc(t?.notice||'등록된 공지가 없습니다.')}</p>${t?`<hr><h3>팀 제출 현황</h3><p>${t.answers.filter(a=>room.members.some(m=>m.id===a.member)).length} / ${room.members.length}명</p>
       ${room.role==='owner'&&ongoing?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside>`:''}</div>`}`;
-    if(tab==='board')board.mount(document.getElementById('study-board'),room);
+    if(tab==='board')board.mount(document.getElementById('study-board'),room,feedSource?.kind==='post'?feedSource.id:null);
+    if(tab==='feed')feed.mount(document.getElementById('feed-content'),room);
+  }
+  function backToFeed(){
+    const source = feedSource; feedSource = null; tab = 'feed'; render();
+    const control = source && root.querySelector(`[data-cmd=feed-detail][data-kind="${source.kind}"][data-id="${CSS.escape(source.id)}"]`);
+    (control || root.querySelector('[aria-current=page]'))?.focus();
   }
   function pickFile(file){
     if(!file)return;
-    if(!file.size||file.size>41943040)throw {userMessage:'1바이트 이상 40MB 이하의 파일을 선택해 주세요.'};
+    if(!file.size||file.size>StudyRoomFiles.limit&&!StudyRoomFiles.isVideo(file))throw {userMessage:'빈 파일은 올릴 수 없으며, 영상 외 첨부는 최대 40MB입니다.'};
     const d=draft();clearDraft(d);d.file=file;d.url=URL.createObjectURL(file);d.removeFile=false;render();
   }
   async function record(){
@@ -230,18 +251,27 @@
     if(!body&&!d.file&&(d.removeFile||!existing?.file_name))throw {userMessage:'답변을 입력하거나 파일을 첨부해 주세요.'};
     const payload={id:d.id,task:t.id,body,revision:d.revision,change:d.change};
     const progress=root.querySelector('#submit-progress');
+    const fields = [...root.querySelectorAll('#body,#upload,#task-select,#slot-select,.answer-tools button,[data-cmd=remove-answer-file],[data-cmd=cancel-answer]')];
+    fields.forEach(field => field.disabled = true);
+    root.querySelector('#error').textContent='';
     control.disabled=true;progress.hidden=false;progress.textContent='제출물을 저장하고 있습니다.';
     try{
       if(d.file){
-        const fd=new FormData();fd.set('action','answer-save');fd.set('room',roomId);fd.set('file',d.file);
+        const [file] = await StudyRoomFiles.prepare([d.file], StudyRoomFiles.limit, progress, root.querySelector('#cancel-compression'), sessionScope.signal);
+        sessionScope.signal.throwIfAborted();
+        progress.textContent='첨부를 올리고 있습니다.';
+        const fd=new FormData();fd.set('action','answer-save');fd.set('room',roomId);fd.set('file',file);
         for(const [key,value] of Object.entries(payload))if(value!==null)fd.set(key,value);
         await fileCall(fd);
       }else await rpc('save-answer',{...payload,remove_file:d.removeFile});
       clearDraft(d);drafts.delete(t.id);
-      if(tab==='team'){teamAnswer=false;peerId=d.id;}
-      message=existing?'제출물을 수정했습니다.':'과제를 제출했습니다.';await refresh();
-      if(tab==='team')root.querySelector('[data-cmd=open-team-answer]')?.focus();
-    }finally{control.disabled=false;progress.hidden=true;}
+      if(!started)return;
+      teamAnswer=false;feedSource=null;tab='feed';feed.invalidate(true);
+      message=existing?'제출물을 수정했습니다.':'과제를 제출했습니다.';
+      try {await refresh();}
+      catch (failure) {render();throw failure;}
+      root.querySelector('[aria-current=page]')?.focus();
+    }finally{fields.forEach(field => field.disabled = false);control.disabled=false;progress.hidden=true;}
   }
   function showEditor(edit){
     const t=edit?parentTask(task()):null;editId=t?.id;requestId=editId||id();
@@ -300,12 +330,26 @@
       if(cmd==='tab'){
         stopMic();
         teamAnswer=false;
+        feedSource=null;
+        if(b.dataset.tab==='feed')feed.invalidate();
         tab=b.dataset.tab;
         if(tab==='team'){
           try {await refresh();}
           catch(failure) {selectVisibleTask();render();throw failure;}
         } else {selectVisibleTask();render();}
         root.querySelector('[aria-current=page]')?.focus();return;
+      }
+      if(cmd==='feed-back'){backToFeed();return;}
+      if(cmd==='feed-detail'){
+        const {kind,id,task:sourceTask}=b.dataset;
+        if(kind==='answer'){
+          await refresh();
+          if(!tasksById.get(sourceTask)?.answers.some(a=>a.id===id))throw {userMessage:'이 제출물을 찾을 수 없습니다. 전체 글을 새로고침해 주세요.'};
+          tab='team';taskId=sourceTask;peerId=id;teamAnswer=false;
+        }else tab='board';
+        feedSource={kind,id};render();
+        if(kind==='answer')root.querySelector('.feed-back')?.focus();
+        return;
       }
       if(cmd==='record')await record();
       if(cmd==='stop'&&recorder?.state==='recording')recorder.stop();
@@ -324,21 +368,24 @@
       if(cmd==='add'||cmd==='edit')showEditor(cmd==='edit');
       if(cmd==='delete-task')showDeleteTask(parentTask(task()));
       if(cmd==='file-open'){
-        const a=task().answers.find(a=>a.id===b.dataset.id);
-        const box=b.closest('[data-asset]').querySelector('.media');
-        const media=a.mime.startsWith('audio/')?'audio':a.mime.startsWith('video/')?'video':a.mime.startsWith('image/')?'img':null;
+        const asset=b.closest('[data-asset]'), {action,mime,name}=asset.dataset;
+        const args={action,room:roomId,id:b.dataset.id};
+        const box=asset.querySelector('.media');
+        const media=mime.startsWith('audio/')?'audio':mime.startsWith('video/')?'video':mime.startsWith('image/')?'img':null;
         if(media){
-          const {url}=await fileCall({action:'read',room:roomId,id:a.id});
+          const {url}=await fileCall(args);
+          if(!box.isConnected)return;
           const node=document.createElement(media);node.src=url;
-          if(media==='img'){node.className='asset-image';node.alt=a.file_name;}
+          if(media==='img'){node.className='asset-image';node.alt=name;}
           else{
-            node.controls=true;node.preload='none';node.setAttribute('controlslist','nodownload');
+            node.controls=true;node.playsInline=true;node.preload='none';node.setAttribute('controlslist','nodownload');
             node.addEventListener('contextmenu',event=>event.preventDefault());
           }
           box.replaceChildren(node);
-          if(media!=='img')return;
+          if(media!=='img'){node.play().catch(()=>{});return;}
         }
-        const signed=await fileCall({action:'read',room:roomId,id:a.id,download:true});
+        const signed=await fileCall({...args,download:true});
+        if(!box.isConnected)return;
         const link=document.createElement('a');link.href=signed.url;link.textContent='파일 다운로드';if(!media)box.replaceChildren();box.append(link);
       }
     });
@@ -359,7 +406,7 @@
     if(e.target.id!=='note')return;e.preventDefault();
     const f=e.target,body=f.elements.body.value.trim();
     run(async()=>{if(!body)throw {userMessage:'피드백을 입력해 주세요.'};
-      f.dataset.request||=id();await rpc('note',{id:f.dataset.request,answer:peerId,body});message='피드백을 남겼습니다.';await refresh();});
+      f.dataset.request||=id();await rpc('note',{id:f.dataset.request,answer:peerId,body});feed.invalidate();message='피드백을 남겼습니다.';await refresh();});
   });
   editor.querySelector('[data-cmd=close]').onclick=()=>{if(!busy)editor.close()};
   editorDelete.onclick=()=>run(()=>showDeleteTask(tasksById.get(editId)));
@@ -391,6 +438,7 @@
     editor.close();message='과제를 저장했습니다.';await refresh(requestId);
   });};
   function lock(){
+    sessionScope.abort();feed.lock();feedSource=null;
     stopMic();for(const d of drafts.values())clearDraft(d);drafts.clear();started=false;room=null;editor.close();taskConfirm.close();board.lock();root.innerHTML='';
   }
   window.addEventListener('pagehide',lock);
