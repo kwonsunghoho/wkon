@@ -247,3 +247,16 @@
   .home-feed-category, .home-tab-detail { padding-inline-end: 15px; }
   .home-feed-label { padding-inline: 8px; font-size: 13px; }
 }
+
+@media (min-width: 1060px) {
+  .home-feed-item { grid-template-columns: minmax(0, 1fr) 156px; }
+  .home-tab-filtered .home-feed-item { grid-template-columns: minmax(0, 1fr) 96px; }
+  .home-tab-filtered .home-feed-material { grid-template-columns: minmax(0, 1fr) 110px; }
+  .home-feed-story, .home-feed-category, .home-feed-state { min-height: 64px; }
+  .home-feed-story, .home-feed-state { padding-inline-start: 20px; }
+  .home-feed-category, .home-tab-detail { padding-inline-end: 20px; }
+  .home-feed-copy { font-size: 20px; }
+  .home-feed-label { padding: 4px 10px; font-size: 14px; }
+  .home-feed-seats, .home-feed-category .home-feed-access, .home-tab-detail { font-size: 14px; }
+  .home-feed-new { font-size: 12px; }
+}
