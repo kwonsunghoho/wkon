@@ -213,14 +213,31 @@ async function render() {
 }
 async function videoTotalsPage() {
   const program = gid;
+  const canDecide = me.desks.some((g) => g.id === program && g.can_decide_video_results);
   host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>영상면접 합산 점수</h2>' +
     '<div class="wm-line"><select id="totalsSort" aria-label="정렬">' +
     options([['submission', '제출순'], ['score', '종합 점수 높은 순']], 'submission') + '</select>' +
     '<button type="button" id="refreshTotals">새로고침</button></div></div>' +
+    (canDecide ? '<div class="wm-line wm-gap"><p class="hint">합격·불합격은 비공개로 저장됩니다.</p>' +
+      '<a href="' + h(deskUrl('first')) + '">1차 결과 및 발표</a></div>' : '') +
     '<div id="reviewTotalsList">합산 점수를 불러오는 중입니다.</div></section>';
   const list = byId('reviewTotalsList');
   const sort = byId('totalsSort');
   let rows;
+  const resultControls = (r) => {
+    if (!canDecide) return '';
+    const result = r.first_result ? label(r.first_result) : '미정';
+    if (r.first_at) {
+      return '<p class="hint">' + h(result) + ' · ' +
+        (Date.parse(r.first_at) > Date.now() ? '발표 예약' : '발표 완료') + '</p>';
+    }
+    return '<div class="wm-actions" data-first-result="' + h(r.id) + '"><span class="hint" role="status">' +
+      h('1차 결과 ' + result) + '</span>' + ['passed', 'failed'].map((value) =>
+      '<button type="button" data-result-value="' + value + '" aria-pressed="' + (r.first_result === value) + '"' +
+      (r.first_result === value ? ' class="primary"' : '') + ' aria-label="' +
+      h(applicantTitle(r) + ' ' + label(value) + ' 저장') + '">' + h(label(value)) + '</button>'
+    ).join('') + '</div>';
+  };
   const draw = () => {
     if (!rows) return;
     const ordered = [...rows].sort((a, b) =>
@@ -228,8 +245,32 @@ async function videoTotalsPage() {
     );
     list.innerHTML = ordered.length ? '<ul class="wm-list">' + ordered.map((r) =>
       '<li class="wm-line"><a href="' + h(reviewUrl('video', r.id)) + '">' + h(applicantTitle(r)) +
-      '</a><div>' + videoScore(r) + '</div></li>'
+      '</a><div>' + videoScore(r) + '</div>' + resultControls(r) + '</li>'
     ).join('') + '</ul>' : '<p>배정된 지원자가 없습니다.</p>';
+    list.querySelectorAll('[data-result-value]').forEach((button) => {
+      button.onclick = run(async () => {
+        const controls = button.closest('[data-first-result]');
+        const row = rows.find((r) => r.id === controls.dataset.firstResult);
+        const value = button.dataset.resultValue;
+        if (!row || row.first_result === value) return;
+        const buttons = controls.querySelectorAll('button');
+        buttons.forEach((b) => b.disabled = true);
+        try {
+          const saved = await rpc('review_first_result', {
+            program, app: row.id, value, previous: row.first_result ?? null,
+          });
+          if (!list.isConnected || program !== gid || tab !== 'video-totals') return;
+          const displayed = rows?.find((r) => r.id === row.id);
+          if (displayed) displayed.first_result = saved.first_result;
+          draw();
+          list.querySelector('[data-first-result="' + row.id + '"] [data-result-value="' + value + '"]')
+            ?.focus({ preventScroll: true });
+          notice(label(saved.first_result) + '으로 비공개 저장했습니다.');
+        } finally {
+          buttons.forEach((b) => b.disabled = false);
+        }
+      });
+    });
   };
   const refresh = run(async () => {
     try {

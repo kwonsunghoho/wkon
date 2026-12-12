@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { examplePlayer, mediaRange } from './wonder-preview-media.mjs';
 const require = createRequire(import.meta.url);
-export async function browserCheck({ as, api, json, admin, student, reviewer, second, other, program, app, example, testProgram, classFixture }) {
+export async function browserCheck({ as, api, json, admin, student, reviewer, second, other, program, app, example, exampleMembers, testProgram, classFixture }) {
   const { chromium, webkit } = require(process.env.WONDER_PLAYWRIGHT || 'playwright-core');
   const folder = path.resolve(process.env.WONDER_SHOTS || '../검토화면');
   await fs.mkdir(folder, { recursive: true });
@@ -171,6 +171,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       await pg.getByText('40 / 60점', { exact: true }).waitFor();
       await pg.locator('#totalsSort').selectOption('score');
       assert.deepEqual(await ranks('#reviewTotalsList li a'), [3, 2, 1, 4]);
+      assert.equal(await pg.locator('[data-result-value]').count(), 0);
       await shot('42-종합점수-합산-375', 375);
       actor = admin;
       await pg.goto(deskUrl + 'first');
@@ -214,6 +215,22 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       const savedReview = (await api('review_get', { app: example.reviewApp, stage: 'video' })).review;
       assert.ok(savedReview.done && savedReview.recommendation === null);
       assert.deepEqual(savedReview.marks, { '답변의 구체성': 0, '전달력': 10 });
+      actor = admin;
+      await pg.goto(deskUrl + 'video-totals');
+      const nextDecision = pg.locator('[data-first-result="' + example.nextReview + '"]');
+      await nextDecision.waitFor();
+      assert.equal(await pg.locator('[data-first-result="' + example.app + '"]').count(), 0);
+      await pg.locator('#totalsSort').selectOption('score');
+      await shot('46-합산점수-합불저장-375', 375);
+      await nextDecision.locator('[data-result-value="passed"]').click();
+      await nextDecision.getByText('1차 결과 합격', { exact: true }).waitFor();
+      await nextDecision.getByRole('button', { name: /불합격 저장$/ }).click();
+      await nextDecision.getByText('1차 결과 불합격', { exact: true }).waitFor();
+      await pg.reload();
+      await nextDecision.getByText('1차 결과 불합격', { exact: true }).waitFor();
+      await as(exampleMembers[1]);
+      assert.ok(!(await api('start', { program: example.program })).first_result,
+        '비공개 저장 결과는 지원자에게 보이지 않음');
       return;
     }
     if (testProgram) {

@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql', '_wonder_score_only_review.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql', '_wonder_score_only_review.sql', '_wonder_score_decisions.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -602,6 +602,8 @@ try {
     await deny(() => api('review_totals', totalsScope), '지원자가 공개 주소로 합계 조회 불가');
     await deny(() => api('reviewer_remove', { ...totalsScope, member: reviewer }), '지원자가 심사위원을 배정 해제할 수 없음');
     await as(reviewer);
+    await deny(() => api('review_first_result', { ...totalsScope, app: example.reviewApp, value: 'passed' }),
+      '일반 심사위원이 합산 화면에서 선발 결과를 저장할 수 없음');
     const reviewerHome = await api('home');
     yes(reviewerHome.desks.find(({ id }) => id === example.program).joint_video_review, '공동 심사위원에게 합산 메뉴 노출');
     await deny(() => api('review_totals', { program: g.id }), '다른 기수의 합산 점수는 해당 공동 심사에서만 조회');
@@ -703,6 +705,8 @@ try {
           marks: { '답변의 구체성': 10, '전달력': 10 }, notes: {}, done: true, recommendation: 'recommend' });
       }
       await db.exec('reset role');
+      await q("update wonder_private.reviewers set display_name='마스터 관리자' where program_id=$1 and member_id=$2",
+        [example.program, admin]);
       await q("update wonder_private.applications set submitted_at=(select min(submitted_at)-interval '1 day'" +
         " from wonder_private.applications where program_id=$1) where id=$2", [example.program, example.reviewApp]);
     }
