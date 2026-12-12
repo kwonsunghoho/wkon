@@ -515,8 +515,8 @@ try {
   await db.exec('reset role');
   await q('update wonder_private.applications set first_at=null where id=$1', [testApp]);
   await as(admin);
-  const browserTest = ['1', 'test-delete', 'test-class'].includes(process.env.WONDER_BROWSER);
-  if (!browserTest) {
+  const browserTest = ['1', 'test-delete', 'test-class', 'test-score-sort'].includes(process.env.WONDER_BROWSER);
+  if (!browserTest || process.env.WONDER_BROWSER === 'test-score-sort') {
     yes((await api('delete_test_application', removable)).ok, '테스트 지원 삭제');
     yes(!(await api('desk', { program: testProgram })).rows.length, '삭제한 지원이 목록에서 사라짐');
   }
@@ -575,7 +575,7 @@ try {
     exampleMembers: ids.slice(5),
   };
   let example;
-  if (process.env.WONDER_BROWSER === '1' || process.argv.includes('--preview')) {
+  if (['1', 'test-score-sort'].includes(process.env.WONDER_BROWSER) || process.argv.includes('--preview')) {
     const { exampleCohort } = await import('./wonder-preview-data.mjs');
     example = await exampleCohort(context);
     await as(admin);
@@ -674,9 +674,17 @@ try {
     }
   }
   if (browserTest) {
+    if (example) {
+      for (const member of [admin, second]) {
+        await as(member);
+        await api('review_save', { app: example.nextReview, version: 1, stage: 'video', revision: 0,
+          marks: { '답변의 구체성': 10, '전달력': 10 }, notes: {}, done: true, recommendation: 'recommend' });
+      }
+      await db.exec('reset role');
+      await q("update wonder_private.applications set submitted_at=(select min(submitted_at)-interval '1 day'" +
+        " from wonder_private.applications where program_id=$1) where id=$2", [example.program, example.reviewApp]);
+    }
     await db.exec('reset role');
-    await q("update wonder_private.applications set submitted_at=(select min(submitted_at)-interval '1 day'" +
-      " from wonder_private.applications where program_id=$1) where id=$2", [example.program, example.reviewApp]);
     const classProgram = await json(
       "insert into wonder_private.programs(slug,name,phase,policy)" +
         " select 'wonder-class-preview','원더몬크 1기','finished',policy from wonder_private.programs where id=$1 returning id j",

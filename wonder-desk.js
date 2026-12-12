@@ -75,8 +75,7 @@ const scopedRows = () => desk.rows.filter(rosterViews[tab].matches);
 const jointVideo = () => desk.program.policy.joint_video_review === true;
 const bySubmission = (a, b) =>
   (a.submission_order ?? Infinity) - (b.submission_order ?? Infinity) || (a.number ?? Infinity) - (b.number ?? Infinity);
-const finalVideoScore = (r) =>
-  r.assigned > 0 && r.reviewed === r.assigned && r.video_maximum > 0 ? r.video_total / r.video_maximum : -1;
+const byVideoTotal = (a, b) => Number(b.video_total ?? -1) - Number(a.video_total ?? -1);
 function videoScore(r) {
   if (!r.video_maximum) return '미배정';
   return '<strong>' + h(r.video_total ?? '–') + ' / ' + h(r.video_maximum) + '점</strong>' +
@@ -92,7 +91,7 @@ function list() {
   )
     .sort((a, b) =>
       sort === 'score'
-        ? (jointVideo() ? finalVideoScore(b) - finalVideoScore(a) : Number(b.score ?? -1) - Number(a.score ?? -1)) || bySubmission(a, b)
+        ? (jointVideo() ? byVideoTotal(a, b) : Number(b.score ?? -1) - Number(a.score ?? -1)) || bySubmission(a, b)
         : sort === 'name'
         ? String(a.name || '').localeCompare(b.name || '', 'ko')
         : bySubmission(a, b)
@@ -216,7 +215,7 @@ async function videoTotalsPage() {
   const program = gid;
   host.innerHTML = '<section class="wm-panel"><div class="wm-line"><h2>영상면접 합산 점수</h2>' +
     '<div class="wm-line"><select id="totalsSort" aria-label="정렬">' +
-    options([['submission', '제출순'], ['score', '영상 득점률순']], 'submission') + '</select>' +
+    options([['submission', '제출순'], ['score', '종합 점수 높은 순']], 'submission') + '</select>' +
     '<button type="button" id="refreshTotals">새로고침</button></div></div>' +
     '<div id="reviewTotalsList">합산 점수를 불러오는 중입니다.</div></section>';
   const list = byId('reviewTotalsList');
@@ -225,7 +224,7 @@ async function videoTotalsPage() {
   const draw = () => {
     if (!rows) return;
     const ordered = [...rows].sort((a, b) =>
-      (sort.value === 'score' ? finalVideoScore(b) - finalVideoScore(a) : 0) || bySubmission(a, b)
+      (sort.value === 'score' ? byVideoTotal(a, b) : 0) || bySubmission(a, b)
     );
     list.innerHTML = ordered.length ? '<ul class="wm-list">' + ordered.map((r) =>
       '<li class="wm-line"><a href="' + h(reviewUrl('video', r.id)) + '">' + h(applicantTitle(r)) +
@@ -373,7 +372,7 @@ function overview() {
       [key, key === 'all' && tab !== 'roster' ? '전체' : title]
     ), filter) +
     '</select></label><label class="wm-field"><span>정렬</span><select id="sort">' +
-    options([['number', '제출순'], ['name', '이름순'], ['score', jointVideo() ? '영상 득점률순' : '높은 점수순']], sort) +
+    options([['number', '제출순'], ['name', '이름순'], ['score', jointVideo() ? '종합 점수 높은 순' : '높은 점수순']], sort) +
     '</select></label></div>' +
     '<div id="rows" class="wm-table"></div><div class="wm-actions"><button id="export">목록 다운로드</button>' +
     (tab === 'roster' ? '<button id="confirmBatch">선택한 신청비 입금 확인</button>' : '') +

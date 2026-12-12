@@ -162,6 +162,24 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     await view.screenshot({ path: path.join(folder, file + '.png') });
   }
   try {
+    if (process.env.WONDER_BROWSER === 'test-score-sort') {
+      const deskUrl = origin + '/wonder-desk.html?program=' + example.program + '&tab=';
+      const ranks = async (selector) => (await pg.locator(selector).allTextContents())
+        .map((label) => Number(label.match(/^([0-9]+)번/)?.[1]));
+      actor = reviewer;
+      await pg.goto(deskUrl + 'video-totals');
+      await pg.getByText('40 / 60점', { exact: true }).waitFor();
+      await pg.locator('#totalsSort').selectOption('score');
+      assert.deepEqual(await ranks('#reviewTotalsList li a'), [3, 2, 1, 4]);
+      await shot('42-종합점수-합산-375', 375);
+      actor = admin;
+      await pg.goto(deskUrl + 'first');
+      await pg.getByText('40 / 60점', { exact: true }).waitFor();
+      await pg.locator('#sort').selectOption('score');
+      assert.deepEqual(await ranks('#rows [data-app]'), [3, 2, 1, 4]);
+      await shot('43-종합점수-1차결과-375', 375);
+      return;
+    }
     if (testProgram) {
       actor = admin;
       await pg.goto(origin + '/wonder-desk.html?program=' + testProgram + '&tab=first');
@@ -782,7 +800,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     assert.match(await totalLinks.first().getAttribute('href'), new RegExp('app=' + example.reviewApp + '$'));
     const firstSubmissionLabel = await totalLinks.first().innerText();
     await pg.locator('#totalsSort').selectOption('score');
-    assert.deepEqual(await sequence(), [2, 1, 3, 4, 5], '득점률순으로 정렬해도 최초 제출 번호는 유지');
+    assert.deepEqual(await sequence(), [3, 2, 1, 4, 5], '심사가 남아 있는 40점도 완료된 36점보다 앞에 표시');
     await pg.locator('#totalsSort').selectOption('submission');
     await shot('37-심사위원-합산점수-375', 375);
     await shot('39-제출순-합산점수-768', 768);
@@ -795,6 +813,8 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
     const totalRow = pg.getByRole('row').filter({ has: pg.locator('[data-app="' + example.app + '"]') });
     await totalRow.getByText('36 / 60점', { exact: true }).waitFor();
     await totalRow.getByText('배정 심사 3/3명 완료 · 보류 점수 포함', { exact: true }).waitFor();
+    await pg.locator('#sort').selectOption('score');
+    assert.match(await pg.locator('#rows [data-app]').first().innerText(), /^3번 · WM-/);
     await pg.locator('#sort').selectOption('name');
     await pg.locator('#search').fill('예시 수강생');
     assert.equal(await pg.locator('#rows tbody tr').count(), 1);
