@@ -52,6 +52,9 @@ window.createStudyRoomFeed = function ({roomId, esc, fmt, answerTitle, attachmen
       const {data, error} = await MONC.sb.rpc('study_room_feed', {p_room:roomId, p_data:filters});
       if (request !== generation) return;
       if (error) throw error;
+      // 이전 글을 읽는 동안 공지가 바뀌면 새 순서로 다시 받아 중복과 누락을 막는다.
+      const shownPin = items[0]?.pinned ? items[0].id : null;
+      if (last && 'pinned_id' in data && data.pinned_id !== shownPin) return load();
       if (data.authors) authors = data.authors;
       if (data.tasks) tasks = data.tasks;
       items.push(...data.items);

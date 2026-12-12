@@ -476,6 +476,7 @@ await boardFile(admin,'edit',{...videoEdit,revision:editedVideo.revision,change:
 assert.equal((await getVideo()).title,'영상 제목 수정','구버전 수정 뒤 저장된 제목 보존');
 console.log('통과: 팀 게시판 제목·목록·상세, 기존 글과 첨부 보존, 열람 권한과 제목 없는 구버전 호환');
 await applyMigration('20261212083452_study_room_feed.sql');
+await applyMigration('20261212085737_study_room_feed_pinned_notice.sql');
 async function memberQuery(user,sql,args,role='authenticated') {
   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user||'']);
   await db.exec('set role '+role);
@@ -511,4 +512,39 @@ assert.equal(secondPage.more,false);
 const all=[...firstPage.items,...secondPage.items];
 assert.equal(new Set(all.map(i=>i.kind+i.id)).size,timeline.items.length+23);
 console.log('통과: 통합 피드 정렬·이전 글·작성자·반복/삭제 과제 필터·팀 외 관리자 범위와 게시글 잔여 첨부 용량');
+const studyFeed=(filters={})=>feed(leader,filters,newStudy);
+await db.query("update monc_community.room_board_posts set created_at=now()-interval '2 days' where study_id=$1",[newStudy]);
+await db.query("insert into monc_community.room_board_posts(id,study_id,user_id,body,created_at) select gen_random_uuid(),$1,$2,'공지 이후 게시글',now()-interval '1 day' from generate_series(1,22)",[newStudy,leader]);
+const newestAnswer=answerFor(retainedTask);
+await call(leader,'save-answer',newestAnswer,newStudy);
+await board(leader,'pin',{id:retainedPost,pinned:true},newStudy);
+const pinnedPage=await studyFeed();
+assert.equal(pinnedPage.pinned_id,retainedPost);
+assert.equal(pinnedPage.items[0].id,retainedPost,'오래된 공지도 새 과제보다 먼저 표시');
+assert.equal(pinnedPage.items[0].pinned,true);
+assert.equal(pinnedPage.items[1].id,newestAnswer.id);
+assert.equal((await studyFeed({kind:'post'})).items[0].id,retainedPost);
+const leaderId=pinnedPage.authors.find(author=>author.name==='조장').id;
+for(const filters of [{kind:'answer'},{task:retainedTask},{author:leaderId}]) {
+  const filtered=await studyFeed(filters);
+  assert.equal(filtered.pinned_id,null);
+  assert.equal(filtered.items[0].id,newestAnswer.id);
+  assert(!filtered.items.some(item=>item.pinned));
+}
+const boundary=pinnedPage.items.at(-1);
+const nextFilters={before_time:boundary.created_at,before_kind:boundary.kind,before_id:boundary.id};
+const remainingPage=await studyFeed(nextFilters);
+assert.equal(remainingPage.pinned_id,retainedPost);
+assert.equal(remainingPage.more,false);
+assert(!remainingPage.items.some(item=>item.id===retainedPost));
+const together=[...pinnedPage.items,...remainingPage.items];
+assert.equal(together.length,26);
+assert.equal(new Set(together.map(item=>item.id)).size,26);
+await board(leader,'pin',{id:titled,pinned:true},newStudy);
+assert.equal((await studyFeed(nextFilters)).pinned_id,titled,'다른 팀원이 이전 글을 여는 중 교체된 공지');
+assert.equal((await studyFeed()).items[0].id,titled);
+await board(leader,'pin',{id:titled,pinned:false},newStudy);
+assert.equal((await studyFeed()).items[0].id,newestAnswer.id);
+assert.equal((await studyFeed()).pinned_id,null);
+console.log('통과: 고정 공지와 새 과제 순서·필터·페이지 경계·공지 교체 및 해제');
 await db.close();

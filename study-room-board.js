@@ -327,7 +327,7 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
         await rpc('pin',{id,pinned:!post.pinned});
         onChange();
         post.pinned=!post.pinned;
-        message = post.pinned ? '팀 게시판 맨 위에 공지를 고정했습니다.' : '상단 고정을 해제했습니다.';
+        message = post.pinned ? '전체 글과 팀 게시판 맨 위에 공지를 고정했습니다.' : '상단 고정을 해제했습니다.';
         await list();
         focusButton('pin',id);
       }
