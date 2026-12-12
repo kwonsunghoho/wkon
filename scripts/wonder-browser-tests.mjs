@@ -242,8 +242,8 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       const lines = contents.replace(/^\uFEFF/, '').split('\r\n');
       assert.equal(download.suggestedFilename(), '원더몬크-지원자-연락처.csv');
       assert.equal(lines.length, 2);
-      assert.equal(lines[0], '"제출순","지원번호","이름","연락처","1차 결과"');
-      assert.match(lines[1], /^"3","WM-\d+","예시 지원자 나","010-1234-5678","불합격"$/);
+      assert.equal(lines[0], '"제출순","지원번호","이름","연락처","참여 가능 시간대","1차 결과"');
+      assert.match(lines[1], /^"3","WM-\d+","예시 지원자 나","010-1234-5678","평일 저녁, 주말 오후","불합격"$/);
       return;
     }
     if (testProgram) {

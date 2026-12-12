@@ -711,6 +711,8 @@ try {
       await q("update wonder_private.reviewers set display_name='마스터 관리자' where program_id=$1 and member_id=$2",
         [example.program, admin]);
       await q("update wonder_private.versions set answers=jsonb_set(answers,'{phone}',to_jsonb('01012345678'::text)) where app_id=$1", [example.nextReview]);
+      await q("update wonder_private.applications set draft=jsonb_set(draft,'{availability}',to_jsonb($2::text)) where id=$1",
+        [example.nextReview, '평일 저녁, 주말 오후']);
       await q("update wonder_private.applications set submitted_at=(select min(submitted_at)-interval '1 day'" +
         " from wonder_private.applications where program_id=$1) where id=$2", [example.program, example.reviewApp]);
     }

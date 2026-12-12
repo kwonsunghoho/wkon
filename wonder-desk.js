@@ -441,13 +441,13 @@ function overview() {
       const submitted = rows.filter((r) => Object.hasOwn(phones, r.id));
       if (!submitted.length) throw Error('제출된 지원자를 찾지 못했습니다. 새로고침 후 다시 시도해 주세요.');
       csv('원더몬크-지원자-연락처', [
-        ['제출순', '지원번호', '이름', '연락처', '1차 결과'],
+        ['제출순', '지원번호', '이름', '연락처', '참여 가능 시간대', '1차 결과'],
         ...submitted.map((r) => {
           const phone = phones[r.id] || '';
           const digits = phone.replace(/\D/g, '').replace(/^821(?=\d{8,9}$)/, '01');
           const mobile = digits.match(/^(01\d)(\d{3,4})(\d{4})$/);
           return [r.submission_order, 'WM-' + r.number, r.name, mobile ? mobile.slice(1).join('-') : phone,
-            r.first_result ? label(r.first_result) : '미정'];
+            r.availability, r.first_result ? label(r.first_result) : '미정'];
         }),
       ]);
       return;
