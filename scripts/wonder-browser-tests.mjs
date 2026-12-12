@@ -201,6 +201,19 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       await remove.waitFor();
       await pg.goto(deskUrl + 'video-totals');
       await pg.getByText('36 / 60점', { exact: true }).waitFor();
+      actor = reviewer;
+      await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp);
+      await pg.locator('#evaluation').waitFor();
+      assert.equal(await pg.locator('#verdict').count(), 0);
+      await pg.locator('[name=mark0][value="0"]').check();
+      await pg.locator('[name=mark1][value="10"]').check();
+      await pg.locator('#score').screenshot({ path: path.join(folder, '45-점수만-평가-375.png') });
+      await pg.locator('#next').click();
+      await pg.getByText('평가를 저장했습니다.', { exact: true }).waitFor();
+      await as(reviewer);
+      const savedReview = (await api('review_get', { app: example.reviewApp, stage: 'video' })).review;
+      assert.ok(savedReview.done && savedReview.recommendation === null);
+      assert.deepEqual(savedReview.marks, { '답변의 구체성': 0, '전달력': 10 });
       return;
     }
     if (testProgram) {
@@ -897,9 +910,9 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
     assert.ok(await choice(0, 0).isChecked() && await choice(1, 10).isChecked(), '0점과 10점이 저장되어 새로고침 후 복원');
     await pg.setViewportSize({ width: 375, height: 812 });
     await pg.locator('#score').screenshot({ path: path.join(folder, '33-원더몬크-점수선택-375.png') });
-    await pg.locator('#verdict').selectOption('hold');
+    await pg.locator('#flag').check();
     await pg.getByRole('link', { name: '심사 합계 보기', exact: true }).click();
-    await pg.getByText('17 / 60점', { exact: true }).waitFor();
+    await pg.getByText('7 / 60점', { exact: true }).waitFor();
     await pg.goto(origin + '/wonder-review.html?program=' + example.program + '&app=' + example.reviewApp);
     await pg.locator('#score').waitFor();
     await pg.locator('#filter').selectOption('flag');
@@ -909,7 +922,6 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
     await pg.locator('#filter').selectOption('todo');
     await pg.waitForFunction(() => document.querySelector('#jump')?.options.length === 4);
     assert.deepEqual(await jumpNumbers(), [1, 3, 4, 5]);
-    await pg.locator('#verdict').selectOption('recommend');
     await pg.locator('#next').click();
     await pg.waitForFunction((id) => document.querySelector('#jump')?.value === id, example.nextReview);
     assert.equal(await pg.locator('#evaluation input[name=mark0]:checked').count(), 0);
@@ -918,7 +930,6 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
     await choice(0, 9).check();
     await pg.getByText('평가 메모 (선택)', { exact: true }).click();
     await pg.locator('#note-question').fill('우선순위를 결정한 근거는 무엇인가요?');
-    await pg.locator('#verdict').selectOption('recommend');
     failSave = true;
     await pg.locator('#next').click();
     await pg.locator('#notice.error').waitFor();

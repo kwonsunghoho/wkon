@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql', '_wonder_score_only_review.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -588,6 +588,11 @@ try {
       await api('review_save', { app: example.app, version: 1, stage: 'video', revision: 0,
         marks: { '답변의 구체성': score, '전달력': score }, notes: {}, done: true, recommendation: member === second ? 'hold' : 'recommend' });
     }
+    await as(second);
+    await api('review_save', { app: example.app, version: 1, stage: 'video', revision: 1,
+      marks: { '답변의 구체성': 10, '전달력': 10 }, notes: {}, done: true });
+    yes((await api('review_get', { app: example.app, stage: 'video' })).review.recommendation === 'hold',
+      '추천 의견을 생략하고 저장해도 기존 보류 평가 유지');
     await as(admin);
     scoreRow = await exampleRow();
     yes(scoreRow.reviewed === 3 && scoreRow.video_total === 36 && scoreRow.video_held === 1 &&

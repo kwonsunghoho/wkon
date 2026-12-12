@@ -45,7 +45,6 @@ function values() {
   return {
     marks: marksFromForm(),
     notes: Object.fromEntries(titles.map(([key]) => [key, byId('note-' + key).value])),
-    recommendation: byId('verdict').value || null,
     flag: byId('flag').checked,
   };
 }
@@ -64,9 +63,9 @@ async function save(done) {
       stage,
       done: done || false,
     });
-    d.review = { ...data, ...next };
+    d.review = { ...d.review, ...data, ...next };
     const r = rows.find((x) => x.id === id);
-    Object.assign(r, { done: next.done, flag: data.flag, recommendation: data.recommendation });
+    Object.assign(r, { done: next.done, flag: data.flag });
     if (gen === generation) {
       dirty = JSON.stringify(values()) !== JSON.stringify(data);
       byId('saved').textContent = dirty ? '저장 대기' : next.done ? '평가 완료' : '임시 저장 완료';
@@ -133,7 +132,8 @@ async function display(id) {
     }) + '</dl></details>' +
     (found.previous?.length
       ? '<details><summary>제출된 전형별 평가</summary>' + found.previous.map((v) =>
-        '<p>' + h(v.stage === 'video' ? '영상' : '대면') + ' · ' + h(label(v.recommendation)) + ' · ' +
+        '<p>' + h(v.stage === 'video' ? '영상' : '대면') + ' · ' +
+        (v.recommendation ? h(label(v.recommendation)) + ' · ' : '') +
         h(
           Object.values(v.marks).reduce((a, b) =>
             a + b, 0),
@@ -147,9 +147,6 @@ async function display(id) {
     (settingsLink || totalsLink ? '<p class="wm-score-settings">' + [settingsLink, totalsLink].filter(Boolean).join(' · ') + '</p>' : '') +
     '<form id="evaluation"><div class="wm-review-marks">' +
     found.rubric.map((item, index) => scoreInput(item, index, r.marks?.[item.label])).join('') + '</div>' +
-    '<label class="wm-field"><span>추천 의견</span><select id="verdict" required>' +
-    options([['', '선택'], ['recommend', '합격 추천'], ['hold', '보류'], ['reject', '불합격 추천']], r.recommendation) +
-    '</select></label>' + (totalsLink ? '<p class="hint">모든 항목의 점수를 입력하고 저장하면 보류 의견도 합계에 반영됩니다.</p>' : '') +
     '<label class="choice"><input type="checkbox" id="flag" ' + (r.flag ? 'checked' : '') +
     '>다시 검토할 지원자</label><details class="wm-review-notes"><summary>평가 메모 (선택)</summary>' +
     titles.map(([key, title]) =>
