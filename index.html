@@ -41,7 +41,7 @@
   <meta name="theme-color" content="#102B56">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="nav.css?v=home-logo-3">
-  <link rel="stylesheet" href="home-programs.css?v=home-focus-3">
+  <link rel="stylesheet" href="home-programs.css?v=review-carousel-1">
   <link rel="stylesheet" href="home-community.css?v=home-focus-1">
   <link rel="stylesheet" href="home-youtube.css?v=home-focus-3">
   <script src="nav.js?v=home-menu-1" defer></script>
@@ -154,7 +154,16 @@
     <div class="proof-set shell">
       <section class="story" id="doors" aria-labelledby="review-title">
         <div class="section-head"><h2 id="review-title">몬크 수강 후기</h2><a id="homeReviewLink" href="reviews-list.html?kind=ke20">전체 보기 <i class="arrow" aria-hidden="true"></i></a></div>
-        <div id="homeReviews" aria-busy="true"></div>
+        <div class="home-review-carousel" role="region" aria-roledescription="캐러셀" aria-label="최신 몬크 수강 후기">
+          <div class="home-review-slides" id="homeReviews" aria-busy="true"></div>
+          <div class="home-review-controls" hidden>
+            <span class="home-review-count" aria-hidden="true"></span>
+            <button type="button" class="home-review-play" aria-controls="homeReviews"><span class="home-review-play-icon" aria-hidden="true"></span><span class="home-review-play-label">일시정지</span></button>
+            <button type="button" class="home-review-prev" aria-controls="homeReviews" aria-label="이전 후기"><i class="arrow" aria-hidden="true"></i></button>
+            <button type="button" class="home-review-next" aria-controls="homeReviews" aria-label="다음 후기"><i class="arrow" aria-hidden="true"></i></button>
+          </div>
+          <span class="accessible-text home-review-announcement" aria-live="polite" aria-atomic="true"></span>
+        </div>
         <p id="homeReviewStatus" role="status">수업 후기를 불러오는 중입니다.</p>
         <button type="button" id="homeReviewRetry" hidden>다시 불러오기</button>
       </section>
@@ -272,7 +281,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
   <script type="module" src="wonder-entry.js?v=catalog-1"></script>
-  <script type="module" src="home-preparation.js?v=catalog-1"></script>
+  <script type="module" src="home-preparation.js?v=review-carousel-1"></script>
   <script type="module" src="home-community.js?v=home-focus-1"></script>
   <script type="module" src="home-youtube.js?v=home-focus-1"></script>
 </body>

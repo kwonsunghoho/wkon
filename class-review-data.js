@@ -4,7 +4,7 @@ const featured = [
   {id:'6f733cb2-0e49-4a7f-8b2d-4055da4e6903', from:'발성을 쓰면서도', emphasis:'어떻게 하면 부드럽게 낼 수 있을지', to:'있었던 것 같아요.'}
 ];
 const sentences = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', {granularity:'sentence'}) : null;
-const fields = 'id,quote,image_path,reviewer_name';
+const fields = 'id,quote,image_path,reviewer_name,created_at';
 export const classReviewList = 'reviews-list.html?kind=ke20';
 export const classPracticeHeadings = ['수업에서 해 본 연습', '가장 도움이 된 점'];
 
@@ -20,6 +20,7 @@ function query() {
 function normalize(rows) {
   return rows.map(row => ({
     id: row.id,
+    createdAt: row.created_at,
     quote: row.quote || '',
     parts: window.moncReview.parse(row.quote || '').filter(part => part.text.trim()),
     byline: row.reviewer_name?.trim() ? row.reviewer_name.trim() + ' · 수강생' : '몬크 수강생',
@@ -45,6 +46,12 @@ export async function readClassReviews(home = false) {
     rows.push(...normalize(data));
     if (data.length < 200) return rows;
   }
+}
+
+export async function readLatestClassReviews(limit) {
+  const {data, error} = await query().limit(limit);
+  if (error) throw error;
+  return normalize(data);
 }
 
 export function excerpt(review, heading = '') {
