@@ -5,17 +5,26 @@ if (section) mount(section);
 
 function mount(root) {
   root.innerHTML = `
-    <div class="shell">
-    <header class="section-head"><h2 id="youtubeTitle">몬크 유튜브</h2>
-      <a href="https://www.youtube.com/@monc_lab" target="_blank" rel="noopener">채널 보기 <i class="arrow" aria-hidden="true"></i></a></header>
-    <div class="mhv-track" role="region" aria-roledescription="캐러셀" aria-labelledby="youtubeTitle"></div>
-    <nav class="mhv-controls" aria-label="영상 이동" hidden>
-      <span class="mhv-count" aria-hidden="true"></span>
-      <button type="button" class="mhv-arrow mhv-prev" aria-label="이전 영상"><i class="arrow" aria-hidden="true"></i></button>
-      <button type="button" class="mhv-arrow" aria-label="다음 영상"><i class="arrow" aria-hidden="true"></i></button>
-    </nav>
-    <p class="accessible-text mhv-position" role="status" aria-atomic="true"></p>
-    <div class="mhv-notice" role="status" hidden><span></span> <button type="button">다시 불러오기</button></div></div>`;
+    <div class="shell mhv-layout">
+      <header class="mhv-lead">
+        <h2 id="youtubeTitle">몬크 유튜브</h2>
+        <a href="https://www.youtube.com/@monc_lab" target="_blank" rel="noopener">채널 보기 <i class="arrow" aria-hidden="true"></i></a>
+      </header>
+      <div class="mhv-feature">
+        <div class="mhv-track" role="region" aria-roledescription="캐러셀" aria-labelledby="youtubeTitle"></div>
+        <nav class="mhv-controls" aria-label="영상 이동" hidden>
+          <span class="mhv-count" aria-hidden="true"></span>
+          <button type="button" class="mhv-arrow mhv-prev" aria-label="이전 영상"><i class="arrow" aria-hidden="true"></i></button>
+          <button type="button" class="mhv-arrow" aria-label="다음 영상"><i class="arrow" aria-hidden="true"></i></button>
+        </nav>
+        <p class="accessible-text mhv-position" role="status" aria-atomic="true"></p>
+        <div class="mhv-notice" role="status" hidden><span></span> <button type="button">다시 불러오기</button></div>
+      </div>
+      <nav class="mhv-queue" aria-label="다른 영상" hidden>
+        <p>다른 영상</p>
+        <div class="mhv-choices"></div>
+      </nav>
+    </div>`;
 
   const track = root.querySelector('.mhv-track');
   const controls = root.querySelector('.mhv-controls');
@@ -23,6 +32,8 @@ function mount(root) {
   const count = controls.querySelector('.mhv-count');
   const position = root.querySelector('.mhv-position');
   const notice = root.querySelector('.mhv-notice');
+  const queue = root.querySelector('.mhv-queue');
+  const choices = queue.querySelector('.mhv-choices');
   const player = document.createElement('div');
   player.className = 'mhv-player';
   player.innerHTML = `<div class="mhv-screen"></div>
@@ -31,13 +42,10 @@ function mount(root) {
   const screen = player.querySelector('.mhv-screen');
   const close = player.querySelector('.mhv-close');
   let active = -1;
-  let shown = 0;
   let rendered, request = 0, scheduled = 0;
   let openAtVideos = location.hash === '#' + root.id;
   let drag, skipMouseClick = false;
-  const wide = matchMedia('(min-width: 680px)');
-  const visibleCount = () => Math.min(wide.matches ? 3 : 1, track.children.length);
-  const lastIndex = () => Math.max(0, track.children.length - visibleCount());
+  const lastIndex = () => Math.max(0, track.childElementCount - 1);
 
   function stopPlayer(restoreFocus = false) {
     const slide = player.parentElement;
@@ -49,17 +57,15 @@ function mount(root) {
   }
 
   function setActive(index) {
-    const visible = visibleCount();
-    if (index === active && shown === visible) return;
-    shown = visible;
-    const slides = Array.from(track.children);
+    if (index === active) return;
+    const slides = [...track.children];
     const slide = slides[index];
     const focused = document.activeElement?.closest('.mhv-slide');
-    const onScreen = slides.slice(index, index + visible);
-    const moveFocus = focused && track.contains(focused) && !onScreen.includes(focused);
-    if (player.parentElement && !onScreen.includes(player.parentElement)) stopPlayer();
+    const moveFocus = focused && track.contains(focused) && focused !== slide;
+    if (player.parentElement && player.parentElement !== slide) stopPlayer();
     active = index;
-    slides.forEach(item => { item.inert = !onScreen.includes(item); });
+    slides.forEach(item => { item.inert = item !== slide; });
+    [...choices.children].forEach((choice, i) => { choice.hidden = i === index; });
     previous.disabled = index <= 0;
     next.disabled = index >= lastIndex();
     controls.hidden = lastIndex() === 0;
@@ -87,6 +93,10 @@ function mount(root) {
 
   previous.addEventListener('click', () => goTo(active - 1));
   next.addEventListener('click', () => goTo(active + 1));
+  choices.addEventListener('click', event => {
+    const choice = event.target.closest('.mhv-choice');
+    if (choice) goTo(Number(choice.value), true);
+  });
   // 터치는 브라우저 스크롤에 맡기고, 마우스로 잡아 넘길 때만 직접 이동한다.
   track.addEventListener('pointerdown', event => {
     skipMouseClick = false;
@@ -183,7 +193,7 @@ function mount(root) {
     image.loading = 'lazy';
     image.decoding = 'async';
     if (large !== standard) {
-      image.sizes = '(max-width: 600px) calc(100vw - 36px), (max-width: 832px) calc(100vw - 72px), 760px';
+      image.sizes = '(max-width: 679px) calc(100vw - 40px), (max-width: 1180px) 55vw, 640px';
       image.srcset = standard + ' 480w, ' + large + ' 1280w';
     }
     function fallback() {
@@ -210,6 +220,20 @@ function mount(root) {
     return slide;
   }
 
+  function makeChoice(video, index) {
+    const choice = document.createElement('button');
+    choice.className = 'mhv-choice';
+    choice.type = 'button';
+    choice.value = String(index);
+    const title = document.createElement('span');
+    title.textContent = video.title;
+    const arrow = document.createElement('i');
+    arrow.className = 'arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    choice.append(title, arrow);
+    return choice;
+  }
+
   async function refresh() {
     const id = ++request;
     try {
@@ -221,6 +245,8 @@ function mount(root) {
       if (newContent !== rendered) {
         stopPlayer();
         track.replaceChildren(...videos.map(makeSlide));
+        choices.replaceChildren(...videos.map(makeChoice));
+        queue.hidden = videos.length < 2;
         controls.hidden = true;
         active = -1;
         if (videos.length) {

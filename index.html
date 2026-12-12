@@ -41,8 +41,8 @@
   <meta name="theme-color" content="#102B56">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="nav.css?v=home-logo-3">
-  <link rel="stylesheet" href="home-programs.css?v=home-logo-2">
-  <link rel="stylesheet" href="home-youtube.css?v=catalog-1">
+  <link rel="stylesheet" href="home-programs.css?v=home-focus-1">
+  <link rel="stylesheet" href="home-youtube.css?v=home-focus-1">
   <script src="nav.js?v=home-menu-1" defer></script>
   <script src="inapp.js?v=10" defer></script>
   <script src="review-rich.js?v=20261017" defer></script>
@@ -59,8 +59,8 @@
     <template id="homeProgramCard">
       <article class="recruit-panel">
         <div class="recruit-copy">
-          <p class="selection-type">객실승무원 면접 훈련팀 선발</p>
           <h2 class="recruit-title"></h2>
+          <p class="selection-type">객실승무원 면접 훈련팀 선발</p>
           <p class="recruit-dates dates-copy"><b class="dates-value"></b><span class="dates-deadline"></span></p>
           <a class="admission recruit-link" href="wonder.html" data-home-action="home_shortcut">모집 안내 보기 <i class="arrow" aria-hidden="true"></i></a>
         </div>
@@ -71,50 +71,68 @@
       </article>
     </template>
 
-    <section class="community" id="homeCommunity" aria-labelledby="community-title">
-      <div class="shell">
-        <div class="section-head">
-          <h2 id="community-title">승준 커뮤니티</h2>
-          <a href="community.html">전체 보기 <i class="arrow" aria-hidden="true"></i></a>
-        </div>
-        <div class="community-body">
-          <form class="board-search" role="search" aria-label="커뮤니티 게시판 검색" action="community.html" method="get">
-            <input type="hidden" name="view" value="board">
-            <label for="board-query" class="accessible-text">커뮤니티 게시판 검색어</label>
-            <input type="search" id="board-query" name="q" placeholder="게시판에서 궁금한 내용 검색" maxlength="120" enterkeyhint="search">
-            <button type="submit">검색</button>
-          </form>
-          <div class="board-entries">
-            <a class="study-entry" data-home-action="home_shortcut" href="community.html?view=studies&amp;study_category=interview&amp;recruitment=open"><span><strong>면접 스터디 찾기</strong><small>함께 연습할 팀 찾기</small></span><i class="arrow" aria-hidden="true"></i></a>
-            <a href="community.html?view=board&amp;topic=prep" data-home-action="home_shortcut"><span><strong>승준정보 게시판</strong><small>준비 질문과 정보 나누기</small></span><i class="arrow" aria-hidden="true"></i></a>
-            <a href="community.html?view=experiences" data-home-action="home_shortcut"><span><strong>합격 노하우</strong><small>전형별 경험 읽기</small></span><i class="arrow" aria-hidden="true"></i></a>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <section class="programme" id="researchFeatures" aria-labelledby="courses-title">
       <div class="shell">
         <div class="section-head" id="learningOptions"><h2 id="courses-title">교육 과정</h2></div>
         <div class="course-grid" id="quick-links">
           <a class="course-card" id="online" href="online-courses.html" data-home-action="home_online_service">
             <img src="images/home-course-online.webp" alt="영합각 심화 강의의 한 장면" width="640" height="320" loading="lazy">
-            <div class="course-copy"><h3>온라인 강의</h3><p>면접 답변을 영상으로 배우고 반복해서 연습하세요.</p><span>강의 목록 보기 <i class="arrow" aria-hidden="true"></i></span></div>
+            <div class="course-copy"><h3>온라인 강의</h3><p>면접 답변을 영상으로 배우고 연습하세요.</p></div>
+            <i class="arrow" aria-hidden="true"></i>
           </a>
           <a class="course-card" id="challenges" href="challenges.html" data-home-action="home_challenge_service">
             <img src="images/home-course-challenge.webp" alt="챌린지를 지도하는 몬크 연구진" width="780" height="390" loading="lazy">
-            <div class="course-copy"><h3>챌린지</h3><p>보이스, 표정과 시선, 면접 답변을 미션으로 연습하세요.</p><span>챌린지 보기 <i class="arrow" aria-hidden="true"></i></span></div>
+            <div class="course-copy"><h3>챌린지</h3><p>보이스·표정·면접 답변을 미션으로 연습하세요.</p></div>
+            <i class="arrow" aria-hidden="true"></i>
           </a>
           <a class="course-card" id="lectures" href="lectures.html" data-home-action="home_lecture_service">
             <img src="images/home-course-lecture.webp" alt="몬크 특강 강의실" width="596" height="335" loading="lazy">
-            <div class="course-copy"><h3>특강</h3><p>집중하고 싶은 주제를 골라 강사와 함께 연습하세요.</p><span>특강 일정 보기 <i class="arrow" aria-hidden="true"></i></span></div>
+            <div class="course-copy"><h3>특강</h3><p>원하는 주제를 골라 강사와 함께 연습하세요.</p></div>
+            <i class="arrow" aria-hidden="true"></i>
           </a>
         </div>
       </div>
     </section>
 
-    <section id="homeTeam" class="faculty" aria-labelledby="faculty-title">
-      <div class="shell">
+    <section class="community" id="homeCommunity" aria-labelledby="community-title">
+      <div class="shell community-panel">
+        <div class="community-lead">
+          <h2 id="community-title">승준 커뮤니티</h2>
+          <p>모집 중인 팀을 찾아 면접을 함께 연습해 보세요.</p>
+          <a class="study-entry" data-home-action="home_shortcut" href="community.html?view=studies&amp;study_category=interview&amp;recruitment=open">면접 스터디 찾기 <i class="arrow" aria-hidden="true"></i></a>
+        </div>
+        <div class="community-actions">
+          <div class="board-entries">
+            <a href="community.html?view=board&amp;topic=prep" data-home-action="home_shortcut"><span><strong>승준정보 게시판</strong><small>준비 질문과 정보 나누기</small></span><i class="arrow" aria-hidden="true"></i></a>
+            <a href="community.html?view=experiences" data-home-action="home_shortcut"><span><strong>합격 노하우</strong><small>전형별 경험 읽기</small></span><i class="arrow" aria-hidden="true"></i></a>
+          </div>
+          <div class="community-tools">
+            <details class="board-search-panel">
+              <summary>게시판 검색 <i class="arrow" aria-hidden="true"></i></summary>
+              <form class="board-search" role="search" aria-label="커뮤니티 게시판 검색" action="community.html" method="get">
+                <input type="hidden" name="view" value="board">
+                <label for="board-query" class="accessible-text">커뮤니티 게시판 검색어</label>
+                <input type="search" id="board-query" name="q" placeholder="게시판 검색어" maxlength="120" enterkeyhint="search" required>
+                <button type="submit">검색</button>
+              </form>
+            </details>
+            <a class="community-all" href="community.html">커뮤니티 전체 보기 <i class="arrow" aria-hidden="true"></i></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="video-programme mhv" id="homeYoutube" aria-labelledby="youtubeTitle" hidden></section>
+
+    <div class="proof-set shell">
+      <section class="story" id="doors" aria-labelledby="review-title">
+        <div class="section-head"><h2 id="review-title">몬크 수강 후기</h2><a id="homeReviewLink" href="reviews-list.html?kind=ke20">전체 보기 <i class="arrow" aria-hidden="true"></i></a></div>
+        <div id="homeReviews" aria-busy="true"></div>
+        <p id="homeReviewStatus" role="status">수업 후기를 불러오는 중입니다.</p>
+        <button type="button" id="homeReviewRetry" hidden>다시 불러오기</button>
+      </section>
+
+      <section id="homeTeam" class="faculty" aria-labelledby="faculty-title">
         <div class="section-head">
           <h2 id="faculty-title">연구진 소개</h2>
           <a href="researchers.html" aria-label="몬크 연구진 전체 보기">전체 보기 <i class="arrow" aria-hidden="true"></i></a>
@@ -131,19 +149,8 @@
           </div>
           <span class="accessible-text faculty-announcement" aria-live="polite" aria-atomic="true"></span>
         </div>
-      </div>
-    </section>
-
-    <section class="story" id="doors" aria-labelledby="review-title">
-      <div class="shell">
-        <div class="section-head"><h2 id="review-title">몬크 수강 후기</h2><a id="homeReviewLink" href="reviews-list.html?kind=ke20">전체 보기 <i class="arrow" aria-hidden="true"></i></a></div>
-        <div id="homeReviews" aria-busy="true"></div>
-        <p id="homeReviewStatus" role="status">수업 후기를 불러오는 중입니다.</p>
-        <button type="button" id="homeReviewRetry" hidden>다시 불러오기</button>
-      </div>
-    </section>
-
-    <section class="video-programme mhv" id="homeYoutube" aria-labelledby="youtubeTitle" hidden></section>
+      </section>
+    </div>
 
     <footer class="box-office" id="homeContact" aria-label="몬크 사이트 정보">
       <section class="contact-inner shell" id="contact" aria-labelledby="contact-title">
@@ -239,6 +246,6 @@
   <script src="supabase-config.js"></script>
   <script type="module" src="wonder-entry.js?v=catalog-1"></script>
   <script type="module" src="home-preparation.js?v=catalog-1"></script>
-  <script type="module" src="home-youtube.js?v=catalog-1"></script>
+  <script type="module" src="home-youtube.js?v=home-focus-1"></script>
 </body>
 </html>
