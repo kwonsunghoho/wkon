@@ -166,6 +166,15 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       const deskUrl = origin + '/wonder-desk.html?program=' + example.program + '&tab=';
       const ranks = async (selector) => (await pg.locator(selector).allTextContents())
         .map((label) => Number(label.match(/^([0-9]+)번/)?.[1]));
+      const downloadCsv = async (name, filename) => {
+        const [download] = await Promise.all([
+          pg.waitForEvent('download'),
+          pg.getByRole('button', { name, exact: true }).click(),
+        ]);
+        assert.equal(download.suggestedFilename(), filename);
+        const contents = await fs.readFile(await download.path(), 'utf8');
+        return contents.replace(/^\uFEFF/, '').split('\r\n');
+      };
       actor = reviewer;
       await pg.goto(deskUrl + 'video-totals');
       await pg.getByText('40 / 60점', { exact: true }).waitFor();
@@ -234,16 +243,26 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       await pg.goto(deskUrl + 'roster');
       await pg.locator('#search').fill('예시 지원자 나');
       assert.equal(await pg.locator('#rows [data-app]').count(), 1);
-      const [download] = await Promise.all([
-        pg.waitForEvent('download'),
-        pg.getByRole('button', { name: '연락처 명단 다운로드', exact: true }).click(),
-      ]);
-      const contents = await fs.readFile(await download.path(), 'utf8');
-      const lines = contents.replace(/^\uFEFF/, '').split('\r\n');
-      assert.equal(download.suggestedFilename(), '원더몬크-지원자-연락처.csv');
+      const lines = await downloadCsv('연락처 명단 다운로드', '원더몬크-지원자-연락처.csv');
       assert.equal(lines.length, 2);
       assert.equal(lines[0], '"제출순","지원번호","이름","연락처","참여 가능 시간대","1차 결과"');
       assert.match(lines[1], /^"3","WM-\d+","예시 지원자 나","010-1234-5678","평일 저녁, 주말 오후","불합격"$/);
+
+      await pg.goto(deskUrl + 'interview');
+      const interviewFile = '원더몬크-대면면접-명단.csv';
+      const interview = await downloadCsv('대면면접 명단 다운로드', interviewFile);
+      assert.equal(interview.length, 3);
+      assert.equal(interview[0], '"제출순","지원번호","이름","연락처","참여 가능 시간대","면접 조","면접 일정","참석 응답","당일 출결"');
+      assert.match(interview[1], /^"2","WM-\d+","예시 수강생","010-0000-0000","평일 저녁, 주말 오후","미배정","","대기","대기"$/);
+      assert.match(interview[2], /^"4","WM-\d+","예시 1차 합격자","010-0000-0000","평일 저녁, 주말 오후","예시 트라이아웃 A조","\d{4}년 [^"]+","대기","대기"$/);
+      await shot('47-대면면접-명단-375', 375);
+      await pg.locator('#filter').selectOption('interview');
+      assert.deepEqual(await downloadCsv('대면면접 명단 다운로드', interviewFile), [interview[0], interview[2]]);
+      await pg.goto(deskUrl + 'first');
+      await pg.locator('#filter').selectOption('first');
+      assert.deepEqual(await downloadCsv('목록 다운로드', interviewFile), interview);
+      await pg.goto(deskUrl + 'slots');
+      assert.deepEqual(await downloadCsv('조별 면접 명단 다운로드', '조별-대면면접-명단.csv'), [interview[0], interview[2]]);
       return;
     }
     if (testProgram) {

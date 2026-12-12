@@ -1,6 +1,5 @@
 import {
   byId,
-  csv,
   field,
   h,
   isoKst,
@@ -17,6 +16,7 @@ import {
 } from './wonder-common.js';
 import { careServices } from './wonder-services.js';
 import { applicationFieldLabel, applicationFieldLabels } from './wonder-form-fields.js';
+import { downloadInterviewContacts } from './wonder-roster-export.js';
 function rubricEditor(initial) {
   const rows = byId('rubricRows'), add = byId('addCriterion');
   function append(item, focus = false) {
@@ -460,13 +460,8 @@ export function groups(host, desk, refresh, kind) {
     (isSlot ? '<div class="wm-actions"><button id="autoSlots">1차 합격자 빈 면접 시간에 자동 배정</button><button id="groupExport">조별 면접 명단 다운로드</button></div>' : '') +
     '<form id="groupForm"></form></section>';
   if (isSlot) {
-    byId('groupExport').onclick = () =>
-      csv('조별-대면면접-명단', [
-        ['면접 조', '시간', '지원번호', '이름', '참석 응답', '당일 출결'],
-        ...groups.flatMap((x) => members(x).map(
-          (a) => [x.name, when(x.starts_at), a.number, a.name, label(a.interview_reply), label(a.attendance)],
-        )),
-      ]);
+    byId('groupExport').onclick = run(() =>
+      downloadInterviewContacts(g.id, groups.flatMap((x) => members(x)), groups, '조별-대면면접-명단'));
     byId('autoSlots').onclick = run(async () => {
       if (!confirm('미배정 합격자를 빈 면접 시간에 나눠 배정할까요?')) return;
       const r = await rpc('auto_slots', { program: g.id });
