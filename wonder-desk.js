@@ -15,7 +15,7 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261208-review-submission-order';
-import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261208-form-edit-held-scores';
+import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261212-reviewer-remove';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261205-class-work';
 const params = new URLSearchParams(location.search), host = byId('content');

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { examplePlayer, mediaRange } from './wonder-preview-media.mjs';
 const require = createRequire(import.meta.url);
-export async function browserCheck({ as, api, json, admin, student, reviewer, other, program, app, example, testProgram, classFixture }) {
+export async function browserCheck({ as, api, json, admin, student, reviewer, second, other, program, app, example, testProgram, classFixture }) {
   const { chromium, webkit } = require(process.env.WONDER_PLAYWRIGHT || 'playwright-core');
   const folder = path.resolve(process.env.WONDER_SHOTS || '../검토화면');
   await fs.mkdir(folder, { recursive: true });
@@ -178,6 +178,29 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, ot
       await pg.locator('#sort').selectOption('score');
       assert.deepEqual(await ranks('#rows [data-app]'), [3, 2, 1, 4]);
       await shot('43-종합점수-1차결과-375', 375);
+      await pg.goto(deskUrl + 'reviewers');
+      const remove = pg.locator('[data-remove-reviewer="' + second + '"]');
+      await remove.waitFor();
+      await shot('44-심사위원-배정해제-375', 375);
+      pg.once('dialog', async (dialog) => {
+        assert.match(dialog.message(), /보관되고 현재 합산 점수에서 제외/);
+        await dialog.accept();
+      });
+      await remove.click();
+      await remove.waitFor({ state: 'detached' });
+      await pg.reload();
+      await pg.getByRole('heading', { name: '심사위원 배정', exact: true }).waitFor();
+      assert.equal(await remove.count(), 0);
+      await pg.goto(deskUrl + 'video-totals');
+      await pg.locator('#reviewTotalsList li').filter({ has: pg.locator('a[href$="app=' + example.app + '"]') })
+        .getByText('16 / 40점', { exact: true }).waitFor();
+      await pg.goto(deskUrl + 'reviewers');
+      await pg.locator('#find [name=query]').fill('검증4');
+      await pg.getByRole('button', { name: '회원 찾기', exact: true }).click();
+      await pg.locator('#matches [data-member="' + second + '"]').click();
+      await remove.waitFor();
+      await pg.goto(deskUrl + 'video-totals');
+      await pg.getByText('36 / 60점', { exact: true }).waitFor();
       return;
     }
     if (testProgram) {

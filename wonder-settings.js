@@ -399,14 +399,27 @@ export function reviewers(host, desk, refresh) {
   const jointVideo = g.policy.joint_video_review === true;
   host.innerHTML = '<section class="wm-panel"><h2>심사위원 배정</h2><ul class="wm-list">' +
     desk.reviewers.map((r) =>
-      '<li>' + h(r.name) + ' · 완료 ' + r.finished + ' / ' + r.assigned + '명 (' +
-      (r.assigned ? Math.round(r.finished * 100 / r.assigned) : 0) + '%)</li>'
+      '<li class="wm-line"><span>' + h(r.name) + ' · 완료 ' + r.finished + ' / ' + r.assigned + '명 (' +
+      (r.assigned ? Math.round(r.finished * 100 / r.assigned) : 0) + '%)</span>' +
+      '<button type="button" data-remove-reviewer="' + h(r.id) + '" aria-label="' + h(r.name) +
+      ' 심사위원 배정 해제">배정 해제</button></li>'
     ).join('') + '</ul>' + (!desk.reviewers.length ? '<p>지정된 심사위원이 없습니다.</p>' : '') +
     '<form id="find" class="wm-row">' +
     field('회원 이름 또는 이메일', 'query', '', { required: true }) +
     '<button>회원 찾기</button></form><ul id="matches" class="wm-list"></ul>' +
     (jointVideo ? '<p class="hint">접수 완료된 지원자는 등록된 심사위원 모두에게 배정됩니다.</p>' :
       '<button id="distribute">미배정 지원자 균등 배정</button>') + '</section>';
+  host.querySelectorAll('[data-remove-reviewer]').forEach((button) => {
+    button.onclick = run(async () => {
+      const member = button.dataset.removeReviewer;
+      const reviewer = desk.reviewers.find((r) => r.id === member);
+      if (!confirm(reviewer.name + '님의 이 기수 심사 배정을 해제할까요?\n' +
+        '저장한 평가는 보관되고 현재 합산 점수에서 제외됩니다.')) return;
+      const result = await rpc('reviewer_remove', { program: g.id, member });
+      await refresh();
+      notice(result.removed ? '심사위원 배정을 해제했습니다.' : '이미 배정이 해제됐습니다.');
+    });
+  });
   byId('find').onsubmit = run(async () => {
     const found = await rpc('people', { query: new FormData(byId('find')).get('query') });
     const list = byId('matches');

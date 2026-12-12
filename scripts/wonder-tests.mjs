@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -595,6 +595,7 @@ try {
     const totalsScope = { program: example.program };
     await as(student);
     await deny(() => api('review_totals', totalsScope), '지원자가 공개 주소로 합계 조회 불가');
+    await deny(() => api('reviewer_remove', { ...totalsScope, member: reviewer }), '지원자가 심사위원을 배정 해제할 수 없음');
     await as(reviewer);
     const reviewerHome = await api('home');
     yes(reviewerHome.desks.find(({ id }) => id === example.program).joint_video_review, '공동 심사위원에게 합산 메뉴 노출');
@@ -653,6 +654,22 @@ try {
       yes(row.assigned === 3 && row.video_total === 7 && row.video_extra === 0 && row.video_maximum === 60,
         '지정한 세 심사석의 배점과 기존 관리자 보류 점수 유지');
     }
+    await as(admin);
+    const removeMaster = { ...totalsScope, member: admin };
+    yes((await api('reviewer_remove', removeMaster)).removed, '관리자 심사석 배정 해제');
+    assert.equal((await api('reviewer_remove', removeMaster)).removed, false);
+    await db.exec('reset role');
+    await q("update wonder_private.programs set policy=policy-'video_review_panel_only' where id=$1", [example.program]);
+    await as(admin);
+    yes((await heldTotal()).video_total === null, '해제된 관리자의 기존 평가는 별도 관리자 점수로도 집계되지 않음');
+    await db.exec('savepoint removed_review');
+    await assert.rejects(() => api('review_save', { ...held, revision: 2, marks: { '답변의 구체성': 7, '전달력': 0 } }),
+      { code: '42501', message: '이 기수의 심사위원 배정이 해제됐습니다.' });
+    await db.exec('rollback to savepoint removed_review');
+    await api('reviewer', removeMaster);
+    const restored = await api('desk', totalsScope);
+    yes(restored.reviewers.some((r) => r.id === admin && r.name === '마스터 관리자') &&
+      (await heldTotal()).video_total === 7, '다시 배정하면 심사석 표시명과 기존 점수 복구');
     await db.exec('reset role; rollback');
     yes(await json("select count(v.uploaded_at)=4 and bool_and(v.expires_at-v.uploaded_at=interval '10 days') j" +
       " from wonder_private.videos v join wonder_private.applications a on a.id=v.app_id where a.program_id=$1",
