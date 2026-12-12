@@ -9,7 +9,6 @@
 }
 .mhv-layout { display: grid; gap: 13px; }
 .mhv-lead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-#main #youtubeTitle { font-size: clamp(26px, 3.3vw, 42px); font-weight: 790; }
 .mhv-lead a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--video-dim); font-size: 14px; font-weight: 690; }
 .mhv-lead a:hover { color: white; text-decoration: underline; text-underline-offset: 4px; }
 .mhv-feature { min-width: 0; }

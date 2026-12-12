@@ -41,8 +41,9 @@
   <meta name="theme-color" content="#102B56">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="nav.css?v=home-logo-3">
-  <link rel="stylesheet" href="home-programs.css?v=home-focus-1">
-  <link rel="stylesheet" href="home-youtube.css?v=home-focus-1">
+  <link rel="stylesheet" href="home-programs.css?v=home-focus-3">
+  <link rel="stylesheet" href="home-community.css?v=home-focus-1">
+  <link rel="stylesheet" href="home-youtube.css?v=home-focus-3">
   <script src="nav.js?v=home-menu-1" defer></script>
   <script src="inapp.js?v=10" defer></script>
   <script src="review-rich.js?v=20261017" defer></script>
@@ -94,29 +95,55 @@
       </div>
     </section>
 
-    <section class="community" id="homeCommunity" aria-labelledby="community-title">
-      <div class="shell community-panel">
-        <div class="community-lead">
+    <section class="community home-community-feed home-community-tabs" id="homeCommunity" aria-labelledby="community-title" data-home-community>
+      <div class="shell">
+        <div class="section-head home-feed-head">
           <h2 id="community-title">승준 커뮤니티</h2>
-          <p>모집 중인 팀을 찾아 면접을 함께 연습해 보세요.</p>
-          <a class="study-entry" data-home-action="home_shortcut" href="community.html?view=studies&amp;study_category=interview&amp;recruitment=open">면접 스터디 찾기 <i class="arrow" aria-hidden="true"></i></a>
-        </div>
-        <div class="community-actions">
-          <div class="board-entries">
-            <a href="community.html?view=board&amp;topic=prep" data-home-action="home_shortcut"><span><strong>승준정보 게시판</strong><small>준비 질문과 정보 나누기</small></span><i class="arrow" aria-hidden="true"></i></a>
-            <a href="community.html?view=experiences" data-home-action="home_shortcut"><span><strong>합격 노하우</strong><small>전형별 경험 읽기</small></span><i class="arrow" aria-hidden="true"></i></a>
+          <div class="home-feed-actions">
+            <a href="community.html?view=board&amp;topic=prep" data-home-action="home_shortcut" aria-label="준비 질문 게시판">준비 질문</a>
+            <a href="community.html" data-home-action="home_shortcut" aria-label="승준 커뮤니티 전체 보기">전체 보기 <i class="arrow" aria-hidden="true"></i></a>
           </div>
-          <div class="community-tools">
-            <details class="board-search-panel">
-              <summary>게시판 검색 <i class="arrow" aria-hidden="true"></i></summary>
-              <form class="board-search" role="search" aria-label="커뮤니티 게시판 검색" action="community.html" method="get">
-                <input type="hidden" name="view" value="board">
-                <label for="board-query" class="accessible-text">커뮤니티 게시판 검색어</label>
-                <input type="search" id="board-query" name="q" placeholder="게시판 검색어" maxlength="120" enterkeyhint="search" required>
-                <button type="submit">검색</button>
-              </form>
-            </details>
-            <a class="community-all" href="community.html">커뮤니티 전체 보기 <i class="arrow" aria-hidden="true"></i></a>
+        </div>
+        <div class="home-feed-tabs" role="tablist" aria-label="승준 커뮤니티 게시판">
+          <button type="button" role="tab" id="home-feed-tab-all" aria-controls="home-feed-all" aria-selected="true" tabindex="0">전체</button>
+          <button type="button" role="tab" id="home-feed-tab-study" aria-controls="home-feed-study" aria-selected="false" tabindex="-1">스터디</button>
+          <button type="button" role="tab" id="home-feed-tab-experience" aria-controls="home-feed-experience" aria-selected="false" tabindex="-1">노하우</button>
+          <button type="button" role="tab" id="home-feed-tab-news" aria-controls="home-feed-news" aria-selected="false" tabindex="-1">뉴스</button>
+          <button type="button" role="tab" id="home-feed-tab-material" aria-controls="home-feed-material" aria-selected="false" tabindex="-1">자료</button>
+        </div>
+        <div class="home-tab-panels">
+          <div class="home-tab-panel" id="home-feed-all" role="tabpanel" aria-labelledby="home-feed-tab-all" data-home-category="all">
+            <ul class="home-feed-list" role="list" aria-label="전체 게시글" data-home-entries>
+              <li class="home-feed-state"><a class="home-feed-fallback" data-home-action="home_shortcut" href="community.html?view=studies&amp;study_category=interview&amp;recruitment=open">면접 스터디 보기</a></li>
+              <li class="home-feed-state"><a class="home-feed-fallback" data-home-action="home_shortcut" href="community.html?view=experiences">합격 노하우 보기</a></li>
+              <li class="home-feed-state"><a class="home-feed-fallback" data-home-action="home_shortcut" href="news.html">항공사 뉴스 보기</a></li>
+              <li class="home-feed-state"><a class="home-feed-fallback" data-home-action="home_shortcut" href="lab-airline.html">면접 자료·기출 보기</a></li>
+            </ul>
+          </div>
+          <div class="home-tab-panel home-tab-filtered" id="home-feed-study" role="tabpanel" aria-labelledby="home-feed-tab-study" data-home-category="study" inert>
+            <ul class="home-feed-list" role="list" aria-label="스터디 게시글" data-home-entries><li class="home-feed-state"><span class="home-feed-state-text">공개 글을 불러오는 중입니다.</span></li></ul>
+            <div class="home-tab-footer">
+              <a class="home-tab-more" data-home-action="home_shortcut" href="community.html?view=studies&amp;study_category=interview&amp;recruitment=open">스터디 전체 보기 <i class="arrow" aria-hidden="true"></i></a>
+            </div>
+          </div>
+          <div class="home-tab-panel home-tab-filtered" id="home-feed-experience" role="tabpanel" aria-labelledby="home-feed-tab-experience" data-home-category="experience" inert>
+            <ul class="home-feed-list" role="list" aria-label="노하우 게시글" data-home-entries><li class="home-feed-state"><span class="home-feed-state-text">공개 글을 불러오는 중입니다.</span></li></ul>
+            <div class="home-tab-footer">
+              <a class="home-tab-more" data-home-action="home_shortcut" href="community.html?view=experiences">노하우 전체 보기 <i class="arrow" aria-hidden="true"></i></a>
+            </div>
+          </div>
+          <div class="home-tab-panel home-tab-filtered" id="home-feed-news" role="tabpanel" aria-labelledby="home-feed-tab-news" data-home-category="news" inert>
+            <ul class="home-feed-list" role="list" aria-label="뉴스 게시글" data-home-entries><li class="home-feed-state"><span class="home-feed-state-text">공개 글을 불러오는 중입니다.</span></li></ul>
+            <div class="home-tab-footer">
+              <a class="home-tab-more" data-home-action="home_shortcut" href="news.html">뉴스 전체 보기 <i class="arrow" aria-hidden="true"></i></a>
+            </div>
+          </div>
+          <div class="home-tab-panel home-tab-filtered" id="home-feed-material" role="tabpanel" aria-labelledby="home-feed-tab-material" data-home-category="material" inert>
+            <ul class="home-feed-list" role="list" aria-label="자료 게시글" data-home-entries><li class="home-feed-state"><span class="home-feed-state-text">공개 글을 불러오는 중입니다.</span></li></ul>
+            <div class="home-tab-footer">
+              <span class="home-feed-access">회원 열람</span>
+              <a class="home-tab-more" data-home-action="home_shortcut" href="lab-airline.html">자료 전체 보기 <i class="arrow" aria-hidden="true"></i></a>
+            </div>
           </div>
         </div>
       </div>
@@ -246,6 +273,7 @@
   <script src="supabase-config.js"></script>
   <script type="module" src="wonder-entry.js?v=catalog-1"></script>
   <script type="module" src="home-preparation.js?v=catalog-1"></script>
+  <script type="module" src="home-community.js?v=home-focus-1"></script>
   <script type="module" src="home-youtube.js?v=home-focus-1"></script>
 </body>
 </html>
