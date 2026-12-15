@@ -1,0 +1,182 @@
+/* 첫 포스터의 사진·활자·버튼은 기존 홈 규격을 그대로 사용한다. */
+.release[data-mode] {
+  grid-template-columns: minmax(0,1fr);
+  gap: 8px 12px;
+}
+.banner-stage {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  touch-action: pan-y pinch-zoom;
+}
+.banner-stage .recruit-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.banner-stage .recruit-panel[inert] { visibility: hidden; pointer-events: none; }
+.banner-stage .recruit-heading { text-wrap: balance; }
+.banner-stage .recruit-copy { min-width: 0; }
+.banner-stage .recruit-actions a { max-width: 100%; }
+.banner-stage .recruit-photo.banner-artwork { object-fit: contain; object-position: center; background: #e5ebef; }
+.banner-stage .recruit-visual { display: block; width: 100%; min-width: 0; align-self: stretch; }
+@media (max-width: 679px) {
+  .banner-stage .recruit-panel { grid-template-columns: minmax(0,1fr); grid-template-rows: auto 1fr; }
+  .banner-stage .recruit-copy { align-self: center; }
+}
+.banner-controls {
+  display: flex;
+  position: relative;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.release button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  min-height: 44px;
+  min-width: 44px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  border: 0;
+}
+#main .release button:focus-visible { outline-offset: -3px; }
+.banner-count { font-size: 14px; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.banner-arrow::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.banner-back::after { transform: rotate(-135deg); }
+.banner-controls :is(.banner-arrow, .banner-pause):hover { background: var(--soft); border-radius: var(--radius); }
+
+/* 이름을 보고 선택하는 탭 */
+.release[data-mode="tabs"] .banner-controls {
+  order: 1;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+  box-shadow: inset 0 -1px var(--rule);
+}
+.release .banner-tab {
+  position: relative;
+  min-height: 48px;
+  max-width: 90%;
+  flex: 1 0 auto;
+  padding: 0 7px;
+  font-size: clamp(14px,1.4vw,17px);
+  letter-spacing: -.025em;
+  font-weight: 570;
+  color: var(--subtext);
+  overflow-wrap: anywhere;
+}
+.release .banner-tab[aria-selected="true"] { color: var(--ink); font-weight: 760; }
+.release .banner-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--accent);
+}
+.banner-tab:hover { background: var(--soft); }
+@media (min-width: 680px) {
+  .release .banner-tab { flex-grow: 0; min-width: 148px; padding: 0 24px; }
+}
+
+/* 다음 포스터의 일부를 옆에 남겨 넘길 수 있음을 보여준다. */
+.release[data-mode="peek"] { grid-template-columns: minmax(0, 1fr) clamp(44px,12vw,155px); }
+.release[data-mode="peek"] .banner-controls { grid-column: 1 / -1; }
+.release[data-mode="peek"] .banner-stage { overflow: hidden; border-radius: 14px; }
+.release .banner-preview {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #263948;
+  isolation: isolate;
+}
+.banner-preview img { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; opacity: .35; }
+.release .banner-preview { flex-direction: column; gap: 10px; }
+.banner-preview-label { color: white; font-size: 14px; font-weight: 700; z-index: 1; }
+.banner-preview::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: solid white;
+  border-width: 2px 2px 0 0;
+  transform: translateX(-2px) rotate(45deg);
+}
+.banner-preview:hover img { opacity: .46; }
+@media (max-width: 679px) {
+  .release[data-mode="peek"] { container-type: inline-size; }
+  .release .banner-preview { background: #edf2f6; color: var(--ink); padding-top: calc((100cqi - max(44px, 12vw) - 8px) / 1.7); }
+  .banner-preview img { height: calc((100cqi - max(44px, 12vw) - 8px) / 1.7); object-position: 10% center; opacity: 1; }
+  .banner-preview-label { font-size: 13px; color: var(--ink); }
+  .banner-preview::after { border-color: currentColor; height: 8px; width: 8px; }
+}
+.banner-progress { height: 3px; flex: 1; background: var(--rule); margin-inline: 8px; }
+.banner-progress::before { display: block; content: ""; height: 100%; width: var(--progress); background: var(--ink); }
+@media (max-width: 760px) {
+  .release[data-mode="peek"] { column-gap: 8px; }
+  .release[data-mode="peek"] .recruit-panel .recruit-copy { padding-inline: 16px; }
+  .release[data-mode="peek"] .recruit-panel .recruit-title { font-size: clamp(27px,8vw,34px); }
+  .release[data-mode="peek"] .recruit-actions { column-gap: 12px; }
+  .release[data-mode="peek"] .admission { padding-inline: 12px; }
+}
+
+/* 자동 전환의 정지·재생과 다음 프로그램 예고 */
+.banner-next-caption {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  color: var(--subtext);
+  margin-right: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.banner-upcoming {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+}
+.banner-pause::after { content: ""; width: 10px; height: 12px; border-inline: solid 3px var(--ink); }
+.banner-pause.is-paused::after { border: solid transparent; border-width: 7px 0 7px 11px; border-left-color: var(--ink); height: 0; width: 0; }
+@media (max-width: 359px) {
+  .banner-next-caption { font-size: 0; gap: 0; }
+  .banner-upcoming { font-size: 13px; }
+}
+
+/* 고정 대표 포스터와 나머지 프로그램 링크 */
+.banner-links { list-style: none; padding: 0; margin: 0; min-width: 0; }
+.banner-list-row { display: flex; align-items: center; gap: 12px; min-width: 0; border-bottom: 1px solid var(--rule); }
+.banner-list-link { display: flex; flex: 1; align-items: center; gap: 13px; padding-block: 12px; min-width: 0; }
+.banner-list-link img { width: 72px; aspect-ratio: 1.7; object-fit: cover; border-radius: var(--radius); flex: none; }
+.banner-list-link strong { font-size: 16px; letter-spacing: -.02em; overflow-wrap: anywhere; line-height: 1.4; }
+.banner-list-link .arrow { margin-left: auto; margin-right: 5px; }
+.banner-list-link:hover strong, .banner-mine-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.banner-mine-link { display: inline-flex; min-height: 44px; align-items: center; font-weight: 680; font-size: 14px; }
+@media (min-width: 900px) {
+  .release[data-mode="list"] { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); column-gap: 28px; }
+  .release[data-mode="list"] .recruit-panel .recruit-copy { padding-inline: clamp(20px,2.25vw,34px); }
+  .release[data-mode="list"] .recruit-panel .recruit-title { font-size: clamp(30px,3.25vw,46px); }
+  .release[data-mode="list"] .recruit-panel .recruit-actions { column-gap: 12px; }
+  .release[data-mode="list"] .recruit-panel .admission { padding-inline: 12px; }
+  .banner-links { display: grid; align-content: start; }
+  .banner-list-row { flex-wrap: wrap; gap: 0 12px; }
+  .banner-list-link { min-width: min(100%,230px); padding-block: 18px; }
+  .banner-list-link strong { font-size: 18px; }
+  .banner-list-link img { width: clamp(80px,7.5vw,100px); }
+  .banner-list-row:first-child { border-top: 1px solid var(--rule); }
+  .banner-mine-link { margin-left: auto; }
+}

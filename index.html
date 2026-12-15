@@ -41,7 +41,10 @@
   <meta name="theme-color" content="#102B56">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="nav.css?v=home-logo-3">
-  <link rel="stylesheet" href="home-programs.css?v=wonder-poster-1">
+  <link rel="stylesheet" href="home-programs.css?v=home-banners-1">
+  <link rel="stylesheet" href="home-banners.css?v=1">
+  <link rel="modulepreload" href="home-banners-data.js">
+  <link rel="modulepreload" href="home-banners.js">
   <link rel="stylesheet" href="home-community.css?v=home-focus-2">
   <link rel="stylesheet" href="home-youtube.css?v=home-focus-3">
   <script src="nav.js?v=home-menu-1" defer></script>
@@ -56,7 +59,7 @@
 <body id="top" class="home-catalog" data-platform>
   <main id="main" tabindex="-1">
     <h1 class="accessible-text" id="platformHome">MONC 몬크 — 승무원 준비의 새로운 기준</h1>
-    <section id="wonderOpenEntry" class="release shell" data-pinned-program="wonder-1" aria-label="주요 프로그램" hidden></section>
+    <section id="wonderOpenEntry" class="release shell" aria-label="주요 프로그램" hidden></section>
     <template id="homeProgramCard">
       <article class="recruit-panel">
         <div class="recruit-copy">
@@ -71,10 +74,10 @@
             <a class="wonder-home-mine" href="index.html?wonder=mine" data-home-action="home_shortcut" hidden>내 원더몬크 <i class="arrow" aria-hidden="true"></i></a>
           </div>
         </div>
-        <div class="recruit-visual">
-          <img class="recruit-photo" src="images/home-handwriting.webp" data-wonder-photo="images/home-recruit-wonder.webp?v=engine-1" alt="" width="812" height="430" fetchpriority="high" decoding="async">
+        <a class="recruit-visual" tabindex="-1">
+          <img class="recruit-photo" alt="" width="812" height="430" decoding="async">
           <p class="project-name recruit-mark" hidden></p>
-        </div>
+        </a>
       </article>
     </template>
     <div class="wonder-home-response shell" id="wonderHomePortal" hidden>
@@ -291,7 +294,7 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script type="module" src="wonder-entry.js?v=wonder-poster-1"></script>
+  <script type="module" src="wonder-entry.js?v=home-banners-1"></script>
   <script type="module" src="home-preparation.js?v=review-carousel-1"></script>
   <script type="module" src="home-community.js?v=home-focus-1"></script>
   <script type="module" src="home-youtube.js?v=home-focus-1"></script>

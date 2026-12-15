@@ -1,0 +1,112 @@
+#panel-homebanners .rounds-wrap {max-width: 984px; padding: 32px;}
+#panel-homebanners h2 {font-size: 28px; line-height: 1.3; letter-spacing: -.035em; margin-bottom: 26px;}
+#homeBannerEditor {color: var(--ink); word-break: keep-all; overflow-wrap: anywhere;}
+#hbForm fieldset {border: 0; padding: 0; margin: 0; min-inline-size: 0;}
+.hb-sr {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);}
+#hbForm button, #hbForm .hb-choose {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding-inline: 12px; min-height: 44px; min-width: 44px; font: inherit; font-size: 14px; font-weight: 750;
+  color: var(--action); background: white; border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer;
+}
+#hbForm button:not(:disabled):hover, #hbForm .hb-choose:hover {background: #edf3fa;}
+#hbForm :is(button, select, input):focus-visible, #hbForm .hb-choose:focus-within {
+  outline: 3px solid var(--action); outline-offset: 2px;
+}
+#hbForm :is(button, input, select), .hb-list li {scroll-margin-block: 82px 120px;}
+.hb-head, .hb-foot, .hb-row, .hb-tools {display: flex; justify-content: space-between; align-items: center; gap: 12px;}
+.hb-head h3 {font-size: 20px; line-height: 1.3; font-weight: 800; letter-spacing: -.03em;}
+.hb-count {font-weight: 700; font-size: 17px; color: var(--text-muted); padding-left: 2px;}
+.hb-add span {font-size: 18px; line-height: 1;}
+.hb-note, .hb-empty, .hb-status {margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.55;}
+.hb-head + .hb-note {margin-top: 5px;}
+.hb-list {list-style: none; padding: 0; margin: 20px 0 0; border-top: 1px solid var(--border-strong);}
+.hb-list li {border-bottom: 1px solid var(--border); padding-block: 18px;}
+.hb-empty {text-align: center; padding-block: 34px; border-bottom: 1px solid var(--border);}
+.hb-summary {display: grid; grid-template-columns: 22px 112px minmax(0, 1fr); gap: 16px; min-width: 0; align-items: center;}
+.hb-index {color: var(--text-muted); text-align: center; font: inherit; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;}
+.hb-picture {overflow: hidden; display: grid; place-items: center; aspect-ratio: 1.7; border-radius: 8px; background: #edf2f7; font-size: 13px; color: var(--text-muted);}
+.hb-picture img {width: 100%; height: 100%; display: block; object-fit: contain; min-height: 0; min-width: 0;}
+.hb-summary img {object-fit: cover;}
+.hb-meta {display: grid; justify-items: start; gap: 5px;}
+.hb-meta strong {font-size: 17px; line-height: 1.4; font-weight: 800; letter-spacing: -.02em;}
+.hb-state {font-size: 12px; line-height: 1.5; font-weight: 750; color: var(--st-ok); padding: 1px 6px; border-radius: 4px; background: var(--st-ok-bg);}
+.hb-off .hb-state {color: var(--text-muted); background: #eef1f5;}
+.hb-controls {display: flex; align-items: center; gap: 8px; flex: none;}
+#hbForm .hb-controls button {padding-inline: 10px;}
+#hbForm .hb-controls .ic {width: 16px; height: 16px;}
+#hbForm .hb-controls [data-act=up], #hbForm .hb-controls [data-act=down] {border: none; background: transparent; padding-inline: 5px;}
+#hbForm .hb-controls button:disabled {border: 0 !important; color: var(--text-dim) !important;}
+.hb-controls [data-act=up] svg {transform: rotate(-90deg);}
+.hb-controls [data-act=down] svg {transform: rotate(90deg);}
+#hbForm .hb-controls [data-act=edit] {border-color: transparent; background: #edf2f9;}
+#hbForm .hb-controls [data-act=edit]:hover {background: #e1e9f6;}
+#hbForm .hb-controls [data-act=show] {min-width: 104px;}
+.hb-mode {display: flex; gap: 10px 22px; flex-wrap: wrap; align-items: center; margin-block: 24px;}
+.hb-mode label, .hb-label, .hb-text {font-size: 15px; font-weight: 750;}
+.hb-mode label {display: flex; gap: 16px; align-items: center;}
+#hbForm :is(input:not([type=file]), select) {
+  min-width: 0; min-height: 44px; width: 100%; border: 1px solid var(--border-strong);
+  padding: 8px 11px; border-radius: 8px; background: white; color: var(--ink); font-size: 16px; font-weight: 500;
+}
+#hbForm .hb-mode select {width: 168px; flex: none;}
+.hb-mode label {white-space: nowrap;}
+#hbForm input::placeholder {color: var(--text-dim);}
+.hb-mode p {max-width: 100%;}
+.hb-edit {scroll-margin-top: 80px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; gap: 16px;
+  border-radius: 14px; padding: 22px 24px; background: #f5f8fc;}
+.hb-upload, .hb-tools {grid-column: 1/-1;}
+.hb-upload {display: flex; align-items: center; gap: 20px;}
+.hb-picker {min-width: 0;}
+.hb-upload .hb-picture {width: 218px; flex: none; background: #e7ecf2;}
+.hb-picker .hb-note {margin-top: 3px;}
+.hb-choose {position: relative; margin-top: 10px; overflow: hidden;}
+.hb-choose input {position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer;}
+.hb-filename {font-size: 13px; color: var(--text-muted); margin-inline-start: 8px;}
+.hb-text {display: grid; gap: 5px;}
+#hbForm input[aria-invalid=true], #hbForm .hb-choose:has([aria-invalid=true]) {box-shadow: 0 0 0 2px var(--st-alert);}
+#hbForm [data-act=remove] {border: 0; background: transparent; color: var(--st-danger); padding-inline: 0;}
+.hb-foot {
+  position: sticky; bottom: 0; z-index: 2; background: white; padding-block: 16px max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+}
+.hb-foot:has(.hb-save[hidden]) {position: static; border-top: 0;}
+.hb-status.hb-error {color: var(--st-alert);}
+#hbForm .hb-reload {margin-top: 8px;}
+#hbForm .hb-save {flex: none; background: var(--action); color: white; font-size: 16px; border-color: var(--action); min-width: 132px; min-height: 48px;}
+#hbForm .hb-save:not(:disabled):hover {background: var(--accent-dark);}
+@media(max-width: 960px) {
+  #panel-homebanners .rounds-wrap {padding: 20px 16px 12px;}
+}
+@media(max-width: 880px) {
+  #panel-homebanners h2 {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);}
+}
+@media(max-width: 700px) {
+  .hb-list {margin-top: 15px;}
+  .hb-list li {padding-block: 14px;}
+  .hb-row {display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;}
+  .hb-summary {grid-template-columns: 18px 94px minmax(0, 1fr); gap: 12px;}
+  .hb-controls {justify-content: space-between;}
+  .hb-controls [data-act=show] {margin-left: auto;}
+  .hb-mode {display: grid; margin-block: 19px; gap: 8px;}
+   .hb-mode label {justify-content: space-between;}
+  .hb-edit {grid-template-columns: minmax(0, 1fr); padding: 16px; margin-top: 12px; gap: 14px;}
+  .hb-upload {display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr);}
+  .hb-upload .hb-picture {width: min(320px, 100%); justify-self: center;}
+  .hb-foot {padding-block-start: 12px;}
+  #hbForm .hb-save {min-width: 110px;}
+  .hb-foot:has(.hb-status:empty) .hb-save {width: 100%;}
+  .hb-foot:has(.hb-status:empty) > div {display: none;}
+}
+@media(max-width: 415px) {
+  .shell:has(#panel-homebanners.active) #mtop {padding-inline: 12px; gap: 6px;}
+  .shell:has(#panel-homebanners.active) #mtMenu {padding-inline: 10px;}
+  .shell:has(#panel-homebanners.active) #mtop .badge {padding-inline: 6px;}
+}
+@media(max-width: 355px) {
+  .shell:has(#panel-homebanners.active) #mtop .badge {display: none;}
+  .hb-summary {grid-template-columns: 16px 78px minmax(0, 1fr); gap: 10px;}
+  #hbForm .hb-controls button {padding-inline: 7px;}
+  #hbForm .hb-controls [data-act=show] {min-width: 0;}
+  #hbForm .hb-controls [data-act=edit] svg {display: none;}
+  #hbForm .hb-controls [data-act=up], #hbForm .hb-controls [data-act=down] {padding-inline: 0; gap: 0;}
+}

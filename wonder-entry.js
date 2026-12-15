@@ -14,93 +14,24 @@ function link(parent, title, href, className) {
 const open = document.getElementById('wonderOpenEntry');
 const portal = document.getElementById('wonderHomePortal');
 const viewingMine = portal && new URLSearchParams(location.search).get('wonder') === 'mine';
-const template = document.getElementById('homeProgramCard');
-const catalog = open && template ? readCatalog() : null;
-if (catalog) {
+const catalog = open ? readCatalog().catch(error => ({data:null, error})) : null;
 
-  const format = new Intl.DateTimeFormat('ko-KR', {
-    timeZone:'Asia/Seoul', month:'2-digit', day:'2-digit', weekday:'short',
-    hour:'2-digit', minute:'2-digit', hourCycle:'h23'
-  });
-  function dateLabel(iso, withTime) {
-    if (!iso || !Number.isFinite(Date.parse(iso))) return '';
-    const parts = Object.fromEntries(format.formatToParts(new Date(iso)).map(p => [p.type,p.value]));
-    return withTime
-      ? Number(parts.day) + '일(' + parts.weekday + ') ' + parts.hour + ':' + parts.minute + ' 마감'
-      : parts.month + '.' + parts.day;
-  }
-  function makeCard(g, withEntry) {
-    const card = template.content.firstElementChild.cloneNode(true);
-    const title = card.querySelector('.recruit-title');
-    title.id = 'campaignTitle' + (open.childElementCount || '');
-    card.setAttribute('aria-labelledby', title.id);
-    const name = (g.name || '').trim().replace(/\s+모집$/, '');
-    title.textContent = (name || '프로그램') + (g.open ? ' 모집' : '');
-
-    const project = card.querySelector('.project-name');
-    project.textContent = g.policy?.project || '';
-    project.hidden = !project.textContent;
-    const isWonder = isWonderCourse(g) || name.includes('원더몬크');
-    const description = card.querySelector('.selection-type');
-    description.hidden = !isWonder;
-    if (isWonder) {
-      card.classList.add('is-wonder');
-      const photo = card.querySelector('[data-wonder-photo]');
-      photo.src = photo.dataset.wonderPhoto;
-      if (project.textContent === '신인감독 김몬크') {
-        const mark = new Image(510, 284);
-        mark.alt = project.textContent;
-        mark.addEventListener('error', () => { project.textContent = mark.alt; });
-        mark.src = 'images/home-wonder-title.webp';
-        project.replaceChildren(mark);
-      }
+if (open) {
+  async function displayBanners() {
+    try {
+      const [{ readBanners }, { mountBanners }] = await Promise.all([
+        import('./home-banners-data.js'), import('./home-banners.js')
+      ]);
+      const [config, programs] = await Promise.all([readBanners(catalog), catalog]);
+      mountBanners(open, config, programs.data || [], viewingMine ? portal : null);
+    } catch {
+      if (viewingMine) return;
+      document.getElementById('wonderHomeStatus').textContent = '프로그램 안내를 불러오지 못했습니다.';
+      link(portal, '마이페이지에서 내 기록 보기', 'mypage.html', 'wonder-home-retry');
+      portal.hidden = false;
     }
-
-    const guide = card.querySelector('.recruit-link');
-    guide.href = page(g.slug);
-    const mine = card.querySelector('.wonder-home-mine');
-    mine.hidden = !withEntry;
-    if (withEntry && viewingMine) {
-      portal.classList.remove('shell');
-      card.querySelector('.recruit-copy').append(portal);
-    }
-    const dates = card.querySelector('.dates-copy');
-    if (g.open) {
-      const period = [dateLabel(g.starts_at,false), dateLabel(g.closes_at,false)].filter(Boolean).join(' – ');
-      dates.querySelector('.dates-value').textContent = period;
-      dates.querySelector('.dates-deadline').textContent = dateLabel(g.closes_at,true);
-      dates.hidden = !period;
-    } else {
-      dates.hidden = true;
-      const state = card.querySelector('.recruit-state');
-      state.textContent = g.phase === 'open' && Date.parse(g.starts_at) > Date.now() ? '모집 예정' : '모집 마감';
-      state.hidden = false;
-      description.textContent = '지원 현황 · 과제 제출 · 출석 · 피드백';
-      guide.querySelector('span').textContent = '프로그램 안내';
-      guide.classList.remove('admission');
-      mine.classList.add('admission');
-      guide.before(mine);
-    }
-    return card;
   }
-
-  function showCatalogError() {
-    if (!portal || viewingMine || !open.dataset.pinnedProgram) return;
-    document.getElementById('wonderHomeStatus').textContent = '프로그램 안내를 불러오지 못했습니다.';
-    link(portal, '마이페이지에서 내 기록 보기', 'mypage.html', 'wonder-home-retry');
-    portal.hidden = false;
-  }
-
-  catalog.then(({ data, error }) => {
-    if (error || !Array.isArray(data)) return showCatalogError();
-    // 공개 기수의 홈 고정은 접수 마감·선발 완료와 별도로 해제한다.
-    const pinned = data.find(g => g.slug === open.dataset.pinnedProgram && g.phase !== 'draft' && isWonderCourse(g));
-    const visible = data.filter(g => g.open && g !== pinned);
-    if (pinned) visible.unshift(pinned);
-    const entry = pinned || visible.find(isWonderCourse);
-    for (const g of visible) open.append(makeCard(g, g === entry));
-    open.hidden = !visible.length;
-  }).catch(showCatalogError);
+  displayBanners();
 }
 
 if (viewingMine) {
