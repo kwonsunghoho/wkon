@@ -1,5 +1,7 @@
 # 매일 답변 프로그램 — 구현 상태 (2026-07-30 작성 · 구 브랜치 airline-interview-program-mvp — main 병합 완료)
 
+2026-12-15 운영 `answer-program` 프로브에서 `2026-12-15-wonder-sojae-a`를 확인했다. 원더몬크 학생은 기존 소재 창고의 카드로 경험을 고르고, 후속 질문은 학생 원문과 대화를 근거로 사용한다. [원더몬크 소재 발굴](../notes/wonder.md#소재-발굴과-학생-아카이브)
+
 기준: 오너 원본 스펙 `docs/monc-answer-program-spec.md` (참고용 원문 보존본).
 **main 병합 완료**(2026-07-30 반영·브랜치 삭제됨 — 정정 2026-08-15). 라이브 배포 전 3가지는 전부 해소(2026-07-30 프로브·코드 확인): ① 마이그레이션 실행 ✅(프로브 sessions_table:true) ② answer-program 함수 배포 ✅(version 2026-07-30b) ③ privacy.html 고지 갱신 ✅(이 브랜치 — 병합 시 반영). 프로브 기준 questions 99개(시드 10 + 오너 등록분) · programs 1개.
 
