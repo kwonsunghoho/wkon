@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql', '_wonder_score_only_review.sql', '_wonder_score_decisions.sql', '_wonder_roster_contact_export.sql', '_wonder_interview_final_result.sql', '_wonder_daily_feed.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql', '_wonder_score_only_review.sql', '_wonder_score_decisions.sql', '_wonder_roster_contact_export.sql', '_wonder_interview_final_result.sql', '_wonder_daily_feed.sql', '_wonder_private_intake.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -564,6 +564,8 @@ try {
     !await json('select public.wonder_mail_valid($1,$2) j', [claimed[0].id, claimed[0].lease]),
     '발송 설정 취소 반영',
   );
+  const { checkPrivateIntake } = await import('./wonder-private-intake-tests.mjs');
+  const privateIntake = await checkPrivateIntake({ db, json, q, as, api, yes, deny, admin, student, other, reviewer, source: g.id, answers });
   const context = {
     as,
     api,
@@ -576,6 +578,7 @@ try {
     program: g.id,
     app: a.id,
     exampleMembers: ids.slice(5),
+    privateIntake,
   };
   let example;
   if (['1', 'test-score-sort'].includes(process.env.WONDER_BROWSER) || process.argv.includes('--preview')) {

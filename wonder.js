@@ -22,6 +22,7 @@ import {
 } from './wonder-common.js?v=20261204-video-storage';
 import { applicationFieldLabel, applicationFieldLabels } from './wonder-form-fields.js';
 const root = byId('content'), params = new URLSearchParams(location.search);
+const invite = params.get('invite');
 let program, record, video, videosByMethod, videoMethod, ticket, selectedFile, preparedFile, upload, uploadFinished, objectUrl, profile;
 let saved = '', lastRead = '', timer, writes = Promise.resolve(), editing = false, uploading = false;
 const p = () => program.policy;
@@ -214,7 +215,9 @@ function landing() {
 }
 async function openApplication() {
   if (!await MONC.requireSession() || !await MONC.requireConsent()) return;
-  record = await rpc('start', { program: program.id });
+  record = invite
+    ? await rpc('start_intake_invite', { program: program.id, invite })
+    : await rpc('start', { program: program.id });
   if (!record) {
     notice('현재 접수 기간이 아닙니다.');
     return;
@@ -849,7 +852,10 @@ async function init() {
   const slug = params.get('program') || '', back = byId('backLink');
   const host = slug ? root : byId('courseCohorts');
   if (slug) root.innerHTML = '<p>모집 공고를 불러오는 중입니다.</p>';
-  const { data, error } = await MONC.sb.rpc('wonder_catalog', { p_slug: slug });
+  const validInvite = !invite || /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(invite);
+  const { data, error } = !validInvite ? { data: [] } : invite
+    ? await MONC.sb.rpc('wonder_invite_catalog', { p_slug: slug, p_invite: invite })
+    : await MONC.sb.rpc('wonder_catalog', { p_slug: slug });
   if (error) {
     if (servicePending(error)) {
       host.innerHTML = '<p>모집을 준비 중입니다. 일정이 확정되면 이곳에 안내합니다.</p>';

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { deflateRawSync } from 'node:zlib';
 import { examplePlayer, mediaRange } from './wonder-preview-media.mjs';
 const require = createRequire(import.meta.url);
-export async function browserCheck({ as, api, json, admin, student, reviewer, second, other, program, app, example, exampleMembers, testProgram, classFixture }) {
+export async function browserCheck({ as, api, json, admin, student, reviewer, second, other, program, app, example, exampleMembers, testProgram, classFixture, privateIntake }) {
   const { chromium, webkit } = require(process.env.WONDER_PLAYWRIGHT || 'playwright-core');
   const folder = path.resolve(process.env.WONDER_SHOTS || '../검토화면');
   await fs.mkdir(folder, { recursive: true });
@@ -39,6 +39,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
         await as(actor);
         if (name === 'wonder_catalog' && !args.p_slug && catalogListing) return catalogListing;
         if (name === 'wonder_catalog') return { data: await json('select public.wonder_catalog($1) j', [args.p_slug]) };
+        if (name === 'wonder_invite_catalog') return { data: await json('select public.wonder_invite_catalog($1,$2) j', [args.p_slug, args.p_invite]) };
         if (name === 'academy_api') return { data: await json('select public.academy_api($1,$2) j', [args.p_action, JSON.stringify(args.p)]) };
         if (name === 'wonder_feed') return { data: await json('select public.wonder_feed($1,$2) j', [args.p_action, JSON.stringify(args.p)]) };
         if (name !== 'wonder_api') return { error: { message: '미연결', code: 'PGRST202' } };
@@ -307,6 +308,17 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       await pg.locator('[data-app="' + interviewApp + '"]').click();
       assert.equal(await pg.locator('[name=final]').inputValue(), 'passed');
       assert.equal(await pg.locator('[name=final_at]').inputValue(), '');
+      actor = other;
+      const intakeUrl = origin + '/wonder.html?program=' + privateIntake.slug;
+      await pg.goto(intakeUrl);
+      await pg.getByRole('button', { name: '내 지원 현황 확인', exact: true }).waitFor();
+      assert.equal(await pg.getByRole('button', { name: '지원서 작성하기', exact: true }).count(), 0);
+      await pg.goto(intakeUrl + '&invite=' + privateIntake.invite);
+      await pg.getByRole('heading', { name: '원더몬크 검증 추가 지원', exact: true }).waitFor();
+      await shot('50-원더몬크-비공개-추가접수-375', 375);
+      await pg.getByRole('button', { name: '지원서 작성하기', exact: true }).click();
+      await pg.locator('#applyForm').waitFor();
+      assert.equal(new URL(pg.url()).searchParams.get('invite'), privateIntake.invite);
       return;
     }
     if (testProgram) {

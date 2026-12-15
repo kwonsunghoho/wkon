@@ -29,6 +29,8 @@
 
 1기는 준비 중에도 홈페이지 교육 과정 → 원더몬크의 기수 목록과 고유 링크에서 찾을 수 있다. 이때 기수 이름, 지원 전 준비할 내용과 선발 절차를 안내한다. 모집을 열면 같은 주소에서 지원서를 작성한다. 다음 기수는 비공개로 생성된다. 모집 설정의 ‘모집 준비 중 공개 범위’에서 지원 링크만 공유하거나 교육과정 목록에도 표시할 수 있다.
 
+마감한 기수에서 추가 지원자를 받을 때는 비공개 지원 링크를 발급한다. 링크를 받은 사람은 MONC 회원으로 로그인한 뒤 기존 지원서를 작성하며 제출 건은 원래 기수에 들어간다. 공개 공고의 일정은 유지한다. 링크의 접수 기간이 끝나면 임시 저장한 지원서, 영상 예약 및 최종 제출도 닫힌다. 관리자 계정의 테스트 접수는 지원자 목록에서 삭제할 수 있다.
+
 1. [데이터베이스 마이그레이션](../../supabase/migrations/20261203152702_wonder_programs.sql)을 적용한다. 기존 회원, 재학생 승인, 재학생 수업·제출·피드백 스키마를 사용한다. 첫 기수는 준비 중으로 생성된다.
 2. [원더몬크 비공개 영상 저장소](../../supabase/migrations/20261204121730_wonder_private_video_storage.sql)를 적용한 후 Supabase에 [wonder-video](../../supabase/functions/wonder-video/index.ts)와 [wonder-operations](../../supabase/functions/wonder-operations/index.ts)를 배포한다. 두 함수 모두 JWT 검증을 켠다. 브라우저에서 영상을 H.264·AAC MP4로 압축하거나 변환한 뒤, 50MB 이내 파일을 전용 비공개 버킷에 이어 올린다. 서버에서 포맷과 길이를 확인하고 권한이 있는 사람에게만 단기 재생 주소를 발급한다. YouTube 링크는 키 없이 접수할 수 있으며, 심사자가 원본의 재생 여부와 일부 공개 설정, 길이를 확인한다. 자동 검사가 필요한 경우 WONDER_YOUTUBE_API_KEY에 YouTube Data API v3 키를 설정한다. [YouTube 동영상 정보](https://developers.google.com/youtube/v3/docs/videos)
 3. 메일을 쓸 기수는 Resend의 인증 발신자 WONDER_MAIL_FROM과 RESEND_API_KEY를 설정하고 해당 기수의 이메일 발송을 켠다. 기존 발신 설정 ONLINE_FEEDBACK_MAIL_FROM도 사용할 수 있다. [운영 예약 SQL](../../supabase/wonder-operations.sql)은 기존 Vault 운영 인증과 연결해 5분마다 발송 대기, 미제출 알림, 만료 영상 정리를 실행한다. 기수의 발표 시각은 한국 시간 기준이며 홈페이지 결과는 발표 시각부터 열린다.
