@@ -254,7 +254,7 @@ img { display: block; max-width: 100%; }
 .recruit-copy .recruit-dates { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin-top: 7px; color: var(--ink); font-weight: 670; font-variant-numeric: tabular-nums; }
 .recruit-dates b { font-weight: inherit; }
 .recruit-dates span { color: var(--subtext); font-size: 13px; font-weight: 450; }
-.admission { justify-content: center; margin-top: 12px; padding-inline: 14px; border-radius: var(--radius); background: var(--accent); }
+.admission { justify-content: center; padding-inline: 14px; border-radius: var(--radius); background: var(--accent); }
 .admission:hover { background: #f3ce70; }
 .recruit-visual { position: relative; order: -1; aspect-ratio: 3.3; overflow: hidden; background: #253846; }
 .recruit-photo { width: 100%; height: 100%; object-fit: cover; object-position: center 42%; }
@@ -275,12 +275,46 @@ img { display: block; max-width: 100%; }
   font-size: clamp(27px, 9.3vw, 38px);
 }
 .recruit-panel.is-wonder .recruit-dates { margin-top: 10px; font-size: 15px; }
-.recruit-panel.is-wonder .recruit-link {
+.recruit-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.recruit-state {
+  margin-bottom: 4px;
+  color: var(--subtext);
+  font-size: 13px;
+  font-weight: 650;
+}
+.recruit-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; }
+.recruit-panel.is-wonder .recruit-actions { margin-top: 15px; }
+.recruit-panel.is-wonder .admission {
   min-height: 52px;
-  margin-top: 15px;
   padding-inline: 18px;
   font-size: 15px;
   font-weight: 750;
+}
+.recruit-actions a:not(.admission),
+.wonder-home-choices a,
+.wonder-home-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: #344e61;
+  font-size: 14px;
+  font-weight: 680;
+}
+.recruit-actions a:not(.admission):hover, .wonder-home-choices a:hover, .wonder-home-retry:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.wonder-home-response { padding-top: 14px; }
+.wonder-home-status { color: var(--subtext); font-size: 14px; line-height: 1.5; }
+.wonder-home-choices { margin: 8px 0 0; padding: 0; list-style: none; }
+.wonder-home-choices li { border-top: 1px solid var(--rule); }
+.wonder-home-choices a { width: 100%; }
+.wonder-home-retry { padding: 0; border: 0; background: transparent; cursor: pointer; }
+
+@media (max-width: 350px) {
+  .recruit-actions { column-gap: 12px; }
+  .recruit-panel.is-wonder .admission { padding-inline: 12px; }
 }
 
 .programme { padding-block: clamp(26px, 3.7vw, 48px) clamp(24px, 4.15vw, 54px); }
