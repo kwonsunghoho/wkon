@@ -58,6 +58,10 @@ if (viewingMine) {
       if (!await MONC.requireSession() || !await MONC.requireConsent()) return;
       const { data, error } = await MONC.sb.rpc('wonder_api', { p_action: 'home', p: {} });
       if (error || !Array.isArray(data?.mine)) throw Error('원더몬크 기록 조회 실패');
+      if (data.admin === true) {
+        location.replace('wonder-desk.html');
+        return;
+      }
       if (!data.mine.length) {
         status.textContent = '이 계정의 원더몬크 기록이 없습니다. 지원할 때 사용한 계정인지 확인해 주세요.';
         return;

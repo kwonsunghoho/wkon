@@ -164,6 +164,18 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
     await view.screenshot({ path: path.join(folder, file + '.png') });
   }
   try {
+    const mineUrl = origin + '/index.html?wonder=mine';
+    actor = admin;
+    await as(admin);
+    assert.equal((await api('home')).mine.length, 0);
+    await pg.goto(mineUrl);
+    await pg.waitForURL(origin + '/wonder-desk.html');
+    await pg.getByRole('heading', { name: '지원자 목록', exact: true }).waitFor();
+    actor = second;
+    await pg.goto(mineUrl);
+    await pg.getByText('이 계정의 원더몬크 기록이 없습니다.', { exact: false }).waitFor();
+    console.log('통과 · 홈 원더몬크 관리자 진입과 일반 회원 안내 (375px)');
+
     if (process.env.WONDER_BROWSER === 'test-score-sort') {
       const deskUrl = origin + '/wonder-desk.html?program=' + example.program + '&tab=';
       const ranks = async (selector) => (await pg.locator(selector).allTextContents())

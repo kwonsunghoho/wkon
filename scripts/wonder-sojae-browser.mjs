@@ -204,7 +204,13 @@ export async function verifyWonderSojaeBrowser({ api, ai, as, student, peer, fir
     await waitText(report, '.sw-question', 'Q30');
     assert.equal(await report.getByLabel('작성 원문').inputValue(), '수정한 원문');
 
-    const manager = await pageFor(admin, 768);
+    const manager = await pageFor(admin);
+    await manager.goto(url());
+    await manager.getByRole('heading', { name: '원더몬크 소재 아카이브', exact: true }).waitFor();
+    assert.equal(new URL(manager.url()).searchParams.get('view'), 'staff');
+    await fit(manager, 375);
+    console.log('통과 · 소재 발굴에서 관리자 아카이브 진입 (375px)');
+    await manager.setViewportSize({ width: 768, height: 812 });
     await manager.goto(url({ view: 'questions', question: 1 }));
     const heading = manager.getByLabel('질문 원문');
     const original = await heading.inputValue();

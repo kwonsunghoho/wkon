@@ -1966,7 +1966,7 @@
     (async () => {
       if (new URLSearchParams(location.search).get('category') === 'wonder') {
         document.body.classList.add('wonder-discovery');
-        await import('./sojae-wonder.js?v=1').then(({ init }) => init()).catch(() => {
+        await import('./sojae-wonder.js?v=20261215-admin-entry').then(({ init }) => init()).catch(() => {
           document.getElementById('wonderSojae').hidden = false;
           document.getElementById('swNotice').textContent = '원더몬크를 열지 못했어요. 새로고침해 주세요.';
         });

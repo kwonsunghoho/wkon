@@ -436,6 +436,10 @@ async function refreshWorkspace(quiet = false) {
 async function renderRoute() {
   const load = ++activeLoad;
   route = readUrl();
+  if (boot.admin === true && !boot.mine.length && !route.view && !route.app) {
+    route.view = 'staff';
+    history.replaceState(null, '', makeUrl(route));
+  }
   data = null;
   app = null;
   editor = null;
