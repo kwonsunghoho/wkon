@@ -1,6 +1,7 @@
 import { field, h, isoKst, label, localKst, notice, options, rpc, run, when } from './wonder-common.js?v=20261204-video-storage';
 
 import { feed, clock, dayOf, nextCheck } from './wonder-feed-api.js?v=20261215a';
+import { missionCalendar, missionSummary, states, dayName, shortDate } from './wonder-mission-periods.js?v=20261215a';
 const attendanceChoices = [['present', '출석'], ['absent', '결석'], ['excused', '예외 인정']];
 const picker = (caption, key, choices, selected) =>
   '<label class="wm-field"><span>' + caption + '</span><span class="wm-picker-value">' +
@@ -14,7 +15,7 @@ export const missionLabel = (task) => ({
   excused: '예외 인정',
 })[task.status] || (task.ok ? '인정 완료' : '미완료');
 
-export async function classTraining(host, program, showMissions = false) {
+export async function classTraining(host, program, showMissions = false, policy) {
   const panel = document.createElement('section');
   panel.className = 'wm-panel wm-class-training';
   panel.textContent = '반을 불러오는 중입니다.';
@@ -27,10 +28,16 @@ export async function classTraining(host, program, showMissions = false) {
     return;
   }
 
-  const locationGroup = new URLSearchParams(location.search).get('class');
+  const params = new URLSearchParams(location.search);
+  const locationGroup = params.get('class');
   let group = classes.find((item) => item.id === locationGroup)?.id ?? classes[0].id;
-  let current, data, refreshNumber = 0, dirty = false, mission, filter = '';
-  panel.innerHTML = '<h2>' + heading + '</h2><div class="wm-class-pickers">' +
+  let current, data, refreshNumber = 0, dirty = false;
+  let period = ['week', 'all'].includes(params.get('period')) ? params.get('period') : 'day';
+  let cursor = params.get('day'), mission = params.get('mission') || '';
+  let filter = Object.hasOwn(states, params.get('state')) ? params.get('state') : '';
+  panel.innerHTML = (showMissions
+    ? '<div class="wm-line wm-mission-head"><h2>미션 현황</h2><button data-recheck>새로고침</button></div><div class="wm-mission-controls">'
+    : '<h2>' + heading + '</h2><div class="wm-class-pickers">') +
     (classes.length > 1
       ? picker('반', 'class', classes.map((item) => [item.id, item.name]), group)
       : '<p class="wm-class-name">' + h(classes[0].name) + '</p>') +
@@ -57,8 +64,11 @@ export async function classTraining(host, program, showMissions = false) {
     if (!mayLeave()) return;
     const previous = group;
     group = next;
-    mission = undefined;
+    const previousMission = mission, previousFilter = filter;
+    mission = '';
     filter = '';
+    classPicker.disabled = true;
+    if (showMissions) find('[data-work]').inert = find('[data-context]').inert = true;
     try {
       await refresh();
       if (!panel.isConnected) return;
@@ -69,7 +79,12 @@ export async function classTraining(host, program, showMissions = false) {
       history.replaceState(null, '', url);
     } catch (error) {
       group = previous;
+      mission = previousMission;
+      filter = previousFilter;
       throw error;
+    } finally {
+      classPicker.disabled = false;
+      if (showMissions) find('[data-work]').inert = find('[data-context]').inert = false;
     }
   });
 
@@ -250,10 +265,10 @@ export async function classTraining(host, program, showMissions = false) {
     });
   }
 
-  let timer, deskId = 0;
-  const filters = { submitted:'정시', late:'지각', missing:'미제출', upcoming:'대기', excused:'예외' };
+  let timer, deskId = 0, serverOffset = 0;
+  const modes = { day:'일별', week:'주차별', all:'전체 기간' };
   const refreshMissions = async () => {
-    if (!panel.isConnected || document.hidden) return;
+    if (!panel.isConnected || document.hidden || classPicker?.disabled) return;
     try {
       await refresh();
     } catch {
@@ -261,87 +276,193 @@ export async function classTraining(host, program, showMissions = false) {
     }
   };
 
+  function saveView() {
+    const url = new URL(location.href);
+    const view = { class:group, period, day:cursor, mission, state:filter };
+    for (const [key, value] of Object.entries(view)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    history.replaceState(null, '', url);
+  }
+
   function renderMissions() {
     clearTimeout(timer);
-    const box = find('[data-work]');
-    const tasks = new Map(data.students.flatMap((student) => student.tasks.map((task) => [task.id, task])));
-    const context = find('[data-context]');
-    const ordered = [...tasks.values()].sort((a, b) => Date.parse(b.due_at) - Date.parse(a.due_at));
-    if (mission === undefined || (mission && !tasks.has(mission))) {
-      const now = new Date().toISOString();
-      mission = ([...ordered].reverse().find((t) => dayOf(t.due_at) === dayOf(now) && Date.parse(t.due_at) > Date.now()) ??
-        ordered.find((t) => Date.parse(t.due_at) <= Date.now()) ?? ordered.at(-1))?.id;
-    }
-    context.innerHTML = tasks.size ? picker('미션', 'mission', [...ordered.map((task) =>
-      [task.id, dayOf(task.due_at).slice(5).replace('-', '/') + ' ' + clock(task.due_at) + ' · ' + task.title]), ['', '전체 미션']], mission) : '';
-    box.innerHTML = '<div class="wm-line wm-gap"><p class="hint" data-mission-deadline></p>' +
-      '<button data-recheck>새로고침</button></div><div class="wm-status-filter" data-counts></div>' +
-      '<p class="hint" data-feedback-note></p><ul class="wm-list wm-mission-list" data-results></ul>' +
-      '<p class="wm-gap"><a href="academy-desk.html">미션 등록·피드백 열기</a></p>';
-    const select = find('[data-mission]'), selected = tasks.get(mission);
-    const selectedDay = selected && dayOf(selected.due_at);
-    find('[data-mission-deadline]').textContent = selected
-      ? selectedDay + ' ' + clock(selected.due_at) + ' 마감 (한국)' : tasks.size ? '전체 미션 · 과제 건수' : '등록된 미션이 없습니다.';
-    const entries = data.students.flatMap((student) =>
-      student.tasks.filter((t) => !mission || t.id === mission));
-    let feedback;
-    function renderList() {
-      const counts = find('[data-counts]');
-      counts.innerHTML = [['','전체'], ...Object.entries(filters)].map(([key, text]) =>
-        '<button data-filter="' + key + '" aria-pressed="' + (filter === key) + '">' + text +
-        '<b>' + entries.filter((t) => !key || t.status === key).length + '</b></button>').join('');
-      counts.onclick = (event) => {
-        const button = event.target.closest('button');
-        if (!button) return;
-        filter = button.dataset.filter;
-        renderList();
-        counts.querySelector('[aria-pressed=true]').focus({preventScroll:true});
-      };
-      const rows = data.students.flatMap((student) => {
-        const visible = student.tasks.filter((task) =>
-          (!mission || task.id === mission) && (!filter || task.status === filter)
-        );
-        if (!visible.length) return [];
-        if (selected) {
-          const t = visible[0];
-          return '<li><div class="wm-line"><a href="wonder-training.html?app=' + h(student.app) + '">' + h(student.name) +
-            '</a><span class="wm-mission-state" data-state="' + h(t.status) + '">' + h(missionLabel(t)) +
-            '</span></div>' + (t.submitted_at ? '<p class="hint">최초 제출 ' + dayOf(t.submitted_at) + ' ' + clock(t.submitted_at) + '</p>' : '') +
-            (feedback ? '<p class="hint">피드백 보낸 대상 ' + (feedback[student.app] || 0) + '명</p>' : '') + '</li>';
-        }
-        const required = student.tasks.filter((task) => task.required);
-        return '<li><details><summary><strong>' + h(student.name) + '</strong> · 필수 미션 ' +
-          required.filter((task) => task.ok).length + '/' + required.length + '개 완료</summary><ul class="wm-list">' +
-          visible.map((task) => '<li>' + h(task.title) + ' · ' + h(missionLabel(task)) + '</li>').join('') +
-          '</ul><a href="wonder-training.html?app=' + h(student.app) + '">수강생 기록</a></details></li>';
-      });
-      find('[data-results]').innerHTML = rows.join('') || '<li>해당하는 학생이 없습니다.</li>';
-    }
-    if (select) select.onchange = () => {
-      mission = select.value;
+    const rev = ++deskId, classId = group;
+    const box = find('[data-work]'), context = find('[data-context]');
+    const today = dayOf(new Date(Date.now() + serverOffset).toISOString());
+    const calendar = missionCalendar(data.students, policy, today);
+    const { ordered, dates, assigned, weeks, weekOf, defaultDay } = calendar;
+    if (!dates.includes(cursor)) cursor = null;
+    const day = cursor || defaultDay, week = weekOf(day);
+    const weekDays = weeks.get(week).days;
+    const choices = period === 'day' ? dates : [...weeks.keys()];
+    const position = choices.indexOf(period === 'day' ? day : week);
+    const inScope = ordered.filter((t) => period === 'all' ||
+      (period === 'day' ? t.day === day : weekDays.includes(t.day)));
+    if (!inScope.some((t) => t.id === mission)) mission = '';
+    const tasks = mission ? inScope.filter((t) => t.id === mission) : inScope;
+    const selected = tasks.length === 1 ? tasks[0] : null;
+    const selectedDay = period === 'day' ? day : selected?.day;
+    const exactTime = (at) => dayOf(at) + ' ' + clock(at);
+    const taskLabel = (t) => (period === 'day' ? '' : shortDate(t.day) + ' ') + clock(t.due_at) + ' · ' + t.title;
+    const weekLabel = (first) => {
+      const w = weeks.get(first);
+      return (w.label ? w.label + ' · ' : '') + shortDate(first) + ' ~ ' + shortDate(w.days[6]);
+    };
+    const dateLabel = (d) => (d === today ? '오늘 · ' : '') + d.replaceAll('-', '.') + ' (' + dayName(d) + ')';
+    const weekMode = period === 'week';
+    const rangeChoices = choices.map((d) => [d, weekMode ? weekLabel(d) :
+      dateLabel(d) + (assigned.has(d) ? '' : ' · 미션 없음')]);
+    const periodName = weekMode ? '주차' : '날짜';
+    const go = (value) => {
+      cursor = weekMode ? weeks.get(value).days.find((d) => dates.includes(d)) : value;
+      mission = '';
+      renderMissions();
+    };
+    context.innerHTML = '<div class="wm-period-tabs" role="group" aria-label="조회 기간">' +
+      Object.entries(modes).map(([key, title]) => '<button data-period="' + key +
+        '" aria-pressed="' + (key === period) + '">' + title + '</button>').join('') + '</div>' +
+      (period === 'all' ? '' :
+        '<div class="wm-period-nav"><button data-step="-1" aria-label="이전 ' + periodName + '"' +
+        (position <= 0 ? ' disabled' : '') + '>‹</button>' +
+        picker(periodName, 'range', rangeChoices, choices[position]) +
+        '<button data-step="1" aria-label="다음 ' + periodName + '"' +
+        (position >= choices.length - 1 ? ' disabled' : '') + '>›</button></div>') +
+      (weekMode && !calendar.scheduled ? '<p class="hint">교육 시작일을 확인할 수 없어 월요일부터 일요일까지 표시합니다.</p>' : '') +
+      (inScope.length ? picker('미션', 'mission', [
+        ['', '전체 미션 ' + inScope.length + '개'], ...inScope.map((t) => [t.id, taskLabel(t)]),
+      ], mission) : '');
+    context.onclick = (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.period) {
+        period = button.dataset.period;
+        mission = '';
+        renderMissions();
+        find('[data-period="' + period + '"]').focus({ preventScroll:true });
+      } else if (button.dataset.step) {
+        go(choices[position + Number(button.dataset.step)]);
+        find('[data-step="' + button.dataset.step + '"]').focus({ preventScroll:true });
+      }
+    };
+    if (find('[data-range]')) find('[data-range]').onchange = (event) => go(event.target.value);
+    if (find('[data-mission]')) find('[data-mission]').onchange = (event) => {
+      mission = event.target.value;
       filter = '';
       renderMissions();
     };
+    saveView();
+
+    const expanded = new Set([...box.querySelectorAll('[data-person][open]')].map((el) => el.dataset.person));
+    const calendarOpen = find('[data-days]')?.open ?? !filter;
+    const units = selected ? '명' : '건';
+    const deadline = selected ? exactTime(selected.due_at) + ' 마감 (한국)' :
+      tasks.length && tasks.every((t) => t.due_at === tasks[0].due_at) ? clock(tasks[0].due_at) + ' 마감 (한국)' :
+      '한국 시간 마감일 기준';
+    const dailyTable = () => {
+      const dailyRows = weekDays.map((d) => {
+        const daily = tasks.filter((t) => t.day === d);
+        const { counts } = missionSummary(data.students, daily);
+        const caption = shortDate(d) + ' ' + dayName(d);
+        return '<tr><th scope="row">' + (daily.length
+          ? '<button data-open-day="' + d + '" aria-label="' + caption + ' 일별 보기">' + caption + '</button>'
+          : caption) + '</th>' + Object.keys(states).map((key) =>
+            '<td' + (key === 'missing' && counts[key] ? ' class="wm-overdue"' : '') + '>' +
+            (daily.length ? counts[key] : '–') + '</td>').join('') + '</tr>';
+      });
+      return '<details class="wm-period-days" data-days' + (calendarOpen ? ' open' : '') +
+        '><summary>날짜별 내역</summary><table aria-label="날짜별 과제 건수"><thead><tr><th>마감일</th>' +
+        Object.values(states).map((s) => '<th scope="col">' + s + '</th>').join('') +
+        '</tr></thead><tbody>' + dailyRows.join('') + '</tbody></table></details>';
+    };
+
+    box.innerHTML = (tasks.length ? '<p class="hint" data-mission-deadline>' + deadline + '</p>' +
+      '<div class="wm-status-filter" data-counts></div>' +
+      (weekMode && !mission ? dailyTable() : '') +
+      '<div class="wm-mission-total" data-total></div><ul class="wm-list wm-mission-list" data-results></ul>' +
+      '<p class="hint" data-feedback-note></p>' :
+      '<p class="wm-gap">이 ' + (period === 'all' ? '반' : weekMode ? '주차' : '날짜') + '에 등록된 미션이 없습니다.</p>') +
+      '<p class="wm-gap"><a href="academy-desk.html">미션 등록·피드백 열기</a></p>';
+    if (find('[data-days]')) find('[data-days]').onclick = (event) => {
+      const button = event.target.closest('[data-open-day]');
+      if (!button) return;
+      cursor = button.dataset.openDay;
+      period = 'day';
+      mission = '';
+      renderMissions();
+      find('[data-period=day]').focus({ preventScroll:true });
+    };
+
+    function renderList() {
+      if (!tasks.length) return;
+      const { counts, rows, total, matches } = missionSummary(data.students, tasks, filter);
+      const countBox = find('[data-counts]');
+      countBox.innerHTML = [['', '전체'], ...Object.entries(states)].map(([key, title]) =>
+        '<button data-filter="' + key + '" aria-pressed="' + (filter === key) + '">' + title +
+        '<b>' + (key ? counts[key] : total) + '</b><small>' + units + '</small></button>').join('');
+      countBox.onclick = (event) => {
+        const button = event.target.closest('[data-filter]');
+        if (!button) return;
+        filter = button.dataset.filter;
+        if (filter && find('[data-days]')) find('[data-days]').open = false;
+        saveView();
+        renderList();
+        countBox.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      };
+      find('[data-total]').textContent = (states[filter] || '전체') + ' ' +
+        (selected ? '' : matches + '건 · ') + rows.length + '명';
+      const feedback = (s) => selectedDay ? '<p class="hint" data-peers="' + h(s.app) + '"></p>' : '';
+      const submitted = (t) => t.submitted_at ? '<p class="hint">최초 제출 ' + exactTime(t.submitted_at) + '</p>' : '';
+      const status = (t) => '<span class="wm-mission-state" data-state="' + h(t.status) + '">' + h(missionLabel(t)) + '</span>';
+      find('[data-results]').innerHTML = rows.map(({ student, assigned, visible }) => {
+        const link = 'wonder-training.html?app=' + h(student.app);
+        if (selected) return '<li><div class="wm-line"><a href="' + link + '">' + h(student.name) +
+          '</a>' + status(visible[0]) + '</div>' + submitted(visible[0]) + feedback(student) + '</li>';
+        const required = assigned.filter((t) => t.required);
+        const missing = assigned.filter((t) => t.status === 'missing').length;
+        const countText = filter ? states[filter] + ' ' + visible.length + '건' :
+          '제출 ' + assigned.filter((t) => t.submitted_at).length + '/' + assigned.length;
+        return '<li><details data-person="' + h(student.app) + '"' + (expanded.has(student.app) ? ' open' : '') +
+          '><summary><strong>' + h(student.name) + '</strong><span>' + countText + '</span>' +
+          (!filter && missing ? '<b>미제출 ' + missing + '</b>' : '') + '</summary>' +
+          '<p class="hint">기간 내 필수 미션 인정 ' + required.filter((t) => t.ok).length + '/' + required.length + '건</p>' +
+          feedback(student) + '<ul class="wm-list">' + visible.map((t) =>
+            '<li><div class="wm-line"><strong>' + h(t.title) + '</strong>' + status(t) + '</div>' +
+            '<p class="hint">' + exactTime(t.due_at) + ' 마감 · ' + (t.required ? '필수' : '선택') +
+            '</p>' + submitted(t) + '</li>').join('') + '</ul>' +
+          '<a href="' + link + '">수강생 기록</a></details></li>';
+      }).join('') || '<li>해당하는 학생이 없습니다.</li>';
+      renderFeedback();
+    }
+
+    // 기한이 정해지지 않은 팀원 피드백은 하루 단위로만 본다. 주차별로 중복 합산하지 않는다.
+    let peers;
+    function renderFeedback() {
+      if (!peers || !selectedDay || !tasks.length) return;
+      find('[data-feedback-note]').textContent = '이날 피드에서 댓글을 받은 팀원은 한 명씩만 셉니다. 완주에는 반영되지 않습니다.';
+      for (const el of box.querySelectorAll('[data-peers]')) {
+        el.textContent = '피드백 보낸 대상 ' + (peers[el.dataset.peers] || 0) + '명';
+      }
+    }
     find('[data-recheck]').onclick = run(refreshMissions);
     renderList();
 
-    const rev = ++deskId, classId = group;
     const upcoming = data.students.flatMap((s) => s.tasks);
     const schedule = (now) => {
       clearTimeout(timer);
       timer = nextCheck(upcoming, now, refreshMissions);
     };
-    schedule(new Date().toISOString());
+    schedule(new Date(Date.now() + serverOffset).toISOString());
     const slot = find('[data-schedule]');
     if (slot.dataset.group !== classId) slot.replaceChildren();
     feed('desk', { class: classId, day: selectedDay }).then((info) => {
       if (rev !== deskId || !panel.isConnected || group !== classId || !info?.now) return;
+      serverOffset = Date.parse(info.now) - Date.now();
+      if (!cursor && today !== dayOf(info.now)) return renderMissions();
       schedule(info.now);
-      if (selected) {
-        feedback = info.feedback;
-        find('[data-feedback-note]').textContent = '이날 피드에서 댓글을 받은 팀원은 한 명씩만 셉니다. 완주에는 반영되지 않습니다.';
-        renderList();
-      }
+      peers = info.feedback;
+      renderFeedback();
       if (slot.dataset.group === classId && slot.querySelector('details[open]')) return;
       slot.dataset.group = classId;
       slot.innerHTML = '<details class="wm-gap"><summary>반 피드 고정 공지</summary><form>' +
@@ -353,7 +474,9 @@ export async function classTraining(host, program, showMissions = false) {
         notice('반 피드 공지를 저장했습니다.');
       });
     }).catch(() => {
-      if (rev === deskId && panel.isConnected) find('[data-feedback-note]').textContent = '반 피드 정보는 잠시 후 다시 확인해 주세요.';
+      if (rev === deskId && panel.isConnected && find('[data-feedback-note]')) {
+        find('[data-feedback-note]').textContent = '반 피드 정보는 잠시 후 다시 확인해 주세요.';
+      }
     });
   }
 

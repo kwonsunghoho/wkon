@@ -17,7 +17,7 @@ import {
 } from './wonder-common.js?v=20261208-review-submission-order';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261212-interview-export';
 import { bankPage } from './wonder-bank.js';
-import { classTraining } from './wonder-class-training.js?v=20261215-feed';
+import { classTraining } from './wonder-class-training.js?v=20261215-periods';
 import { downloadIntakeContacts, downloadInterviewContacts } from './wonder-roster-export.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
@@ -189,7 +189,21 @@ async function render() {
     return;
   }
   if (tab === 'class-training' || tab === 'missions') {
-    await classTraining(host, gid, tab === 'missions');
+    const program = gid, view = tab;
+    let policy = me.admin ? desk.program.policy : null;
+    if (view === 'missions' && !policy) {
+      // 담당 강사에게는 모집 관리 데이터 대신 공개된 기수의 교육 일정만 사용한다.
+      const slug = me.desks.find((p) => p.id === program)?.slug;
+      if (slug) {
+        try {
+          const res = await MONC.sb.rpc('wonder_catalog', { p_slug: slug });
+          policy = res.data?.find((p) => p.id === program)?.policy;
+        } catch {
+          policy = null;
+        }
+      }
+    }
+    if (gid === program && tab === view) await classTraining(host, program, view === 'missions', policy);
     return;
   }
   if (tab === 'archive') {
@@ -767,6 +781,7 @@ async function init() {
     const target = new URL(location.href);
     target.searchParams.set('program', gid);
     target.searchParams.delete('class');
+    for (const key of ['period', 'day', 'mission', 'state']) target.searchParams.delete(key);
     history.replaceState(null, '', target);
     await render();
   });

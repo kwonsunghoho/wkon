@@ -799,18 +799,103 @@
 .wm-mission-state:is([data-state="missing"], [data-state="late"]) {
   color: #8e392b;
 }
+.wm-mission-head h2 { margin:0; }
+.wm-mission-head button { min-height:44px; padding-inline:12px; font-size:14px; }
+.wm-mission-controls {
+  display:grid;
+  align-items:end;
+  grid-template-columns:minmax(110px, .6fr) minmax(0, 3fr);
+  gap:8px 20px;
+  margin:4px 0 12px;
+}
+.wm-mission-controls [data-context] {
+  display:grid;
+  grid-template-columns:minmax(330px, 1fr) minmax(0, 1.2fr);
+  align-items:end;
+  gap:8px 16px;
+}
+.wm-mission-controls [data-context] > :is(.hint,.wm-period-tabs) { grid-column:1/-1; }
+.wm-mission-controls [data-context] > .hint { grid-row:2; }
+.wm-mission-controls .wm-field { margin:0; }
+.wm-mission-controls .wm-class-name { align-self:end; padding-block:10px; }
+.wm-period-tabs { display:flex; gap:18px; border-bottom:1px solid var(--line); }
+.wm .wm-period-tabs button {
+  min-height:44px;
+  padding:4px 8px 2px;
+  border:0;
+  border-bottom:3px solid transparent;
+  border-radius:0;
+  color:var(--muted);
+}
+.wm .wm-period-tabs [aria-pressed=true] { color:var(--navy); border-color:var(--navy); font-weight:780; }
+.wm-period-nav { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; gap:8px; align-items:end; }
+.wm .wm-period-nav button { padding:0; font-size:25px; line-height:1; }
+.wm .wm-period-nav button:disabled { opacity:.4; }
+.wm-period-nav .wm-field > span:first-child {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+}
+.wm-period-nav .wm-picker-caption { text-align:center; font-weight:680; padding-inline:6px 26px; }
+.wm-period-nav .wm-picker-value::after { inset-inline-end:11px; }
+.wm-mission-total { margin-top:16px; font-size:16px; color:var(--navy); font-weight:780; }
+.wm-mission-list [data-person] > summary {
+  display:flex;
+  list-style:none;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:5px 10px;
+  cursor:pointer;
+}
+.wm-mission-list [data-person] > summary::-webkit-details-marker { display:none; }
+.wm-mission-list [data-person] > summary strong { margin-right:auto; }
+.wm-mission-list [data-person] > summary span { font-size:14px; font-weight:540; }
+.wm-mission-list [data-person] > summary b { font-size:14px; color:#8e392b; }
+.wm-mission-list [data-person] > summary::after {
+  content:""; width:7px; height:7px; border:solid var(--navy); border-width:0 2px 2px 0;
+  transform:rotate(45deg); margin:0 5px 4px 2px;
+}
+.wm-mission-list [data-person][open] > summary::after { transform:rotate(225deg); margin-block:4px 0; }
+.wm-mission-list [data-person] .wm-list { margin-block:10px; }
+.wm-mission-list [data-person] a { display:inline-flex; align-items:center; min-height:44px; }
+.wm-period-days { border-block:1px solid var(--line); }
+.wm-period-days > summary { color:var(--navy); font-size:15px; font-weight:680; cursor:pointer; }
+.wm-period-days table { width:100%; border-collapse:collapse; font-size:14px; text-align:center; font-variant-numeric:tabular-nums; }
+.wm-period-days :is(th,td) { padding:6px 2px; border-top:1px solid #e2e7ee; }
+.wm-period-days th { color:var(--muted); font-weight:600; }
+.wm-period-days tbody th { padding-block:0; height:44px; }
+.wm .wm-period-days button { font-size:inherit; padding:0; border:0; text-decoration:underline; }
+.wm-period-days .wm-overdue { color:#8e392b; font-weight:720; }
+@media(max-width:900px) {
+  .wm-mission-controls { grid-template-columns:minmax(0,1fr); gap:3px; }
+  .wm-mission-controls > .wm-field, .wm-mission-controls [data-context] > .wm-field {
+    grid-template-columns:38px minmax(0,1fr); align-items:center;
+  }
+  .wm-mission-controls [data-context] { grid-template-columns:minmax(0,1fr); }
+  .wm-period-tabs { gap:0; }
+  .wm .wm-period-tabs button { flex:1; }
+  .wm-period-days table { font-size:13px; }
+}
+@media(max-width:410px) {
+  .wm-period-nav .wm-picker-caption { font-size:14px; padding-block:12px; }
+  .wm-period-nav .wm-field { align-self:stretch; align-content:stretch; }
+  .wm-period-nav button { align-self:stretch; }
+}
 .wm-status-filter {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 6px;
   margin: 12px 0;
 }
-.wm .wm-status-filter button { flex-direction:column; font-size:14px; padding:7px 3px; }
+.wm .wm-status-filter button { font-size:14px; padding:7px 3px; gap:4px; }
+.wm .wm-status-filter button small { color:inherit; font-size:13px; }
 .wm .wm-status-filter button b { font-size:18px; }
 .wm .wm-status-filter button[aria-pressed=true] { color:#fff; background:var(--navy); border-color:var(--navy); }
 @media(max-width:560px) {
   .wm-status-filter { grid-template-columns:repeat(3, minmax(0, 1fr)); }
-  .wm .wm-status-filter button { flex-direction:row; gap:6px; font-size:13px; }
+  .wm .wm-status-filter button { gap:3px; font-size:13px; }
   .wm .wm-status-filter button b { font-size:16px; }
   .wm [data-recheck] { padding:6px; font-size:13px; }
   .wm [data-mission-deadline] { font-size:13px; }

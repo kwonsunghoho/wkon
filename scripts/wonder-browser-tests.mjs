@@ -516,6 +516,15 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
         await pg.locator('[data-filter="missing"]').click();
         assert.equal(await listRows.count(), 1);
         await listRows.filter({ hasText: '김지민' }).getByText('미제출', { exact: true }).waitFor();
+        await pg.locator('[data-period="week"]').click();
+        assert.equal(await pg.locator('[data-filter="missing"]').getAttribute('aria-pressed'), 'true');
+        assert.equal(await listRows.count(), 1);
+        await pg.locator('[data-days] summary').click();
+        await pg.locator('[data-open-day="2023-01-04"]').click();
+        assert.equal(await pg.locator('[data-range]').inputValue(), '2023-01-04');
+        await pg.locator('[data-period="all"]').click();
+        assert.equal(await pg.locator('[data-filter="submitted"] b').textContent(), '1');
+        await pg.locator('[data-period="day"]').click();
         actor = reviewer;
         await pg.reload();
         await view('출석 체크').click();
