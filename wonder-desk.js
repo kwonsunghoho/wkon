@@ -64,6 +64,7 @@ const stages = [
 const staffViews = ['review', 'interview', 'class-training', 'missions', 'students'];
 const viewParents = { archive: 'students', classes: 'registration', scoring: 'review' };
 const canSeeVideoTotals = () => me.desks.some((program) => program.id === gid && program.joint_video_review);
+const canDecideInterviewResults = () => me.desks.some((program) => program.id === gid && program.can_decide_interview_results);
 const canOpenView = (key) => key === 'video-totals' ? canSeeVideoTotals() : me.admin || staffViews.includes(key);
 const rosterViews = {
   roster: { title: '지원자 목록', matches: () => true, filters: ['all', 'submitted', 'qualified', 'video', 'confirmed', 'pending', 'issue', 'test'], columns: ['입금', '영상', '준비 기간', '지원 횟수', '최고 전형'] },
@@ -212,6 +213,24 @@ async function render() {
   }
   overview();
 }
+function resultControls(row, stage) {
+  const value = row[stage + '_result'];
+  const publication = row[stage + '_at'];
+  const result = (stage === 'first' ? '1차 결과 ' : '') + (value ? label(value) : '미정');
+  if (publication) {
+    return '<p class="hint">' + h(result) + ' · ' +
+      (Date.parse(publication) > Date.now() ? '발표 예약' : '발표 완료') + '</p>';
+  }
+  if (stage === 'final' && row.entry_pay !== 'confirmed') {
+    return '<p class="hint">' + h(result) + ' · 신청비 확인 필요</p>';
+  }
+  return '<div class="wm-actions" data-' + stage + '-result="' + h(row.id) + '"><span class="hint" role="status">' +
+    h(result) + '</span>' + ['passed', 'failed'].map((option) =>
+    '<button type="button" data-result-value="' + option + '" aria-pressed="' + (value === option) + '"' +
+    (value === option ? ' class="primary"' : '') + ' aria-label="' +
+    h(applicantTitle(row) + ' ' + label(option) + ' 저장') + '">' + h(label(option)) + '</button>'
+  ).join('') + '</div>';
+}
 async function videoTotalsPage() {
   const program = gid;
   const canDecide = me.desks.some((g) => g.id === program && g.can_decide_video_results);
@@ -225,20 +244,6 @@ async function videoTotalsPage() {
   const list = byId('reviewTotalsList');
   const sort = byId('totalsSort');
   let rows;
-  const resultControls = (r) => {
-    if (!canDecide) return '';
-    const result = r.first_result ? label(r.first_result) : '미정';
-    if (r.first_at) {
-      return '<p class="hint">' + h(result) + ' · ' +
-        (Date.parse(r.first_at) > Date.now() ? '발표 예약' : '발표 완료') + '</p>';
-    }
-    return '<div class="wm-actions" data-first-result="' + h(r.id) + '"><span class="hint" role="status">' +
-      h('1차 결과 ' + result) + '</span>' + ['passed', 'failed'].map((value) =>
-      '<button type="button" data-result-value="' + value + '" aria-pressed="' + (r.first_result === value) + '"' +
-      (r.first_result === value ? ' class="primary"' : '') + ' aria-label="' +
-      h(applicantTitle(r) + ' ' + label(value) + ' 저장') + '">' + h(label(value)) + '</button>'
-    ).join('') + '</div>';
-  };
   const draw = () => {
     if (!rows) return;
     const ordered = [...rows].sort((a, b) =>
@@ -246,7 +251,7 @@ async function videoTotalsPage() {
     );
     list.innerHTML = ordered.length ? '<ul class="wm-list">' + ordered.map((r) =>
       '<li class="wm-line"><a href="' + h(reviewUrl('video', r.id)) + '">' + h(applicantTitle(r)) +
-      '</a><div>' + videoScore(r) + '</div>' + resultControls(r) + '</li>'
+      '</a><div>' + videoScore(r) + '</div>' + (canDecide ? resultControls(r, 'first') : '') + '</li>'
     ).join('') + '</ul>' : '<p>배정된 지원자가 없습니다.</p>';
     list.querySelectorAll('[data-result-value]').forEach((button) => {
       button.onclick = run(async () => {
@@ -400,6 +405,15 @@ async function archivePage() {
 }
 function overview() {
   const view = rosterViews[tab];
+  const quickFinal = tab === 'final' && canDecideInterviewResults();
+  const filters = '<label class="wm-field"><span>이름·지원번호·입금자명</span><input id="search" type="search" value="' +
+    h(term) + '"></label><label class="wm-field"><span>상태</span><select id="filter">' +
+    options(metrics.filter(([key]) => view.filters.includes(key)).map(([key, title]) =>
+      [key, key === 'all' && tab !== 'roster' ? '전체' : title]
+    ), filter) + '</select></label>';
+  const sortSelect = '<select id="sort" aria-label="정렬">' +
+    options([['number', '제출순'], ['name', '이름순'], ['score', jointVideo() ? '종합 점수 높은 순' : '높은 점수순']], sort) +
+    '</select>';
   const header = tab === 'interview' ? reviewSummary(true) : tab === 'roster'
     ? '<section class="wm-desk-focus"><div><h2 id="intakeCount"></h2><p id="videoCount"></p></div><a class="wm-btn" href="' +
       h(page(desk.program.slug)) + '">모집 공고 보기</a></section>'
@@ -407,16 +421,13 @@ function overview() {
   host.innerHTML = header +
     '<section class="wm-panel"><div class="wm-line"><h2>' + view.title +
     '</h2><div class="wm-row">' + (tab === 'registration' ? '<a class="wm-btn" data-desk-view="classes" href="' + h(deskUrl('classes')) + '">반 설정</a>' : '') +
-    '<button id="reload">새로고침</button></div></div><div class="wm-row wm-roster-filters"><label class="wm-field"><span>이름·지원번호·입금자명</span><input id="search" type="search" value="' +
-    h(term) + '"></label>' +
-    '<label class="wm-field"><span>상태</span><select id="filter">' +
-    options(metrics.filter(([key]) => view.filters.includes(key)).map(([key, title]) =>
-      [key, key === 'all' && tab !== 'roster' ? '전체' : title]
-    ), filter) +
-    '</select></label><label class="wm-field"><span>정렬</span><select id="sort">' +
-    options([['number', '제출순'], ['name', '이름순'], ['score', jointVideo() ? '종합 점수 높은 순' : '높은 점수순']], sort) +
-    '</select></label></div>' +
-    '<div id="rows" class="wm-table"></div><div class="wm-actions"><button id="export">' +
+    (quickFinal ? sortSelect : '') + '<button id="reload">새로고침</button></div></div>' +
+    (quickFinal
+      ? '<p class="hint">합격·불합격은 비공개로 저장됩니다. 이름을 누르면 발표 설정을 열 수 있습니다.</p>' +
+        '<details><summary>검색·필터</summary><div class="wm-row wm-roster-filters">' + filters + '</div></details>'
+      : '<div class="wm-row wm-roster-filters">' + filters +
+        '<label class="wm-field"><span>정렬</span>' + sortSelect + '</label></div>') +
+    '<div id="rows"' + (quickFinal ? '' : ' class="wm-table"') + '></div><div class="wm-actions"><button id="export">' +
     (tab === 'roster' ? '연락처 명단 다운로드' : tab === 'interview' ? '대면면접 명단 다운로드' : '목록 다운로드') + '</button>' +
     (tab === 'roster' ? '<button id="confirmBatch">선택한 신청비 입금 확인</button>' : '') +
     '</div><p class="hint" id="paymentTotal"></p><p id="batchNote" role="status"></p></section><section id="person"></section>';
@@ -503,6 +514,18 @@ function table() {
     box.innerHTML = '<p class="wm-empty">조건에 맞는 지원자가 없습니다.</p>';
     return;
   }
+  if (tab === 'final' && canDecideInterviewResults()) {
+    box.innerHTML = '<ul class="wm-list wm-final-results">' + rows.map((r) =>
+      '<li class="wm-line"><a href="#person" data-app="' + h(r.id) + '">' + h(applicantTitle(r)) +
+      '</a>' + resultControls(r, 'final') + '</li>'
+    ).join('') + '</ul>';
+    box.querySelectorAll('[data-app]').forEach((link) => link.onclick = run(() => person(link.dataset.app)));
+    box.onclick = (event) => {
+      const button = event.target.closest('[data-final-result] [data-result-value]');
+      if (button) return saveInterviewResult(button);
+    };
+    return;
+  }
   const { title, columns } = rosterViews[tab];
   const names = new Map(desk.groups.map((group) => [group.id, group.name]));
   const fields = ['선택', '지원자', ...columns];
@@ -551,6 +574,35 @@ function table() {
     });
   });
 }
+const saveInterviewResult = (button) => run(async () => {
+  const control = button.closest('[data-final-result]');
+  const current = desk;
+  const program = gid;
+  const row = current.rows.find((r) => r.id === control.dataset.finalResult);
+  const value = button.dataset.resultValue;
+  if (!row || button.disabled || row.final_result === value) return;
+  const buttons = control.querySelectorAll('button');
+  buttons.forEach((item) => item.disabled = true);
+  try {
+    const saved = await rpc('review_final_result', { program, app: row.id, value, previous: row.final_result ?? null });
+    if (program !== gid || current !== desk || tab !== 'final') return;
+    row.final_result = saved.final_result;
+    const openResult = document.querySelector('#ops[data-applicant="' + row.id + '"] [name=final]');
+    if (openResult) openResult.value = saved.final_result;
+    const selector = '[data-final-result="' + row.id + '"]';
+    const visible = byId('rows').querySelector(selector);
+    if (!list().includes(row)) {
+      table();
+      byId('filter').focus();
+    } else if (visible) {
+      visible.outerHTML = resultControls(row, 'final');
+      byId('rows').querySelector(selector + ' [data-result-value="' + value + '"]')?.focus({ preventScroll: true });
+    }
+    notice(label(value) + '으로 비공개 저장했습니다.');
+  } finally {
+    buttons.forEach((item) => item.disabled = false);
+  }
+})();
 function person(id) {
   const r = desk.rows.find((x) => x.id === id), box = byId('person');
   if (!r) return;
@@ -571,7 +623,7 @@ function person(id) {
   const heading = '<div class="wm-paper"><div class="wm-line"><h2>' + h(applicantTitle(r)) +
     '</h2><a href="' + h(reviewUrl(tab === 'interview' || tab === 'final' ? 'interview' : 'video', id)) +
     '">영상·평가 보기</a></div><p>' + h(r.availability || '') +
-    '</p><div class="wm-row wm-gap" data-applicant-phone></div><form id="ops">';
+    '</p><div class="wm-row wm-gap" data-applicant-phone></div><form id="ops" data-applicant="' + h(id) + '">';
   const payment = (kind, title) =>
     '<section class="wm-check"><h3>' + title + ' 확인</h3><p class="hint">입금자명 ' + h(r.payer) +
     '</p><div class="wm-row">' + sel(kind, title, payOpts, r[kind + '_pay']) + btn(kind, title + ' 저장') +

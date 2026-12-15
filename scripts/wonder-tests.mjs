@@ -46,7 +46,7 @@ try {
       'test' + i,
     ]);
   }
-  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql', '_wonder_score_only_review.sql', '_wonder_score_decisions.sql', '_wonder_roster_contact_export.sql']) {
+  for (const suffix of ['_submission_feedback.sql', '_academy_coursework.sql', '_wonder_programs.sql', '_wonder_intake_selection.sql', '_wonder_course_visibility.sql', '_wonder_simple_intake.sql', '_wonder_private_video_storage.sql', '_wonder_test_application_delete.sql', '_wonder_class_sessions.sql', '_wonder_form_settings.sql', '_wonder_joint_video_review.sql', '_wonder_reviewer_score_totals.sql', '_wonder_applicant_contact.sql', '_wonder_edit_form_held_scores.sql', '_wonder_video_panel_alias.sql', '_wonder_submission_order.sql', '_wonder_review_submission_order.sql', '_wonder_remove_reviewer.sql', '_wonder_score_only_review.sql', '_wonder_score_decisions.sql', '_wonder_roster_contact_export.sql', '_wonder_interview_final_result.sql']) {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
@@ -710,6 +710,39 @@ try {
       await db.exec('reset role');
       await q("update wonder_private.reviewers set display_name='마스터 관리자' where program_id=$1 and member_id=$2",
         [example.program, admin]);
+      const interviewApp = await json('select id j from wonder_private.applications where program_id=$1 and member_id=$2',
+        [example.program, example.passedMember]);
+      const finalChoice = { program: example.program, app: interviewApp, value: 'passed', previous: null };
+      await as(example.passedMember);
+      await deny(() => api('review_final_result', finalChoice), '대면면접 지원자는 최종 결과를 저장할 수 없음');
+      await as(reviewer);
+      await deny(() => api('review_final_result', finalChoice), '일반 심사위원은 최종 결과를 저장할 수 없음');
+      await db.exec('reset role');
+      await q("update public.members set role='admin' where id=$1", [other]);
+      await as(other);
+      await deny(() => api('review_final_result', finalChoice), '이 기수의 마스터 관리자가 아닌 관리자는 빠른 저장 불가');
+      await db.exec('reset role');
+      await q("update public.members set role='member' where id=$1", [other]);
+      await as(admin);
+      await deny(() => api('review_final_result', { ...finalChoice, app: a.id }), '다른 모집의 지원자에게 결과 저장 불가');
+      await deny(() => api('review_final_result', { ...finalChoice, app: example.reviewApp }), '1차 미합격자에게 결과 저장 불가');
+      await deny(() => api('review_final_result', { ...finalChoice, app: example.app, value: 'failed', previous: 'passed' }),
+        '발표한 결과는 대면면접 명단에서 변경 불가');
+      await api('decide', { app: interviewApp, stage: 'final', value: 'passed', at: future });
+      await deny(() => api('review_final_result', { ...finalChoice, value: 'failed', previous: 'passed' }),
+        '예약 발표한 결과는 대면면접 명단에서 변경 불가');
+      await db.exec('reset role');
+      await q("update wonder_private.applications set final_result=null, final_at=null, reply_due=$2 where id=$1",
+        [interviewApp, future]);
+      await as(admin);
+      await api('review_final_result', finalChoice);
+      await deny(() => api('review_final_result', { ...finalChoice, value: 'failed' }),
+        '다른 창이 먼저 저장한 최종 결과의 덮어쓰기 차단');
+      const saved = (await api('desk', { program: example.program })).rows.find(({ id }) => id === interviewApp);
+      yes(saved.final_result === 'passed' && saved.final_at === null && Date.parse(saved.reply_due) === Date.parse(future),
+        '최종 결과는 비공개 저장되며 기존 등록 응답 기한은 유지');
+      await db.exec('reset role');
+      await q('update wonder_private.applications set final_result=null where id=$1', [interviewApp]);
       await q("update wonder_private.versions set answers=jsonb_set(answers,'{phone}',to_jsonb('01012345678'::text)) where app_id=$1", [example.nextReview]);
       await q("update wonder_private.applications set submitted_at=(select min(submitted_at)-interval '1 day'" +
         " from wonder_private.applications where program_id=$1) where id=$2", [example.program, example.reviewApp]);

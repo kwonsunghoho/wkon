@@ -481,6 +481,9 @@
 .wm-actions {
   margin: 14px 0 0;
 }
+.wm-final-results .wm-actions {
+  margin: 0;
+}
 .wm button,
 .wm-btn {
   cursor: pointer;

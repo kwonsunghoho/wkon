@@ -263,6 +263,49 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       assert.deepEqual(await downloadCsv('목록 다운로드', interviewFile), interview);
       await pg.goto(deskUrl + 'slots');
       assert.deepEqual(await downloadCsv('조별 면접 명단 다운로드', '조별-대면면접-명단.csv'), [interview[0], interview[2]]);
+
+      actor = reviewer;
+      await pg.goto(deskUrl + 'interview');
+      await pg.getByRole('link', { name: '대면면접 평가 열기' }).waitFor();
+      assert.equal(await pg.locator('[data-final-result]').count(), 0);
+      actor = admin;
+      await pg.goto(deskUrl + 'interview');
+      await pg.getByRole('heading', { name: '대면면접 명단', exact: true }).waitFor();
+      assert.equal(await pg.locator('[data-final-result]').count(), 0);
+      await pg.getByRole('button', { name: '최종 결과', exact: true }).click();
+      await pg.getByRole('heading', { name: '최종 결과 명단', exact: true }).waitFor();
+      const finalChoice = pg.locator('[data-final-result]');
+      assert.equal(await pg.locator('#rows table').count(), 0);
+      await finalChoice.getByRole('status').getByText('미정', { exact: true }).waitFor();
+      assert.equal(await finalChoice.count(), 1);
+      await finalChoice.locator('[data-result-value="failed"]').click();
+      await finalChoice.getByRole('status').getByText('불합격', { exact: true }).waitFor();
+      await pg.reload();
+      await finalChoice.getByRole('status').getByText('불합격', { exact: true }).waitFor();
+      await finalChoice.locator('[data-result-value="passed"]').click();
+      await finalChoice.getByRole('status').getByText('합격', { exact: true }).waitFor();
+      const interviewApp = await finalChoice.getAttribute('data-final-result');
+      await as(example.passedMember);
+      assert.equal((await api('start', { program: example.program })).final_result, null);
+      await pg.reload();
+      await finalChoice.getByRole('status').getByText('합격', { exact: true }).waitFor();
+      await shot('49-최종결과-합불-1280', 1280);
+      await shot('49-최종결과-합불-768', 768);
+      for (const width of [320, 375]) {
+        await pg.setViewportSize({ width, height: 812 });
+        assert.ok(await finalChoice.evaluate((el) => {
+          const row = el.closest('li').getBoundingClientRect();
+          const buttons = [...el.querySelectorAll('button')].map((button) => button.getBoundingClientRect());
+          return buttons.every((rect) =>
+            rect.left >= row.left && rect.right <= row.right && rect.width >= 44 && rect.height >= 44 &&
+            rect.top === buttons[0].top
+          );
+        }), width + 'px 대면면접 결과 버튼 잘림');
+      }
+      await shot('49-최종결과-합불-375', 375);
+      await pg.locator('[data-app="' + interviewApp + '"]').click();
+      assert.equal(await pg.locator('[name=final]').inputValue(), 'passed');
+      assert.equal(await pg.locator('[name=final_at]').inputValue(), '');
       return;
     }
     if (testProgram) {
