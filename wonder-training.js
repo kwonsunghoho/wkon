@@ -1,15 +1,16 @@
 import { byId, field, h, label, notice, options, player, rpc, run, when, won } from './wonder-common.js?v=20261204-video-storage';
 import { careServices } from './wonder-services.js';
-import { missionLabel } from './wonder-class-training.js?v=20261205-class-work';
+import { missionLabel } from './wonder-class-training.js?v=20261215-feed';
+import { dailyFeed } from './wonder-feed.js?v=20261215a';
 const app = new URLSearchParams(location.search).get('app'), host = byId('content');
-let week;
+let week, stopFeed;
 const parts = [['summary', '이번 주 배운 점'], ['review', '이번 주 수업 후기'], ['change', '나의 변화'], [
   'goal',
   '다음 주 훈련 목표',
 ]];
 const koreaDate = (value) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(value));
 const missionUrl = (task) => 'academy.html?' + new URLSearchParams({
-  course: task.course_id, task: task.id, due: koreaDate(task.due_at),
+  course: task.course_id, task: task.id, due: koreaDate(task.due_at), wonder: app,
 });
 async function init() {
   if (!await MONC.requireSession() || !await MONC.requireConsent()) return;
@@ -113,7 +114,8 @@ async function refresh() {
       : '') +
     '</section>';
   const refundStatus = r.refund_state ? label(r.refund_state) : d.eligible ? '승인 대기' : '조건 확인 중';
-  host.innerHTML = taskSection + reportSection + attendanceSection +
+  stopFeed?.();
+  host.innerHTML = (d.own ? '<div id="wmFeed" hidden></div>' : '') + taskSection + reportSection + attendanceSection +
     '<details id="myRefund" class="wm-training-section"' + (opened.has('myRefund') || !d.own ? ' open' : '') +
     '><summary><span>환급·완주</span><small>' + h(refundStatus) + '</small></summary><dl class="wm-data">' +
     '<dt>출석 인정</dt><dd>' + d.present + ' / ' + attendanceTotal + '회</dd>' +
@@ -265,6 +267,7 @@ async function refresh() {
       );
     }
   }
+  if (d.own) stopFeed = dailyFeed(byId('wmFeed'), app, d.tasks, missionUrl);
   if (d.admin) {
     host.querySelectorAll('[data-task]').forEach((b) =>
       b.onclick = run(() => {
@@ -300,3 +303,6 @@ async function refresh() {
   }
 }
 run(init)();
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) run(init)();
+});

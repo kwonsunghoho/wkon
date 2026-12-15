@@ -799,6 +799,22 @@
 .wm-mission-state:is([data-state="missing"], [data-state="late"]) {
   color: #8e392b;
 }
+.wm-status-filter {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+.wm .wm-status-filter button { flex-direction:column; font-size:14px; padding:7px 3px; }
+.wm .wm-status-filter button b { font-size:18px; }
+.wm .wm-status-filter button[aria-pressed=true] { color:#fff; background:var(--navy); border-color:var(--navy); }
+@media(max-width:560px) {
+  .wm-status-filter { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+  .wm .wm-status-filter button { flex-direction:row; gap:6px; font-size:13px; }
+  .wm .wm-status-filter button b { font-size:16px; }
+  .wm [data-recheck] { padding:6px; font-size:13px; }
+  .wm [data-mission-deadline] { font-size:13px; }
+}
 .wm-training .wm-heading .hint {
   margin: 4px 0 0;
 }

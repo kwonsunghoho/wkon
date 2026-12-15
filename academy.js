@@ -91,6 +91,19 @@
       ${vs.length?`<div class="ac-card"><h2>제출</h2><p class="ac-meta">${esc(date(v.submitted_at))}${v.late?' · 지각':''}</p><label for="acSource">학생 원문</label><textarea id="acSource" class="ac-source" readonly>${esc(v.body)}</textarea>${v.media?`<div class="ac-file"><p>${esc(v.media.name)}</p><p class="ac-meta">${esc(date(v.media.expires_at))}까지 보관</p><div id="acPlayer"><button type="button" id="acPlay">제출 파일 열기</button></div></div>`:''}${publishedHtml(v)}</div>`:''}
       ${!desk?`<div class="ac-card"><h2>${canEdit?(w.state==='revision_requested'?'피드백을 반영해 수정하기':'과제 작성'):'제출 상태'}</h2>${canEdit?`<label for="acBody">${t.kind==='text'?'내 글':'함께 남길 글 · 선택'}</label><textarea id="acBody" maxlength="30000">${esc(w.draft)}</textarea>${t.kind!=='text'?`<div class="ac-file"><label for="acFile">${esc(labels[t.kind])} 파일 · 최대 50MB</label><input id="acFile" type="file" accept="${esc(t.kind)}/*"><p class="ac-meta">영상·음성은 업로드일부터 2개월 보관해요.</p>${t.kind==='audio'?'<div class="ac-actions"><button id="acRecord" type="button">음성 녹음 시작</button><button id="acStopRecord" type="button" disabled>녹음 종료</button></div>':''}<progress id="acProgress" max="100" value="0" aria-label="파일 업로드 진행률" hidden></progress><p id="acUploadStatus" class="ac-notice" role="status"></p><button id="acRetryUpload" type="button" hidden>업로드 다시 시도</button></div>`:''}<p id="acSaveStatus" class="ac-notice" role="status" aria-live="polite">저장됨</p><div class="ac-actions"><button id="acSave" type="button">임시 저장</button><button id="acSubmit" class="ac-primary" type="button">제출</button></div>`:`<p class="ac-muted">${w.state==='submitted'?'선생님이 확인 중이에요. 피드백이 도착하면 이곳에서 확인할 수 있어요.':w.state==='approved'?'피드백이 완료됐어요. 원문과 피드백은 위 기록에서 확인할 수 있어요.':'수강 기간이 끝나 과거 기록만 확인할 수 있어요.'}</p>`}</div>`:''}
       </div>${desk?`<div class="ac-card"><h2>피드백</h2>${canReview?`<label for="acFeedback">피드백</label><textarea id="acFeedback" maxlength="16000">${esc(feedbackText(r))}</textarea><p id="acSaveStatus" class="ac-notice" role="status" aria-live="polite">${r?'임시 저장된 피드백':'학생에게 전달하기 전까지 선생님만 볼 수 있어요.'}</p><div class="ac-actions"><button id="acSave" type="button">임시 저장</button><button id="acRevision" type="button">수정 요청 전달</button><button id="acApprove" class="ac-primary" type="button">피드백 전달</button></div>`:'<p class="ac-muted">학생에게 피드백을 전달했어요.</p>'}</div>`:''}</div>`;
+    const source=new URLSearchParams(location.search), wonder=source.get('wonder');
+    if(!desk&&source.get('task')===t.id&&/^[a-f0-9-]{36}$/i.test(wonder)){
+      const back=document.createElement('button');
+      back.type='button';
+      back.textContent=v?'제출 확인·반 공유':'내 원더몬크';
+      if(v)back.className='ac-primary';
+      back.onclick=()=>guarded(async()=>{
+        if(busyUpload||recorder?.state==='recording'){msg('업로드 또는 녹음이 끝난 뒤 이동해 주세요.',true);return;}
+        await flush();stopRecording();
+        location.href='wonder-training.html?'+new URLSearchParams({app:wonder,day:source.get('due'),mission:t.id});
+      });
+      $('acBack').after(back);
+    }
     $('acBack').onclick=()=>guarded(async()=>{if(busyUpload||recorder?.state==='recording'){msg('업로드 또는 녹음이 끝난 뒤 이동해 주세요.',true);return;}await flush();stopRecording();current=null;dirty=false;$('acEditor').hidden=true;$('acList').hidden=false;await list();});
     if($('acPlay'))$('acPlay').onclick=()=>guarded(async()=>{
       const data=await MONC_MEDIA.read(v.media.id);

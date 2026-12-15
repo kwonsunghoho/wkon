@@ -1,7 +1,7 @@
 import { field, h, isoKst, label, localKst, notice, options, rpc, run, when } from './wonder-common.js?v=20261204-video-storage';
 
+import { feed, clock, dayOf, nextCheck } from './wonder-feed-api.js?v=20261215a';
 const attendanceChoices = [['present', '출석'], ['absent', '결석'], ['excused', '예외 인정']];
-const needsSubmission = (task) => ['upcoming', 'missing'].includes(task.status);
 const picker = (caption, key, choices, selected) =>
   '<label class="wm-field"><span>' + caption + '</span><span class="wm-picker-value">' +
   '<span class="wm-picker-caption" aria-hidden="true">' + h(choices.find(([id]) => id === selected)?.[1]) + '</span>' +
@@ -29,7 +29,7 @@ export async function classTraining(host, program, showMissions = false) {
 
   const locationGroup = new URLSearchParams(location.search).get('class');
   let group = classes.find((item) => item.id === locationGroup)?.id ?? classes[0].id;
-  let current, data, refreshNumber = 0, dirty = false, mission, missingOnly = false;
+  let current, data, refreshNumber = 0, dirty = false, mission, filter = '';
   panel.innerHTML = '<h2>' + heading + '</h2><div class="wm-class-pickers">' +
     (classes.length > 1
       ? picker('반', 'class', classes.map((item) => [item.id, item.name]), group)
@@ -58,6 +58,7 @@ export async function classTraining(host, program, showMissions = false) {
     const previous = group;
     group = next;
     mission = undefined;
+    filter = '';
     try {
       await refresh();
       if (!panel.isConnected) return;
@@ -249,37 +250,64 @@ export async function classTraining(host, program, showMissions = false) {
     });
   }
 
+  let timer, deskId = 0;
+  const filters = { submitted:'정시', late:'지각', missing:'미제출', upcoming:'대기', excused:'예외' };
+  const refreshMissions = async () => {
+    if (!panel.isConnected || document.hidden) return;
+    try {
+      await refresh();
+    } catch {
+      if (panel.isConnected) notice('명단을 갱신하지 못했습니다. 새로고침해 주세요.', true);
+    }
+  };
+
   function renderMissions() {
+    clearTimeout(timer);
     const box = find('[data-work]');
     const tasks = new Map(data.students.flatMap((student) => student.tasks.map((task) => [task.id, task])));
     const context = find('[data-context]');
-    if (!tasks.size) {
-      context.replaceChildren();
-      box.innerHTML = '<p class="wm-gap">이 반에 등록된 미션이 없습니다.</p><p class="wm-gap"><a href="academy-desk.html">미션 등록 화면 열기</a></p>';
-      return;
-    }
-
     const ordered = [...tasks.values()].sort((a, b) => Date.parse(b.due_at) - Date.parse(a.due_at));
     if (mission === undefined || (mission && !tasks.has(mission))) {
-      mission = (ordered.find((task) => Date.parse(task.due_at) <= Date.now()) ?? ordered.at(-1)).id;
+      const now = new Date().toISOString();
+      mission = ([...ordered].reverse().find((t) => dayOf(t.due_at) === dayOf(now) && Date.parse(t.due_at) > Date.now()) ??
+        ordered.find((t) => Date.parse(t.due_at) <= Date.now()) ?? ordered.at(-1))?.id;
     }
-    context.innerHTML = picker('미션', 'mission', [...ordered.map((task) => [task.id, task.title]), ['', '전체 미션']], mission);
+    context.innerHTML = tasks.size ? picker('미션', 'mission', [...ordered.map((task) =>
+      [task.id, dayOf(task.due_at).slice(5).replace('-', '/') + ' ' + clock(task.due_at) + ' · ' + task.title]), ['', '전체 미션']], mission) : '';
     box.innerHTML = '<div class="wm-line wm-gap"><p class="hint" data-mission-deadline></p>' +
-      '<label class="choice"><input type="checkbox" data-missing' + (missingOnly ? ' checked' : '') + '>미제출만 보기</label></div>' +
-      '<ul class="wm-list wm-mission-list" data-results></ul><p class="wm-gap"><a href="academy-desk.html">미션 등록·피드백 열기</a></p>';
-    const select = find('[data-mission]'), check = find('[data-missing]');
+      '<button data-recheck>새로고침</button></div><div class="wm-status-filter" data-counts></div>' +
+      '<p class="hint" data-feedback-note></p><ul class="wm-list wm-mission-list" data-results></ul>' +
+      '<p class="wm-gap"><a href="academy-desk.html">미션 등록·피드백 열기</a></p>';
+    const select = find('[data-mission]'), selected = tasks.get(mission);
+    const selectedDay = selected && dayOf(selected.due_at);
+    find('[data-mission-deadline]').textContent = selected
+      ? selectedDay + ' ' + clock(selected.due_at) + ' 마감 (한국)' : tasks.size ? '전체 미션 · 과제 건수' : '등록된 미션이 없습니다.';
+    const entries = data.students.flatMap((student) =>
+      student.tasks.filter((t) => !mission || t.id === mission));
+    let feedback;
     function renderList() {
-      const selected = tasks.get(mission);
-      find('[data-mission-deadline]').textContent = selected ? '마감 ' + when(selected.due_at) : '';
-      const entries = data.students.flatMap((student) => {
+      const counts = find('[data-counts]');
+      counts.innerHTML = [['','전체'], ...Object.entries(filters)].map(([key, text]) =>
+        '<button data-filter="' + key + '" aria-pressed="' + (filter === key) + '">' + text +
+        '<b>' + entries.filter((t) => !key || t.status === key).length + '</b></button>').join('');
+      counts.onclick = (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        filter = button.dataset.filter;
+        renderList();
+        counts.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      };
+      const rows = data.students.flatMap((student) => {
         const visible = student.tasks.filter((task) =>
-          (!mission || task.id === mission) && (!missingOnly || needsSubmission(task))
+          (!mission || task.id === mission) && (!filter || task.status === filter)
         );
         if (!visible.length) return [];
         if (selected) {
+          const t = visible[0];
           return '<li><div class="wm-line"><a href="wonder-training.html?app=' + h(student.app) + '">' + h(student.name) +
-            '</a><span class="wm-mission-state" data-state="' + h(visible[0].status) + '">' + h(missionLabel(visible[0])) +
-            '</span></div>' + (visible[0].submitted_at ? '<p class="hint">' + h(when(visible[0].submitted_at)) + ' 제출</p>' : '') + '</li>';
+            '</a><span class="wm-mission-state" data-state="' + h(t.status) + '">' + h(missionLabel(t)) +
+            '</span></div>' + (t.submitted_at ? '<p class="hint">최초 제출 ' + dayOf(t.submitted_at) + ' ' + clock(t.submitted_at) + '</p>' : '') +
+            (feedback ? '<p class="hint">피드백 보낸 대상 ' + (feedback[student.app] || 0) + '명</p>' : '') + '</li>';
         }
         const required = student.tasks.filter((task) => task.required);
         return '<li><details><summary><strong>' + h(student.name) + '</strong> · 필수 미션 ' +
@@ -287,20 +315,59 @@ export async function classTraining(host, program, showMissions = false) {
           visible.map((task) => '<li>' + h(task.title) + ' · ' + h(missionLabel(task)) + '</li>').join('') +
           '</ul><a href="wonder-training.html?app=' + h(student.app) + '">수강생 기록</a></details></li>';
       });
-      find('[data-results]').innerHTML = entries.join('') ||
-        (missingOnly ? '<li>제출을 기다리는 학생이 없습니다.</li>' : '<li>이 미션을 받은 학생이 없습니다.</li>');
+      find('[data-results]').innerHTML = rows.join('') || '<li>해당하는 학생이 없습니다.</li>';
     }
-    select.onchange = () => {
+    if (select) select.onchange = () => {
       mission = select.value;
-      select.previousElementSibling.textContent = select.selectedOptions[0].text;
-      renderList();
+      filter = '';
+      renderMissions();
     };
-    check.onchange = () => {
-      missingOnly = check.checked;
-      renderList();
-    };
+    find('[data-recheck]').onclick = run(refreshMissions);
     renderList();
+
+    const rev = ++deskId, classId = group;
+    const upcoming = data.students.flatMap((s) => s.tasks);
+    const schedule = (now) => {
+      clearTimeout(timer);
+      timer = nextCheck(upcoming, now, refreshMissions);
+    };
+    schedule(new Date().toISOString());
+    const slot = find('[data-schedule]');
+    if (slot.dataset.group !== classId) slot.replaceChildren();
+    feed('desk', { class: classId, day: selectedDay }).then((info) => {
+      if (rev !== deskId || !panel.isConnected || group !== classId || !info?.now) return;
+      schedule(info.now);
+      if (selected) {
+        feedback = info.feedback;
+        find('[data-feedback-note]').textContent = '이날 피드에서 댓글을 받은 팀원은 한 명씩만 셉니다. 완주에는 반영되지 않습니다.';
+        renderList();
+      }
+      if (slot.dataset.group === classId && slot.querySelector('details[open]')) return;
+      slot.dataset.group = classId;
+      slot.innerHTML = '<details class="wm-gap"><summary>반 피드 고정 공지</summary><form>' +
+        '<label class="wm-field">같은 반에 표시할 안내<textarea maxlength="1000" rows="4">' + h(info.notice) +
+        '</textarea></label><button>공지 저장</button></form></details>';
+      slot.querySelector('form').onsubmit = run(async () => {
+        if (group !== classId) return;
+        await feed('notice', { class: classId, body: slot.querySelector('textarea').value.trim() });
+        notice('반 피드 공지를 저장했습니다.');
+      });
+    }).catch(() => {
+      if (rev === deskId && panel.isConnected) find('[data-feedback-note]').textContent = '반 피드 정보는 잠시 후 다시 확인해 주세요.';
+    });
   }
 
   await refresh();
+  if (showMissions && panel.isConnected) {
+    const observer = new MutationObserver(() => {
+      if (panel.isConnected) return;
+      observer.disconnect();
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refreshMissions);
+      window.removeEventListener('pageshow', refreshMissions);
+    });
+    observer.observe(host, { childList: true });
+    document.addEventListener('visibilitychange', refreshMissions);
+    window.addEventListener('pageshow', refreshMissions);
+  }
 }

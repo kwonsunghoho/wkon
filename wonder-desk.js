@@ -17,7 +17,7 @@ import {
 } from './wonder-common.js?v=20261208-review-submission-order';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261212-interview-export';
 import { bankPage } from './wonder-bank.js';
-import { classTraining } from './wonder-class-training.js?v=20261205-class-work';
+import { classTraining } from './wonder-class-training.js?v=20261215-feed';
 import { downloadIntakeContacts, downloadInterviewContacts } from './wonder-roster-export.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),

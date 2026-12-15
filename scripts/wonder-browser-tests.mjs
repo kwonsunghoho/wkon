@@ -40,6 +40,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
         if (name === 'wonder_catalog' && !args.p_slug && catalogListing) return catalogListing;
         if (name === 'wonder_catalog') return { data: await json('select public.wonder_catalog($1) j', [args.p_slug]) };
         if (name === 'academy_api') return { data: await json('select public.academy_api($1,$2) j', [args.p_action, JSON.stringify(args.p)]) };
+        if (name === 'wonder_feed') return { data: await json('select public.wonder_feed($1,$2) j', [args.p_action, JSON.stringify(args.p)]) };
         if (name !== 'wonder_api') return { error: { message: '미연결', code: 'PGRST202' } };
         if (failSave && args.p_action === 'review_save') return { error: { message: '연결을 다시 확인해 주세요.' } };
         const data = await api(args.p_action, args.p);
@@ -512,7 +513,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
         await listRows.filter({ hasText: '정유라' }).getByText('제출 완료', { exact: true }).waitFor();
         await listRows.filter({ hasText: '윤서린' }).getByText('마감 후 제출', { exact: true }).waitFor();
         await shot('29-직원-미션-375', 375);
-        await pg.getByRole('checkbox', { name: '미제출만 보기' }).check();
+        await pg.locator('[data-filter="missing"]').click();
         assert.equal(await listRows.count(), 1);
         await listRows.filter({ hasText: '김지민' }).getByText('미제출', { exact: true }).waitFor();
         actor = reviewer;
