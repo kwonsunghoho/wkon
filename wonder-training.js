@@ -115,7 +115,10 @@ async function refresh() {
     '</section>';
   const refundStatus = r.refund_state ? label(r.refund_state) : d.eligible ? '승인 대기' : '조건 확인 중';
   stopFeed?.();
-  host.innerHTML = (d.own ? '<div id="wmFeed" hidden></div>' : '') + taskSection + reportSection + attendanceSection +
+  host.innerHTML = (d.own ? '<div id="wmFeed" hidden></div>' +
+    '<section class="wm-training-section"><a class="wm-btn" href="' + h('sojae.html?' + new URLSearchParams({
+      category: 'wonder', app, tab: 'archive',
+    })) + '">원더몬크 소재 아카이브</a></section>' : '') + taskSection + reportSection + attendanceSection +
     '<details id="myRefund" class="wm-training-section"' + (opened.has('myRefund') || !d.own ? ' open' : '') +
     '><summary><span>환급·완주</span><small>' + h(refundStatus) + '</small></summary><dl class="wm-data">' +
     '<dt>출석 인정</dt><dd>' + d.present + ' / ' + attendanceTotal + '회</dd>' +

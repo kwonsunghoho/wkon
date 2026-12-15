@@ -37,7 +37,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
 // ⚠️ 코드를 고치면 여기도 올린다 — 배포 상태를 밖에서 아는 유일한 길(ai-killer 관례).
-const FN_VERSION = '2026-09-22a'   // 09-22a: 티웨이항공 → 트리니티항공 사명 반영(라벨만) / 08-16b: card_from_chat(소재 발굴 대화→소재 카드)
+const FN_VERSION = '2026-12-15-wonder-sojae'
 const FN_FEATURES = [
   'recommend',        // 질문에 맞는 경험 카드 추천
   'followup',         // 부족한 사실을 묻는 추가 질문
@@ -49,6 +49,7 @@ const FN_FEATURES = [
   'airline_profiles', // 항공사 합격 패턴 참조(레퍼런스≠정답 규칙 포함)
   'fit_gate',         // 동문서답이면 다듬지 않고 되돌린다(2026-07-30b — 오너 신고)
   'card_from_chat',   // 소재 발굴 대화에서 소재 카드 추출(2026-08-16 오너 — 무과금·하루 상한)
+  'wonder_sojae',
 ]
 const PROMPT_VERSION = 'ap-2026-08-16a'   // answer_versions.meta 에 기록 — 학습 데이터 추적용(16a: 자료 라벨 '경험 카드'→'소재 카드' 명칭만)
 
@@ -235,6 +236,22 @@ function buildSources(
     out.push({ id: 'qa' + (i + 1), text: (p.q ? 'Q. ' + p.q + '\n' : '') + 'A. ' + a, label: '추가 질문에 대한 학생 답' })
   })
   cards.forEach((c, ci) => {
+    const wonder = c.wonder_context as { raw?: string; hypothetical?: boolean; summary_confirmed?: boolean;
+      dialogue?: Array<{ student_text: string; coach_text: string }> } | undefined;
+    if (c.wonder_question_no) {
+      const label = wonder?.hypothetical || Number(c.wonder_question_no) === 3 ? '학생의 가정형 메모(실제 경험이 아님)' : '학생이 쓴 원더몬크 원문';
+      const raw = String(wonder?.raw || c.wonder_raw || '').trim();
+      if (raw) out.push({ id: `w${ci + 1}`, text: raw.slice(0, 1300), label });
+      const dialogue = wonder?.dialogue || [];
+      const turns = dialogue.map((turn, index) => ({ ...turn, asked: dialogue[index - 1]?.coach_text || '' }))
+        .filter((turn) => turn.student_text?.trim()).slice(-4);
+      for (const [i, turn] of turns.entries()) {
+        out.push({ id: `w${ci + 1}:qa${i + 1}`, text: turn.student_text.slice(0, 250),
+          label: (Number(c.wonder_question_no) === 3 ? '가정형' : '학생') + ' 답변' +
+            (turn.asked ? ' · 직전 코치 질문 ' + turn.asked.slice(0, 120) : '') });
+      }
+      if (!wonder?.summary_confirmed || wonder.hypothetical) return;
+    }
     for (const [f, label] of CARD_FIELDS) {
       const v = String(c[f] || '').trim()
       if (v) out.push({ id: 'c' + (ci + 1) + ':' + f, text: v, label: `소재 카드 "${c.title}" — ${label}` })
@@ -324,11 +341,18 @@ Deno.serve(async (req) => {
       return { session: s as Record<string, unknown>, question: q as Record<string, unknown> | null }
     }
 
-    async function loadCards(ids: string[]) {
+    async function loadCards(ids: string[]): Promise<Array<Record<string, unknown>>> {
       if (!ids.length) return []
       const { data } = await admin.from('experience_cards')
         .select('*').eq('member_id', user!.id).in('id', ids)
-      return (data ?? []) as Array<Record<string, unknown>>
+      const cards = (data ?? []) as Array<Record<string, unknown>>;
+      const wonderIds = cards.filter((card) => card.wonder_question_no).map((card) => card.id);
+      if (!wonderIds.length) return cards;
+      const { data: context } = await admin.rpc('wonder_sojae_ai', {
+        p_action: 'training', p_user: user!.id, p: { cards: wonderIds },
+      });
+      const byId = new Map(((context || []) as Array<{ id: string }>).map((item) => [item.id, item]));
+      return cards.map((card) => ({ ...card, wonder_context: byId.get(String(card.id)) }));
     }
 
     async function loadFacts(cardIds: string[]) {
@@ -407,7 +431,24 @@ Deno.serve(async (req) => {
         .select('*').eq('member_id', user.id).neq('status', 'archived')
         .order('updated_at', { ascending: false }).limit(20)
       if (cardErr) return json({ error: '소재 창고 준비가 안 됐어요.', code: 'not_ready' }, 200)
-      const cards = (allCards ?? []) as Array<Record<string, unknown>>
+      const cards = (allCards ?? []) as Array<Record<string, unknown>>;
+      const ranking = await admin.rpc('wonder_sojae_ai', {
+        p_action: 'rank', p_user: user.id, p: { question: question.content, qtype: question.qtype },
+      });
+      if (Array.isArray(ranking.data) && ranking.data.length) {
+        const preferred = ranking.data.slice(0, 12) as string[];
+        const existing = new Set(cards.map((c) => String(c.id)));
+        const missing = preferred.filter((id) => !existing.has(id));
+        if (missing.length) {
+          const { data: extra } = await admin.from('experience_cards').select('*').eq('member_id', user.id)
+            .neq('status', 'archived').in('id', missing);
+          cards.push(...(extra || []));
+        }
+        const order = new Map(preferred.map((id, index) => [id, index]));
+        cards.sort((a, b) => (order.get(String(a.id)) ?? preferred.length) - (order.get(String(b.id)) ?? preferred.length));
+        cards.splice(20);
+      }
+      const hasWonder = cards.some((card) => card.wonder_question_no);
       if (!cards.length) {
         return json({
           ok: true, candidates: [],
@@ -419,7 +460,9 @@ Deno.serve(async (req) => {
 
       const cardLines = cards.map((c, i) =>
         `${i + 1}. (id:${c.id}) "${c.title}" — 유형:${c.exp_type || '?'} / 쓴 횟수:${c.use_count || 0}`
-        + (c.action ? ` / 행동: ${String(c.action).slice(0, 60)}` : '')
+        + (c.wonder_question_no ? ` / 원더몬크 Q${c.wonder_question_no}${c.wonder_question_no === 3 ? ' (가정형)' : ''}`
+          + ` / 학생 원문: ${String(c.wonder_raw || '').slice(0, 350)}` : '')
+        + (c.action && !c.wonder_question_no ? ` / 행동: ${String(c.action).slice(0, 60)}` : '')
         + (c.result ? ` / 결과: ${String(c.result).slice(0, 40)}` : '')).join('\n')
 
       const SCHEMA = {
@@ -451,7 +494,8 @@ Deno.serve(async (req) => {
         system: [{ type: 'text', text: BASE_RULES + `
 
 [할 일]
-학생의 경험 카드 중 이 질문에 맞는 것을 고른다. 최대 3개, 맞는 게 없으면 빈 배열.
+학생의 경험 카드 중 이 질문에 맞는 것을 고른다. 최대 ${hasWonder ? 5 : 3}개, 맞는 게 없으면 빈 배열.
+${hasWonder ? '- 질문에 실제로 맞는 소재를 관련성 순서로 보여라. 충분히 관련성이 높은 경우 3~5개를 제안하되 억지로 늘리지 마라. 원더몬크 가정형 메모는 과거에 실제로 겪은 경험으로 추천하지 마라.\n' : ''}
 - fit: good(그대로 쓸 만함) / partial(사실을 보태면 됨) / weak(억지로 맞추면 위험)
 - reason: 왜 맞는지/왜 약한지 한 문장('~요'로).
 - missing: 이 카드로 답하려면 더 필요한 사실(예: "그때 실제로 한 말"). 없으면 빈 배열.
@@ -466,7 +510,7 @@ Deno.serve(async (req) => {
       // ⚠️ AI 가 지어낸 card_id 는 버린다 — 실제 이 학생 카드만 통과.
       const own = new Set(cards.map((c) => String(c.id)))
       const p = parsed as { candidates?: Array<{ card_id: string; fit: string; reason: string; missing: string[] }>; new_card_hint?: string }
-      const candidates = (p.candidates ?? []).filter((c) => own.has(c.card_id)).slice(0, 3)
+      const candidates = (p.candidates ?? []).filter((c) => own.has(c.card_id)).slice(0, hasWonder ? 5 : 3)
       console.log('recommend', { session: session.id, cards: cards.length, out: candidates.length, usage })
       return json({ ok: true, candidates, new_card_hint: p.new_card_hint ?? '' })
     }
@@ -558,6 +602,7 @@ Deno.serve(async (req) => {
       const cards = await loadCards(((session.selected_cards ?? []) as string[]).slice(0, 3))
       const facts = await loadFacts(cards.map((c) => String(c.id)))
       const sources = buildSources(String(session.draft || ''), qa, cards, facts)
+      const usesWonder = cards.some((card) => card.wonder_question_no);
 
       const SCHEMA = {
         type: 'object',
@@ -583,7 +628,8 @@ Deno.serve(async (req) => {
         system: [{ type: 'text', text: BASE_RULES + `
 
 [할 일]
-답변을 쓰기 전에 빠진 사실을 찾아 **한 번에 1~2개만** 묻는다.
+답변을 쓰기 전에 빠진 사실을 찾아 **한 번에 ${usesWonder ? '1개만' : '1~2개만'}** 묻는다.
+${usesWonder ? '- 원더몬크 원문과 추가 대화에서 확인한 사실은 다시 묻지 말고, 가정형 메모는 과거의 실제 일로 해석하지 마라.\n' : ''}
 - 이미 자료에 있는 것을 다시 묻지 마라.
 - 답변에 반드시 필요한 사실부터: 언제/어디서 → 학생의 역할 → 실제 문제 → 학생이 직접 한 행동
   → 실제로 한 말 → 왜 그 방법을 골랐나 → 상대의 실제 반응 → 확인 가능한 결과 → 이후 달라진 것.
@@ -601,7 +647,7 @@ Deno.serve(async (req) => {
         }],
       })
       const p = parsed as { enough?: boolean; questions?: Array<{ q: string; why: string }>; note?: string }
-      return json({ ok: true, enough: !!p.enough, questions: (p.questions ?? []).slice(0, 2), note: p.note ?? '' })
+      return json({ ok: true, enough: !!p.enough, questions: (p.questions ?? []).slice(0, usesWonder ? 1 : 2), note: p.note ?? '' })
     }
 
     // ═════════════════════════════════════════════════════════════════════

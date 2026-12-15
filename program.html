@@ -513,24 +513,41 @@
         cards = [];
       }
       var recMap = {};
+      var recOrder = [];
+      var wonderUses = {};
+      if (cards.some(function (c) { return c.wonder_question_no; })) {
+        var usage = await MONC.sb.rpc('wonder_sojae', { p_action: 'training_usage', p: { session: SESS.id } });
+        if (!usage.error) {
+          wonderUses = usage.data?.uses || {};
+          recOrder = usage.data?.picks || [];
+        }
+      }
 
       function paint() {
         var el = box.querySelector('#expList');
         if (!cards.length) {
           el.innerHTML = '<div class="notice">아직 소재 카드가 없어요. <b>새 소재 카드 만들기</b>로 첫 카드를 만들어 보세요.</div>';
         } else {
-          el.innerHTML = cards.map(function (c) {
+          var ordered = recOrder.length ? cards.slice().sort(function (a, b) {
+            var rank = function (c) { var i = recOrder.indexOf(c.id); return i === -1 ? recOrder.length : i; };
+            return rank(a) - rank(b);
+          }) : cards;
+          el.innerHTML = ordered.map(function (c) {
             var sel = selected.indexOf(c.id) >= 0;
             var rec = recMap[c.id];
             return '<button type="button" class="exp-item' + (sel ? ' sel' : '') + '" data-id="' + esc(c.id) + '">' +
               '<span class="exp-check">' + (sel ? '✓' : '') + '</span>' +
               '<span class="exp-body"><b>' + esc(c.title) + '</b>' +
-              '<small>' + esc(c.exp_type || '') + (c.period_text ? ' · ' + esc(c.period_text) : '') +
+              '<small>' + (c.wonder_question_no ? '원더몬크 Q' + Number(c.wonder_question_no) + (Number(c.wonder_question_no) === 3 ? ' · 가정형 메모' : '') : esc(c.exp_type || '')) + (c.period_text ? ' · ' + esc(c.period_text) : '') +
               (c.use_count >= 2 ? ' · 이미 ' + c.use_count + '개 답변에 사용' : '') + '</small>' +
+              (wonderUses[c.id]?.length ? '<small>사용한 질문 · ' + wonderUses[c.id].map(function (item) {
+                return esc(item.question || item.day + '일차 질문');
+              }).join(' / ') + '</small>' : '') +
               (rec ? '<span class="exp-fit ' + esc(rec.fit) + '">' +
                 (rec.fit === 'good' ? '잘 맞아요' : rec.fit === 'partial' ? '보태면 돼요' : '위험해요') +
                 '</span><small>' + esc(rec.reason) +
-                (rec.missing && rec.missing.length ? ' (더 필요한 것: ' + rec.missing.map(esc).join(', ') + ')' : '') + '</small>' : '') +
+                (rec.missing && rec.missing.length ? ' (더 필요한 것: ' + rec.missing.map(esc).join(', ') + ')' : '') + '</small>' :
+                recOrder.indexOf(c.id) >= 0 ? '<span class="exp-fit good">초기 추천</span>' : '') +
               '</span></button>';
           }).join('');
           el.querySelectorAll('.exp-item').forEach(function (item) {
@@ -557,7 +574,12 @@
           box.querySelector('#recNote').innerHTML = '<div class="notice warn">' + esc((r && r.error) || '추천을 받지 못했어요.') + '</div>';
           return;
         }
-        (r.candidates || []).forEach(function (c) { recMap[c.card_id] = c; });
+        var candidates = r.candidates || [];
+        recMap = {};
+        candidates.forEach(function (c) { recMap[c.card_id] = c; });
+        if (cards.some(function (c) { return c.wonder_question_no; })) {
+          recOrder = candidates.filter(function (c) { return c.fit !== 'weak'; }).map(function (c) { return c.card_id; });
+        }
         if (r.new_card_hint) box.querySelector('#recNote').innerHTML = '<div class="notice">' + esc(r.new_card_hint) + '</div>';
         AP.logEvent('ap_recommend', { d: DAY.day_no });
         paint();
@@ -676,6 +698,10 @@
         (SESS.selected_cards || []).forEach(function (cid) {
           var c = CARDS.filter(function (x) { return x.id === cid; })[0];
           if (!c) return;
+          if (c.wonder_question_no && c.wonder_raw) {
+            if (Number(c.wonder_question_no) !== 3) lines.push(c.wonder_raw.trim());
+            return;
+          }
           ORDER.forEach(function (f) {
             var v = (c[f] || '').trim();
             if (v) lines.push(v);

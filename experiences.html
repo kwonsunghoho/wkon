@@ -285,6 +285,13 @@
       return '<span class="st-chip st-draft">작성 중</span>';
     }
 
+    function openWonderCard(card) {
+      if (!card.wonder_question_no || !card.wonder_app_id) return false;
+      location.href = 'sojae.html?' + new URLSearchParams({ category: 'wonder', app: card.wonder_app_id,
+        question: card.wonder_question_no, card: card.id });
+      return true;
+    }
+
     async function loadList() {
       var el = $('cardList');
       cards = await AP.store.listCards();
@@ -301,14 +308,14 @@
       el.innerHTML = cards.map(function (c) {
         return '<button type="button" class="card-item" data-id="' + esc(c.id) + '">' +
           '<b>' + esc(c.title) + '</b>' + statusChip(c) +
-          '<small>' + esc(c.exp_type || '유형 미정') +
+          '<small>' + (c.wonder_question_no ? '원더몬크 Q' + Number(c.wonder_question_no) : esc(c.exp_type || '유형 미정')) +
           (c.period_text ? ' · ' + esc(c.period_text) : '') +
           (c.use_count ? ' · 답변 ' + c.use_count + '개에 사용' : '') + '</small></button>';
       }).join('');
       el.querySelectorAll('.card-item').forEach(function (b) {
         b.addEventListener('click', function () {
           var c = cards.filter(function (x) { return x.id === b.dataset.id; })[0];
-          if (c) openEdit(c);
+          if (c && !openWonderCard(c)) openEdit(c);
         });
       });
 
@@ -319,6 +326,7 @@
         var eid = new URLSearchParams(location.search).get('edit');
         var ec = eid && cards.filter(function (x) { return x.id === eid; })[0];
         if (ec) {
+          if (openWonderCard(ec)) return;
           openEdit(ec);
           $('editNote').innerHTML = '<div class="notice"><b>소재 발굴 대화에서 추려 온 카드예요.</b> ' +
             '이미 저장돼 있어요 — 칸을 훑어보고 사실과 다르면 고쳐 주세요. 지어낸 것보다 빈칸이 나아요.</div>';

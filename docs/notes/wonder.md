@@ -77,6 +77,15 @@
 - [피드 DB](../../supabase/migrations/20261215082418_wonder_daily_feed.sql)는 공유한 버전만 참조한다. 마지막 항목의 공유를 끄면 글과 댓글을 숨기고 재공유 시 새 글을 만든다. 작성자와 열람자의 현재 배정·수강 기간을 대조한다. [파일 중계 함수](../../supabase/functions/wonder-feed-media/index.ts)는 각 요청에 로그인과 공유 권한을 확인하며 원본 경로나 서명 주소를 전달하지 않는다. 기존 파일 보관 기간을 따른다.
 - 운영자와 담당 강사는 미션 현황 하단의 반 피드 고정 공지에서 안내를 편집한다. 팀원 피드백은 해당 마감일의 현재 공유 글에 댓글을 남긴 서로 다른 팀원 수를 작성자별로 표시한다. 자기 글은 제외한다. 최소 인원·인정 기한·수정과 삭제·미달 처리는 미정이며 제출·완주·환급에 반영하지 않는다.
 
+## 소재 발굴과 학생 아카이브
+
+- [소재 발굴](../../sojae.html?category=wonder)의 원더몬크 탭은 개강 전 사전과제다. 수강 등록이 끝나면 5개 영역의 30문항을 원하는 순서로 연다. 같은 번호로 원문이 바뀌거나 노출 순서가 바뀌어도 기존 경험이 연결된다. 기존 일일 문항 풀은 `questions`를 유지한다.
+- [원더몬크 소재 마이그레이션](../../supabase/migrations/20261215101744_wonder_sojae.sql)은 비공개 교재·대화·분석·피드백 저장소와 기존 `experience_cards`의 출처 컬럼을 만든다. 교재와 AI 지침은 [등록 스크립트](../../scripts/wonder-sojae-seed.mjs)로 오너가 가진 TXT에서 추출한 비공개 SQL로 등록한다. 같은 원문으로 등록을 다시 실행해도 문항이나 관리자가 바꾼 노출 설정이 늘어나거나 덮이지 않는다.
+- 경험마다 소재 창고의 카드 UUID를 쓴다. 학생 원문과 코치가 제안한 요약을 따로 저장한다. 완료는 문항 단위이며 Q12는 칭찬과 지적을 나눈다. 자동 저장이 실패한 원문은 같은 탭에서 복구한다. 다른 창에서 바뀐 원문을 덮어쓰는 대신 별도 경험으로 보관할 수 있다. 소재 삭제는 목록에서 보관 상태로 전환한다.
+- 나의 원더몬크 → 원더몬크 소재 아카이브에서 최신 경험, 대화, 정리, 답변 훈련 사용 이력, 캐릭터 분석과 선생님 피드백을 본다. 캐릭터 분석은 30문항 완료 기록과 근거가 있을 때 저장한다. 학생의 선택과 교사의 추천은 따로 기록한다. `wonder_sojae_updates`의 Supabase Realtime INSERT·UPDATE 알림으로 아카이브를 다시 읽으며 내용은 매번 서버가 권한을 확인한 후 응답한다.
+- 관리자 → 콘텐츠 → 소재 문제에는 원더몬크 문항 관리와 소재 아카이브가 있다. 기수와 반을 선택해 성호쌤·새암쌤·유리쌤 등 담당 선생님 계정 세 자리까지 배정한다. 반 담당 선생님은 자신의 공개 피드백과 내부 메모를 편집하며, 학생은 공개 피드백을 본다. 담당 선생님 계정에는 전체 사이트 관리자 권한을 줄 필요가 없다.
+- 운영 순서는 마이그레이션 → 비공개 교재 등록 → [wonder-sojae-coach](../../supabase/functions/wonder-sojae-coach/index.ts)와 [answer-program](../../supabase/functions/answer-program/index.ts)의 코드 배포 → 화면 승인 뒤 사이트 배포 → 반별 선생님 배정이다. Edge Functions의 Verify JWT를 켜고 Anthropic 프로젝트 비밀값 `ANTHROPIC_API_KEY`를 사용한다. 운영 확인 후 [적용 현황](implementation-status.md)에 기록한다.
+
 ## 검증과 로컬 미리보기
 
 - `node scripts/wonder-mission-periods-tests.mjs`로 한국 시간 자정, 개강일과 주차 경계, 중복 인원, 배정 범위를 확인한다.
@@ -84,6 +93,7 @@
 - 브라우저 영상 변환은 [Mediabunny 1.66.5](https://github.com/Vanilagy/mediabunny/tree/v1.66.5)와 같은 버전의 AAC 확장을 사용한다. MPL 2.0 원본은 링크에서 확인할 수 있다. [번들 입력](../../scripts/wonder-video-codecs.ts)에 재생성 명령이 있다. 브라우저에 AAC 인코더가 없으면 번들의 로컬 워커를 사용한다.
 
 - ACADEMY_PGLITE_MODULE을 @electric-sql/pglite 설치 경로의 dist/index.js로 지정하고 node scripts/wonder-tests.mjs를 실행한다. 기존 수업 마이그레이션까지 적용한 메모리 DB에서 운영 단계, 권한, 환급, 정규반 연결, 기록 삭제를 확인한다.
+- 원더몬크 소재 발굴은 `WONDER_SOJAE_SOURCE`에 비공개 원본 TXT 경로를 넣은 뒤 `node scripts/wonder-sojae-tests.mjs`로 검증한다. 화면까지 검증할 때 `WONDER_SOJAE_BROWSER=1`, `ACADEMY_RUNTIME_MODULES`, `WONDER_CHROME`, `WONDER_SOJAE_SHOTS`를 지정한다. 테스트는 격리 DB에 실제 마이그레이션을 실행하고 운영 인증·네트워크·AI 호출을 스텁으로 바꾼다.
 - WONDER_BROWSER=1, WONDER_PLAYWRIGHT, WONDER_CHROME을 지정하면 같은 테스트가 Chrome에서 파일 업로드 중단 후 재전송, 접수·입금 대조·심사·후기 동의를 점검하고 375·768·1280px 화면을 저장한다. 검증 도구에 tus-js-client 4.3.1을 함께 설치하거나 WONDER_TUS로 dist/tus.min.js 경로를 지정한다.
 - deno test --allow-env scripts/wonder-edge-tests.ts는 통신을 대체해 영상 전송 예약, 단기 재생권, 예약 발송, 재시도를 확인한다.
 - node scripts/wonder-tests.mjs --preview는 http://127.0.0.1:43863 에서 이 PC 전용 역할별 예시 화면을 연다. 심사 화면에는 직접 만든 8초짜리 테스트 영상과 연속 심사할 지원자 두 명이 있다. 미리보기는 운영 DB와 외부 영상·메일 서비스에 접속하지 않는다. 다시 시작하면 예시 데이터가 초기화된다.

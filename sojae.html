@@ -360,18 +360,22 @@
     body.booting .pickview { display: none; }
     .pv-h { font-size: 17px; font-weight: 800; line-height: 1.5; word-break: keep-all; margin-bottom: 4px; }
     .pv-sub { font-size: 13px; color: var(--text-muted); line-height: 1.55; word-break: keep-all; }
-    /* 다섯 갈래를 한 줄에 — 순서(초급→심화→KE20)가 한눈에 보여야 고르는 기준이 선다.
-       KE20(2026-08-28)은 오너 지시로 심화 옆 5번째 칸(전체 폭 별도 줄 안 — 기각).
-       375px 에서 칸 하나가 62px 라 gap 을 8→6 으로 줄였다 — 라벨 2글자·KE20 이 들어간다. */
-    .pv-levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 14px 0 12px; }
-    .pv-lv { min-height: 60px; padding: 8px 4px; border-radius: 14px; cursor: pointer;
+    /* 기존 다섯 난이도 뒤에 원더몬크 탭을 둔다. 360px 이하에서는 탭의 글자 폭을 확보한다. */
+    .pv-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(65px, 1.2fr); gap: 4px; margin: 14px 0 12px; }
+    .pv-lv { min-height: 60px; padding: 7px 3px; border-radius: 14px; cursor: pointer;
       background: var(--surface); border: 1.5px solid var(--border); color: var(--text);
       font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 3px; color-scheme: light; }
+      text-align: center; gap: 3px; color-scheme: light; }
     .pv-lv-t { font-size: 15px; font-weight: 800; }
-    .pv-lv-n { font-size: 12px; color: var(--text-muted); }
+    .pv-lv-n { font-size: 12px; color: var(--text-muted); line-height: 1.2; }
     .pv-lv[aria-pressed="true"] { background: var(--action); border-color: transparent; color: var(--action-ink); }
     .pv-lv[aria-pressed="true"] .pv-lv-n { color: var(--action-ink); opacity: .85; }
+    .pv-wonder { color: var(--accent-ink); text-decoration: none; }
+    .pv-wonder .pv-lv-t { font-size: 14px; white-space: nowrap; }
+    @media (max-width: 360px) {
+      .pv-levels { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .pv-wonder { grid-column: 1 / -1; min-height: 44px; }
+    }
     .pv-desc { font-size: 13px; color: var(--text-muted); line-height: 1.55; word-break: keep-all;
       margin-bottom: 12px; }
     .pv-card { border: 1.5px solid var(--accent-dark); border-radius: 14px; padding: 14px;
@@ -433,6 +437,7 @@
     #nbChoices .nb-reason {color:#145b54}
   </style>
   <link rel="stylesheet" href="sojae-writing.css?v=1">
+  <link rel="stylesheet" href="sojae-wonder.css?v=1">
 </head>
 <body data-nav-offset class="booting">
   <!-- 페이지 제목 h1 (2026-08-02 D-2) — 이 화면의 시각 제목은 이미지·장식 요소라
@@ -463,6 +468,12 @@
       <div id="pvList"></div>
     </details>
   </div>
+
+  <section class="sw" id="wonderSojae" aria-label="원더몬크 소재 발굴" hidden>
+    <p id="swNotice" class="sw-status" role="status">원더몬크를 불러오는 중입니다.</p>
+    <div id="swContent"></div>
+  </section>
+  <div id="swEditorFooter" class="sw-editor-footer" hidden></div>
 
   <section id="writingView" aria-label="중급 답변 작성" hidden>
     <header class="wr-head"><div class="wr-meta"><span>중급 면접 질문</span><span id="wrStatus" role="status"></span></div><h2 id="wrQuestion"></h2></header>
@@ -1839,7 +1850,7 @@
           + '<span class="pv-lv-t">' + LEVEL_LABEL[lv] + '</span>'
           + '<span class="pv-lv-n">' + (dn ? '완료 ' + dn + '/' + lvPool.length : lvPool.length + '문제')
           + '</span></button>';
-      }).join('');
+      }).join('') + '<a class="pv-lv pv-wonder" href="sojae.html?category=wonder"><span class="pv-lv-t">원더몬크</span></a>';
       document.getElementById('pvDesc').textContent = S.LEVEL_DESC[_pickLevel] || '';
 
       const pool = S.poolOf(_pool, _pickLevel);
@@ -1885,7 +1896,7 @@
         b.addEventListener('click', () => pvGo(b.dataset.q)));
     }
     document.getElementById('pvLevels').addEventListener('click', e => {
-      const b = e.target.closest('.pv-lv'); if (!b) return;
+      const b = e.target.closest('button[data-lv]'); if (!b) return;
       _pickLevel = b.dataset.lv;
       window.SOJAE.setLevel(_pickLevel);           // 다음 방문·마이페이지가 같은 난이도로 열린다
       moncTrack('sojae_level_pick', { level: _pickLevel });
@@ -1953,6 +1964,14 @@
        영영 비지 않게 4초 뒤에는 무조건 연다. 정상 부트에서는 이미 떼어져 no-op. */
     setTimeout(() => document.body.classList.remove('booting'), 4000);
     (async () => {
+      if (new URLSearchParams(location.search).get('category') === 'wonder') {
+        document.body.classList.add('wonder-discovery');
+        await import('./sojae-wonder.js?v=1').then(({ init }) => init()).catch(() => {
+          document.getElementById('wonderSojae').hidden = false;
+          document.getElementById('swNotice').textContent = '원더몬크를 열지 못했어요. 새로고침해 주세요.';
+        });
+        return;
+      }
       const session = await MONC.requireSession();   // 미로그인 → login 으로 이동
       if (session && !(await MONC.requireConsent())) return;  // 약관 동의(가입 시 1회) 미완료 → 동의 게이트
       // 본인인증 게이트(2026-08-26 오너 지시) — 승준 도구는 인증 회원만(fail-open)
