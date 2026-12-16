@@ -2,6 +2,10 @@
 
 운영에서 마지막으로 확인한 함수 버전, SQL 적용 근거와 남은 작업을 기록한다. GitHub Pages 배포, Supabase 콘솔 적용, 실제 회원 동작은 각각 확인한다. SQL 파일 이름이나 저장소의 버전만으로 운영 적용을 판단하지 않는다. 답변 프로그램 전용 상태는 [별도 원장](../monc-answer-program/implementation-status.md), 배포 순서는 [Supabase 변경·적용 절차](supabase.md)를 따른다.
 
+## 관리자 운영 홈
+
+2026-12-16 [일별 집계 함수](../../supabase/migrations/20261216105725_admin_activity_series.sql)를 운영 DB에 적용했다. 익명 실행 권한 없음, 인증 역할 실행 권한과 관리자 검사, 관리자 권한 없는 호출 거부(42501)를 확인했다. 실제 관리자 로그인은 별도 확인 대상이다.
+
 ## Edge Function 배포 상태
 
 버전 확인은 `POST {"probe":true}`가 기본이다. 결제 생성이나 환불 없이 확인할 수 있다. 운영 확인일이 다른 행은 각 기록 당시의 결과다.

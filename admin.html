@@ -74,130 +74,6 @@
     .logout:hover { border-color: var(--action); color: var(--action); }
     .ic { width: 18px; height: 18px; flex: 0 0 auto; }
 
-    /* ── 셸: 데스크톱 = 좌측 사이드바(그룹 라벨 + 세로 메뉴), 모바일 = 상단 바 + 바텀시트 메뉴 ──
-       2026-07-31 브리핑 개편 · 2026-08-01 모바일 네비 개편(칩 1줄 → 시트).
-       인증 전에는 body.authed 가 없어 셸이 일반 흐름(로딩 문구만)이고,
-       requireAdmin 통과 시 JS 가 body.authed 를 붙여 그리드가 켜진다.
-       ⚠️ #tabs 의 display 는 CSS 가 정한다 — revealAdmin 은 인라인 display 를 비울 뿐('flex'/'block' 인라인 금지.
-          인라인이 남으면 모바일 시트 그리드가 죽는다. 2026-07-31 'flex' 규칙은 이 개편으로 폐기). */
-    body.authed .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-items: start; }
-    .snav { background: var(--bg2); border-right: 1px solid var(--border-soft); position: sticky; top: 0;
-            height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 20px 12px 16px; }
-    .sn-logo { display: flex; align-items: center; gap: 8px; padding: 0 10px 12px; flex: 0 0 auto; }
-    .sn-glabel { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--text-dim); padding: 14px 10px 6px; }
-    .tabbtn { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left;
-              padding: 11px 12px; border-radius: 12px; font-size: 14.5px; font-weight: 700; color: var(--text-muted);
-              font-family: inherit; cursor: pointer; min-height: 44px; white-space: nowrap; }
-    .tabbtn .ic { color: var(--text-dim); }
-    .tabbtn:hover { background: var(--surface2); color: var(--text); }
-    .tabbtn.active { background: var(--action); color: #fff; box-shadow: var(--shadow-action); }
-    .tabbtn.active .ic { color: var(--action-on-dark); }
-    .sn-me { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-             padding: 12px 6px 0; border-top: 1px solid var(--border-soft); }
-    .sn-who { font-size: 13px; font-weight: 800; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    /* 모바일 네비(2026-08-01 개편): 상단 바 = 현재 화면 이름 + '메뉴' 버튼(한 줄 유지 — wrap 금지 교훈 그대로),
-       메뉴는 바텀시트로 운영/상품/콘텐츠 12개를 한 화면에(구 칩 1줄 스크롤은 그룹이 안 보여서 폐기).
-       시트 버튼은 데스크톱 사이드바와 같은 .tabbtn — 전환 규약(initTabs) 불변. 열림은 body.navopen 하나로 제어. */
-    .mtop, .sn-sheethead, .mscrim { display: none; }
-    @media (max-width: 960px) {
-      body.authed .shell { display: block; }
-      body.authed .mtop { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 9;
-                          padding: 9px 20px; background: var(--bg2); border-bottom: 1px solid var(--border-soft); }
-      .mt-cur { font-size: 16.5px; font-weight: 800; letter-spacing: -0.01em; margin-left: 2px; min-width: 0;
-                overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .mt-menu { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: 0 0 auto; min-height: 44px;
-                 border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-sm); padding: 9px 14px;
-                 font-size: 13.5px; font-weight: 800; color: var(--text); font-family: inherit; cursor: pointer; }
-      .mt-menu .ic { width: 16px; height: 16px; }
-      body.navopen .mscrim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(16, 27, 45, .42); }
-      body.navopen { overflow: hidden; }
-      .snav { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 40; height: auto; max-height: 82vh;
-              overflow-y: auto; border: 0; border-radius: 18px 18px 0 0; box-shadow: 0 -14px 44px rgba(16, 43, 86, .22);
-              display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: stretch;
-              padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
-              visibility: hidden; transform: translateY(105%);
-              transition: transform .24s ease, visibility 0s linear .24s; }
-      body.navopen .snav { visibility: visible; transform: translateY(0); transition: transform .24s ease; }
-      .sn-sheethead { display: flex; grid-column: 1 / -1; align-items: center; justify-content: space-between; padding: 0 2px; }
-      .sn-sheethead b { font-size: 12.5px; font-weight: 800; letter-spacing: .08em; color: var(--text-dim); }
-      .sn-close { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
-                  margin: -4px -10px -4px 0; border: 0; background: none; color: var(--text-muted); cursor: pointer; border-radius: 12px; }
-      .sn-close:hover { background: var(--surface2); }
-      .sn-close .ic { width: 20px; height: 20px; }
-      .snav .sn-logo { display: none; }   /* 로고는 상단 바가 갖고 있다 */
-      .sn-glabel { grid-column: 1 / -1; padding: 10px 4px 2px; }
-      .tabbtn { min-height: 48px; padding: 11px 12px; border: 1px solid var(--border-soft); background: var(--surface);
-                border-radius: 14px; font-size: 14px; }
-      .tabbtn.active { box-shadow: none; }
-      .sn-me { grid-column: 1 / -1; margin-top: 8px; padding: 12px 4px 0; }
-    }
-
-    /* ── '오늘' 브리핑: 신문 1면 문법(2026-07-31 개편 · 목업 ⑥ 합본 오너 확정) ──
-       헤드라인 문장 + 좌(지금 처리·최근 신청) / 우(숫자 스택). 폰트는 SUIT 하나(--serif 도 SUIT 별칭).
-       숫자 행은 0이면 zero 클래스로 흐려져 '볼 것 없음'이 한눈에 — 구 카드 문법 계승. */
-    .today-wrap { padding: 28px 40px 60px; max-width: 1120px; }
-    .tb-kick { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; font-weight: 700;
-               color: var(--text-dim); letter-spacing: .04em; padding-bottom: 10px; border-bottom: 2px solid var(--text); }
-    .tb-head { font-family: var(--serif, inherit); font-size: clamp(24px, 3vw, 34px); font-weight: 800;
-               line-height: 1.35; letter-spacing: -0.01em; padding-top: 18px; }
-    .tb-head mark { background: none; color: var(--accent-ink); }
-    .tb-lede { font-size: 15px; color: var(--text-muted); line-height: 1.7; margin-top: 8px; max-width: 46em; }
-    .tb-grid { display: grid; grid-template-columns: 1.5fr 1fr; margin-top: 22px; border-top: 1px solid var(--border); padding-top: 20px; }
-    .tb-colA { padding-right: 28px; border-right: 1px solid var(--border-soft); min-width: 0; }
-    .tb-colB { padding-left: 28px; min-width: 0; }
-    .tb-kk { font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--text-dim); margin-bottom: 8px; }
-    .tb-mt { margin-top: 26px; }
-    .tb-brief { padding: 11px 0; border-top: 1px solid var(--border-soft); }
-    .tb-brief:first-of-type { border-top: 0; }
-    .tb-brief p { font-size: 14.5px; line-height: 1.65; color: var(--text); }
-    .tb-brief p::before { content: "■"; color: var(--accent-ink); font-size: 9px; vertical-align: 3px; margin-right: 8px; }
-    .tb-brief b { font-weight: 800; }
-    .tb-link { display: inline-block; margin: 5px 0 0 17px; font-size: 13px; font-weight: 800; color: var(--accent-ink);
-               text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; padding: 0;
-               font-family: inherit; cursor: pointer; }
-    .tb-empty { font-size: 14px; color: var(--text-dim); padding: 10px 0; }
-    /* ── 숫자 타일 2열(2026-08-02 · 오너가 목업 B안 확정) ──
-       구 세로 5줄은 393px 에서 352px(첫 화면의 절반)을 먹어 '지금 처리'의 버튼을 접힘선
-       밖(749px)으로 밀어냈다. 2열로 접으면 숫자와 첫 할 일이 한 화면에 같이 들어온다(535px).
-       ⚠️ 클래스명·id·tdSet 규약은 그대로다 — 바뀐 것은 그리는 방식뿐이다.
-       ⚠️ minmax 를 150px 이상으로 올리지 말 것 — 320px 화면에서 1열로 풀려 도로 길어진다
-          (본문 여백 16×2 를 뺀 288px 에 132×2+8 이 들어간다). */
-    .tb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 8px; }
-    /* ⚠️ 이 칸은 눌러서 그 목록으로 가는 버튼이다 — 테두리도 조작요소 기준 3:1(원칙 4 · 2026-08-03).
-       전에는 카드용 --border-soft(1.19:1)라 칸 경계가 사실상 안 보였다. */
-    .tb-stat { display: block; text-align: left; background: var(--surface);
-               border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
-               padding: 10px 12px; font-family: inherit; cursor: pointer; text-decoration: none; color: inherit; }
-    .tb-stat .n b { font-family: var(--serif, inherit); font-size: 26px; font-weight: 800; color: var(--accent-ink);
-                    line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-    .tb-stat .n small { font-size: 13px; font-weight: 700; color: var(--text-muted); margin-left: 2px; }
-    .tb-stat .k span { display: block; font-size: 13px; font-weight: 800; color: var(--text); margin-top: 1px; }
-    .tb-stat .k em { font-style: normal; display: block; font-size: 12px; color: var(--text-dim); }
-    .tb-stat:hover { border-color: var(--accent-dark); }
-    /* ⚠️ 구 규칙은 .zero 에 opacity 를 걸어 칸 전체를 흐리게 했다 — 글자 대비가 같이 무너진다(원칙 4).
-       숫자만 흐린 색으로 바꾼다. */
-    .tb-stat.zero .n b { color: var(--text-dim); }
-    /* 아직 손댈 것이 남은 칸만 빨강. admin 의 '처리 필요' 의미색(.td-paystat.no 와 같은 값)이고
-       브랜드색이 아니라 통일 대상이 아니다. ⚠️ 0 이면 강조하지 않는다 — 할 일이 없으면 눈에 띌 이유가 없다. */
-    .tb-stat.todo { border-color: var(--st-alert); }   /* 반투명(2.05:1)이면 '남은 칸'이라는 표시가 안 읽힌다 */
-    .tb-stat.todo .n b { color: var(--st-alert); }
-    .tb-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 13px; font-weight: 800;
-               color: var(--accent-ink); background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; }
-    @media (max-width: 960px) {
-      .today-wrap { padding: 20px 16px 44px; }
-      .tb-grid { display: flex; flex-direction: column; border-top: 0; padding-top: 4px; }
-      .tb-colA { padding-right: 0; border-right: 0; order: 2; }
-      .tb-colB { padding-left: 0; order: 1; margin-bottom: 24px; }
-    }
-    /* '최근 신청' 행은 누르면 그 사람 신청으로 간다 — 구분선 목록에선 테두리가 아니라 바탕으로 알린다
-       (2026-08-22 목록 개편 · 구 규칙은 카드 테두리 색을 바꿨는데 이제 행에 테두리가 없다). */
-    .td-recent .round-item { cursor: pointer; }
-    .td-recent .round-item:hover { background: var(--bg2); }
-    .td-recent .round-item:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
-    .td-paystat { font-size: 12px; font-weight: 700; white-space: nowrap; }
-    .td-paystat.ok { color: var(--st-ok); }
-    .td-paystat.no { color: var(--st-alert); }
-
     /* ── 답변 프로그램 서브탭 — 6절을 한 화면씩. 모양은 아래 '밑줄 탭' 한 벌이 그린다 ── */
     .ap-subtabs { margin: 4px 0 16px; }
     .ap-sec[hidden] { display: none; }
@@ -1248,7 +1124,7 @@
           !important 에 먹혔다**(실측: 켜짐·꺼짐 둘 다 rgba(23,42,71,.52)). 탭의 식별 수단은 테두리가 아니라 밑줄 색이다. */
     .smain :is(input, select, textarea, .btn, .btn-ghost, .ri-edit, .ri-del, .ri-cancel,
                .ac-tg, .rv-btn, .rv-qt, .rv-ch, .rv-co, .rv-nm, .rv-kind,
-               .tb-more, .lf-slot-add, .search):not(.is-danger),
+               .lf-slot-add, .search):not(.is-danger),
     .side :is(input, select, .btn-ghost):not(.is-danger),
     /* ⚠️ 누를 수 있게 만든 것은 테두리도 조작요소 기준이다(2026-08-03).
        모바일 '메뉴'는 폰에서 다른 탭으로 가는 유일한 문이라 여기가 흐리면 길이 막힌다.
@@ -1297,7 +1173,7 @@
          한 줄을 통째로 준다 — 폼의 마지막 행동은 어차피 한 줄을 쓸 만한 무게다. */
       .round-form > button[type="submit"] { grid-column: 1 / -1; width: 100%; }
       .smain .btn { padding-top: 10px; padding-bottom: 10px; }
-      .tb-more { display: inline-flex; align-items: center; min-height: 44px; }
+
       /* 타이핑 칸도 표적이다 — 36~40px 로 남아 있던 40여 개를 공개 폼(.inp)과 같은 44px 로. */
       .smain input[type="text"], .smain input[type="number"], .smain input[type="tel"],
       .smain input[type="email"], .smain input[type="search"], .smain input:not([type]) { min-height: 44px; }
@@ -1319,7 +1195,7 @@
             표적은 좌우 여백(12px)이 이미 벌려 놓는다. 2026-08-22 알약 폐기 전 규칙이다. */
       .ri-actions { gap: 8px; }
       /* '지금 처리'의 다음 행동 링크가 16.5px 밖에 안 됐다 — 브리핑에서 유일하게 누르는 자리다. */
-      .tb-link { display: inline-flex; align-items: center; min-height: 44px; }
+
       /* 오픈 알림 명단의 전화번호는 눌러서 바로 거는 자리인데 19px 이었다(WCAG 하한 24px 미만). */
       .wl-tel { min-height: 44px; padding: 0 4px; }
       /* 합격 수기 행의 버튼 셋(노출·수정·삭제)이 flex:1 로 나뉘어 폭 43px 이 됐다 — 1px 이 모자라도
@@ -1332,13 +1208,12 @@
     @media (prefers-reduced-motion: reduce) {
       #loading::before { animation: none; }
       body.authed .shell { animation: none; }
-      .snav, body.navopen .snav { transition: none; }
     }
   </style>
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
-  <link rel="stylesheet" href="admin-ui.css?v=20261015c">
+  <link rel="stylesheet" href="admin-ui.css?v=20261216-ops">
   <link rel="stylesheet" href="home-youtube-admin.css">
   <link rel="stylesheet" href="home-banners-admin.css">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script></head>
@@ -1367,65 +1242,24 @@
     <symbol id="i-x" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></g></symbol>
   </svg>
 
-  <!-- ══ 셸(2026-07-31 개편 · 오너 목업 ⑥ 확정 — "① 골격 × ⑤ 브리핑") ══
-       데스크톱 = 좌측 사이드바(그룹 라벨 3개 + 세로 메뉴).
-       모바일(≤960px) = 상단 바(.mtop: 현재 화면 이름 + 메뉴 버튼) + 바텀시트(.snav 를 시트로 재배치,
-       2026-08-01 개편 — 구 칩 1줄 스크롤 대체). 시트 안 버튼도 같은 .tabbtn 이라 전환 규약이 그대로다.
-       그룹 구성은 2026-07-30 2단 네비 확정안 그대로: 운영(매일 보는 것)/상품/콘텐츠.
-       ⚠️ 탭을 추가하면 어느 그룹 라벨 아래인지부터 정할 것 — 맨 뒤에 이어붙이면 개편 전으로 돌아간다.
-       ⚠️ 패널 전환은 .tabbtn[data-tab] ↔ #panel-* 규약 그대로다(initTabs·activateTab). -->
   <!-- 본문 바로가기 — 공개 페이지는 nav.js 가 심어 주지만 admin 은 nav 를 안 쓴다(의도).
        ⚠️ 착지점 #main 에 tabindex="-1" 이 필요하다 — 없으면 스크롤만 되고 포커스가 안 옮겨가
           다음 Tab 이 다시 사이드바로 돌아간다. -->
   <a class="skip-link sr-only" href="#main">본문 바로가기</a>
   <div class="shell">
-  <!-- 모바일 상단 바 — body.authed 일 때만, ≤960px 에서만 보인다. 제목은 initTabs 가 동기화 -->
-  <div class="mtop" id="mtop">
-    <a href="index.html" class="home-logo-link" aria-label="몬크 홈으로"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC" width="88" height="29"></a>
-    <span class="badge">관리자</span>
-    <span class="mt-cur" id="mtCur">대시보드</span>
-    <button class="mt-menu" id="mtMenu" type="button" aria-expanded="false" aria-controls="tabs"><svg aria-hidden="true" class="ic"><use href="#i-menu"/></svg>전체 메뉴</button>
-  </div>
-  <div class="mscrim" id="mscrim"></div>
-  <aside class="snav" id="tabs" style="display:none;">
-    <!-- 시트 머리 — 데스크톱에선 숨김. 닫기는 스크림 탭·Esc 로도 된다 -->
-    <div class="sn-sheethead"><b>메뉴</b><button class="sn-close" id="snClose" type="button" aria-label="메뉴 닫기"><svg aria-hidden="true" class="ic"><use href="#i-x"/></svg></button></div>
-    <div class="sn-logo">
-      <a href="index.html" class="home-logo-link" aria-label="몬크 홈으로"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC" width="104" height="34"></a>
-      <span class="badge">관리자</span>
-    </div>
-<details class="ad-menu-group" open><summary>운영<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ad-menu-items"><button class="tabbtn active" data-tab="today"><svg aria-hidden="true" class="ic"><use href="#i-home"/></svg>대시보드</button><button class="tabbtn" data-tab="apps"><svg aria-hidden="true" class="ic"><use href="#i-inbox"/></svg>신청자 현황</button><button class="tabbtn" data-tab="waitlist"><svg aria-hidden="true" class="ic"><use href="#i-bell"/></svg>오픈 알림</button><a class="tabbtn" href="wonder-desk.html">모집 및 선발 관리</a><a class="tabbtn" href="talent-admin.html">인재 채용 지원서</a></div></details>
-<details class="ad-menu-group" open><summary>회원·수업<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ad-menu-items"><button class="tabbtn" data-tab="members"><svg aria-hidden="true" class="ic"><use href="#i-users"/></svg>회원 관리</button><button class="tabbtn" data-tab="community"><svg aria-hidden="true" class="ic"><use href="#i-users"/></svg>커뮤니티 관리</button><a class="tabbtn" href="academy-desk.html">수업 · 과제 피드백</a><a class="tabbtn" href="operations.html">학원 일정 · 업무</a></div></details>
-<details class="ad-menu-group" open><summary>상품·결제<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ad-menu-items"><button class="tabbtn" data-tab="rounds"><svg aria-hidden="true" class="ic"><use href="#i-flag"/></svg>챌린지</button><button class="tabbtn" data-tab="onlinecourses"><svg aria-hidden="true" class="ic"><use href="#i-screen"/></svg>온라인 강의</button><button class="tabbtn" data-tab="lectures"><svg aria-hidden="true" class="ic"><use href="#i-screen"/></svg>특강</button><button class="tabbtn" data-tab="approgram"><svg aria-hidden="true" class="ic"><use href="#i-pen"/></svg>일문일답</button><button class="tabbtn" data-tab="credits"><svg aria-hidden="true" class="ic"><use href="#i-coin"/></svg>크레딧</button></div></details>
-<details class="ad-menu-group" open><summary>콘텐츠<svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="ad-menu-items"><button class="tabbtn" data-tab="labfiles"><svg aria-hidden="true" class="ic"><use href="#i-folder"/></svg>연구실 자료</button><button class="tabbtn" data-tab="reviews"><svg aria-hidden="true" class="ic"><use href="#i-star"/></svg>후기 관리</button><button class="tabbtn" data-tab="homebanners"><svg aria-hidden="true" class="ic"><use href="#i-home"/></svg>메인 배너 관리</button><button class="tabbtn" data-tab="homevideos"><svg aria-hidden="true" class="ic"><use href="#i-screen"/></svg>홈 유튜브</button><button class="tabbtn" data-tab="terms"><svg aria-hidden="true" class="ic"><use href="#i-book"/></svg>AI킬러</button><button class="tabbtn" data-tab="questions"><svg aria-hidden="true" class="ic"><use href="#i-q"/></svg>소재 문제</button><button class="tabbtn" data-tab="reccal"><svg aria-hidden="true" class="ic"><use href="#i-flag"/></svg>채용 캘린더</button></div></details>
-    <div class="sn-me">
-      <span class="sn-who" id="snWho">관리자</span>
-      <button class="logout" id="logoutBtn">로그아웃</button>
-    </div>
-  </aside>
+  <div class="ops" id="tabs" style="display:none"></div>
   <div class="smain" id="main" tabindex="-1">
 
   <div class="loading" id="loading">확인 중…</div>
 
-  <!-- ══ 오늘 — 첫 화면(2026-07-30 신설 · 2026-07-31 브리핑형 개편) ══
-       신문 1면 문법: 헤드라인 문장(실데이터로 생성) + 좌(지금 처리·최근 신청) / 우(숫자 스택).
-       숫자는 이미 로드된 _apps/_wl/members 를 재사용하고 검수 대기만 count 쿼리 하나를 더 쓴다.
-       모바일은 숫자 스택이 먼저 온다(간결 우선 — 오너 확정). id(td*)는 구 카드 시절 그대로다. -->
+  <div class="ops" id="opsSections"></div>
+  <div class="ops"><dialog class="pop" id="opsSearch" aria-labelledby="opsTitle"></dialog></div>
   <div class="tab-panel" id="panel-onlinecourses"><div id="onlineCourseAdminApp" class="oca-root"></div></div>
   <div class="tab-panel" id="panel-community"><div id="communityAdminApp" class="ca-root"></div></div>
-  <div class="tab-panel active" id="panel-today">
-    <div class="today-wrap ad-dashboard">
-      <header class="ad-page-head"><div><h1>대시보드</h1><p>신청·회원 현황과 지금 처리할 일을 확인하세요.</p></div><time id="tbDate">–</time></header>
-      <a class="ms-upload-entry" href="?tab=rounds&amp;focus=challenge-upload" id="msDashboardUpload"><svg class="ic" aria-hidden="true"><use href="#i-screen"/></svg>챌린지 영상 업로드</a>
-      <section class="ad-work-summary" aria-label="현재 처리 현황"><h2 class="tb-head" id="tbHead">오늘 현황을 불러오고 있어요…</h2><p class="tb-lede" id="tbLede"></p><div class="ad-task-stats"><button class="tb-stat" data-todo="1" data-goto="apps" data-focus="unpaid" id="tdUnpaid"><span class="n"><b class="td-num">–</b><small>건</small></span><span class="k"><span>입금 확인</span><em>계좌이체 미입금</em></span></button><button class="tb-stat" data-todo="1" data-goto="waitlist" data-focus="waiting" id="tdWaitlist"><span class="n"><b class="td-num">–</b><small>명</small></span><span class="k"><span>오픈 알림</span><em>연락하고 완료 체크</em></span></button><a class="tb-stat" data-todo="1" href="review-desk.html" id="tdReview"><span class="n"><b class="td-num">–</b><small>건</small></span><span class="k"><span>답변 검수</span><em>일문일답 → 검수 데스크</em></span></a></div></section>
-      <div class="ad-dashboard-grid">
-        <section class="ad-todos"><header class="ad-section-head"><h2 id="tbTodoTitle">지금 처리</h2></header><div id="tbTodos"><div class="tb-empty">불러오는 중…</div></div></section>
-        <section class="ad-recent"><header class="ad-section-head"><h2>최근 신청</h2><button class="tb-more" data-goto="apps">전체 보기 <svg aria-hidden="true" class="ic"><use href="#i-chev"/></svg></button></header><div class="round-list td-recent" id="tdRecent"><div class="loading">불러오는 중…</div></div></section>
-        <aside class="ad-status"><header class="ad-section-head"><h2>회원·신청 현황</h2></header><div class="ad-status-stats"><button class="tb-stat" data-goto="apps" id="tdTodayApps"><span class="n"><b class="td-num">–</b><small>건</small></span><span class="k"><span>오늘 신청</span><em>챌린지·특강 합계</em></span></button><button class="tb-stat" data-goto="members" id="tdNewMembers"><span class="n"><b class="td-num">–</b><small>명</small></span><span class="k"><span>오늘 새 회원</span><em>가입 기준</em></span></button><button class="tb-stat" data-goto="members" id="tdMembersAll"><span class="n"><b class="td-num">–</b><small>명</small></span><span class="k"><span>전체 회원</span><em>누적</em></span></button></div><section class="ad-shortcuts"><h3>자주 쓰는 관리</h3><button data-goto="community">커뮤니티 관리 <span>인증·신고·이용 안내 공지</span></button><a href="academy-desk.html">수업·과제 피드백 <span>제출 확인과 피드백</span></a><a href="operations.html">학원 일정·업무 <span>일정 공유 · 업무 · 직원 권한</span></a></section></aside>
-      </div>
-    </div>
-  </div>
-
+  <div id="panel-today" class="tab-panel active"><div class="ops"><div class="ops-content"><div class="ops-inner" id="opsHome"></div></div></div></div>
+  <div id="panel-menu" class="tab-panel"><div class="ops"><div class="ops-content"><div class="ops-inner" id="all"></div></div></div></div>
+  <div id="panel-wonder" class="tab-panel"><div class="ops"><div class="ops-content"><div class="ops-inner" id="opsWonder"></div></div></div></div>
+  <div id="panel-ops" class="tab-panel"><div class="ops"><div class="ops-content"><div class="ops-inner" id="opsWork"></div></div></div></div>
   <div class="tab-panel" id="panel-members">
   <div class="layout" id="layout" style="display:none;">
     <aside class="side">
@@ -2087,17 +1921,8 @@
   <!-- 크레딧(credit_ledger) — AI킬러 등 유료 도구가 쓰는 공용 지갑.
        ⚠️ 잔액은 원장 합계(sum(delta))라 따로 저장하는 컬럼이 없다. 여기서 지급/회수하면
           그만큼 원장에 행이 쌓이고 잔액은 다시 계산된다. -->
-  <div class="tab-panel" id="panel-credits">
+  <div class="tab-panel" id="panel-creditpay">
     <div class="rounds-wrap">
-      <!-- ⚠️ 순서는 '자주 쓰는 것 먼저'다(2026-08-03 재배치).
-           전에는 "웬만하면 건드리지 말 것"인 단가 설정 7칸이 맨 위를 차지하고, 매번 쓰는
-           회원 지급 목록이 그 아래 스크롤에 있었다. 설정은 맨 아래 접이로 내렸다. -->
-      <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;line-height:1.6;">
-        AI킬러·소재 발굴 등이 함께 쓰는 <b>공용 크레딧</b>이에요.
-        <b>하루 무료분은 매일 자동으로 채워지므로</b> 여기서 넣지 않아도 됩니다.
-        여기서 넣는 건 <b>유료분</b>이에요(테스트·보상·환불 대응).
-      </p>
-
       <!-- 충전 내역(2026-09-21 오너 "크레딧 충전이라도 어드민에서 볼 수 있게") — 원장에서 결제 충전(reason='purchase')만 모은다.
            새 표·새 조회 없음: loadCredits 가 이미 받은 원장 전량에서 거른다.
            ⚠️ 금액은 원장에 없다(크레딧 개수와 결제번호만 남는다) — 지금 충전 상품 중 개수가 같은 것의 값을 '현재 상품가 기준'으로만 적는다.
@@ -2110,43 +1935,11 @@
         <div class="round-list" id="credPay"><div class="loading">불러오는 중…</div></div>
       </details>
 
-      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 10px;">
-        <input class="search" id="credSearch" placeholder="이름·이메일 검색"
-               style="flex:1;min-width:180px;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-xs);font-size:14px;" aria-label="크레딧 회원 검색 — 이름·이메일">
-        <label style="font-size:13px;color:var(--text-muted);display:inline-flex;align-items:center;gap:6px;">
-          <input type="checkbox" id="credHasOnly"> 잔액 있는 회원만</label>
-      </div>
-      <div class="round-list" id="credList"><div class="loading">불러오는 중…</div></div>
-
-      <!-- 기수 일괄 지급 -->
-      <form class="round-form" id="creditBulkForm">
-        <div class="field"><label for="cbCohort">기수 일괄 지급</label>
-          <select id="cbCohort"><option value="">기수 선택…</option></select></div>
-        <div class="field"><label for="cbAmount">지급 크레딧(개)</label>
-          <input id="cbAmount" type="number" min="1" step="1" placeholder="예: 30"></div>
-        <div class="field"><label for="cbNote">사유(기록에 남아요)</label>
-          <input id="cbNote" placeholder="예: 3기 오픈 기념"></div>
-        <button class="btn btn-action" type="submit" id="cbSubmit">기수 전원에게 지급</button>
-      </form>
-
-      <!-- 최근 원장 — **평소엔 접어 둔다**(2026-08-06 오너: "원장이 쓸데없이 길다").
-           원장은 무료 사용 한 번마다 한 줄씩 쌓이는 자리라 펼쳐 두면 화면 대부분을 먹고,
-           정작 볼 충전·관리자 지급·환불이 그 사이에 묻힌다. 연구실 '열람 이력'과 같은 부품이다.
-           ⚠️ 접이 머리에 건수·마지막 날짜를 적어 둔다 — 펴지 않고도 '쌓이고 있다'는 보여야 한다.
-           ⚠️ 무료 사용 줄은 기본으로 뺀다(오너 확정) — 체크로 다시 켠다. 잔액은 원장 **전체** 합이라
-              이 체크와 무관하다(목록만 좁힌다). -->
-      <details class="adm-fold" id="credLogFold" style="margin-top:22px;padding-top:8px;border-top:1px solid var(--border-soft);">
-        <summary>
-          <h3 style="font-size:15px;font-weight:800;">최근 원장</h3>
-          <span class="adm-help-v" id="credLogSum">불러오는 중…</span>
-        </summary>
-        <label class="lr-opt" style="min-height:44px;font-size:13px;font-weight:600;color:var(--text-muted);">
-          <input type="checkbox" id="credLogFree"> 무료 사용 줄도 보기</label>
-        <div class="round-list" id="credLog"><div class="loading">불러오는 중…</div></div>
-      </details>
-
-      <!-- 설정 두 벌 — 자주 안 건드리는 값이라 접어 둔다. 값 로드는 접혀 있어도 그대로 된다. -->
-      <details class="adm-help" style="margin-top:22px;">
+    </div>
+  </div>
+  <div class="tab-panel" id="panel-creditsettings">
+    <div class="rounds-wrap">
+      <details class="adm-help" open>
         <summary>무료 제공량 · 단가 · 충전 상품 설정 <span class="adm-help-v">웬만하면 그대로 두세요</span></summary>
         <div class="adm-help-body">
       <!-- 하루 무료 + 도구별 단가 — site_config.credit_daily_free / credit_costs.
@@ -2198,6 +1991,69 @@
       </div>
         </div>
       </details>
+    </div>
+  </div>
+  <div class="tab-panel" id="panel-feedback">
+    <div class="rounds-wrap">
+      <!-- ── 판정 피드백(ai_killer_feedback) — 종합 판정 검증 계기판 (2026-08-13) ──
+           지적(밑줄)마다 누른 만족/보통/불만족. 판정·사전·첨삭 프롬프트에 자동 반영되지 않는다 —
+           지침(KILLER_VOICE)을 어디를 손볼지 사람이 보고 정하는 참고 데이터다(오너 합의). -->
+      <div id="kfbWrap" style="margin-bottom:32px;">
+        <h3 style="font-size:16px;font-weight:800;margin-bottom:6px;">판정 피드백 — 새 판정, 만족스러운가</h3>
+        <p style="font-size:13px;color:var(--text-muted);line-height:1.6;margin-bottom:12px;">
+          AI킬러 결과의 지적마다 누른 <b>만족/보통/불만족</b>이 쌓여요.
+          <b>'불만족'이 몰리는 갈래</b>가 판정 지침을 손볼 자리예요.
+          자동 반영은 없어요 — 만족도에는 '틀린 지적'과 '아픈 지적'이 섞여 있어서,
+          지침 수정은 이 표를 보고 사람이 정해요.</p>
+        <div id="kfbSummary" style="font-size:13px;line-height:1.7;margin-bottom:10px;"></div>
+        <div class="round-list" id="kfbList"><div class="loading">불러오는 중…</div></div>
+      </div>
+
+    </div>
+  </div>
+  <div class="tab-panel" id="panel-credits">
+    <div class="rounds-wrap">
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px;line-height:1.6;">
+        AI킬러·소재 발굴 등이 함께 쓰는 <b>공용 크레딧</b>이에요.
+        <b>하루 무료분은 매일 자동으로 채워지므로</b> 여기서 넣지 않아도 됩니다.
+        여기서 넣는 건 <b>유료분</b>이에요(테스트·보상·환불 대응).
+      </p>
+
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 10px;">
+        <input class="search" id="credSearch" placeholder="이름·이메일 검색"
+               style="flex:1;min-width:180px;padding:9px 12px;border:1px solid var(--border);border-radius:var(--radius-xs);font-size:14px;" aria-label="크레딧 회원 검색 — 이름·이메일">
+        <label style="font-size:13px;color:var(--text-muted);display:inline-flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="credHasOnly"> 잔액 있는 회원만</label>
+      </div>
+      <div class="round-list" id="credList"><div class="loading">불러오는 중…</div></div>
+
+      <!-- 기수 일괄 지급 -->
+      <form class="round-form" id="creditBulkForm">
+        <div class="field"><label for="cbCohort">기수 일괄 지급</label>
+          <select id="cbCohort"><option value="">기수 선택…</option></select></div>
+        <div class="field"><label for="cbAmount">지급 크레딧(개)</label>
+          <input id="cbAmount" type="number" min="1" step="1" placeholder="예: 30"></div>
+        <div class="field"><label for="cbNote">사유(기록에 남아요)</label>
+          <input id="cbNote" placeholder="예: 3기 오픈 기념"></div>
+        <button class="btn btn-action" type="submit" id="cbSubmit">기수 전원에게 지급</button>
+      </form>
+
+      <!-- 최근 원장 — **평소엔 접어 둔다**(2026-08-06 오너: "원장이 쓸데없이 길다").
+           원장은 무료 사용 한 번마다 한 줄씩 쌓이는 자리라 펼쳐 두면 화면 대부분을 먹고,
+           정작 볼 충전·관리자 지급·환불이 그 사이에 묻힌다. 연구실 '열람 이력'과 같은 부품이다.
+           ⚠️ 접이 머리에 건수·마지막 날짜를 적어 둔다 — 펴지 않고도 '쌓이고 있다'는 보여야 한다.
+           ⚠️ 무료 사용 줄은 기본으로 뺀다(오너 확정) — 체크로 다시 켠다. 잔액은 원장 **전체** 합이라
+              이 체크와 무관하다(목록만 좁힌다). -->
+      <details class="adm-fold" id="credLogFold" style="margin-top:22px;padding-top:8px;border-top:1px solid var(--border-soft);">
+        <summary>
+          <h3 style="font-size:15px;font-weight:800;">최근 원장</h3>
+          <span class="adm-help-v" id="credLogSum">불러오는 중…</span>
+        </summary>
+        <label class="lr-opt" style="min-height:44px;font-size:13px;font-weight:600;color:var(--text-muted);">
+          <input type="checkbox" id="credLogFree"> 무료 사용 줄도 보기</label>
+        <div class="round-list" id="credLog"><div class="loading">불러오는 중…</div></div>
+      </details>
+
     </div>
   </div>
 
@@ -2565,20 +2421,6 @@
        ③ 회원 제보(expression_reports) — 미니 다듬기 수집함 집계. -->
   <div class="tab-panel" id="panel-terms">
     <div class="rounds-wrap">
-      <!-- ── 판정 피드백(ai_killer_feedback) — 종합 판정 검증 계기판 (2026-08-13) ──
-           지적(밑줄)마다 누른 만족/보통/불만족. 판정·사전·첨삭 프롬프트에 자동 반영되지 않는다 —
-           지침(KILLER_VOICE)을 어디를 손볼지 사람이 보고 정하는 참고 데이터다(오너 합의). -->
-      <div id="kfbWrap" style="margin-bottom:32px;">
-        <h3 style="font-size:16px;font-weight:800;margin-bottom:6px;">판정 피드백 — 새 판정, 만족스러운가</h3>
-        <p style="font-size:13px;color:var(--text-muted);line-height:1.6;margin-bottom:12px;">
-          AI킬러 결과의 지적마다 누른 <b>만족/보통/불만족</b>이 쌓여요.
-          <b>'불만족'이 몰리는 갈래</b>가 판정 지침을 손볼 자리예요.
-          자동 반영은 없어요 — 만족도에는 '틀린 지적'과 '아픈 지적'이 섞여 있어서,
-          지침 수정은 이 표를 보고 사람이 정해요.</p>
-        <div id="kfbSummary" style="font-size:13px;line-height:1.7;margin-bottom:10px;"></div>
-        <div class="round-list" id="kfbList"><div class="loading">불러오는 중…</div></div>
-      </div>
-
       <h3 style="font-size:16px;font-weight:800;margin-bottom:6px;">감점 사전 — 이제 첨삭·미니 다듬기용</h3>
       <!-- ⚠️ 가장 중요한 한 줄은 summary 에 남긴다(항상 보임). 나머지는 접는다 —
            구 문단은 393px 에서 166px 였다(2026-08-02). -->
@@ -2808,13 +2650,13 @@
   <dialog id="caDialog" class="ca-root" aria-labelledby="caDialogTitle"><header class="ca-dialog-head"><h2 id="caDialogTitle"></h2><button type="button" class="op-btn secondary" data-ca="close">닫기</button></header><div id="caDialogBody"></div></dialog>
   <div id="caToast" role="status" hidden></div>
   <script src="community-study-delete.js?v=20261128-delete"></script>
-  <script src="community-admin.js?v=20261204-study-admin-participation"></script>
+  <script src="community-admin.js?v=20261216-ops"></script>
   <link rel="stylesheet" href="online-course-refunds.css?v=20261103-applicants">
   <script src="online-course-refunds.js?v=20261103-applicants"></script>
 <script src="online-course-admin.js?v=20261104-course-delete"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261128-common-reuse"></script>
-  <script src="admin-ui.js?v=20261015b"></script>
+  <script src="admin-ui.js?v=20261216-ops"></script>
 
   <script src="media-storage.js?v=2"></script>
   <script src="refund-details.js?v=1"></script>
@@ -4371,12 +4213,11 @@
     //    소재 발굴은 크레딧으로 통제한다(다듬기 1회 = 아래 '크레딧' 탭의 단가).
     //    권한 스위치를 되살리지 말 것.
 
-    // ── 탭 전환(사이드바·모바일 칩 공용) ──
+    // ── 탭 전환(사이드바·하단 메뉴·검색 공용) ──
     // .tabbtn[data-tab] ↔ #panel-* 규약 하나. 코드 어디서든 activateTab() 하나로 이동한다.
     const adminTabs = [...document.querySelectorAll('.tabbtn[data-tab]')];
     const activeAdminTab = () => adminTabs.find(b => b.classList.contains('active'));
     const adminTab = name => adminTabs.find(b => b.dataset.tab === name);
-    const adminMobile = window.matchMedia('(max-width:880px)');
 
     function rememberAdminView() {
       const tab = activeAdminTab().dataset.tab;
@@ -4386,24 +4227,22 @@
       history.replaceState({...history.state,moncAdminView:view},'');
     }
     function recordAdminView(tab, url) {
-      const replaceMenu = history.state?.moncAdminMenu;
-      if (!replaceMenu) rememberAdminView();
+      rememberAdminView();
       const state = {...history.state,moncAdminView:{tab}};
       if (tab === 'apps') state.moncAdminView.pay = 'all';
       delete state.moncAdminMenu;
       delete state.moncUploadReturn;
-      if (replaceMenu) history.replaceState(state,'',url);
-      else history.pushState(state,'',url);
+      history.pushState(state,'',url);
     }
     function restoreAdminEntry(boot = false) {
       const url = new URL(location.href);
       const state = history.state;
       const view = state?.moncAdminView || state?.moncUploadReturn;
-      navSheet(false);
       if (isChallengeUploadRoute(url)) openChallengeUpload(url);
       else {
         const tab = adminTab(view?.tab) || adminTab('today');
-        if (tab !== activeAdminTab()) paintAdminTab(tab, true);
+        if (boot && view?.focus) activateTab(tab.dataset.tab, view.focus);
+        else if (tab !== activeAdminTab()) paintAdminTab(tab, true);
         window.MONCMissionSchedule.leaveUpload();
         if (tab.dataset.tab === 'rounds' && typeof view?.panelOpen === 'boolean') {
           document.getElementById('missionSchedule').open = view.panelOpen;
@@ -4411,46 +4250,33 @@
         if (tab.dataset.tab === 'apps' && view?.pay && view.pay !== _appPay) setAppPay(view.pay);
         if (!boot && Number.isFinite(view?.top)) window.scrollTo({top:view.top,behavior:'instant'});
       }
-      if (state?.moncAdminMenu && adminMobile.matches) navSheet(true);
     }
     function initTabs() {
-      for (const id of ['msDashboardUpload','msChallengeUpload']) {
-        document.getElementById(id).addEventListener('click', event => {
-          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          openChallengeUpload();
-        });
-      }
-      window.addEventListener('popstate', () => restoreAdminEntry());
-      adminTabs.forEach(b => b.addEventListener('click', () => activateTab(b.dataset.tab)));
-      document.getElementById('tabs').addEventListener('click', event => {
-        const link = event.target.closest('a[href]');
-        if (!link || !history.state?.moncAdminMenu || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      document.getElementById('msChallengeUpload').addEventListener('click', event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        navSheet(false);
-        location.replace(link.href);
+        openChallengeUpload();
       });
+      window.addEventListener('popstate', () => restoreAdminEntry());
+      adminTabs.forEach(b => b.addEventListener('click', () => activateTab(b.dataset.tab, b.dataset.focus)));
     }
-    function paintAdminTab(b, restoring = false) {
+    function paintAdminTab(b, restoring = false, focus) {
       const name = b.dataset.tab;
       adminTabs.forEach(x => {
         x.classList.toggle('active', x === b);
         x.setAttribute('aria-current', x === b ? 'page' : 'false');
       });
       document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.toggle('active',panel.id === 'panel-' + name));
-      document.getElementById('mtCur').textContent = b.textContent.trim();
       window.MONCAdminUI.sync();
-      navSheet(false);
-      if (!adminMobile.matches) b.scrollIntoView({block:'nearest',inline:'nearest'});
       if (name === 'apps') {
         // 메뉴에서 새로 들어올 때만 미입금 필터를 초기화한다.
         if (!restoring) setAppPay('all');
         loadOnlineApplications();
       }
-      if (name === 'today' && _appsLoaded) loadToday();
+      if (name === 'today' && _appsLoaded) { loadToday(); window.MONCAdminUI.refresh(); }
       ensureTab(name);
       if (name === 'onlinecourses') window.MONCOnlineCourseAdmin.mount();
-      if (name === 'community') window.MONCCommunityAdmin.mount();
+      if (name === 'community') window.MONCCommunityAdmin.mount(focus);
       if (!restoring) window.scrollTo({top:0,behavior:'instant'});
     }
     /* 탭 이동 + 그 탭에서 볼 것까지 지정한다.
@@ -4474,14 +4300,14 @@
     function activateTab(name, focus) {
       const button = adminTab(name);
       if (!button) return;
-      if (button === activeAdminTab() && history.state?.moncAdminMenu) { closeAdminMenu(); return; }
+      if (name === 'rounds' && focus === 'upload') return openChallengeUpload();
       if (button !== activeAdminTab()) {
         const url = new URL(location.href);
         if (isChallengeUploadRoute(url)) for (const key of ['tab','focus','challenge','round']) url.searchParams.delete(key);
         recordAdminView(name,url);
       }
       if (name !== 'rounds') window.MONCMissionSchedule.leaveUpload();
-      paintAdminTab(button);
+      paintAdminTab(button, false, focus);
       if (!focus) return;
       if (name === 'apps' && focus === 'unpaid') { setAppKind('all'); setAppPeriod('all'); setAppPay('unpaid'); }   // 카드 숫자는 전 범위·전 기간 합 — 범위·기간도 '전체'로
       // '오늘'의 후속 조치 → 회원 관리 탭을 그 조건으로 연다(2026-08-22)
@@ -4498,24 +4324,26 @@
       }
       if (name === 'waitlist' && focus === 'waiting') {
         const cb = document.getElementById('wlHideDone');
-        if (cb && !cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
+        document.getElementById('wlFilter').value = '';
+        cb.checked = true; cb.dispatchEvent(new Event('change'));
+      }
+      if (name === 'labfiles' && ['form','log'].includes(focus)) {
+        const target = document.getElementById(focus === 'log' ? 'labLogFold' : 'labForm');
+        if (focus === 'log') { target.open = true; document.getElementById('lrLogAll').click(); }
+        target.scrollIntoView({block:'start'});
       }
       rememberAdminView();
     }
 
-    /* ── 탭 데이터는 그 탭을 열 때 받는다(2026-08-03 · 진입 조회 33회 → 9회) ──
-       전에는 들어오자마자 12개 탭 데이터를 전부 받았다. 회원 3,000명 기준 진입 한 번에
-       테이블을 **33번** 쳤는데(실측), 첫 화면('오늘')에 실제로 필요한 것은 9번뿐이다.
-       나머지 24번은 그날 한 번도 안 여는 탭(감점 사전·연구실 자료·소재 문제…) 몫이었다.
-       ⚠️ 로더끼리 배열을 공유하므로 **묶음 단위**로 관리한다(탭 이름이 아니라 데이터 이름).
-          회원 관리는 크레딧 원장이 있어야 '흔적 없음'을 판정하므로 credits 를 같이 받는다.
-       ⚠️ 실패하면 표시를 되돌린다 — 다시 눌렀을 때 재시도돼야 한다.
-       ⚠️ 여기 없는 탭(today·apps·waitlist)은 부팅 때 받는 것으로 이미 그려진다. */
+    /* 같은 자료를 쓰는 탭은 로더를 공유한다. 회원 등급 계산에는 크레딧과 활동 자료가 모두 필요하다. */
     const TAB_DEPS = {
       // ⚠️ 회원 관리는 크레딧 원장(흔적 없음·참여 판정)과 활동 자료(제출물·답변·이용권)가 있어야
       //    현황 5단을 매길 수 있다. 셋이 한 벌이다 — 하나만 빼면 진성 고객이 '가입만'으로 뒤바뀐다.
       members:   ['credits', 'mact'],
       credits:   ['credits'],
+      creditpay: ['credits'],
+      creditsettings: ['credits'],
+      feedback: ['feedback'],
       rounds:    ['rounds'],
       lectures:  ['lectures'],
       reviews:   ['reviews'],
@@ -4534,7 +4362,8 @@
       lectures:  () => loadLectures(),
       reviews:   async () => { await loadReviewsAdmin(); await loadStoriesAdmin(); },
       questions: () => loadQuestions(),
-      terms:     async () => { await loadTerms(); loadKfb(); },   // 사전 + 판정 피드백 계기판
+      terms:     () => loadTerms(),
+      feedback:  () => loadKfb(),
       labfiles:  () => loadLabFiles(),
       homebanners: async () => {
         const host = document.getElementById('homeBannerEditor');
@@ -4565,214 +4394,39 @@
       });
     }
 
-    // ── 모바일 전체 메뉴 ──
-    // 시트 안 버튼은 사이드바와 같은 .tabbtn 그대로라 전환 규약(위 initTabs)이 그대로 먹는다.
-    /* ⚠️ 화면을 덮는 것은 세 가지가 한 벌이다(원칙 14) — 열 때 포커스를 안으로,
-       열린 동안 뒤를 inert 로, 닫을 때 열었던 버튼으로 되돌리기. 하나만 하면 반쪽이다.
-       전에는 셋 다 없어서 시트를 열어도 포커스가 body 에 남았고, Tab 을 누르면 시트 뒤의
-       폼으로 들어가 화면에 안 보이는 칸에 글자를 치게 됐다.
-       데스크톱 사이드바에서는 포커스를 건드리지 않는다. */
-    let _sheetOpener = null;
-    function navSheet(open) {
-      const was = document.body.classList.contains('navopen');
-      document.body.classList.toggle('navopen', open);
-      document.getElementById('mtMenu').setAttribute('aria-expanded', String(open));
-      if (open === was) return;
-      const behind = [document.getElementById('main'), document.getElementById('mtop')];
-      if (open) {
-        // 여는 버튼은 사실상 항상 #mtMenu 다(스크림이 mtop 을 덮어 다른 경로가 없다).
-        _sheetOpener = document.getElementById('mtMenu');
-        behind.forEach(el => el && el.setAttribute('inert', ''));
-        const first = document.querySelector('.snav .tabbtn.active') || document.getElementById('snClose');
-        if (first) first.focus();
-      } else {
-        behind.forEach(el => el && el.removeAttribute('inert'));
-        if (_sheetOpener && adminMobile.matches) _sheetOpener.focus({preventScroll:true});
-        _sheetOpener = null;
-      }
-    }
-    function closeAdminMenu() {
-      if (!document.body.classList.contains('navopen')) return;
-      navSheet(false);
-      if (history.state?.moncAdminMenu) history.back();
-    }
-    document.getElementById('mtMenu').addEventListener('click', () => {
-      if (document.body.classList.contains('navopen')) { closeAdminMenu(); return; }
-      if (!history.state?.moncAdminMenu) {
-        rememberAdminView();
-        history.pushState({...history.state,moncAdminMenu:true},'');
-      }
-      navSheet(true);
-    });
-    document.getElementById('mscrim').addEventListener('click', closeAdminMenu);
-    document.getElementById('snClose').addEventListener('click', closeAdminMenu);
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAdminMenu(); });
-    adminMobile.addEventListener('change', e => { if (!e.matches) closeAdminMenu(); });
-
-    /* ── '오늘' 브리핑(2026-07-31 개편) ──
-       숫자는 이미 전량 로드하는 _apps/_wl/members 를 재사용한다(추가 조회는 검수 대기 count 하나).
-       헤드라인·리드·'지금 처리'는 전부 이 실측 숫자로만 문장을 만든다 — 없는 사실을 지어내지 않는다.
-       ⚠️ 그래서 loadToday() 는 초기화 시퀀스 맨 끝에서 부른다 — 앞 데이터가 다 온 뒤. */
-    function tdSet(id, n) {
-      const card = document.getElementById(id);
-      if (!card) return;
-      card.querySelector('.td-num').textContent = n;
-      card.classList.toggle('zero', !n);
-      // 손댈 것이 남은 칸만 빨강(data-todo). '–'(모름)이나 0 이면 강조하지 않는다.
-      if (card.dataset.todo === '1') card.classList.toggle('todo', !!n && n !== '–');
-    }
-    // '오늘'의 숫자 칸 전부 — 새 칸을 만들면 여기에도 넣는다(실패 화면에서 같이 '–'로 비운다).
-    const TD_CARDS = ['tdUnpaid', 'tdWaitlist', 'tdReview', 'tdTodayApps', 'tdNewMembers', 'tdMembersAll'];
+    // 기존 신청·오픈 알림 목록을 재사용한다. 누락된 수치를 0으로 표시하지 않는다.
+    let taskRequest = 0;
     async function loadToday() {
-      const now = new Date();
-      const today = new Date(); today.setHours(0, 0, 0, 0);
-      const isToday = iso => iso && (new Date(iso) >= today);
-      document.getElementById('tbDate').textContent =
-        now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
-
-      /* ⚠️ 못 받은 것을 '없다'고 말하지 않는다(원칙 11 · 2026-08-02 5차 · P1).
-         전에는 신청·오픈알림·회원 조회가 실패해도 배열이 빈 채로 남아 브리핑이
-         **"처리할 일이 없습니다. 오늘도 가볍게 시작하세요."** 로 단정했다.
-         오류처럼 보이지 않으니 오너는 재시도하지 않고 그날 입금 확인을 통째로 건너뛴다.
-         (공개 페이지에서 같은 모양의 사고가 있었다 — recruit.js 폴백 날짜로 전 챌린지 '마감'.) */
+      const request = ++taskRequest;
+      const rows = [];
       const failed = Object.keys(_loadErr).filter(k => _loadErr[k]);
-      if (failed.length) {
-        TD_CARDS.forEach(id => tdSet(id, '–'));
-        document.getElementById('tbHead').textContent = '오늘 현황을 불러오지 못했습니다.';
-        const ledeErr = document.getElementById('tbLede');
-        ledeErr.hidden = false;   // 정상 화면에선 접어 두는 줄이다 — 실패 안내는 여기로 나간다
-        ledeErr.textContent =
-          '아래 [다시 불러오기]를 눌러 주세요. 숫자를 못 받았을 뿐이지 "할 일이 없다"는 뜻이 아닙니다.';
-        document.getElementById('tbTodoTitle').textContent = '지금 처리';
-        document.getElementById('tbTodos').innerHTML =
-          '<div class="tb-brief"><p>조회가 막혔습니다(' + esc(failed.join(', ')) + ').</p>'
-          + '<button class="tb-link" id="tbRetry" type="button">다시 불러오기 →</button></div>';
-        document.getElementById('tdRecent').innerHTML =
-          '<div class="tb-empty">신청 목록을 불러오지 못했습니다.</div>';
-        const retry = document.getElementById('tbRetry');
-        if (retry) retry.addEventListener('click', async () => {
-          retry.disabled = true; retry.textContent = '불러오는 중…';
-          await loadMembers(); await loadApplications(); await loadWaitlist(); await loadToday();
-        });
-        return;
+      const unpaid = _apps.filter(appIsUnpaid).length;
+      if (!_loadErr['신청'] && unpaid) rows.push(['apps/unpaid','wallet','입금 확인','계좌이체 미입금',unpaid,'건']);
+      // 메뉴에서 뺀 업무라도 아직 처리할 검수나 제보가 있다면 바로 연다.
+      async function pending(table, column, state, label) {
+        try {
+          const {count,error} = await sb().from(table).select(table === 'academy_students' ? 'phone_norm' : 'id', {count:'exact',head:true}).eq(column,state);
+          if (!error && count != null) return count;
+        } catch { /* 실패한 항목은 아래 안내에서 구분한다. */ }
+        failed.push(label);
       }
-
-      const live = _apps.filter(a => (MONC.isLiveApplication ? MONC.isLiveApplication(a) : true));
-      const unpaid = live.filter(a => !appPaid(a) && !appFree(a));   // 무료(재학생) 건은 입금 확인 대상이 아니다
-      const wl = _wl.filter(r => r.status !== 'notified');
-      const todayApps = _apps.filter(a => isToday(a.created_at)).length;
-      // 보관한 회원은 회원 수에서 뺀다 — 회원 관리 탭의 숫자와 같은 기준이어야 한다(2026-08-03).
-      const liveMembers = members.filter(m => !isArchived(m));
-      const newMembers = liveMembers.filter(m => isToday(m.created_at)).length;
-      // 검수 대기 — answer_sessions(관리자 RLS). 마이그레이션 미적용이면 0으로 조용히.
-      let review = 0;
-      try {
-        const { count, error } = await sb().from('answer_sessions')
-          .select('id', { count: 'exact', head: true }).eq('state', 'review_requested');
-        review = error ? 0 : (count || 0);
-      } catch (_) { review = 0; }
-      // 채용 캘린더 제보 — recruit_tips(관리자 RLS). 표가 없으면 0으로 조용히.
-      // ⚠️ 여기서 세지 않으면 제보함은 '캘린더 탭을 열어야만 보이는 상자'가 된다.
-      let tips = 0;
-      try {
-        const { count, error } = await sb().from('recruit_tips')
-          .select('id', { count: 'exact', head: true }).eq('status', 'new');
-        tips = error ? 0 : (count || 0);
-      } catch (_) { tips = 0; }
-      // 재학생 승인 대기(2026-09-16) — academy_students.status='pending'. 표·컬럼이 없으면 0으로 조용히.
-      let stuPend = 0;
-      try {
-        const { count, error } = await sb().from('academy_students')
-          .select('phone_norm', { count: 'exact', head: true }).eq('status', 'pending');
-        stuPend = error ? 0 : (count || 0);
-      } catch (_) { stuPend = 0; }
-
-      tdSet('tdUnpaid', unpaid.length);
-      tdSet('tdWaitlist', wl.length);
-      tdSet('tdTodayApps', todayApps);
-      tdSet('tdNewMembers', newMembers);
-      /* 전체 회원 수(2026-08-02 오너 요청 — "총 회원이 몇 명인지를 몰라").
-         members 는 이미 전량 받아 둔 배열이라 추가 조회가 없다. */
-      tdSet('tdMembersAll', liveMembers.length);
-      tdSet('tdReview', review);
-
-      // 헤드라인 — 오늘 신청·입금 순으로 가장 급한 사실 한 문장
-      const todo = unpaid.length + wl.length + review + tips;
-      let head;
-      if (todayApps && unpaid.length) head = `오늘 신청 ${todayApps}건, <mark>확인할 입금 ${unpaid.length}건</mark>이 있습니다.`;
-      else if (todayApps)             head = `오늘 신청 ${todayApps}건, 확인할 입금은 없습니다.`;
-      else if (unpaid.length)         head = `<mark>확인할 입금 ${unpaid.length}건</mark>이 기다리고 있습니다.`;
-      else if (todo)                  head = `오늘 신청은 아직 없고, 처리할 일은 ${todo}건입니다.`;
-      else                            head = `처리할 일이 없습니다. 오늘도 가볍게 시작하세요.`;
-      document.getElementById('tbHead').innerHTML = head;
-
-      /* ⚠️ 리드 문장은 정상 화면에서 접는다(2026-08-02 B안).
-         "새 회원 2명이 들어왔습니다. 오픈 알림 4명이…" 는 바로 아래 숫자 타일과 '지금 처리'가
-         같은 숫자를 다시 말하는 것이었다 — 한 화면에서 같은 숫자를 세 번 읽게 된다.
-         요소는 남긴다: 조회 실패 안내가 이 자리를 쓴다(위 failed 분기). */
-      document.getElementById('tbLede').hidden = true;
-
-      // 지금 처리 — 입금 → 연락 → 검수 순(돈 먼저). 이름은 가장 오래 기다린 사람.
-      const todos = [];
-      if (unpaid.length) {
-        const oldest = unpaid[unpaid.length - 1];   // _apps 는 최신순 정렬이라 마지막이 가장 오래됨
-        todos.push({ html: `<b>${esc(oldest.name || '-')} 님${unpaid.length > 1 ? ` 외 ${unpaid.length - 1}건` : ''} 입금 확인.</b> 계좌이체 입금 내역을 확인하고 완료로 바꿔 주세요.`, go: 'apps', focus: 'unpaid', label: '미입금 목록 열기 →' });
+      const [students,review,tips] = await Promise.all([
+        pending('academy_students','status','pending','재학생 승인'),
+        pending('answer_sessions','state','review_requested','답변 검수'),
+        pending('recruit_tips','status','new','채용 일정 제보'),
+      ]);
+      if (students) rows.push(['members/students','approve','재학생 승인','재학생 인증 요청 검토',students,'명']);
+      if (request !== taskRequest) return;
+      const waiting = _wl.filter(r => r.status !== 'notified');
+      if (!_loadErr['오픈 알림'] && waiting.length) {
+        const old = waiting.filter(r => Date.now() - Date.parse(r.created_at) >= 30 * 86400000).length;
+        rows.push(['waitlist/waiting','bell','오픈 알림 연락 상태',old ? '신청 후 30일 이상 '+old+'건 포함' : '연락 전으로 표시된 신청',waiting.length,'건']);
       }
-      if (wl.length) {
-        const oldest = [...wl].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))[0];
-        todos.push({ html: `<b>오픈 알림 ${wl.length}명 연락.</b> ${esc((oldest && oldest.name) || '-')} 님이 가장 오래 기다렸습니다.`, go: 'waitlist', focus: 'waiting', label: '연락 전 명단 열기 →' });
-      }
-      if (review) {
-        todos.push({ html: `<b>답변 검수 ${review}건.</b> 검수 데스크에 올라와 있습니다.`, href: 'review-desk.html', label: '검수 데스크 →' });
-      }
-      if (tips) {
-        todos.push({ html: `<b>채용 캘린더 제보 ${tips}건.</b> 학생이 알려준 일정입니다. 읽고 회차에 반영해 주세요.`, go: 'reccal', label: '채용 캘린더 열기 →' });
-      }
-      if (stuPend) {
-        todos.push({ html: `<b>재학생 승인 대기 ${stuPend}명.</b> 마이페이지에서 재학생 신청을 눌렀습니다. 종료일을 정해 승인해 주세요.`, go: 'members', focus: 'students', label: '재학생 명단 열기 →' });
-      }
-      /* 저장한 조건 중 '후속 조치'를 켠 것(2026-08-22 3단계).
-         ⚠️ **기존 네 줄 아래**에 붙인다 — 돈(입금)·연락·검수가 먼저라는 순서를 바꾸지 않는다.
-         ⚠️ 세려면 회원 관리 탭의 자료(활동·크레딧)가 있어야 한다. 아직 안 왔으면 줄을 만들지
-            않는다 — 0명이라고 적으면 "할 일이 없다"는 거짓말이 된다(원칙 11). */
-      if (tierReady()) {
-        segFollowups().forEach(f => todos.push({
-          html: `<b>${esc(f.name)} ${f.n}명.</b> 저장해 둔 조건에 걸린 사람들입니다.`,
-          go: 'members', focus: 'seg:' + f.id, label: '명단 열기 →',
-        }));
-      }
-      document.getElementById('tbTodoTitle').textContent = todos.length ? `지금 처리 · ${todos.length}건` : '지금 처리';
-      document.getElementById('tbTodos').innerHTML = todos.length ? todos.map(t => `
-        <div class="tb-brief"><p>${t.html}</p>${t.href
-          ? `<a class="tb-link" href="${t.href}">${t.label}</a>`
-          : `<button class="tb-link" data-goto="${t.go}"${t.focus ? ` data-focus="${t.focus}"` : ''}>${t.label}</button>`}</div>`).join('')
-        : '<div class="tb-empty">지금 처리할 일이 없습니다. 다 비웠어요.</div>';
-
-      // 최근 신청 5건 — 누르면 신청자 현황으로
-      const recent = _apps.slice(0, 5);
-      document.getElementById('tdRecent').innerHTML = recent.length ? recent.map(a => {
-        const paid = appPaid(a), free = appFree(a);
-        return `<div class="round-item" data-goto="apps" role="button" tabindex="0">
-          <div><div class="ri-main">${esc(a.name || '-')}</div>
-          <div class="ri-sub">${esc(chSummary(a.challenges) || '종류 미상')} · ${esc(fmtDate(a.created_at))}</div></div>
-          <span class="td-paystat ${paid || free ? 'ok' : 'no'}">${free ? '무료' : (paid ? '입금 확인' : '미입금')}</span>
-        </div>`;
-      }).join('') : '<div class="empty" style="color:var(--text-dim);padding:12px">아직 신청이 없습니다.</div>';
+      if (review) rows.push(['review-desk.html','file','답변 검수','검수 요청 확인',review,'건']);
+      if (tips) rows.push(['reccal','cal','채용 일정 제보','일정 확인과 반영',tips,'건']);
+      if (tierReady()) segFollowups().forEach(f => rows.push(['members/seg:'+esc(f.id),'users',esc(f.name),'저장한 후속 조치 조건',f.n,'명']));
+      window.MONCAdminUI.tasks(rows,failed);
     }
-    // 카드·최근 신청 어디를 눌러도 해당 화면으로 (동적 목록까지 위임으로 받는다)
-    // data-focus 가 있으면 그 화면에서 볼 목록까지 좁혀 준다(미입금만 · 연락 전만).
-    document.getElementById('panel-today').addEventListener('click', e => {
-      const go = e.target.closest('[data-goto]');
-      if (go) activateTab(go.dataset.goto, go.dataset.focus);
-    });
-    // div 로 만든 행(최근 신청)은 role·tabindex 만으로는 안 열린다 — Enter/Space 가 한 벌이다(원칙 14).
-    document.getElementById('panel-today').addEventListener('keydown', e => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      const go = e.target.closest('[data-goto][role="button"]');
-      if (!go) return;
-      e.preventDefault();
-      activateTab(go.dataset.goto, go.dataset.focus);
-    });
 
     // 답변 프로그램 서브탭 — 절 하나만 보여준다
     document.getElementById('apSubtabs').addEventListener('click', e => {
@@ -10342,8 +9996,8 @@
       _revealed = true;
       document.getElementById('loading').style.display = 'none';
       document.getElementById('layout').style.display = 'grid';
-      document.getElementById('tabs').style.display = '';        // ⚠️ 인라인 display 는 '비운다' — 레이아웃(데스크톱 flex 세로 / 모바일 시트 grid)은 CSS 가 정한다. 'flex'/'block' 을 넣으면 모바일 시트 그리드가 죽는다(2026-08-01 네비 개편)
-      document.body.classList.add('authed');                     // ⚠️ 이 클래스가 셸 그리드(데스크톱 2열)를 켠다 — 지우면 사이드바 자리가 안 잡힌다
+      document.getElementById('tabs').style.display = '';
+      document.body.classList.add('authed');
       restoreDesk();
     }
 
@@ -10365,9 +10019,10 @@
       const upload = isChallengeUploadRoute(url);
       const SK = window.moncScrollKeep;
       const state = history.state || {};
-      if (['community','onlinecourses','homevideos','homebanners'].includes(requestedTab)) {
+      if (!upload && adminTab(requestedTab)) {
         url.searchParams.delete('tab');
-        state.moncAdminView = {tab:requestedTab};
+        state.moncAdminView = {tab:requestedTab,focus:url.searchParams.get('focus')};
+        url.searchParams.delete('focus');
       } else if (!state.moncAdminView) {
         let tab = '';
         if (SK?.backish) {
@@ -10392,10 +10047,7 @@
       window.MONCAdminUI.init();
       if (isChallengeUploadRoute(new URL(location.href))) revealAdmin();
       setTimeout(revealAdmin, 8000);   // 안전망 — 조회 하나가 멈춰도 화면은 뜬다(빈 값으로라도)
-      /* ⚠️ 여기서 받는 것은 **첫 화면('오늘')에 필요한 것뿐**이다(2026-08-03).
-         나머지 탭은 그 탭을 열 때 ensureTab() 이 받는다 — 전에는 여기서 12개 탭을 다
-         받느라 진입 한 번에 조회가 33회였다(회원 3,000명 실측). 새 로더를 만들면
-         이 목록이 아니라 **위 TAB_DEPS/TAB_LOADERS 에** 넣는다. */
+      // 운영 홈에 필요한 자료를 먼저 읽고 나머지는 TAB_LOADERS로 미룬다.
       try {
         await loadCohorts();
         await loadMembers();
@@ -10412,6 +10064,7 @@
         }
         await loadToday();   // ⚠️ '오늘' 숫자가 _apps/_wl/members 를 재사용하므로 위 로드 뒤에
       } catch (err) {
+        window.MONCAdminUI.tasks([], ['초기 데이터']);
         console.error('초기 로드 실패', err);
       } finally {
         revealAdmin();       // 실패해도 화면은 켠다 — 흰 화면으로 갇히지 않게
