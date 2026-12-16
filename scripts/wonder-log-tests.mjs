@@ -94,7 +94,13 @@ await query(`insert into wonder_private.groups(id,program_id,kind,name,capacity)
  values ($1,$3,'class','1반',20),($2,$3,'class','2반',20)`,[groupA,groupB,official]);
 await query(`insert into wonder_private.sojae_teachers values ($1,1,$2),($1,2,$3),($1,3,$4),($5,1,$6)`,
  [groupA,first,second,admin,groupB,outsider]);
+const groupC=randomUUID(), excluded=randomUUID();
+await query(`insert into wonder_private.groups(id,program_id,kind,name,capacity)
+ values ($1,$3,'class','3반',20),($2,$3,'class','4반',20)`,[groupC,excluded,official]);
+await query('insert into wonder_private.sojae_teachers values ($1,1,$2),($3,1,$2)',[groupC,first,excluded]);
 await db.exec(await readFile('supabase/migrations/20261216130500_wonder_log_first_class.sql','utf8'));
+assert.deepEqual((await rpc(admin,'staff')).map(g => g.name),['1반','2반','3반']);
+await assert.rejects(rpc(admin,'set_teacher',{group:excluded,person:first,allow:true}),{code:'42501'});
 await query(`insert into wonder_private.applications(id,program_id,member_id,version,draft)
  values($1,$2,$3,1,'{"name":"수강생"}')`,[book,official,pupil]);
 const granted=(person)=>rpc(person,'entry',{app:book}).then(d=>d.enabled);
@@ -108,6 +114,14 @@ assert.equal(await granted(pupil),false);
 await query(`update wonder_private.applications set first_result='passed',final_result='passed',final_at=now(),reply='accepted',tuition_pay='confirmed' where id=$1`,[book]);
 assert.equal(await granted(pupil),false);
 await assert.rejects(rpc(pupil,'open',officialArgs),{code:'42501'});
+await assign(excluded);
+assert.equal(await granted(pupil),false);
+assert.equal(await granted(first),false);
+await assert.rejects(rpc(first,'open',officialArgs),{code:'42501'});
+await assign(groupC);
+assert.equal(await granted(pupil),true);
+assert.equal(await granted(first),true);
+console.log('확정 1·2·3반만 관리, 4반 학생·강사·추가 배정 차단');
 await assign(groupA);
 assert.equal((await rpc(pupil,'list')).length,1);
 assert.equal((await rpc(pupil,'entry',{app:book})).trial,false);

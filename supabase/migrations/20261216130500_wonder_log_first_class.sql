@@ -1,6 +1,16 @@
 -- 원더몬크 1기 수강 배정과 같은 반의 원더로그 권한을 연결한다.
 begin;
 set local lock_timeout='3s';
+-- 반 이름을 바꾸더라도 확정한 반만 유지한다. 추가 반은 자동 공개하지 않는다.
+create table wonder_private.log_classes (
+ group_id uuid primary key references wonder_private.groups on delete cascade
+);
+alter table wonder_private.log_classes enable row level security;
+revoke all on wonder_private.log_classes from public,anon,authenticated;
+insert into wonder_private.log_classes(group_id)
+ select g.id from wonder_private.groups g join wonder_private.programs p on p.id=g.program_id
+ where p.slug='wonder-1' and g.kind='class' and g.name in ('1반','2반','3반');
+
 create table wonder_private.log_permissions (
  group_id uuid references wonder_private.groups on delete cascade,
  person uuid references public.members on delete cascade,
@@ -24,12 +34,12 @@ create view wonder_private.log_staff with (security_invoker=true) as
  from wonder_private.groups g join wonder_private.programs pg on pg.id=g.program_id and pg.slug='wonder-1'
  join wonder_private.sojae_teachers s on s.class_id=g.id
  left join wonder_private.log_permissions a on a.group_id=g.id and a.person=s.member_id
- where g.kind='class'
+ where g.kind='class' and g.id in (select group_id from wonder_private.log_classes)
  union all
  select g.id,a.person,null::smallint,true
  from wonder_private.groups g join wonder_private.programs pg on pg.id=g.program_id and pg.slug='wonder-1'
  join wonder_private.log_permissions a on a.group_id=g.id and a.allowed
- where g.kind='class' and not exists(select 1 from wonder_private.sojae_teachers s where s.class_id=g.id and s.member_id=a.person);
+ where g.kind='class' and g.id in (select group_id from wonder_private.log_classes) and not exists(select 1 from wonder_private.sojae_teachers s where s.class_id=g.id and s.member_id=a.person);
 create view wonder_private.log_instructors with (security_invoker=true) as
  select t.group_id,t.person,t.display_as from wonder_private.log_teachers t
  join wonder_private.groups g on g.id=t.group_id join wonder_private.programs pg on pg.id=g.program_id
@@ -53,7 +63,8 @@ create or replace view wonder_private.log_members with (security_invoker=true) a
  join wonder_private.programs p on p.id=a.program_id
  join academy_private.enrollments e on e.id=a.enrollment_id and e.member_id=a.member_id and e.course_id=g.course_id
  where ((p.slug='wonder-attendance-verification' and scope.app is not null) or
-  (p.slug='wonder-1' and a.final_result='passed' and a.final_at<=now() and a.reply='accepted' and a.tuition_pay='confirmed'))
+  (p.slug='wonder-1' and g.id in (select group_id from wonder_private.log_classes)
+    and a.final_result='passed' and a.final_at<=now() and a.reply='accepted' and a.tuition_pay='confirmed'))
  and e.status in ('active','completed') and exists(select 1 from wonder_private.log_template t where t.program=p.id);
 revoke all on wonder_private.log_members from public,anon,authenticated;
 
@@ -87,10 +98,10 @@ begin
          left join wonder_private.log_instructors i on i.group_id=s.group_id and i.person=s.person
          where s.group_id=g.id),'[]')) order by g.name,g.id)
       from wonder_private.groups g join wonder_private.programs pg on pg.id=g.program_id
-      where pg.slug='wonder-1' and g.kind='class'),'[]');
+      where pg.slug='wonder-1' and g.id in (select group_id from wonder_private.log_classes) and g.kind='class'),'[]');
    end if;
    if not exists(select 1 from wonder_private.groups g join wonder_private.programs pg on pg.id=g.program_id
-    where g.id=gid and g.kind='class' and pg.slug='wonder-1') then raise exception 'access' using errcode='42501'; end if;
+    where g.id=gid and g.id in (select group_id from wonder_private.log_classes) and g.kind='class' and pg.slug='wonder-1') then raise exception 'access' using errcode='42501'; end if;
    if act='find_teacher' then
      select x.id into person_id from public.members x where x.agreed_at is not null and
       lower(trim(x.email))=lower(trim(p->>'email')) and position('@' in x.email)>1
