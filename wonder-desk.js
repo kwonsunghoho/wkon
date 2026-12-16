@@ -17,7 +17,7 @@ import {
 } from './wonder-common.js?v=20261208-review-submission-order';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261212-interview-export';
 import { bankPage } from './wonder-bank.js';
-import { classTraining } from './wonder-class-training.js?v=20261215-periods';
+import { classTraining } from './wonder-class-training.js?v=20261216-training';
 import { downloadIntakeContacts, downloadInterviewContacts } from './wonder-roster-export.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
@@ -203,7 +203,9 @@ async function render() {
         }
       }
     }
-    if (gid === program && tab === view) await classTraining(host, program, view === 'missions', policy);
+    if (gid === program && tab === view) {
+      await classTraining(host, program, view === 'missions', policy, me.admin ? desk.groups : []);
+    }
     return;
   }
   if (tab === 'archive') {

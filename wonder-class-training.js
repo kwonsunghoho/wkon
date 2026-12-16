@@ -15,7 +15,7 @@ export const missionLabel = (task) => ({
   excused: '예외 인정',
 })[task.status] || (task.ok ? '인정 완료' : '미완료');
 
-export async function classTraining(host, program, showMissions = false, policy) {
+export async function classTraining(host, program, showMissions = false, policy, groups = []) {
   const panel = document.createElement('section');
   panel.className = 'wm-panel wm-class-training';
   panel.textContent = '반을 불러오는 중입니다.';
@@ -41,7 +41,8 @@ export async function classTraining(host, program, showMissions = false, policy)
     (classes.length > 1
       ? picker('반', 'class', classes.map((item) => [item.id, item.name]), group)
       : '<p class="wm-class-name">' + h(classes[0].name) + '</p>') +
-    '<div data-context></div></div><div data-work></div><div data-schedule></div>';
+    '<div data-context></div></div>' + (showMissions ? '<div data-mission-create></div>' : '') +
+    '<div data-work></div><div data-schedule></div>';
   const find = (selector) => panel.querySelector(selector);
   const classPicker = find('[data-class]');
 
@@ -53,8 +54,77 @@ export async function classTraining(host, program, showMissions = false, policy)
     current = data.sessions.find((s) => s.id === data.current_session);
     dirty = false;
     panel.removeAttribute('data-unsaved');
-    if (showMissions) renderMissions();
+    if (showMissions) {
+      renderMissionSetup();
+      renderMissions();
+    }
     else renderAttendance();
+  }
+
+  function renderMissionSetup() {
+    const target = find('[data-mission-create]');
+    if (target.dataset.group === group) return;
+    target.dataset.group = group;
+    const selectedClass = groups.find((item) => item.id === group);
+    target.replaceChildren();
+    if (!data.admin) return;
+    if (!selectedClass?.course_id) {
+      target.insertAdjacentHTML('afterbegin', '<p class="hint wm-gap">반에 수강생을 등록·배정하면 미션을 등록할 수 있습니다.</p>');
+      return;
+    }
+    target.insertAdjacentHTML('afterbegin',
+      '<details class="wm-mission-editor"><summary>미션 등록</summary><form>' +
+      '<p class="wm-mission-target">등록할 반 <strong>' + h(selectedClass.name) + '</strong></p>' +
+      '<label class="wm-field"><span>미션 제목</span><input name="title" required maxlength="160"></label>' +
+      '<label class="wm-field"><span>과제 안내</span><textarea name="prompt" rows="3" maxlength="12000"></textarea></label>' +
+      '<label class="wm-field"><span>제출 방식</span><select name="kind" required>' +
+      '<option value="">선택해 주세요</option><option value="text">글</option><option value="video">영상</option>' +
+      '<option value="audio">음성</option></select></label>' +
+      '<label class="wm-field"><span>마감일시 · 한국 시간</span><input name="deadline" type="datetime-local" required></label>' +
+      '<div class="wm-mission-footer"><button type="submit" class="primary">이 반에 미션 등록</button>' +
+      '<p class="hint" role="status"></p></div></form></details>');
+    const form = target.querySelector('form');
+    const button = form.querySelector('button');
+    const status = form.querySelector('[role=status]');
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (button.disabled || selectedClass.id !== group) return;
+      const values = new FormData(form);
+      const title = values.get('title').trim();
+      if (!title) {
+        status.textContent = '미션 제목을 입력해 주세요.';
+        form.elements.title.focus();
+        return;
+      }
+      button.disabled = true;
+      if (classPicker) classPicker.disabled = true;
+      status.textContent = '미션을 등록하고 있습니다.';
+      try {
+        const due = values.get('deadline');
+        const { error } = await MONC.sb.rpc('academy_api', {
+          p_action: 'create_task',
+          p: { course_id: selectedClass.course_id, title, prompt: values.get('prompt'), kind: values.get('kind'), due_at: isoKst(due) },
+        });
+        if (error) throw error;
+        form.reset();
+        status.textContent = '미션을 등록했습니다.';
+        cursor = due.slice(0, 10);
+        period = 'day';
+        mission = filter = '';
+        try {
+          await refresh();
+        } catch {
+          status.textContent = '미션을 등록했습니다. 현황은 새로고침으로 확인해 주세요.';
+        }
+      } catch (error) {
+        status.textContent = error?.code === '42501'
+          ? '이 반에 미션을 등록할 권한이 없습니다.'
+          : '등록 결과를 확인하지 못했습니다. 현황을 확인한 뒤 다시 시도해 주세요.';
+      } finally {
+        button.disabled = false;
+        if (classPicker) classPicker.disabled = false;
+      }
+    };
   }
 
   const mayLeave = () => !dirty || confirm('저장하지 않은 출석 체크가 있습니다. 다른 명단으로 이동할까요?');
@@ -68,7 +138,7 @@ export async function classTraining(host, program, showMissions = false, policy)
     mission = '';
     filter = '';
     classPicker.disabled = true;
-    if (showMissions) find('[data-work]').inert = find('[data-context]').inert = true;
+    if (showMissions) find('[data-work]').inert = find('[data-context]').inert = find('[data-mission-create]').inert = true;
     try {
       await refresh();
       if (!panel.isConnected) return;
@@ -84,7 +154,7 @@ export async function classTraining(host, program, showMissions = false, policy)
       throw error;
     } finally {
       classPicker.disabled = false;
-      if (showMissions) find('[data-work]').inert = find('[data-context]').inert = false;
+      if (showMissions) find('[data-work]').inert = find('[data-context]').inert = find('[data-mission-create]').inert = false;
     }
   });
 
@@ -381,9 +451,8 @@ export async function classTraining(host, program, showMissions = false, policy)
       '<div class="wm-status-filter" data-counts></div>' +
       (weekMode && !mission ? dailyTable() : '') +
       '<div class="wm-mission-total" data-total></div><ul class="wm-list wm-mission-list" data-results></ul>' +
-      '<p class="hint" data-feedback-note></p>' :
-      '<p class="wm-gap">이 ' + (period === 'all' ? '반' : weekMode ? '주차' : '날짜') + '에 등록된 미션이 없습니다.</p>') +
-      '<p class="wm-gap"><a href="academy-desk.html">미션 등록·피드백 열기</a></p>';
+      '<p class="hint wm-gap" data-feedback-note>같은 반 팀원이 공유한 과제에 참여자들이 댓글로 서로 피드백합니다.</p>' :
+      '<p class="wm-gap">이 ' + (period === 'all' ? '반' : weekMode ? '주차' : '날짜') + '에 등록된 미션이 없습니다.</p>');
     if (find('[data-days]')) find('[data-days]').onclick = (event) => {
       const button = event.target.closest('[data-open-day]');
       if (!button) return;
@@ -399,8 +468,8 @@ export async function classTraining(host, program, showMissions = false, policy)
       const { counts, rows, total, matches } = missionSummary(data.students, tasks, filter);
       const countBox = find('[data-counts]');
       countBox.innerHTML = [['', '전체'], ...Object.entries(states)].map(([key, title]) =>
-        '<button data-filter="' + key + '" aria-pressed="' + (filter === key) + '">' + title +
-        '<b>' + (key ? counts[key] : total) + '</b><small>' + units + '</small></button>').join('');
+        '<button data-filter="' + key + '" aria-pressed="' + (filter === key) + '"><span>' + title +
+        '</span><span><b>' + (key ? counts[key] : total) + '</b><small>' + units + '</small></span></button>').join('');
       countBox.onclick = (event) => {
         const button = event.target.closest('[data-filter]');
         if (!button) return;
@@ -440,7 +509,7 @@ export async function classTraining(host, program, showMissions = false, policy)
     let peers;
     function renderFeedback() {
       if (!peers || !selectedDay || !tasks.length) return;
-      find('[data-feedback-note]').textContent = '이날 피드에서 댓글을 받은 팀원은 한 명씩만 셉니다. 완주에는 반영되지 않습니다.';
+      find('[data-feedback-note]').textContent = '참여자끼리 댓글로 피드백합니다. 같은 날 같은 팀원에게 여러 번 남겨도 한 명으로 셉니다.';
       for (const el of box.querySelectorAll('[data-peers]')) {
         el.textContent = '피드백 보낸 대상 ' + (peers[el.dataset.peers] || 0) + '명';
       }

@@ -11,6 +11,7 @@ const icons={
  mic:'M8 6a4 4 0 1 1 8 0v5a4 4 0 1 1-8 0zM5 10a7 7 0 1 0 14 0M12 18v4',
  text:'M5 3h10l4 4v14H5zM9 11h6m-6 4h4M15 3v5h4',
  video:'M3 6h12v12H3zM15 10l6-3v10l-6-3',
+ play:'M7 4 20 12 7 20Z',
  clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
 
 };
@@ -34,12 +35,12 @@ function postHtml(post, open, draft) {
     ${post.items.map((s) => s.kind === 'text'
       ? `<div class="wf-item"><b>${typeIcon(s)} ${h(s.title)}</b><p>${h(s.body)}</p></div>`
       : `<div class="wf-item"><button data-play="${s.id}">${typeIcon(s)} ${h(s.title)}
-        <span>재생 · ${(s.bytes / 1048576).toFixed(1)} MB</span>${ico('right', 15)}</button></div>`).join('')}
+        <span>재생 · ${(s.bytes / 1048576).toFixed(1)} MB</span>${ico('play', 16)}</button></div>`).join('')}
     <div class="wf-talk">${ico('chat')} 댓글 ${post.comments.length}개<button data-focus>댓글 쓰기</button></div>
     ${post.comments.map((c) => `<div class="wf-comment">
       <b>${h(c.name)}${c.own ? ' (나)' : ''}</b> <time>${dateLabel(dayOf(c.sent))} ${time(c.sent)}</time>
       <p>${h(c.body)}</p></div>`).join('')}
-    <form><textarea rows="2" maxlength="1200" required placeholder="피드백을 남겨 주세요" aria-label="${h(title)}에게 댓글 쓰기">${h(draft)}</textarea>
+    <form><textarea rows="2" maxlength="1200" required placeholder="팀원의 과제에 피드백을 남겨 주세요" aria-label="${h(title)}에게 댓글 쓰기">${h(draft)}</textarea>
       <button aria-label="댓글 등록">${ico('send', 20)}</button></form><p class="wf-error" role="status"></p>
   </details>`;
 }
@@ -76,7 +77,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
   }
 
   function overview(data) {
-    const { tasks, posts, start, class_name: group } = data;
+    const { tasks, posts, start } = data;
     const today = dayOf(data.now), label = day === today ? '오늘' : dateLabel(day);
     const n = tasks.filter((t) => t.submitted_at).length;
     const due = tasks.find((t) => t.status === 'upcoming') || tasks.at(-1);
@@ -88,17 +89,18 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
       <p>${h(notice)}</p></details>
       <button class="wf-mission" data-mine>
         <span class="wf-mission-head">
-          <span class="wf-title">${dayNumber > 0 ? dayNumber + '일 차 · ' : ''}내 과제 <strong>${n}<small> / ${tasks.length}</small></strong>${ico('right',16)}</span>
-          <span class="wf-due">${ico('clock',14)}<span>${label} ${due ? clock(due.due_at) + ' 마감' + (multi ? ' · 항목별 상이' : '') : '마감 과제 없음'}</span></span>
-          <img class="wf-project-logo" src="images/home-wonder-title.webp" width="102" height="57" alt="신인감독 김몬크">
+          <span class="wf-day">${dayNumber > 0 ? dayNumber + '일 차 · ' : ''}${dateLabel(day)}</span>
+          <span class="wf-title">내 과제 <strong>${n}<small> / ${tasks.length}</small></strong>${ico('right',18)}</span>
+          <span class="wf-due">${ico('clock',15)}<span>${due ? (multi ? (due.status === 'upcoming' ? '다음 마감 ' : '마지막 마감 ') + clock(due.due_at) : label + ' ' + clock(due.due_at) + ' 마감') : '마감 과제 없음'}</span></span>
+          <img class="wf-project-logo" src="images/home-wonder-title.webp" width="120" height="67" alt="신인감독 김몬크">
         </span>
-        <span class="wf-ticks">${tasks.map((t) => `<span><i class="${t.submitted_at ? 'done' : ''}">${t.submitted_at ? ico('check',13) : ''}</i>${h(t.title)}</span>`).join('')}</span>
+        ${tasks.length ? `<span class="wf-ticks">${tasks.map((t) => `<span><i class="${t.submitted_at ? 'done' : ''}" role="img" aria-label="${h(state[t.status])}">${t.submitted_at ? ico('check',13) : ''}</i>${h(t.title)}</span>`).join('')}</span>` : ''}
       </button>
-      <div class="wf-tools"><label>${label}의 반 피드 ${ico('down',14)}
+      <div class="wf-tools"><label>${label}의 반 피드 ${posts.length ? `<b>${posts.length}</b>` : ''} ${ico('down',14)}
         <select aria-label="반 피드 날짜">${dates.map((d) => `<option value="${d}" ${day === d ? 'selected' : ''}>${d === today ? '오늘 · ' : ''}${d}</option>`).join('')}</select></label>
         ${posts.length ? `<button data-all>${ico('open',16)}<span>모두 펼치기</span></button>` : ''}</div>
       <div class="wf-posts"></div>
-      <div class="wf-tail">${ico('lock',14)}<span>${h(group)}에서 공유한 과제만 보여요.</span><button data-reload>새로고침</button></div>
+      <div class="wf-tail">${ico('lock',14)}<span>같은 반끼리 댓글로 피드백해요.</span><button data-reload>새로고침</button></div>
       <dialog aria-labelledby="wf-dialog-title"></dialog>`;
   }
 
