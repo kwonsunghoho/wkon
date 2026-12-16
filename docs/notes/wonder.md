@@ -92,6 +92,12 @@
 - 관리자 → 콘텐츠 → 소재 문제에는 원더몬크 문항 관리와 소재 아카이브가 있다. 관리자가 본인 수강 기록 없이 소재 발굴의 원더몬크 탭을 열면 학생 아카이브로 바로 연결한다. 기수와 반을 선택해 성호쌤·새암쌤·유리쌤 등 담당 선생님 계정 세 자리까지 배정한다. 반 담당 선생님은 자신의 공개 피드백과 내부 메모를 편집하며, 학생은 공개 피드백을 본다. 담당 선생님 계정에는 전체 사이트 관리자 권한을 줄 필요가 없다.
 - 운영 순서는 마이그레이션 → 비공개 교재 등록 → [wonder-sojae-coach](../../supabase/functions/wonder-sojae-coach/index.ts)와 [answer-program](../../supabase/functions/answer-program/index.ts)의 코드 배포 → 화면 승인 뒤 사이트 배포 → 반별 선생님 배정이다. Edge Functions의 Verify JWT를 켜고 Anthropic 프로젝트 비밀값 `ANTHROPIC_API_KEY`를 사용한다. 운영 확인 후 [적용 현황](implementation-status.md)에 기록한다.
 
+## 원더로그 검증반
+
+- [원더로그 시험 문항](../../wonder-log.html?trial=1)은 로그인과 동의 뒤 지정된 학생과 담당 선생님이 같은 문서를 연다. 기존 본인 수강 화면의 링크도 검증 기수에서 해당 두 계정에만 보인다. 일반 수강생, 같은 반의 미지정 회원, 일반 관리자는 접근할 수 없다.
+- [검증 기수 전용 DB](../../supabase/migrations/20261216120200_wonder_log_pilot.sql)는 기수, 지정 수강 기록, 반, 현재 회원을 대조한다. 검증 계정과 교재 원문은 소스 저장소 밖에서 등록한다. 권한 변경용 관리자 메뉴는 열지 않는다. 반 피드 및 과제·환급과 분리한다. Yjs 변경 이력을 저장한 뒤 본문이 없는 Realtime 신호를 보낸다. [중단 SQL](../../supabase/wonder-log-disable.sql)은 기록을 보존한다.
+- [검증](../../scripts/wonder-log-tests.mjs)은 별도 개발 폴더에 [빌드 의존성](../../scripts/wonder-log-build.mjs)을 설치하고 WL_SCHEMA에 비공개 양식 JSON 경로를 지정한다. PGlite 및 브라우저 검증과 실제 휴대폰 셀룰러망 검증을 구분한다.
+
 ## 검증과 로컬 미리보기
 
 - `node scripts/wonder-mission-periods-tests.mjs`로 한국 시간 자정, 개강일과 주차 경계, 중복 인원, 배정 범위를 확인한다.
