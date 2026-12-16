@@ -114,7 +114,7 @@ const host = createServer(async (req, res) => {
       return;
     }
     if (
-      !/^(wonder-log[\w.-]*|tokens.css|vendor\/wonder-log[\w.-]*|fonts\/(?:suit|classroom)\/[\w.-]+|images\/[\w/.-]+)$/.test(
+      !/^(wonder-log[\w.-]*|nav\.(js|css)|tokens.css|vendor\/wonder-log[\w.-]*|fonts\/(?:suit|classroom)\/[\w.-]+|images\/[\w/.-]+)$/.test(
         path,
       ) ||
       path.includes('..')
@@ -127,11 +127,10 @@ const host = createServer(async (req, res) => {
       file = file
         .toString()
         .replace(
-          /<script[^>]*src="(?:https:[^"]+|supabase-config.js|nav.js[^"]*|inapp.js[^"]*)"[^>]*><\/script>/g,
+          /<script[^>]*src="(?:https:[^"]+|supabase-config.js|inapp.js[^"]*)"[^>]*><\/script>/g,
           '',
         )
-        .replace('<head>', '<head><script src="/mock.js"></script>')
-        .replace(/<link[^>]*href="nav.css[^"]*"[^>]*>/g, '');
+        .replace('<head>', '<head><script src="/mock.js"></script>');
     res.setHeader(
       'Content-Type',
       {
@@ -328,7 +327,7 @@ try {
     const metrics = await page.evaluate(() => ({
       width: innerWidth,
       scroll: document.documentElement.scrollWidth,
-      sections: document.querySelectorAll('section').length,
+      sections: document.querySelectorAll('#main #app #book section').length,
       fields: document.querySelectorAll('[data-field]').length,
       questions: document.querySelectorAll('.pair').length,
     }));
@@ -354,7 +353,7 @@ try {
   await wait(a2, '저는 함께 일하는 기쁨을 압니다. 함께 성장합니다.', 'w2.q1.final');
   await wait(a2, '저는 함께 일하는 기쁨을 압니다.', 'w2.q1.draft');
   await a2.getByText('내 답변 모아보기').click();
-  assert.match(await a2.locator('dialog').innerText(), /함께 성장합니다/);
+  assert.match(await a2.locator('#panel').innerText(), /함께 성장합니다/);
   await a2.keyboard.press('Escape');
   console.log('초안 보존 · 수정본만 복습');
   const click = async (page, sel) =>
