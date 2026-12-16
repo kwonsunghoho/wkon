@@ -20,16 +20,16 @@
   <script src="inapp.js?v=20260827" defer></script>
 <title>우리 스터디 — MONC 몬크</title>
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="study-room.css?v=20261212-feed">
-<script defer src="study-room-files.js?v=20261212-fit"></script>
-<script defer src="study-room-feed.js?v=20261212-pin"></script>
-<script defer src="study-room-board.js?v=20261212-pin"></script>
-<script defer src="study-room.js?v=20261212-feed"></script>
+<link rel="stylesheet" href="study-room.css?v=20261216-mobile">
+<script defer src="study-room-files.js?v=20261216-mobile"></script>
+<script defer src="study-room-feed.js?v=20261216-mobile"></script>
+<script defer src="study-room-board.js?v=20261216-mobile"></script>
+<script defer src="study-room.js?v=20261216-mobile"></script>
 </head><body data-nav-offset>
 <main id="main" tabindex="-1"><div id="room"><div class="wrap"><p role="status">스터디를 불러오는 중입니다.</p></div></div></main>
 <dialog id="editor" aria-labelledby="task-editor-title"><form id="task-form"><h2 id="task-editor-title">과제 올리기</h2>
-<label>과제 제목<input name="title" maxlength="100" placeholder="예: 자기소개·지원동기 답변 연습"></label>
-<label>과제 내용<textarea name="question" required maxlength="10000" rows="5" placeholder="안내와 질문을 한 번에 적어주세요. 여러 질문은 한 줄씩 적어도 됩니다."></textarea></label>
+<label>과제 제목<input name="title" enterkeyhint="next" maxlength="100" placeholder="예: 자기소개·지원동기 답변 연습"></label>
+<label>과제 내용<textarea name="question" enterkeyhint="enter" required maxlength="10000" rows="5" placeholder="안내와 질문을 한 번에 적어주세요. 여러 질문은 한 줄씩 적어도 됩니다."></textarea></label>
 <label id="task-submission-mode" hidden><span id="task-submission-mode-label">제출 방식</span><select name="submission_mode" aria-labelledby="task-submission-mode-label">
   <option value="single">한 번 제출</option><option value="weekdays">요일마다 제출</option><option value="count">기간 중 N회 제출</option>
 </select></label>
@@ -49,7 +49,7 @@
   <label><span id="task-repeat-time-label">하루 마감 시각</span><input type="time" name="time" required></label>
   <p class="task-help" id="task-previous-answers" hidden>기존 제출과 피드백은 ‘기존 제출’에서 볼 수 있습니다.</p>
 </fieldset>
-<label>모임 안내·공지<textarea name="notice" maxlength="600"></textarea></label>
+<label>모임 안내·공지<textarea name="notice" enterkeyhint="enter" maxlength="600"></textarea></label>
 <p data-error role="alert"></p><div class="actions"><button type="button" data-editor-delete class="task-danger" hidden>과제 삭제</button><button type="button" data-cmd="close">취소</button><button class="primary">저장</button></div></form></dialog>
 <dialog id="task-confirm" class="board-dialog" aria-labelledby="task-confirm-title"><form>
   <h2 id="task-confirm-title">과제를 삭제할까요?</h2><p>삭제할 과제 <strong data-task-delete-name></strong></p>
@@ -60,9 +60,9 @@
 <dialog id="board-editor" class="board-dialog" aria-labelledby="board-editor-title"><form>
   <h2 id="board-editor-title" data-board-title>팀 게시판 글쓰기</h2>
   <label for="board-post-title">제목</label>
-  <input id="board-post-title" name="title" type="text" maxlength="100" required autofocus>
+  <input id="board-post-title" name="title" type="text" enterkeyhint="next" maxlength="100" required autofocus>
   <label for="board-post-body">내용</label>
-  <textarea id="board-post-body" name="body" rows="5" maxlength="5000" placeholder="연습한 내용이나 팀원에게 물어볼 것을 적어보세요."></textarea>
+  <textarea id="board-post-body" name="body" enterkeyhint="enter" rows="5" maxlength="5000" placeholder="연습한 내용이나 팀원에게 물어볼 것을 적어보세요."></textarea>
   <div data-board-files>
     <ul class="board-editor-files" data-board-existing aria-label="기존 첨부" hidden></ul>
     <label for="board-file-input">파일 첨부 <span>최대 3개 · 합계 40MB</span></label>

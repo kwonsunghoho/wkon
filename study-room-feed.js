@@ -80,6 +80,21 @@ window.createStudyRoomFeed = function ({roomId, esc, fmt, answerTitle, attachmen
 
   return {
     invalidate,
+    filters: () => ({kind, task, author}),
+    restoreFilters(saved) {
+      if (!saved || (saved.kind === kind && saved.task === task && saved.author === author)) return;
+      invalidate();
+      ({kind, task, author} = saved);
+    },
+    updateReplies(id, count) {
+      const item = items.find(entry => entry.id === id);
+      if (!item) return;
+      item.replies = count;
+      if (host?.isConnected) {
+        const control = host.querySelector(`[data-cmd="feed-detail"][data-id="${CSS.escape(id)}"]`);
+        if (control) control.firstChild.textContent = `${item.kind === 'post' ? '댓글' : '피드백'} ${count}개 `;
+      }
+    },
     lock() {invalidate(true); host = null;},
     mount(element, room) {
       host = element;

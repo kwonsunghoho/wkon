@@ -35,7 +35,10 @@
 #editor .task-weekdays input{position:absolute;width:1px;height:1px;padding:0;margin:0;clip-path:inset(50%)}
 #editor .task-help{margin:4px 0;color:#536274;font-size:13px}
 @media(max-width:374px){#editor .task-dates{grid-template-columns:1fr;gap:0}}
-#room .task-content{white-space:pre-wrap;line-height:1.65}
+#room .task-content,#room aside p,#room .note p{white-space:pre-wrap;line-height:1.65}
+#room #note [role=alert]:empty,#room #board-comment-form [role=alert]:empty{display:none}
+#room #board-comment-form [role=alert]{grid-column:1/-1;margin:0}
+#room textarea[data-limit]{field-sizing:content;max-height:40vh}
 #room .answer-tools label{display:inline-flex;align-items:center;min-height:44px;margin:0;padding:8px 14px;border:1px solid #bac7d8;border-radius:9px;color:#1b3a6b;font-size:15px;cursor:pointer}
 #room .answer-tools label:focus-within{outline:3px solid #1b3a6b;outline-offset:3px}
 #room .answer-tools label:has(input:disabled){opacity:.58;cursor:default}

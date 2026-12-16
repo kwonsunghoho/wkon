@@ -7,6 +7,15 @@ import { compressStudyVideo, prepareInterviewFile } from '../wonder-video-file.j
 const file = new File(['영상'], '면접.mov', { type: 'video/quicktime' });
 const limit = 40 * 1024 * 1024;
 
+globalThis.window = {};
+await import('../study-room-files.js');
+const { StudyRoomFiles } = window;
+delete globalThis.window;
+
+function upload(files, send) {
+  return StudyRoomFiles.upload(files, limit, {}, new EventTarget(), new AbortController().signal, send);
+}
+
 function fixture(t, sizes, { duration = 90, audio = true } = {}) {
   const track = {
     getDisplayWidth: () => 1080, getDisplayHeight: () => 1920, getCodec: () => 'avc',
@@ -78,4 +87,34 @@ test('원더몬크 영상 심사의 기존 길이 제한을 유지한다', async
   const rounds = fixture(t, [], {duration: 130});
   await assert.rejects(prepareInterviewFile(file, 120, 50, () => {}), /영상 길이 제한/);
   assert.equal(rounds.length, 0);
+});
+
+test('용량 거절 시 형식 표시가 빠진 영상도 압축하고 문서는 그대로 다시 올린다', async t => {
+  const rounds = fixture(t, [1000]);
+  const clip = new File([new Uint8Array(4000)], '연습.MOV', {type:'application/octet-stream'});
+  const pdf = new File(['자료'], '안내.pdf', {type:'application/pdf'});
+  let sent = 0;
+  await upload([pdf,clip], async ([doc,video]) => {
+    assert.equal(doc, pdf);
+    if (++sent === 1) {
+      assert.equal(video, clip);
+      throw {code:'size'};
+    }
+    assert.equal(video.size, 1000);
+    assert.equal(video.type, 'video/mp4');
+  });
+  assert.equal(sent, 2);
+  assert.equal(rounds.length, 1);
+});
+
+test('용량 초과는 한 번만 재시도하고 통신 오류나 녹음 파일은 자동 재전송하지 않는다', async t => {
+  fixture(t, [1000]);
+  const clip = new File([new Uint8Array(4000)], '영상.mp4', {type:'video/mp4'});
+  const recording = new File(['녹음'], '녹음.webm', {type:'audio/webm'});
+  for (const [item,code,expected] of [[clip,'size',2],[clip,'network',1],[recording,'size',1]]) {
+    let sent = 0;
+    await assert.rejects(upload([item], async () => {sent++;throw {code};}),
+      failure => expected === 2 ? /다시 압축/.test(failure.userMessage) : failure.code === code);
+    assert.equal(sent, expected);
+  }
 });

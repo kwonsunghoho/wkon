@@ -18,11 +18,15 @@
   const sessionScope = new AbortController();
   const button = (cmd,label,attrs='') => `<button type="button" data-cmd="${cmd}" ${attrs}>${label}</button>`;
   const drafts = new Map();
+  const noteDrafts = new Map();
   const tasksById = new Map(), slotsByTask = new Map();
   const repeatFields = document.getElementById('task-repeat');
   const weekdayFields = document.getElementById('task-weekdays');
   let uid, room, taskId, tab=fromLog?'log':'feed', peerId, editId, requestId, deleteId, busy=false, recorder, mic, micTicket=0;
   let feedSource = null;
+  let boardPostId = null;
+  let viewKey = id();
+  const navigation = window.history;
   let message='', error='', started=false, teamAnswer=false;
   const task = () => tasksById.get(taskId);
   const taskName = t => t.title || `과제 ${t.week}`;
@@ -42,7 +46,87 @@
     return [taskName(parent), parent.repetition && slotName(t,parent), t.deleted_at && '삭제된 과제'].filter(Boolean).join(' · ');
   }});
   const board = window.createStudyRoomBoard({roomId,esc,fmt,session:sessionScope.signal,
-    onChange:() => feed.invalidate(), onBackToFeed:backToFeed});
+    onChange:() => feed.invalidate(), onReplies:feed.updateReplies, showDialog,
+    onOpen(postId) {
+      pushView();
+      boardPostId = postId;
+      render();
+    },
+    onBack:() => navigation.back(),
+  });
+
+  // 방문 기록에는 화면 식별자와 위치만 두고, 작성 중인 글과 파일은 이 탭의 메모리에만 둔다.
+  function rememberView(y = window.scrollY) {
+    const view = {roomId, key:viewKey, tab, taskId, peerId, teamAnswer, boardPostId, feedSource, y,
+      editing:tab === 'task' && !!drafts.get(taskId)?.editing, filters:feed.filters()};
+    navigation.replaceState({...navigation.state, studyRoom:view}, '');
+  }
+  function pushView() {
+    rememberView();
+    viewKey = id();
+    navigation.pushState({...navigation.state, studyRoom:null}, '');
+  }
+  function restoreView(view) {
+    const previousPost = boardPostId, source = feedSource, wasAnswer = teamAnswer;
+    stopMic();
+    viewKey = view.key;
+    tab = view.tab === 'log' && room.role === 'observer' ? 'team' : view.tab;
+    feedSource = view.feedSource;
+    boardPostId = view.boardPostId;
+    taskId = view.taskId;
+    peerId = view.peerId;
+    selectVisibleTask();
+    teamAnswer = !!(view.teamAnswer && task() && canSubmit(task()));
+    if (task() && (tab === 'task' || tab === 'team')) {
+      const editing = teamAnswer || view.editing;
+      if (editing || drafts.has(taskId)) draft().editing = !!editing;
+    }
+    feed.restoreFilters(view.filters);
+    message = error = '';
+    render();
+    requestAnimationFrame(() => {
+      if (viewKey !== view.key) return;
+      const focus = tab === 'feed' && source ? `[data-cmd="feed-detail"][data-id="${CSS.escape(source.id)}"]`
+        : tab === 'board' && !boardPostId && previousPost ? `[data-board="open"][data-id="${CSS.escape(previousPost)}"]`
+        : tab === 'team' && wasAnswer ? '[data-cmd="open-team-answer"]' : '[aria-current=page]';
+      root.querySelector(focus)?.focus({preventScroll:true});
+      window.scrollTo(0, view.y);
+    });
+  }
+  const roomDialogs = [editor, taskConfirm, document.getElementById('board-editor'), document.getElementById('board-confirm')];
+  function showDialog(dialog) {
+    rememberView();
+    dialog.returnValue = '';
+    dialog.showModal();
+    navigation.pushState({...navigation.state, studyDialog:dialog.id}, '');
+  }
+  for (const dialog of roomDialogs) {
+    dialog.addEventListener('close', () => {
+      if (!started || navigation.state?.studyDialog !== dialog.id || dialog.open) return;
+      // 글 삭제 후에는 확인창과 삭제된 글을 함께 벗어난다.
+      navigation.go(dialog.returnValue === 'post-deleted' ? -2 : -1);
+    });
+  }
+  window.addEventListener('popstate', event => {
+    const state = event.state;
+    const view = state?.studyRoom;
+    if (!room || !view || view.roomId !== roomId || state.moncNavMenu) return;
+    const dialog = roomDialogs.find(item => item.id === state.studyDialog);
+    const active = roomDialogs.findLast(item => item.open);
+    if (active && active !== dialog && (active === editor || active === taskConfirm ? busy : board.saving())) {
+      navigation.pushState({...state, studyDialog:active.id}, '');
+      return;
+    }
+    if (dialog && !dialog.open) {
+      navigation.back();
+      return;
+    }
+    if (!dialog) for (const item of roomDialogs) {
+      if (item.open) item.close();
+    }
+    if (dialog === editor && taskConfirm.open) taskConfirm.close();
+    if (view.key !== viewKey) restoreView(view);
+  });
   function preferredSlot(t,now=Date.now()) {
     if(!t?.repetition) return t;
     const slots=visibleSlots(t);
@@ -100,9 +184,10 @@
     if(/size/.test(s))return '40MB 이하의 파일을 선택해 주세요.';
     return e?.userMessage||'처리하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.';
   }
-  async function refresh(selectId){
+  async function refresh(selectId, initial = false){
+    const requestedView = viewKey;
     const data=await rpc('read',{scheduled:true,task_archive:true});
-    if(!started)return;
+    if(!started || requestedView !== viewKey)return false;
     room=data;
     tasksById.clear();slotsByTask.clear();
     for(const t of room.tasks) {
@@ -116,11 +201,17 @@
       if(!tasksById.has(draftId)||tasksById.get(draftId).deleted_at) {clearDraft(pending);drafts.delete(draftId);}
     }
     if(room.role==='observer' && tab==='log')tab='team';
+    const saved = navigation.state?.studyRoom;
+    if (initial && saved?.roomId === roomId && Object.hasOwn(tabs, saved.tab)) {
+      restoreView(saved);
+      return true;
+    }
     selectVisibleTask(selectId);
     render();
+    return true;
   }
   function notice(text){return `<p role="status">${esc(text)}</p>`;}
-  function history(before){
+  function receivedNotes(before){
     const earlier=before?room.tasks.slice(0,room.tasks.indexOf(before)):room.tasks;
     return earlier.flatMap(t=>{
       const parent=parentTask(t);
@@ -149,14 +240,14 @@
     if(t.repetition)return notice('이 회차에 남긴 기존 제출이 없습니다.');
     if(t.opens&&Date.parse(t.opens)>Date.now())return notice(`${fmt(t.opens)}부터 제출할 수 있습니다.`);
     if(!open)return notice('제출이 마감되었습니다.');
-    const d=draft(),previous=history(t).at(-1);
+    const d=draft(),previous=receivedNotes(t).at(-1);
     const tip=previous&&!a?`<blockquote><b>이전 과제에서 받은 피드백</b><p>${esc(previous.body)}</p></blockquote>`:'';
     const filename=d.file?.name||(!d.removeFile?a?.file_name:null);
-    return `${tip}<label>답변<textarea id="body" maxlength="10000" rows="4" placeholder="답변을 적거나 영상·녹음을 첨부해 주세요.">${esc(d.text)}</textarea></label>
+    return `${tip}<label>답변<textarea id="body" enterkeyhint="enter" maxlength="10000" rows="4" placeholder="답변을 적거나 영상·녹음을 첨부해 주세요.">${esc(d.text)}</textarea></label>
       <div class="actions answer-tools"><label>${filename?'파일 바꾸기':tab==='team'?'영상·파일 첨부':'파일 첨부'}<input id="upload" type="file" ${recorder?'disabled':''}
         aria-describedby="answer-file-limit" accept="audio/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.pdf,.docx,.hwp,.hwpx,.txt"></label>
         ${button(recorder?'stop':'record',recorder?'녹음 마치기':'직접 녹음')}</div>
-      <p id="answer-file-limit" class="muted">파일 1개 · 최대 40MB. 큰 영상은 제출할 때 자동으로 압축합니다.</p>
+      <p id="answer-file-limit" class="muted">파일 1개 · 40MB가 넘는 영상은 자동 압축합니다. 그 외 파일은 최대 40MB입니다.</p>
       ${filename?`<div class="answer-file"><span>${esc(filename)}</span>${button('remove-answer-file','첨부 제거',recorder?'disabled':'')}</div>`:''}
       ${d.file?.type.startsWith('audio/')?`<audio controls controlslist="nodownload" src="${esc(d.url)}"></audio>`:''}
       <p id="submit-progress" role="status" hidden></p><button type="button" id="cancel-compression" hidden>압축 취소</button>
@@ -164,7 +255,7 @@
   }
   function panel(t,parent){
     if(tab==='log'){
-      const list=history();
+      const list=receivedNotes();
       return `<h2>받은 피드백</h2>${list.length?`<p>${list.length}개</p>${notes(list)}`:notice('내 과제에 팀원이 남긴 피드백을 모아 볼 수 있습니다.')}`;
     }
     if(!t)return notice('아직 올라온 과제가 없습니다.');
@@ -181,8 +272,8 @@
     if(!a)return teamHeader+notice('이 과제에 제출한 답변이 없습니다.');
     peerId=a.id;
     return `${teamHeader}<label>확인할 답변<select id="peer">${t.answers.map(v=>`<option value="${esc(v.id)}" ${v.id===a.id?'selected':''}>${esc(v.name)}${v.mine?' (나)':''}</option>`).join('')}</select></label>
-      ${asset(a)}<hr><h3>한 줄 피드백</h3>${notes(a.notes)||notice('아직 남긴 피드백이 없습니다.')}
-      ${room.role!=='observer'&&!a.mine&&room.status!=='ended'&&!t.deleted_at?`<form id="note"><label>이 답변에서 어떤 점이 궁금했나요?<textarea name="body" maxlength="300" required></textarea></label><button class="primary">피드백 남기기</button></form>`:''}`;
+      ${asset(a)}<hr><h3>피드백</h3>${notes(a.notes)||notice('아직 남긴 피드백이 없습니다.')}
+      ${room.role!=='observer'&&!a.mine&&room.status!=='ended'&&!t.deleted_at?`<form id="note" data-answer="${esc(a.id)}"><label>이 답변에서 어떤 점이 궁금했나요?<textarea name="body" enterkeyhint="enter" data-limit="300" required>${esc(noteDrafts.get(a.id)?.text)}</textarea></label><p role="alert"></p><button class="primary">피드백 남기기</button></form>`:''}`;
   }
   function taskChooser(t,parent){
     if(!t||tab==='log')return '';
@@ -205,19 +296,15 @@
       <nav class="tabs" aria-label="스터디 메뉴">${Object.entries(tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
       ${tab==='feed'?`<section class="wrap board" aria-label="전체 글" id="study-feed"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}<div id="feed-content"></div></section>`:
       tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content${tab==='log'?' feedback-content':''}"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
-      ${tab==='team'&&feedSource?button('feed-back','‹ 전체 글로','class="feed-back"'):''}
+      ${tab==='team'&&feedSource&&!teamAnswer?button('feed-back','‹ 전체 글로','class="feed-back"'):''}
       ${createTask}
       ${taskChooser(t,parent)}
       ${panel(t,parent)}</section>
       ${tab!=='log'?`<aside><h3>모임 안내</h3><p>${esc(t?.notice||'등록된 공지가 없습니다.')}</p>${t?`<hr><h3>팀 제출 현황</h3><p>${t.answers.filter(a=>room.members.some(m=>m.id===a.member)).length} / ${room.members.length}명</p>
       ${room.role==='owner'&&ongoing?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside>`:''}</div>`}`;
-    if(tab==='board')board.mount(document.getElementById('study-board'),room,feedSource?.kind==='post'?feedSource.id:null);
+    if(tab==='board')board.mount(document.getElementById('study-board'),room,boardPostId,!!feedSource);
     if(tab==='feed')feed.mount(document.getElementById('feed-content'),room);
-  }
-  function backToFeed(){
-    const source = feedSource; feedSource = null; tab = 'feed'; render();
-    const control = source && root.querySelector(`[data-cmd=feed-detail][data-kind="${source.kind}"][data-id="${CSS.escape(source.id)}"]`);
-    (control || root.querySelector('[aria-current=page]'))?.focus();
+    rememberView();
   }
   function pickFile(file){
     if(!file)return;
@@ -242,11 +329,12 @@
     const {data,error:fail}=await MONC.sb.functions.invoke('study-room-file',{body});
     if(fail||!data?.ok){
       const detail=await fail?.context?.json?.().catch(()=>null);
-      throw {code:detail?.code,userMessage:'첨부를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'};
+      throw {code:fail?.context?.status===413?'size':detail?.code,userMessage:'첨부를 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'};
     }
     return data;
   }
   async function saveAnswer(control){
+    const sendingFrom = viewKey;
     const d=draft(),t=task(),body=d.text.trim(),existing=mine(t);
     if(!body&&!d.file&&(d.removeFile||!existing?.file_name))throw {userMessage:'답변을 입력하거나 파일을 첨부해 주세요.'};
     const payload={id:d.id,task:t.id,body,revision:d.revision,change:d.change};
@@ -257,16 +345,17 @@
     control.disabled=true;progress.hidden=false;progress.textContent='제출물을 저장하고 있습니다.';
     try{
       if(d.file){
-        const [file] = await StudyRoomFiles.prepare([d.file], StudyRoomFiles.limit, progress, root.querySelector('#cancel-compression'), sessionScope.signal);
-        sessionScope.signal.throwIfAborted();
-        progress.textContent='첨부를 올리고 있습니다.';
-        const fd=new FormData();fd.set('action','answer-save');fd.set('room',roomId);fd.set('file',file);
-        for(const [key,value] of Object.entries(payload))if(value!==null)fd.set(key,value);
-        await fileCall(fd);
+        await StudyRoomFiles.upload([d.file], StudyRoomFiles.limit, progress, root.querySelector('#cancel-compression'), sessionScope.signal, ([file])=>{
+          const fd=new FormData();fd.set('action','answer-save');fd.set('room',roomId);fd.set('file',file);
+          for(const [key,value] of Object.entries(payload))if(value!==null)fd.set(key,value);
+          return fileCall(fd);
+        });
       }else await rpc('save-answer',{...payload,remove_file:d.removeFile});
       clearDraft(d);drafts.delete(t.id);
       if(!started)return;
-      teamAnswer=false;feedSource=null;tab='feed';feed.invalidate(true);
+      feed.invalidate(true);
+      if (sendingFrom !== viewKey) {await refresh();return;}
+      teamAnswer=false;feedSource=null;boardPostId=null;tab='feed';
       message=existing?'제출물을 수정했습니다.':'과제를 제출했습니다.';
       try {await refresh();}
       catch (failure) {render();throw failure;}
@@ -290,7 +379,7 @@
     for(const day of form.querySelectorAll('[name=weekdays]')) day.checked=selectedDays.includes(Number(day.value));
     document.getElementById('task-previous-answers').hidden=!t?.answers.length;
     updateEditorMode();
-    form.querySelector('[data-error]').textContent='';editor.showModal();
+    form.querySelector('[data-error]').textContent='';showDialog(editor);
   }
   function showDeleteTask(parent){
     if(!canDelete(parent))return;
@@ -300,7 +389,7 @@
       ? '과제와 모든 회차가 목록에서 사라지고 새 제출이 마감됩니다. 기존 제출과 피드백은 계속 볼 수 있습니다.'
       : '과제가 목록에서 사라지고 새 제출이 마감됩니다. 기존 제출과 피드백은 계속 볼 수 있습니다.';
     deleteForm.querySelector('[role=alert]').textContent='';
-    taskConfirm.showModal();
+    showDialog(taskConfirm);
   }
   function updateEditorMode(){
     const mode=form.elements.submission_mode.value;
@@ -328,25 +417,33 @@
     run(async()=>{
       const cmd=b.dataset.cmd;
       if(cmd==='tab'){
+        if (tab===b.dataset.tab && !boardPostId && !teamAnswer && !feedSource) return;
+        if (tab===b.dataset.tab && (teamAnswer || boardPostId && !feedSource)) {navigation.back();return;}
+        pushView();
         stopMic();
         teamAnswer=false;
         feedSource=null;
+        boardPostId=null;
         if(b.dataset.tab==='feed')feed.invalidate();
         tab=b.dataset.tab;
-        if(tab==='team'){
-          try {await refresh();}
+        rememberView(0);
+        if(['team','task','log'].includes(tab)){
+          try {if (!await refresh()) return;}
           catch(failure) {selectVisibleTask();render();throw failure;}
         } else {selectVisibleTask();render();}
         root.querySelector('[aria-current=page]')?.focus();return;
       }
-      if(cmd==='feed-back'){backToFeed();return;}
+      if(cmd==='feed-back'){navigation.back();return;}
       if(cmd==='feed-detail'){
         const {kind,id,task:sourceTask}=b.dataset;
         if(kind==='answer'){
-          await refresh();
+          if (!await refresh()) return;
           if(!tasksById.get(sourceTask)?.answers.some(a=>a.id===id))throw {userMessage:'이 제출물을 찾을 수 없습니다. 전체 글을 새로고침해 주세요.'};
+        }
+        pushView();
+        if(kind==='answer'){
           tab='team';taskId=sourceTask;peerId=id;teamAnswer=false;
-        }else tab='board';
+        }else {tab='board';boardPostId=id;}
         feedSource={kind,id};render();
         if(kind==='answer')root.querySelector('.feed-back')?.focus();
         return;
@@ -354,13 +451,12 @@
       if(cmd==='record')await record();
       if(cmd==='stop'&&recorder?.state==='recording')recorder.stop();
       if(cmd==='open-team-answer'&&tab==='team'&&room.role!=='observer'&&canSubmit(task())){
+        pushView();
         teamAnswer=true;draft().editing=true;render();root.querySelector('#team-answer-heading')?.focus();
       }
-      if(cmd==='close-team-answer'){
-        stopMic();teamAnswer=false;render();root.querySelector('[data-cmd=open-team-answer]')?.focus();
-      }
-      if(cmd==='edit-answer'){draft().editing=true;render();root.querySelector('#body')?.focus();}
-      if(cmd==='cancel-answer'){stopMic();clearDraft(drafts.get(taskId));drafts.delete(taskId);teamAnswer=false;render();if(tab==='team')root.querySelector('[data-cmd=open-team-answer]')?.focus();}
+      if(cmd==='close-team-answer')navigation.back();
+      if(cmd==='edit-answer'){pushView();draft().editing=true;render();root.querySelector('#body')?.focus();}
+      if(cmd==='cancel-answer'){stopMic();clearDraft(drafts.get(taskId));drafts.delete(taskId);navigation.back();}
       if(cmd==='remove-answer-file'){
         const d=draft();clearDraft(d);d.file=d.url=null;d.removeFile=true;render();
       }
@@ -390,7 +486,38 @@
       }
     });
   });
-  root.addEventListener('input',e=>{if(e.target.id==='body')draft().text=e.target.value;});
+  for (const title of [form.elements.title, document.getElementById('board-post-title')]) {
+    title.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      title.form.querySelector('textarea').focus();
+    });
+  }
+  function checkLength(field) {
+    const limit=Number(field.dataset.limit);
+    const length=Array.from(field.value).length;
+    const warning=length>limit ? `${limit}자까지 등록할 수 있습니다. ${length-limit}자를 줄여 주세요.` : '';
+    field.setCustomValidity(warning);
+    field.form.querySelector('[role=alert]').textContent=warning;
+    return !warning;
+  }
+  root.addEventListener('submit',event=>{
+    const field=event.target.querySelector('textarea[data-limit]');
+    if (!field || checkLength(field)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    field.reportValidity();
+  },true);
+  root.addEventListener('input',e=>{
+    const field=e.target;
+    if(field.id==='body')draft().text=field.value;
+    if(field.form?.id==='note'){
+      const answer = field.form.dataset.answer;
+      const pending = noteDrafts.get(answer);
+      noteDrafts.set(answer,{text:field.value,request:pending?.request,submitted:pending?.submitted});
+    }
+    if(field.dataset.limit) checkLength(field);
+  });
   root.addEventListener('change',e=>{
     if((e.target.id==='task-select'||e.target.id==='slot-select')&&!busy){
       stopMic();
@@ -404,11 +531,43 @@
   });
   root.addEventListener('submit',e=>{
     if(e.target.id!=='note')return;e.preventDefault();
-    const f=e.target,body=f.elements.body.value.trim();
-    run(async()=>{if(!body)throw {userMessage:'피드백을 입력해 주세요.'};
-      f.dataset.request||=id();await rpc('note',{id:f.dataset.request,answer:peerId,body});feed.invalidate();message='피드백을 남겼습니다.';await refresh();});
+    const f=e.target, field=f.elements.body, body=field.value.trim();
+    const answer=f.dataset.answer, result=f.querySelector('[role=alert]');
+    if (!body) {result.textContent='피드백을 입력해 주세요.';field.focus();return;}
+    if (busy) {result.textContent='이전 작업이 끝나면 다시 눌러 주세요.';return;}
+    const pending=noteDrafts.get(answer) || {text:field.value};
+    if (pending.submitted!==body) pending.request=id();
+    pending.submitted=body;
+    noteDrafts.set(answer,pending);
+    run(async()=>{
+      field.readOnly=true;
+      f.querySelector('button').disabled=true;
+      result.textContent='';
+      try {
+        await rpc('note',{id:pending.request,answer,body});
+      } catch(failure) {
+        result.textContent=human(failure);
+        return;
+      } finally {
+        field.readOnly=false;
+        f.querySelector('button').disabled=false;
+      }
+      if (!started) return;
+      if (noteDrafts.get(answer)===pending) noteDrafts.delete(answer);
+      const saved = room.tasks.flatMap(item=>item.answers).find(item=>item.id===answer);
+      if (saved) {
+        saved.notes.push({name:room.members.find(member=>member.mine)?.name||'나',body});
+        feed.updateReplies(answer,saved.notes.length);
+      }
+      if (!f.isConnected) return;
+      message='피드백을 남겼습니다.';
+      render();
+      try {await refresh();}
+      catch {message='피드백을 저장했습니다. 다른 팀원의 최신 피드백은 다시 열면 확인할 수 있습니다.';render();}
+    });
   });
   editor.querySelector('[data-cmd=close]').onclick=()=>{if(!busy)editor.close()};
+  editor.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
   editorDelete.onclick=()=>run(()=>showDeleteTask(tasksById.get(editId)));
   deleteForm.querySelector('[data-task-delete-cancel]').onclick=()=>{if(!busy)taskConfirm.close();};
   taskConfirm.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
@@ -439,7 +598,7 @@
   });};
   function lock(){
     sessionScope.abort();feed.lock();feedSource=null;
-    stopMic();for(const d of drafts.values())clearDraft(d);drafts.clear();started=false;room=null;editor.close();taskConfirm.close();board.lock();root.innerHTML='';
+    stopMic();for(const d of drafts.values())clearDraft(d);drafts.clear();noteDrafts.clear();started=false;room=null;editor.close();taskConfirm.close();board.lock();root.innerHTML='';
   }
   window.addEventListener('pagehide',lock);
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
@@ -449,7 +608,7 @@
       if(!await MONC.requireConsent())return;
       const session=await MONC.getSession();uid=session?.user.id;if(!uid)throw {userMessage:'로그인 후 이용해 주세요.'};
       started=true;MONC.sb.auth.onAuthStateChange((event,next)=>{if(started&&next?.user.id!==uid){lock();location.reload();}});
-      await refresh();
+      await refresh(null,true);
     }catch(e){root.innerHTML=`<div class="wrap">${back}<p role="alert">${esc(human(e))}</p></div>`;}
   }
   start();
