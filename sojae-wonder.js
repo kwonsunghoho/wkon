@@ -440,6 +440,13 @@ async function renderRoute() {
     route.view = 'staff';
     history.replaceState(null, '', makeUrl(route));
   }
+  // 주소가 담당 반 화면으로 자동 전환되는 경우에도 같은 관리자 메뉴를 사용한다.
+  if (boot.admin && (staff() || mode() === 'questions') && !document.querySelector('script[data-admin-section]')) {
+    const menu = document.createElement('script');
+    menu.dataset.adminSection = 'wonder';
+    menu.src = 'admin-ui.js?v=20261216-desk';
+    document.head.append(menu);
+  }
   data = null;
   app = null;
   editor = null;

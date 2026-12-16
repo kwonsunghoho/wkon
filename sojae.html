@@ -361,7 +361,7 @@
     .pv-h { font-size: 17px; font-weight: 800; line-height: 1.5; word-break: keep-all; margin-bottom: 4px; }
     .pv-sub { font-size: 13px; color: var(--text-muted); line-height: 1.55; word-break: keep-all; }
     /* 기존 다섯 난이도 뒤에 원더몬크 탭을 둔다. 360px 이하에서는 탭의 글자 폭을 확보한다. */
-    .pv-levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(65px, 1.2fr); gap: 4px; margin: 14px 0 12px; }
+    .pv-levels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(65px, 1.2fr); gap: 4px; margin: 14px 0 12px; }
     .pv-lv { min-height: 60px; padding: 7px 3px; border-radius: 14px; cursor: pointer;
       background: var(--surface); border: 1.5px solid var(--border); color: var(--text);
       font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -373,7 +373,7 @@
     .pv-wonder { color: var(--accent-ink); text-decoration: none; }
     .pv-wonder .pv-lv-t { font-size: 14px; white-space: nowrap; }
     @media (max-width: 360px) {
-      .pv-levels { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .pv-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .pv-wonder { grid-column: 1 / -1; min-height: 44px; }
     }
     .pv-desc { font-size: 13px; color: var(--text-muted); line-height: 1.55; word-break: keep-all;
@@ -560,7 +560,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="sojae-common.js?v=4"></script>
+  <script src="sojae-common.js?v=20261216-levels"></script>
   <script src="sojae-writing.js?v=2"></script>
   <script>
     // ── 문제 유형 코드 → 라벨 (questions.category 와 매칭) ──
@@ -1966,7 +1966,7 @@
     (async () => {
       if (new URLSearchParams(location.search).get('category') === 'wonder') {
         document.body.classList.add('wonder-discovery');
-        await import('./sojae-wonder.js?v=20261215-admin-entry').then(({ init }) => init()).catch(() => {
+        await import('./sojae-wonder.js?v=20261216-desk').then(({ init }) => init()).catch(() => {
           document.getElementById('wonderSojae').hidden = false;
           document.getElementById('swNotice').textContent = '원더몬크를 열지 못했어요. 새로고침해 주세요.';
         });

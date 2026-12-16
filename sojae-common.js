@@ -17,19 +17,15 @@
     personal: '개인신상형',
   };
 
-  // ── 난이도 4단계(2026-08-05) + KE20 섹션(2026-08-28) ─────────────────────
-  // ⚠️ 코드명은 questions.level 체크 제약과 짝이다(마이그레이션 20260805120000,
-  //    ke20 은 20260828120000). 라벨만 여기서 바꾼다 — DB 는 코드만 안다(유형 CAT_LABEL 과 같은 규칙).
-  // ke20 은 난이도 단계가 아니라 대한항공 대비 프로젝트 전용 섹션이다 — 순환·고정·필터는
-  // 난이도와 같은 축(level)을 그대로 탄다(별도 컬럼을 만들면 로직이 두 축으로 쪼개진다).
-  const LEVELS = ['basic', 'mid', 'advanced', 'deep', 'ke20'];
+  // 운영을 마친 KE20은 저장 기록에서만 기존 이름을 유지한다.
+  const LEVELS = ['basic', 'mid', 'advanced', 'deep'];
+  const isCurrentQuestion = q => q.level !== 'ke20';
   const LEVEL_LABEL = { basic: '초급', mid: '중급', advanced: '고급', deep: '심화', ke20: 'KE20' };
   const LEVEL_DESC = {
     basic: '내 이야기를 찾아 소재 카드로 저장해요.',
     mid: '내 소재로 기본 면접 답변을 완성해요.',
     advanced: '항공사의 사업과 서비스를 이해하고 내 판단을 설명해요.',
     deep: '돌발 상황과 대처를 묻는 문항',
-    ke20: '대한항공 대비 프로젝트 문항',
   };
   const DEFAULT_LEVEL = 'basic';
   // ⚠️ level 은 마이그레이션 미적용 환경에서 아예 없는 컬럼이다. 그때는 전부 초급으로 본다
@@ -43,11 +39,11 @@
   function getLevel() {
     try {
       const v = localStorage.getItem(LEVEL_KEY);
-      return LEVEL_LABEL[v] ? v : DEFAULT_LEVEL;
+      return LEVELS.includes(v) ? v : DEFAULT_LEVEL;
     } catch (_) { return DEFAULT_LEVEL; }
   }
   function setLevel(v) {
-    if (!LEVEL_LABEL[v]) return;
+    if (!LEVELS.includes(v)) return;
     try { localStorage.setItem(LEVEL_KEY, v); } catch (_) {}
   }
 
@@ -67,7 +63,7 @@
   }
   // 활성 + (지정 시) 그 난이도의 문제만. 정렬은 sortPool 규칙.
   function poolOf(rows, level) {
-    const active = (rows || []).filter(q => q.active);
+    const active = (rows || []).filter(q => q.active && isCurrentQuestion(q));
     return sortPool(level ? active.filter(q => levelOf(q) === level) : active);
   }
   // 이미 로드된 문제 배열에서 오늘 노출될 문제를 계산(순수 함수). admin 목록 배지용.
@@ -88,7 +84,7 @@
     try {
       const { data } = await sb.from('questions').select('*').eq('active', true)
         .order('created_at', { ascending: true }).order('id', { ascending: true });
-      return data || [];
+      return (data || []).filter(isCurrentQuestion);
     } catch (_) { return []; }
   }
   // DB에서 오늘의 문제 한 행 로드(sojae/mypage용). 실패/빈 풀이면 null.
@@ -102,7 +98,7 @@
 
   window.SOJAE = {
     CAT_LABEL, LEVELS, LEVEL_LABEL, LEVEL_DESC, DEFAULT_LEVEL,
-    levelOf, getLevel, setLevel,
+    isCurrentQuestion, levelOf, getLevel, setLevel,
     todayStr, dayIndex, sortPool, poolOf, pickEffective, fetchQuestionPool, fetchTodayQuestion,
   };
 })();

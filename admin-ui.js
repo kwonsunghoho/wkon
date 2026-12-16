@@ -28,6 +28,7 @@ upload:'M3 16v5h18v-5M12 16V3M6 9l6-6 6 6',
 const el=s=>document.querySelector(s),icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[k]+'"/></svg>';
 
 
+const desk = document.currentScript.dataset.adminSection;
 const groups = [
  ['운영 홈','home',[['today','운영 홈']]],
  ['원더몬크','plane',[['wonder','원더몬크']]],
@@ -58,15 +59,22 @@ const arr='<span class="arr">'+icon('next')+'</span>';
 const brand='<a class="brand" href="index.html" aria-label="몬크 홈으로"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC" width="88" height="29"><span>관리자</span></a>';
 const go=(to,body,cls='')=>{
  const [tab,focus]=to.split('/');
- const attrs=tab.includes('.html')?'href="'+to+'"':'href="?tab='+tab+(focus?'&amp;focus='+(focus==='upload'?'challenge-upload':focus):'')+'" data-route="'+to+'"';
+ const attrs=tab.includes('.html')?'href="'+to+'"':'href="'+(desk?'admin.html':'')+'?tab='+tab+(focus?'&amp;focus='+(focus==='upload'?'challenge-upload':focus):'')+'" data-route="'+to+'"';
  return '<a class="'+cls+'" '+attrs+'>'+body+'</a>';
 };
 const head=(name,right='')=>'<div class="head"><h1>'+name+'</h1>'+right+'</div>';
 const sub=name=>'<div class="subhead"><h2>'+name+'</h2></div>';
 const nav=(a,b,short=false)=>groups.slice(a,b).map(([name,key,items])=>go(items[0][0],icon(key)+(short&&key==='home'?'홈':name))).join('');
 const searchBtn='<button data-find aria-label="메뉴 찾기">'+icon('search')+'</button>';
-const popup=el('#opsSearch');
-el('#tabs').innerHTML='<aside>'+brand+'<button data-find class="searchbtn">'+icon('search')+'메뉴 찾기<kbd>/</kbd></button><nav aria-label="관리자 메뉴">'+nav(0,4)+'<div class="hr"></div>'+nav(4,9)+'<div class="hr"></div>'+nav(9,11)+'</nav><div class="end"><small id="snWho"></small><button id="logoutBtn">로그아웃</button></div></aside><header class="phone">'+brand+searchBtn+'</header><nav class="dock" aria-label="주요 업무">'+nav(0,4,true)+go('menu',icon('grid')+'전체')+'</nav>';
+let popup;
+const menuHTML='<aside>'+brand+'<button data-find class="searchbtn">'+icon('search')+'메뉴 찾기<kbd>/</kbd></button><nav aria-label="관리자 메뉴">'+nav(0,4)+'<div class="hr"></div>'+nav(4,9)+'<div class="hr"></div>'+nav(9,11)+'</nav><div class="end"><small id="snWho"></small><button id="logoutBtn">로그아웃</button></div></aside><header class="phone">'+brand+searchBtn+'</header><nav class="dock" aria-label="주요 업무">'+nav(0,4,true)+go('menu',icon('grid')+'전체')+'</nav>';
+// 전용 업무 페이지에서 강사와 직원의 기존 권한은 그대로 둔다.
+if(desk){
+ mountDesk().catch(()=>{}); // 프로필 확인 실패 시에는 본래 업무 화면만 유지한다.
+ return;
+}
+popup=el('#opsSearch');
+el('#tabs').innerHTML=menuHTML;
 const tiles=(name,a,b)=>sub(name)+'<div class="tiles">'+nav(a,b)+'</div>';
 el('#all').innerHTML=head('전체 메뉴')+tiles('주요 업무',0,4)+tiles('회원·수업·콘텐츠',4,9)+tiles('운영 관리',9,11)+'<button id="opsLogout">로그아웃</button>';
 const hub=(name,items)=>head(name)+items.map(([url,title,note])=>go(url,'<span><b>'+title+'</b><small>'+note+'</small></span>'+arr,'entry')).join('');
@@ -89,9 +97,12 @@ function sync(){
    s.hidden=s!==section || (s.querySelectorAll('button').length===1 && key!=='labfiles');
    s.querySelector('nav').hidden=s.querySelectorAll('button').length===1;
  });
- document.querySelectorAll('#tabs nav a').forEach(a=>{
+ selectMenu(el('#tabs'),key);
+}
+function selectMenu(root,key){
+ root.querySelectorAll('nav a').forEach(a=>{
   const selected=a.closest('.dock')&&!groups.slice(0,4).some(g=>g[2][0][0]===key)?'menu':key;
-  if(a.dataset.route===selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  if((a.dataset.route||a.getAttribute('href'))===selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
  });
 }
 function tasks(rows,failed){
@@ -161,20 +172,47 @@ function search(input){
  el('#opsSearch .results').innerHTML=results.map(([r,label,name])=>go(r,'<span>'+label+(name===label?'':'<br><small>'+name+'</small>')+'</span>'+arr)).join('')||'<p>검색한 메뉴가 없습니다.</p>';
 }
 function openSearch(){
- popup.innerHTML='<div class="titlebtn"><h2 id="opsTitle">메뉴 찾기</h2><button class="close" aria-label="닫기">'+icon('x')+'</button></div><label class="finder">'+icon('search')+'<input type="search" aria-label="메뉴 검색" placeholder="크레딧, 배너, 오픈 알림 등"></label><div class="results"></div>';
+ popup.innerHTML='<div class="titlebtn"><h2 id="opsSearchTitle">메뉴 찾기</h2><button class="close" aria-label="닫기">'+icon('x')+'</button></div><label class="finder">'+icon('search')+'<input type="search" aria-label="메뉴 검색" placeholder="크레딧, 배너, 오픈 알림 등"></label><div class="results"></div>';
  popup.querySelector('.close').onclick=()=>popup.close();
  popup.showModal();
  const input=popup.querySelector('input');
  input.oninput=()=>search(input.value);
  search('');input.focus();
 }
+async function mountDesk(){
+ const profile=await window.MONC.getMyProfile();
+ if(profile?.role!=='admin')return;
+ const css=document.createElement('link');
+ css.rel='stylesheet';
+ css.href='admin-ui.css?v=20261216-desk';
+ await new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject;document.head.append(css)});
+ const root=document.createElement('div');
+ root.className='ops';
+ root.id='deskNav';
+ root.innerHTML=menuHTML+'<dialog class="pop" id="opsSearch" aria-labelledby="opsSearchTitle"></dialog>';
+ popup=root.querySelector('dialog');
+ root.querySelector('#snWho').textContent=profile.name||profile.email||'관리자';
+ root.querySelector('#logoutBtn').onclick=()=>MONC.signOut();
+ selectMenu(root,desk);
+ document.body.prepend(root);
+ document.body.classList.add('admin-desk');
+ bindSearch(root);
+ MONC.sb.auth.onAuthStateChange((event,session)=>{
+  if(event==='SIGNED_OUT'||(session&&session.user.id!==profile.id)){
+   popup.close();
+   root.remove();
+   document.body.classList.remove('admin-desk');
+   css.remove();
+  }
+ });
+}
 function init(){
  sync();
+ bindSearch(el('#tabs'));
  el('#opsLogout').onclick=()=>el('#logoutBtn').click();
  document.addEventListener('click',e=>{
-  const b=e.target.closest('.ops [data-route],.ops [data-find],#trend [data-period],#trend [data-metric]');
+  const b=e.target.closest('.ops [data-route],#trend [data-period],#trend [data-metric]');
   if(!b||e.defaultPrevented)return;
-  if(b.hasAttribute('data-find'))return openSearch();
   if(b.dataset.route){
    if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
    e.preventDefault();
@@ -190,19 +228,25 @@ function init(){
   if(b.dataset.period)period=Number(b.dataset.period);else active=Number(b.dataset.metric);
   trends();el(b.dataset.period?'#trend [data-period].on':'#trend [data-metric].on').focus({preventScroll:true});
  });
+ if(window.ResizeObserver)new ResizeObserver(draw).observe(el('#trend'));
+ else window.addEventListener('resize',draw);
+ refresh();
+}
+function bindSearch(root){
+ root.querySelectorAll('[data-find]').forEach(b=>b.addEventListener('click',openSearch));
+ popup.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();popup.close()}
+ });
  popup.addEventListener('click',e=>{
   if(e.target!==popup)return;
   const r=popup.getBoundingClientRect();
   if(e.clientX<r.x||e.clientX>r.right||e.clientY<r.y||e.clientY>r.bottom)popup.close();
  });
  document.addEventListener('keydown',e=>{
-  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&document.body.classList.contains('authed')&&!el('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){
+  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(desk?root.isConnected:document.body.classList.contains('authed'))&&!el('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable]')){
    e.preventDefault();openSearch();
   }
  });
- if(window.ResizeObserver)new ResizeObserver(draw).observe(el('#trend'));
- else window.addEventListener('resize',draw);
- refresh();
 }
 window.MONCAdminUI={init,sync,tasks,refresh};
 })();

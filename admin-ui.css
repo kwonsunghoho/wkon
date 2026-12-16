@@ -5,7 +5,7 @@ body:not(.authed) #opsSections{display:none}
 .shell .smain{min-width:0}
 
 .ops *{box-sizing:border-box}
-.shell{--side:226px}
+.shell,body.admin-desk{--side:226px}
 .ops{--ink:#192638;--muted:#617085;--accent:#153e79;--bl:#245eb4;--rule:#e4e8ee;--tint:#f5f7fa}
 .ops{color:var(--ink);font:15px/1.5 "OpsPretendard",-apple-system,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.022em;word-break:keep-all}
 .ops button, .ops a, .ops input{font:inherit;letter-spacing:inherit;color:inherit;border:0;background:none;padding:0;min-width:0}
@@ -118,7 +118,7 @@ body:not(.authed) #opsSections{display:none}
 .ops .tiles a{font-size:15px;min-height:54px;padding:8px 12px;background:var(--tint);border-radius:10px}
 .ops #all .subhead{margin:20px 0 12px}
 @media(min-width:881px) and (max-width:1110px){
-.shell{--side:197px}
+.shell,body.admin-desk{--side:197px}
 .ops .ops-content{padding-inline:28px}
 .ops .pair{gap:20px}
 .ops .quick{padding-inline:6px}
@@ -128,7 +128,7 @@ body:not(.authed) #opsSections{display:none}
 .ops .todo small{font-size:12px}
 .ops .chartbox{padding-inline:22px}}
 @media(max-width:880px){
-.shell{--side:0px}
+.shell,body.admin-desk{--side:0px}
 .ops aside{display:none!important}
 .ops .phone, .ops .dock{display:flex!important}
 .ops header{background:white;align-items:center;justify-content:space-between;padding:0 18px;height:58px;border-bottom:1px solid var(--rule)}
@@ -248,9 +248,9 @@ body:not(.authed) #opsSections{display:none}
 #opsSections .tabs button.active{border-bottom:3px solid #244f91}
 @media(max-width:880px){
  body.authed .shell{display:block}
- #tabs{position:sticky;top:0;z-index:9}
- #main{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
- html{scroll-padding:66px 0 calc(85px + env(safe-area-inset-bottom))}
+ .shell>#tabs{position:sticky;top:0;z-index:9}
+ .shell>#main{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+ html:has(.shell),html:has(body.admin-desk){scroll-padding:66px 0 calc(85px + env(safe-area-inset-bottom))}
  .ops .ops-content{padding-bottom:10px}
  #opsSections>[data-section]{padding:20px 16px 0}
  #opsSections .tabs{gap:0 16px}
@@ -260,6 +260,22 @@ body:not(.authed) #opsSections{display:none}
  .ops .todo{min-height:63px}
  .ops .entry b{font-size:16px}
  .ops .entry .arr{display:flex}
+}
+
+/* 전용 업무 페이지. 원더몬크의 #tabs는 자체 메뉴다. */
+body.admin-desk{box-sizing:border-box;padding-left:var(--side);padding-top:0;max-width:none;margin:0}
+.admin-desk #navbar,.admin-desk .wm-home-nav,.admin-desk .ops-back,.admin-desk #main>.back{display:none}
+.admin-desk .ac-desk,.admin-desk #main:has(>#adminGate){padding-top:30px}
+.admin-desk .ops-main{margin-top:30px}
+.admin-desk.wonder-discovery>:is(.appbar,.mainflow){width:100%;max-width:800px;margin-inline:auto}
+#deskNav{flex:none}
+#deskNav aside{z-index:10}
+#deskNav button{box-shadow:none;letter-spacing:inherit}
+@media(max-width:880px){
+ body.admin-desk{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ #deskNav{position:sticky;top:0;z-index:10}
+ .admin-desk .ac-desk,.admin-desk #main:has(>#adminGate){padding-top:20px}
+ .admin-desk .ops-main{margin-top:20px}
 }
 
 /* 커뮤니티 관리 */

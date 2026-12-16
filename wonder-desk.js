@@ -30,7 +30,7 @@ let gid = params.get('program'),
 const deskUrl = (view) => '?program=' + encodeURIComponent(gid) + '&tab=' + view;
 const canLeaveAttendance = () => !host.querySelector('[data-unsaved]') || confirm('저장하지 않은 변경이 있습니다. 이동할까요?');
 window.addEventListener('beforeunload', event => {
-  if (host.querySelector('.wm-plan[data-unsaved]')) {
+  if (host.querySelector('[data-unsaved]')) {
     event.preventDefault();
     event.returnValue = '';
   }

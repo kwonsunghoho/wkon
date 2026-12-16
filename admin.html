@@ -434,7 +434,7 @@
     .af-tab:focus-visible, .af-chip:focus-visible, .ap-st:focus-visible, .rv-kf:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
     /* 개수 배지(유형 12 · 난이도 4 …) — 탭 글자 옆 흐린 숫자 */
     .af-chip b, .rv-kf b { font-weight: 800; margin-left: 5px; opacity: .62; font-variant-numeric: tabular-nums; }
-    #lrShelfBar { flex-wrap: wrap; }
+    #lrShelfBar, #qCatFilter, #qLevelFilter { flex-wrap: wrap; }
     .af-cond { display: flex; gap: 10px 16px; align-items: flex-end; flex-wrap: wrap; padding: 12px 0 14px; }
     /* ⚠️ max-width:100% 를 지우지 말 것 — 셀렉트의 고유 폭은 가장 긴 option 만큼이라, 특강·자료 제목이
        길면 이 칸이 화면(375px)을 뚫고 나가 페이지 전체에 가로 스크롤이 생긴다(2026-08-28 오너 신고 실사고).
@@ -1214,7 +1214,7 @@
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
-  <link rel="stylesheet" href="admin-ui.css?v=20261216-ops">
+  <link rel="stylesheet" href="admin-ui.css?v=20261216-desk">
   <link rel="stylesheet" href="home-youtube-admin.css">
   <link rel="stylesheet" href="home-banners-admin.css">
   <style>
@@ -1268,7 +1268,7 @@
   <div class="loading" id="loading">확인 중…</div>
 
   <div class="ops" id="opsSections"></div>
-  <div class="ops"><dialog class="pop" id="opsSearch" aria-labelledby="opsTitle"></dialog></div>
+  <div class="ops"><dialog class="pop" id="opsSearch" aria-labelledby="opsSearchTitle"></dialog></div>
   <div class="tab-panel" id="panel-onlinecourses"><div id="onlineCourseAdminApp" class="oca-root"></div></div>
   <div class="tab-panel" id="panel-community"><div id="communityAdminApp" class="ca-root"></div></div>
   <div id="panel-today" class="tab-panel active"><div class="ops"><div class="ops-content"><div class="ops-inner" id="opsHome"></div></div></div></div>
@@ -2109,8 +2109,6 @@
               <option value="mid">중급</option>
               <option value="advanced">고급</option>
               <option value="deep">심화</option>
-              <!-- KE20(2026-08-28) — 대한항공 대비 프로젝트 섹션. 마이그레이션 20260828120000 필요 -->
-              <option value="ke20">KE20</option>
             </select></div>
           <!-- 항공사 칸은 2026-08-05 삭제(오너 "항공사는 의미가 없다") — 소재 문제는 전 항공사 공통이다.
                DB `questions.airline` 컬럼은 남겨 뒀다(구 데이터 보존). 다시 만들지 말 것. -->
@@ -2658,7 +2656,7 @@
 <script src="online-course-admin.js?v=20261104-course-delete"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261128-common-reuse"></script>
-  <script src="admin-ui.js?v=20261216-week-plan"></script>
+  <script src="admin-ui.js?v=20261216-desk"></script>
 
   <script src="media-storage.js?v=2"></script>
   <script src="refund-details.js?v=1"></script>
@@ -2668,7 +2666,7 @@
   <script src="round-gate.js?v=1"></script>
   <!-- 회원 번호 상태 판정에 쓴다 — 가입·신청 창구가 쓰는 것과 **같은 규칙**이어야 한다(2026-08-03) -->
   <script src="phone-check.js"></script>
-  <script src="sojae-common.js?v=3"></script>
+  <script src="sojae-common.js?v=20261216-levels"></script>
   <script src="lecture-common.js?v=20261103-closed-a"></script>
   <!-- 녹음 미리듣기 동시 재생 차단(전역) -->
   <script src="ba-audio.js" defer></script>
@@ -6727,7 +6725,7 @@
     // [전체 글 보기]를 다는 기준 — 카드의 글 칸에서 한눈에 안 읽히는 글(여러 줄이거나 60자 초과)
     const rvIsLong = q => { const s = String(q || ''); return s.indexOf('\n') >= 0 || s.length > 60; };
     /* 종류를 KE20 으로 넣거나 바꾸는데 제약 위반(23514)이면 마이그레이션 미실행이다 — 영어 오류 대신
-       무엇을 하면 되는지 적어 돌려준다(소재 문제의 KE20 저장과 같은 처방). 해당 없으면 빈 문자열. */
+       무엇을 하면 되는지 적어 돌려준다. 해당 없으면 빈 문자열. */
     const rvKe20Blocked = (error, kind) => (error && error.code === '23514' && kind === 'ke20')
       ? '수업 후기로 저장하려면 마이그레이션 20260929150000_reviews_ke20.sql 실행이 먼저 필요해요.' : '';
     let rvKindFilter = 'all';
@@ -7186,7 +7184,7 @@
 
     // ── 기출문제(questions) CRUD ──
     const Q_CAT = window.SOJAE.CAT_LABEL;   // 공용(sojae-common.js)
-    const Q_LV = window.SOJAE.LEVEL_LABEL;  // 난이도 라벨(초급/중급/고급/심화/KE20)
+    const Q_LV = window.SOJAE.LEVEL_LABEL;  // 난이도 라벨(초급/중급/고급/심화)
     const todayStr = window.SOJAE.todayStr; // KST 기준 — sojae/mypage와 동일
     let _questions = [], _editQid = null, _qLevelF = '', _qCatF = '';
 
@@ -7224,11 +7222,6 @@
         alert(dropped.map(c => label[c]).join('·') + '는 저장되지 않았어요. 마이그레이션 '
           + dropped.map(c => Q_OPT_COLS[c]).join(' · ') + ' 을 먼저 실행해 주세요.');
       }
-      // KE20(2026-08-28)은 구 체크 제약에 없는 코드다 — 제약 위반(23514)이면 영어 오류
-      // 대신 실행할 마이그레이션을 알려준다(level 컬럼 자체가 없는 환경은 위 재시도가 처리).
-      if (error && error.code === '23514' && row.level === 'ke20') {
-        alert('KE20 저장에는 마이그레이션 20260828120000_sojae_ke20_level.sql 실행이 먼저 필요해요.');
-      }
       return error;
     }
 
@@ -7239,7 +7232,7 @@
         .order('scheduled_date', { ascending: false, nullsFirst: false })
         .order('created_at', { ascending: false });
       if (error) { listEl.innerHTML = '<div class="empty">불러오기 실패: ' + esc(error.message) + '</div>'; return; }
-      _questions = data || [];
+      _questions = (data || []).filter(window.SOJAE.isCurrentQuestion);
       renderQuestions();
     }
 
@@ -7268,7 +7261,6 @@
       if (!_questions.length) { listEl.innerHTML = '<div class="empty" style="color:var(--text-dim);padding:20px">등록된 문제가 없습니다. 위에서 추가하세요.</div>'; return; }
       const today = todayStr();
       // 오늘 실제 노출되는 문제 — 선정 로직은 공용 sojae-common.js(sojae/mypage와 100% 동일).
-      // ⚠️ 난이도(+KE20 섹션)마다 하나씩이라 '오늘 노출 중'은 최대 다섯 줄이다(학생이 고른 것이 나간다).
       const effIds = new Set();
       S.LEVELS.forEach(lv => { const e = S.pickEffective(_questions, lv); if (e) effIds.add(e.id); });
       const rows = _questions.filter(q =>
@@ -7588,9 +7580,6 @@
     var LAB_SHELF_LABEL = { airline: '취업 자료실', question: '기출문제', report: '현장 리포트', calendar: '채용 캘린더' };
     var LAB_AIR_LABEL = { kal:'대한항공', asiana:'아시아나항공', jinair:'진에어', jejuair:'제주항공', twayair:'트리니티항공', airbusan:'에어부산', airseoul:'에어서울', eastarjet:'이스타항공', airpremia:'에어프레미아', aerok:'에어로케이' };
 
-    /* 목록 상태 — 서가 필터와 '이력을 보고 있는 자료'를 기억한다.
-       기존 영상의 열람 이력에는 자료 제목이 필요하므로 관리 목록과 구분한다. */
-    let _labLogResources = [];
     let _labRows = [];
     let _labShelf = 'all';
     let _labLogFor = null;      // 이력을 좁혀 볼 자료 id (null 이면 전체)
@@ -7625,8 +7614,7 @@
           + '</div>';
         return;
       }
-      _labLogResources = data || [];
-      _labRows = _labLogResources.filter(r => r.shelf !== 'video');
+      _labRows = data || [];
 
       // 직접 지급 대상 — 유료 자료만(무료는 로그인만으로 열린다)
       const grantSel = document.getElementById('labGrantRes');
@@ -7908,7 +7896,7 @@
 
       // 자료 id → 제목·서가. 거르는 데도 쓰므로 필터보다 먼저 만든다
       const titleOf = {}, shelfOf = {};
-      _labLogResources.forEach(r => { titleOf[r.id] = r.title; shelfOf[r.id] = r.shelf; });
+      _labRows.forEach(r => { titleOf[r.id] = r.title; shelfOf[r.id] = r.shelf; });
 
       const target = _labLogFor ? _labRows.filter(r => r.id === _labLogFor)[0] : null;
 
