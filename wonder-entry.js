@@ -13,6 +13,7 @@ function link(parent, title, href, className) {
 }
 const open = document.getElementById('wonderOpenEntry');
 const portal = document.getElementById('wonderHomePortal');
+const training = document.getElementById('wonderHomeTraining');
 const viewingMine = portal && new URLSearchParams(location.search).get('wonder') === 'mine';
 const catalog = open ? readCatalog().catch(error => ({data:null, error})) : null;
 
@@ -32,6 +33,28 @@ if (open) {
     }
   }
   displayBanners();
+}
+
+if (training && !viewingMine) {
+  async function displayTraining() {
+    if (!await MONC.getSession()) return;
+    const { data, error } = await MONC.sb.rpc('wonder_api', { p_action: 'home', p: {} });
+    if (error || !Array.isArray(data?.mine)) return;
+    const enrolled = data.mine.filter((record) => record.enrolled);
+    if (!enrolled.length) return;
+
+    const programs = await catalog;
+    const wonderSlugs = new Set((programs?.data || []).filter(isWonderCourse).map((group) => group.slug));
+    const records = enrolled.filter((record) => record.slug === 'wonder-attendance-verification' ||
+      isWonderCourse(record) || wonderSlugs.has(record.slug));
+    const actions = training.querySelector('.recruit-actions');
+    for (const record of records) {
+      const title = records.length === 1 ? '원더몬크 과제 제출' : record.name + ' · 과제 제출';
+      link(actions, title, trainingHref(record.id), 'admission');
+    }
+    training.hidden = !records.length;
+  }
+  displayTraining().catch(() => {});
 }
 
 if (viewingMine) {

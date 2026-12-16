@@ -270,8 +270,10 @@ img { display: block; max-width: 100%; }
 }
 .recruit-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; }
 .recruit-panel.is-wonder .recruit-actions { margin-top: 15px; }
-.recruit-panel .admission {
+.recruit-panel .admission,
+#wonderHomeTraining .admission {
   min-height: 52px;
+  max-width: 100%;
   padding-inline: 18px;
   font-size: 15px;
   font-weight: 750;
