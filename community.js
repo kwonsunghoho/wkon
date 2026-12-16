@@ -484,7 +484,11 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       if(!(await member())||!active()||!form.isConnected) return;
       const data={post_id:postId,body};
       if(parentId) data.parent_id=parentId;
-      const {id}=await rpc('member','comment-save',data);
+      const {id}=await rpc('member','comment-save',data).catch(error=>{
+        if(!/community:(profile_required|rate_limited|blocked|forbidden)/.test(error.message))window.reportOperation?.('community',postId,'save');
+        throw error;
+      });
+      window.reportOperation?.('community',postId,'ok');
       thread.drafts.delete(parentId);
       input.value='';
       if(!active()) return;

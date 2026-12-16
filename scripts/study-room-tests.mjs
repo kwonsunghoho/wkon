@@ -401,6 +401,43 @@ assert.equal((await db.query("select has_function_privilege('authenticated','mon
 console.log('통과: 기존 과제 두 건의 평일 반복 전환 · 기존 첨부·피드백 · 요일별 제출과 열림 시각 · 기간 중 횟수 · 일정 변경 후 제출 보존');
 
 await applyMigration('20261208065757_study_room_task_management.sql');
+await db.exec('alter table public.members add column is_owner boolean not null default false');
+await applyMigration('20261216090500_operation_alerts_and_study_today.sql');
+{
+async function memberQuery(member,query,values=[]) {
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[member]);
+  await db.exec('set role authenticated');
+  try {return (await db.query(query,values)).rows;} finally {await db.exec('reset role');}
+}
+const todayFor = u=>memberQuery(u,'select * from public.my_study_today()');
+const alertList = u=>memberQuery(u,'select * from public.admin_operation_alerts()');
+const report = (u,stage)=>memberQuery(u,"select public.report_operation('answer',$1,$2)",[t1,stage]);
+await assert.rejects(()=>alertList(student),/owner_required/);
+await assert.rejects(()=>alertList(admin),/owner_required/);
+await db.query('update public.members set is_owner=true where id=$1',[admin]);
+await assert.rejects(()=>report(student,'임의 문장'),/invalid_operation/);
+await report(student,'compress');await report(student,'video');await report(peer,'ok');
+assert.equal(Number((await alertList(admin))[0].unresolved),1);
+await report(student,'ok');
+assert.equal(Number((await alertList(admin))[0].recovered),1);
+await assert.rejects(()=>memberQuery(admin,'select * from monc_community.operation_alerts'));
+assert.equal((await todayFor(admin)).length,0);
+const markSeen=(u,n)=>memberQuery(u,'select public.read_study_feedback($1,$2) as done',[monday.id,n]);
+assert.equal((await markSeen(peer,1))[0].done,false);
+assert.equal((await markSeen(student,2))[0].done,false);
+assert((await todayFor(student)).some(t=>t.answer_id===monday.id&&Number(t.new_count)===1));
+assert.equal((await markSeen(student,1))[0].done,true);
+assert(!(await todayFor(student)).some(t=>t.answer_id===monday.id));
+await db.exec('begin');
+try {
+  await db.query("update monc_community.room_tasks set opens_at=now()-interval '1 hour',due_at=(date_trunc('day',now() at time zone 'Asia/Seoul')+interval '1 day') at time zone 'Asia/Seoul'-interval '1 microsecond' where id=$1",[slots[0].id]);
+  assert((await todayFor(peer)).some(t=>t.task_id===slots[0].id&&!t.answer_id));
+  assert(!(await todayFor(student)).some(t=>t.task_id===slots[0].id));
+  await db.query("update monc_community.room_tasks set due_at=due_at+interval '1 microsecond' where id=$1",[slots[0].id]);
+  assert(!(await todayFor(peer)).some(t=>t.task_id===slots[0].id));
+} finally {await db.exec('rollback');}
+console.log('통과: 관리자 오류 집계·재시도·본인만 읽음·반복 과제 자정 경계');
+}
 const allWithArchive=async(user=student)=>(await scheduled(user,'read',{scheduled:true,task_archive:true})).tasks;
 const adminRoom=await scheduled(admin,'read',{scheduled:true});
 assert.equal(adminRoom.role,'observer');

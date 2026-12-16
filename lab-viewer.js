@@ -26,7 +26,7 @@
     return pdfjsLoad;
   }
 
-  async function fetchPdfBytes(url, signal) {
+  async function fetchPdfBytes(url, signal, renew) {
     var response, bytes;
     try {
       response = await fetch(url, { signal: signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -34,6 +34,12 @@
     } catch (err) {
       if (signal.aborted) throw err;
       throw new Error('pdf_fetch_failed');
+    }
+    if (renew && [400,401,403].includes(response.status) && !signal.aborted) {
+      // 같은 뷰어 안에서 주소만 한 번 갱신한다. 닫은 자료는 다시 열지 않는다.
+      const next = await renew(signal);
+      if (signal.aborted) throw new Error('closed');
+      if (next) return fetchPdfBytes(next,signal);
     }
     if (!response.ok) throw new Error('pdf_http_' + response.status);
     if (String.fromCharCode.apply(null, bytes.subarray(0, 1024)).indexOf('%PDF-') < 0) {
@@ -320,7 +326,7 @@
     function checkOpen() {
       if (gen !== S.gen || S.closing) throw new Error('closed');
     }
-    var ready = Promise.all([loadPdfjs(), fetchPdfBytes(opts.url, load.controller.signal)]).then(function (results) {
+    var ready = Promise.all([loadPdfjs(), fetchPdfBytes(opts.url, load.controller.signal, opts.renew)]).then(function (results) {
       checkOpen();
       setNote('첫 페이지를 표시하는 중…');
       load.task = results[0].getDocument({

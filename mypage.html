@@ -325,6 +325,19 @@
        태그를 h1 으로 바꾸면 조판이 깨진다. 낭독기·검색엔진용으로만 둔다.
        ⚠️ 지우지 말 것: h1 이 없으면 낭독기 사용자가 "여기가 어디인지"를 못 듣는다. -->
   <h1 class="sr-only">마이페이지</h1>
+  <style>
+    #study-today{margin:20px 0 24px;color:#1c2a3a}
+    #study-today h2{font-size:18px;line-height:1.4;letter-spacing:-.04em;margin:0 0 10px}
+    #study-today a{display:flex;align-items:center;gap:12px;justify-content:space-between;text-decoration:none;color:inherit;padding:14px 0;border-bottom:1px solid #e1e7ee}
+    #study-today a:first-of-type{border-top:1px solid #d6dfeb}
+    #study-today a:hover strong{text-decoration:underline}
+    #study-today span{min-width:0;overflow-wrap:anywhere}
+    #study-today strong{display:block;font-size:15px;line-height:1.5}
+    #study-today small{display:block;font-size:13px;line-height:1.5;color:#53657b;margin-bottom:2px}
+    #study-today b,#study-today button{color:#1b3a6b;white-space:nowrap;font-size:14px}
+    #study-today button{cursor:pointer;background:white;padding:10px;border:1px solid #cdd7e4;border-radius:8px}
+    #study-today p{font-size:14px;line-height:1.6}
+  </style>
   <main class="v2">
     <div class="v2-wrap" id="content" style="display:none;">
 
@@ -336,6 +349,7 @@
       </div>
 
       <a class="v2-outline" href="community.html?view=profile" style="margin:16px auto">내 스터디 프로필 →</a>
+      <section id="study-today" hidden aria-label="오늘 할 일 · 스터디"></section>
       <!-- 오늘 한 칸: 문구는 사이트가 아는 사실만. 내용은 회원 상태별로 스크립트가 채운다. -->
       <div class="v2-today">
         <div class="v2-today-top">
@@ -783,6 +797,42 @@
         } catch (_) { /* 미리보기 없이 제목만 보여준다 */ }
         return open;
       } catch (_) { return []; }
+    }
+
+    function initStudyToday(memberId) {
+      const box=document.getElementById('study-today');
+      let active=true,sequence=0;
+      MONC.sb.auth.onAuthStateChange((_event,session)=>{
+        if (session?.user.id!==memberId) {active=false;box.remove();}
+      });
+      async function load() {
+        if (!active || document.hidden) return;
+        const request=++sequence;
+        try {
+          const {data,error}=await MONC.sb.rpc('my_study_today');
+          if (request!==sequence || !active) return;
+          if (error || !Array.isArray(data)) throw error;
+          box.hidden=!data.length;
+          if (!data.length) {box.replaceChildren();return;}
+          const time=new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hour12:false});
+          box.innerHTML='<h2>오늘 할 일 · 스터디</h2>'+data.map(row=>{
+            const query=new URLSearchParams({id:row.room_id,task:row.task_id});
+            if(row.answer_id)query.set('answer',row.answer_id);
+            const status=row.answer_id?'새 피드백 '+Number(row.new_count)+'개':'오늘 '+time.format(new Date(row.due_at))+' 마감';
+            const title=[row.task_title,row.slot].filter(Boolean).join(' · ');
+            return '<a href="study-room.html?'+query+'"><span><small>'+esc(row.room_title)+' · '+status+'</small><strong>'+esc(title)+'</strong></span><b>'+
+              (row.answer_id?'확인하기':'제출하기')+' ›</b></a>';
+          }).join('');
+        } catch {
+          if (!active || request!==sequence) return;
+          box.hidden=false;
+          box.innerHTML='<p>스터디 할 일을 불러오지 못했습니다.</p><button type="button">다시 시도</button>';
+          box.querySelector('button').onclick=load;
+        }
+      }
+      document.addEventListener('visibilitychange',load);
+      window.addEventListener('pageshow',event=>{if(event.persisted)load();});
+      load();
     }
 
     async function loadStudyFeedback(memberId) {
@@ -1577,6 +1627,7 @@
       // 승자각 제출 카드가 답변 제목을 재사용하므로 promise 를 들고 있는다(추가 요청 없이 한 번만 조회)
       const ansLoad = loadAnswerNotes(me);
       loadStudyFeedback(me);
+      initStudyToday(me);
       loadNewsScraps();
       loadLabPurchases();
       // 결제사 복귀(?payresult=1) — 지갑을 그리기 전에 먼저 시작. 끝나면 대기 화면을 내린다.

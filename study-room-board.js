@@ -379,7 +379,11 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
       textarea.readOnly = true;
       try {
         const id = edit || draft.request;
-        await rpc(edit ? 'edit-comment' : 'create-comment',{id,post:state.id,body});
+        await rpc(edit ? 'edit-comment' : 'create-comment',{id,post:state.id,body}).catch(error=>{
+          StudyRoomFiles.reportFailure('comment',key,[],error);
+          throw error;
+        });
+        window.reportOperation?.('comment',key,'ok');
         if (drafts.get(key) === draft) drafts.delete(key);
         if (thread !== state || !host?.isConnected) {onChange();return;}
         const existing = state.items.find(item => item.id === id);
@@ -451,7 +455,11 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
           budget = remaining.data;
         }
         await StudyRoomFiles.upload(files,budget,progress,form.querySelector('[data-compression-cancel]'),session,
-          ready => savePost(editing,title,content,ready,retained));
+          ready => savePost(editing,title,content,ready,retained)).catch(error=>{
+            StudyRoomFiles.reportFailure('post',editing.id,files,error);
+            throw error;
+          });
+        window.reportOperation?.('post',editing.id,'ok');
         onChange();
         if (editor !== editing) return;
         dialog.close();

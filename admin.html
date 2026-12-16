@@ -1216,6 +1216,20 @@
   <link rel="stylesheet" href="admin-ui.css?v=20261216-ops">
   <link rel="stylesheet" href="home-youtube-admin.css">
   <link rel="stylesheet" href="home-banners-admin.css">
+  <style>
+    #ops-alerts{margin:0 0 20px;padding:14px 18px;border:1px solid #d9e2ec;border-radius:12px;color:#21354f;font-size:14px;line-height:1.55}
+    #ops-alerts[data-state="attention"]{background:#fff8f5;border-color:#f2c6b5}
+    #ops-alerts .alert-heading,#ops-alerts li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    #ops-alerts h2{font:inherit;font-size:17px;font-weight:750;margin:0}
+    #ops-alerts[data-state="attention"] h2{color:#a23414}
+    #ops-alerts button{background:none;border:0;color:#244973;font:inherit;font-size:13px;cursor:pointer;padding:8px 0 8px 10px;white-space:nowrap}
+    #ops-alerts ul{list-style:none;margin:6px 0;padding:0}
+    #ops-alerts li{padding:9px 0;border-top:1px solid #e7dcd6}
+    #ops-alerts li strong{white-space:nowrap}
+    #ops-alerts small{font-size:13px;color:#566477}
+    #ops-alerts summary{cursor:pointer;font-size:13px;padding:6px 0}
+    @media(max-width:600px){#ops-alerts{padding:10px 14px;margin-bottom:14px}#ops-alerts li small{display:block}}
+  </style>
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script></head>
 <body>
   <!-- 라인 아이콘 스프라이트(9대 원칙 3 — 이모지 혼용 금지, currentColor 리컬러) -->
@@ -4273,7 +4287,7 @@
         if (!restoring) setAppPay('all');
         loadOnlineApplications();
       }
-      if (name === 'today' && _appsLoaded) { loadToday(); window.MONCAdminUI.refresh(); }
+      if (name === 'today' && _appsLoaded) { loadToday(); window.MONCAdminUI.refresh(); loadOperationAlerts(); }
       ensureTab(name);
       if (name === 'onlinecourses') window.MONCOnlineCourseAdmin.mount();
       if (name === 'community') window.MONCCommunityAdmin.mount(focus);
@@ -10035,12 +10049,69 @@
       if (!upload) SK?.restore({wait:6000});
     }
 
+    const operationNames={answer:'과제 제출',post:'팀 게시판 글',comment:'팀 게시판 댓글',note:'팀원 피드백',community:'커뮤니티 댓글',pdf:'연구실 PDF'};
+    const operationSteps={compress:'영상 압축',video:'영상 업로드',attachment:'파일 업로드',save:'저장',open:'열람'};
+    async function loadOperationAlerts() {
+      const panel=document.getElementById('ops-alerts'), button=document.getElementById('ops-refresh');
+      if (myProfile?.role!=='admin' || myProfile.is_owner!==true || !button || button.disabled) return;
+      const title=document.getElementById('ops-title'), results=document.getElementById('ops-results');
+      button.disabled=true;
+      let timeout;
+      try {
+        const {data,error}=await Promise.race([MONC.sb.rpc('admin_operation_alerts'),
+          new Promise((_,reject)=>{timeout=setTimeout(reject,10000);})]);
+        if(error?.code==='42501'||myProfile?.is_owner!==true) {
+          panel.hidden=true;results.replaceChildren();title.textContent='';return;
+        }
+        if(error||!Array.isArray(data))throw error;
+        const unresolved=data.reduce((sum,r)=>sum+Number(r.unresolved),0);
+        const recovered=data.reduce((sum,r)=>sum+Number(r.recovered),0);
+        panel.dataset.state=unresolved?'attention':'clear';
+        title.textContent=unresolved?'확인할 오류 '+unresolved+'건':'미해결 오류 없음';
+        const rows=(key)=>'<ul>'+data.filter(r=>Number(r[key])>0).map(r=>{
+          const time=new Date(r.latest).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+          return '<li><span>'+operationNames[r.kind]+' · '+operationSteps[r.stage]+
+            (key==='unresolved'?' <small>최근 '+time+'</small>':'')+'</span><strong>'+Number(r[key])+'건</strong></li>';
+        }).join('')+'</ul>';
+        const expanded=results.querySelector('details')?.open;
+        results.innerHTML=(unresolved?rows('unresolved'):'')+'<small>최근 24시간 · 회원 화면에서 감지한 오류</small>'+
+          (recovered?'<details '+(expanded?'open':'')+'><summary>재시도 성공 '+recovered+'건</summary>'+rows('recovered')+'</details>':'');
+        button.textContent='새로고침';
+      } catch {
+        panel.dataset.state='attention';
+        title.textContent='오류 현황 확인 실패';
+        results.textContent='연결을 확인하고 다시 시도해 주세요.';
+        button.textContent='다시 시도';
+      } finally {clearTimeout(timeout);button.disabled=false;}
+    }
     // 진입 가드 + 초기 로드
     (async () => {
       const admin = await MONC.requireAdmin();
       if (!admin) return;
       if (!(await MONC.requireConsent())) return;   // 관리자도 약관 동의(가입 시 1회) 예외 없음
       myProfile = admin;
+      const homeHeading=document.querySelector('#opsHome .head');
+      if (admin.role==='admin' && admin.is_owner===true && homeHeading) {
+        homeHeading.insertAdjacentHTML('afterend',`<section id="ops-alerts" aria-labelledby="ops-title">
+        <div class="alert-heading"><h2 id="ops-title" aria-live="polite">오류 확인 중…</h2><button type="button" id="ops-refresh">새로고침</button></div>
+        <div id="ops-results"></div>
+      </section>`);
+        const alerts=document.getElementById('ops-alerts');
+        document.getElementById('ops-refresh').onclick=loadOperationAlerts;
+        loadOperationAlerts();
+        const checkDashboard=()=>{
+          if(!document.hidden && document.getElementById('panel-today').classList.contains('active')) loadOperationAlerts();
+        };
+        document.addEventListener('visibilitychange',checkDashboard);
+        const timer=setInterval(checkDashboard,60000);
+        MONC.sb.auth.onAuthStateChange((event,session)=>{
+          if(event!=='SIGNED_OUT' && (!session || session.user.id===admin.id))return;
+          clearInterval(timer);
+          document.removeEventListener('visibilitychange',checkDashboard);
+          alerts.hidden=true;alerts.replaceChildren();
+          admin.is_owner=false;
+        });
+      }
       const snWho = document.getElementById('snWho');
       if (snWho) snWho.textContent = admin.name || admin.email || '관리자';
       initTabs();

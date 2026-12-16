@@ -33,6 +33,7 @@ function serveFile(req, res) {
   const name = url.pathname;
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-store');
+  if (name === '/expired.pdf') {res.writeHead(400).end();return;}
   if (name === '/network-error.pdf') {
     req.socket.destroy();
     return;
@@ -58,7 +59,7 @@ function serve(req, res) {
   const name = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
   const file = path.resolve(root, '.' + name);
   const asset = '/' + path.relative(root, file).split(path.sep).join('/');
-  const allowed = pageAssets.has(asset) || ['/vendor/pdfjs/', '/fonts/', '/images/'].some(prefix => asset.startsWith(prefix));
+  const allowed = asset==='/operation-alerts.js'||pageAssets.has(asset) || ['/vendor/pdfjs/', '/fonts/', '/images/'].some(prefix => asset.startsWith(prefix));
   if (!allowed || !file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     res.writeHead(404).end();
     return;
@@ -76,12 +77,16 @@ function fixtures({ test, row, filesOrigin, firstViewFile }) {
   let granted = false;
   let views = 0;
   window.requests = [];
+  window.alertStages = [];
   window.MONC = {
     getSession: async () => session, requireVerified: async () => true,
     studentStatus: async () => ({ student: test === 'student' }),
     claimFreeResource: async () => { granted = true; return { ok: true }; },
     sb: {
-      rpc: async (_, args) => ({ data: args?.p_shelf === 'question' ? [row] : [] }),
+      rpc: async (fn, args) => {
+        if(fn==='report_operation')window.alertStages.push(args.p_stage);
+        return { data: args?.p_shelf === 'question' ? [row] : [] };
+      },
       functions: { invoke: async (name, { body }) => {
         if (name === 'verify-payment') { granted = true; return { data: { ok: true } }; }
         if (name !== 'lab-file') throw Error(name);
@@ -90,6 +95,8 @@ function fixtures({ test, row, filesOrigin, firstViewFile }) {
         if (test === 'password' && body.password !== 'sample') return { data: { code: body.password ? 'bad_password' : 'need_password', error: '비밀번호를 확인해 주세요.' } };
         if (row.file_count > 1 && !body.fileId) return { data: { code: 'pick_file', files: [{ id: 'part2', label: '하편', ext: 'PDF' }] } };
         if (body.mode === 'view') views++;
+        if (test==='revoked' && views===2) return { data:{code:'need_purchase'} };
+        if (test==='expiredTwice' && views===2) return {data:{ok:true,mode:'view',url:filesOrigin+'/expired.pdf'}};
         const file = firstViewFile && body.mode === 'view' && views === 1 ? firstViewFile : '/sample.pdf';
         return { data: { ok: true, mode: body.mode, title: row.title, url: filesOrigin + file + '?mode=' + body.mode } };
       } },
@@ -109,6 +116,7 @@ async function scenario(browser, origin, filesOrigin, test, width = 375) {
   try {
     const storageNavigations = [];
     const firstViewFile = {
+      expired:'/expired.pdf',expiredTwice:'/expired.pdf',revoked:'/expired.pdf',
       networkRecovery: '/network-error.pdf', invalidRecovery: '/invalid.pdf', htmlRecovery: '/html.pdf',
       recoveryDownload: '/network-error.pdf', viewOnlyRecovery: '/invalid.pdf'
     }[test];
@@ -208,7 +216,19 @@ async function scenario(browser, origin, filesOrigin, test, width = 375) {
         chooser.getByRole('button', { name:'열람', exact:true }).click()
       ]);
       const recovery = page.locator('#shPdfRecovery');
+      if(test==='expired') {
+        await expectRenderedPage();
+        assert.deepEqual(await selectedFileRequests(),[expected,expected]);
+        assert.deepEqual(await page.evaluate(()=>window.alertStages),['open','ok']);
+        return;
+      }
       await recovery.waitFor();
+      if(['expiredTwice','revoked'].includes(test)) {
+        assert.deepEqual(await selectedFileRequests(),[expected,expected]);
+        assert.deepEqual(storageNavigations,[]);
+        assert.equal(await page.locator('#lvRoot:visible').count(),0);
+        return;
+      }
       assert.equal(page.url(), shelfUrl);
       assert.deepEqual(storageNavigations, []);
       assert.deepEqual(await selectedFileRequests(), [expected]);
@@ -276,7 +296,7 @@ async function main() {
     browser = await (engine === 'webkit' ? webkit : chromium).launch({ executablePath: process.argv[4] || undefined });
     for (const width of [375,1280,768,320]) await scenario(browser,origin,filesOrigin,'layout',width);
     console.log(engine, '320·375·768·1280px 선택창과 취소 확인');
-    for (const test of ['deep','read','networkRecovery','invalidRecovery','htmlRecovery','recoveryDownload','viewOnlyRecovery','unsupported','viewOnly','password','bundle','inapp','student','purchase','return']) {
+    for (const test of ['deep','read','expired','expiredTwice','revoked','networkRecovery','invalidRecovery','htmlRecovery','recoveryDownload','viewOnlyRecovery','unsupported','viewOnly','password','bundle','inapp','student','purchase','return']) {
       await scenario(browser,origin,filesOrigin,test);
       console.log(engine,test,'확인');
     }

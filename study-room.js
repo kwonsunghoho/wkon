@@ -9,6 +9,7 @@
   const params = new URLSearchParams(location.search);
   const roomId = params.get('id');
   const fromLog = params.get('tab') === 'log';
+  const fromToday = params.has('task');
   const backIcon = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 18-6-6 6-6"/></svg>';
   const back = fromLog ? '<a class="back" href="mypage.html#sec-study-log">마이페이지 · 내 기록</a>' : `<a class="back" href="community.html?view=study&amp;id=${encodeURIComponent(roomId||'')}">${backIcon}모집글</a>`;
   const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -206,6 +207,19 @@
       restoreView(saved);
       return true;
     }
+    if (initial && fromToday && room.role!=='observer') {
+      const target=tasksById.get(params.get('task')), answer=target && mine(target);
+      const feedback=params.has('answer');
+      if (target && (feedback ? answer?.id===params.get('answer') : !target.deleted_at && !target.repetition)) {
+        taskId=target.id;
+        tab=feedback?'team':'task';
+        peerId=feedback?answer.id:null;
+        render();
+        if(feedback)requestAnimationFrame(()=>root.querySelector('.note')?.scrollIntoView({block:'center'}));
+        return true;
+      }
+      error='이 항목은 더 이상 열 수 없습니다. 스터디에서 최신 내용을 확인해 주세요.';
+    }
     selectVisibleTask(selectId);
     render();
     return true;
@@ -216,12 +230,27 @@
     return earlier.flatMap(t=>{
       const parent=parentTask(t);
       const label=parent.repetition?`${taskName(parent)} · ${slotName(t,parent)}`:taskName(t);
-      return (mine(t)?.notes||[]).map(n=>({...n,task:label}));
+      const a=mine(t);
+      return (a?.notes||[]).map((n,i)=>({...n,task:label,last:i===a.notes.length-1?a.id:null,total:a.notes.length}));
     });
   }
-  function notes(list){
-    return list.map(n=>`<div class="note"><b>${esc(n.name)}</b>${n.task?` · ${esc(n.task)}`:''}<p>${esc(n.body)}</p></div>`).join('');
+  function notes(list,ownAnswer){
+    return list.map((n,i)=>{
+      const last=n.last || (i===list.length-1 && ownAnswer);
+      return `<div class="note"${last?` data-seen="${esc(last)}" data-total="${n.total||list.length}"`:''}><b>${esc(n.name)}</b>${n.task?` · ${esc(n.task)}`:''}<p>${esc(n.body)}</p></div>`;
+    }).join('');
   }
+  const seenCounts=new Map();
+  const visibleFeedback=window.IntersectionObserver && new IntersectionObserver(entries=>{
+    for(const entry of entries) {
+      if(!entry.isIntersecting || !entry.target.isConnected || document.hidden)continue;
+      const {seen,total}=entry.target.dataset;
+      if(seenCounts.get(seen)===total)continue;
+      seenCounts.set(seen,total);
+      MONC.sb.rpc('read_study_feedback',{p_answer:seen,p_count:Number(total)})
+        .then(({error})=>{if(error)seenCounts.delete(seen);},()=>seenCounts.delete(seen));
+    }
+  });
   function attachment(file, action='read'){
     const label = /^(audio|video)\//.test(file.mime) ? '재생' : '열기';
     return `<div class="feed-attachment" data-asset="${esc(file.id)}" data-action="${action}" data-mime="${esc(file.mime)}" data-name="${esc(file.name)}">
@@ -236,7 +265,7 @@
     const a=mine(t), open=canSubmit(t);
     if(a && (!open || !drafts.get(t.id)?.editing))return `<h3>내 제출물</h3>${asset(a)}
       ${open?`<div class="actions">${button('edit-answer','제출 수정')}</div>`:notice(t.repetition?'반복 설정 전의 제출 기록입니다.':'제출 수정 기간이 지났습니다.')}
-      <hr><h3>받은 피드백</h3>${notes(a.notes)||notice('팀원의 첫 피드백을 기다리고 있어요.')}`;
+      <hr><h3>받은 피드백</h3>${notes(a.notes,a.id)||notice('팀원의 첫 피드백을 기다리고 있어요.')}`;
     if(t.repetition)return notice('이 회차에 남긴 기존 제출이 없습니다.');
     if(t.opens&&Date.parse(t.opens)>Date.now())return notice(`${fmt(t.opens)}부터 제출할 수 있습니다.`);
     if(!open)return notice('제출이 마감되었습니다.');
@@ -272,7 +301,7 @@
     if(!a)return teamHeader+notice('이 과제에 제출한 답변이 없습니다.');
     peerId=a.id;
     return `${teamHeader}<label>확인할 답변<select id="peer">${t.answers.map(v=>`<option value="${esc(v.id)}" ${v.id===a.id?'selected':''}>${esc(v.name)}${v.mine?' (나)':''}</option>`).join('')}</select></label>
-      ${asset(a)}<hr><h3>피드백</h3>${notes(a.notes)||notice('아직 남긴 피드백이 없습니다.')}
+      ${asset(a)}<hr><h3>피드백</h3>${notes(a.notes,a.mine&&a.id)||notice('아직 남긴 피드백이 없습니다.')}
       ${room.role!=='observer'&&!a.mine&&room.status!=='ended'&&!t.deleted_at?`<form id="note" data-answer="${esc(a.id)}"><label>이 답변에서 어떤 점이 궁금했나요?<textarea name="body" enterkeyhint="enter" data-limit="300" required>${esc(noteDrafts.get(a.id)?.text)}</textarea></label><p role="alert"></p><button class="primary">피드백 남기기</button></form>`:''}`;
   }
   function taskChooser(t,parent){
@@ -304,6 +333,8 @@
       ${room.role==='owner'&&ongoing?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside>`:''}</div>`}`;
     if(tab==='board')board.mount(document.getElementById('study-board'),room,boardPostId,!!feedSource);
     if(tab==='feed')feed.mount(document.getElementById('feed-content'),room);
+    visibleFeedback?.disconnect();
+    root.querySelectorAll('[data-seen]').forEach(node=>visibleFeedback?.observe(node));
     rememberView();
   }
   function pickFile(file){
@@ -351,6 +382,7 @@
           return fileCall(fd);
         });
       }else await rpc('save-answer',{...payload,remove_file:d.removeFile});
+      window.reportOperation?.('answer',t.id,'ok');
       clearDraft(d);drafts.delete(t.id);
       if(!started)return;
       feed.invalidate(true);
@@ -360,6 +392,9 @@
       try {await refresh();}
       catch (failure) {render();throw failure;}
       root.querySelector('[aria-current=page]')?.focus();
+    }catch(failure) {
+      if(drafts.get(t.id)===d) StudyRoomFiles.reportFailure('answer',t.id,d.file?[d.file]:[],failure);
+      throw failure;
     }finally{fields.forEach(field => field.disabled = false);control.disabled=false;progress.hidden=true;}
   }
   function showEditor(edit){
@@ -545,7 +580,9 @@
       result.textContent='';
       try {
         await rpc('note',{id:pending.request,answer,body});
+        window.reportOperation?.('note',answer,'ok');
       } catch(failure) {
+        StudyRoomFiles.reportFailure('note',answer,[],failure);
         result.textContent=human(failure);
         return;
       } finally {
@@ -597,6 +634,7 @@
     editor.close();message='과제를 저장했습니다.';await refresh(requestId);
   });};
   function lock(){
+    visibleFeedback?.disconnect();seenCounts.clear();
     sessionScope.abort();feed.lock();feedSource=null;
     stopMic();for(const d of drafts.values())clearDraft(d);drafts.clear();noteDrafts.clear();started=false;room=null;editor.close();taskConfirm.close();board.lock();root.innerHTML='';
   }

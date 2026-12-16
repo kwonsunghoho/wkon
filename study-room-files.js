@@ -51,8 +51,8 @@ window.StudyRoomFiles = (() => {
       }
       return ready;
     } catch (failure) {
-      if (controller.signal.aborted) throw {userMessage:'압축을 취소했습니다. 선택한 파일로 다시 시도할 수 있습니다.'};
-      throw {userMessage:/^[가-힣]/.test(failure.message) ? failure.message : '영상 압축 도구를 열지 못했습니다. 다시 시도해 주세요.'};
+      if (controller.signal.aborted) throw {cancelled:true,userMessage:'압축을 취소했습니다. 선택한 파일로 다시 시도할 수 있습니다.'};
+      throw {stage:'compress',userMessage:/^[가-힣]/.test(failure.message) ? failure.message : '영상 압축 도구를 열지 못했습니다. 다시 시도해 주세요.'};
     } finally {
       cancel.hidden = true;
       cancel.removeEventListener('click', abort);
@@ -82,5 +82,10 @@ window.StudyRoomFiles = (() => {
     }
   }
 
-  return {limit, isVideo, upload};
+  function reportFailure(kind,scope,files,error) {
+    if (error.cancelled || error.name==='AbortError' || /deadline|forbidden|changed|already_submitted|task_deleted/.test(error.message||error.code)) return;
+    const stage=files.some(isVideo)?'video':files.length?'attachment':'save';
+    window.reportOperation?.(kind,scope,error.stage||stage);
+  }
+  return {limit, isVideo, upload, reportFailure};
 })();

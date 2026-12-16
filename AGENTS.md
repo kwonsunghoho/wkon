@@ -34,7 +34,7 @@
 | AI킬러·항공사 프로필 / 답변 첨삭 / 소재 발굴 / 미니 다듬기 | [AI킬러](docs/superpowers/specs/2026-07-24-ai-killer-design.md) · [첨삭](docs/notes/polish.md) · [소재 발굴](docs/superpowers/specs/2026-07-30-sojae-v2-design.md) · [미니 다듬기](docs/notes/quickfix.md) |
 | 답변 저장소·크레딧·충전 / 마이페이지·제출 / 로그인·동의·본인인증 | [저장소와 크레딧](docs/notes/credits.md) · [마이페이지](docs/notes/mypage.md) · [회원 정책](docs/notes/auth-consent.md) |
 | 재학생 수업·피드백·미디어 / 직원 일정·업무 / 강사 채용 | [재학생 수업](docs/notes/academy.md) · [직원 운영](docs/notes/operations.md) · [채용](docs/notes/careers.md) |
-| 관리자·메인 배너 관리 / DB·Edge Function / 운영 적용 여부·버전 | [관리자](docs/notes/admin.md)와 변경할 기능의 문서 · [Supabase](docs/notes/supabase.md) · [적용 현황](docs/notes/implementation-status.md) |
+| 관리자·메인 배너 관리·마스터 전용 오류 현황(`operation-alerts.js`) / DB·Edge Function / 운영 적용 여부·버전 | [관리자](docs/notes/admin.md)와 변경할 기능의 문서 · [Supabase](docs/notes/supabase.md) · [적용 현황](docs/notes/implementation-status.md) |
 | 로컬 프리뷰·스크린샷·회원 스텁·셸·비공개 메모·이미지 작업 | [작업 절차](docs/notes/working-rules.md) |
 
 ## 검증과 완료
