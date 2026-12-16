@@ -1218,3 +1218,26 @@ body.log-page {
     display: none;
   }
 }
+
+#app > .empty { margin-top: 82px; }
+#app #staff {
+  margin: 82px auto 40px;
+  padding: clamp(17px,4vw,28px);
+  font-size: 15px;
+}
+#app #staff > a { padding:0; min-height:32px; }
+#app #staff .cohort { margin-top: 20px; font-weight: 750; color: #365d96; font-size: 14px; }
+#app #staff h1 { margin: 3px 0 8px; font-size: 25px; }
+#app #staff label { display: block; font-weight: 750; margin: 20px 0 12px; }
+#staff :is(select,input) {
+  display:block; width:100%; margin-top:6px; font: 500 16px Pretendard, sans-serif;
+  padding:11px; border:1px solid #adbed4; border-radius:10px; background:white; color:var(--ink,#1c2a3a);
+}
+#app #staff h2 { margin: 21px 0 6px; font-size:15px; }
+#staff .staff-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--edge); }
+#staff small { display:block; color:var(--muted); font-size:13px; }
+#app #staff button { border:1px solid #ced9e9; padding:8px 12px; box-shadow:0 2px 2px #11274b10; flex-shrink:0; }
+#app #staff .explain { font-size:13px; margin-top:12px; color:var(--muted); }
+#app #staff .primary { color:white; background:#1b3a6b; width:100%; border:none; min-height:46px; }
+#app #staff button:hover { background:#e3edfa; color:#16345c; }
+#staff #result:not(:empty) { padding-top:12px; font-weight:650; }

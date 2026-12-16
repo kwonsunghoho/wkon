@@ -291,22 +291,20 @@ async function refresh() {
       );
     }
   }
+  // 선생님은 보고 있는 학생의 문서로, 학생은 자기 문서로 이동한다.
+  const anchor = host.firstElementChild;
+  void MONC.sb.rpc('wonder_log', { act: 'entry', p: { app } }).then(({ data, error }) => {
+    if (error || !data?.enabled || !anchor?.isConnected) return;
+    const link = document.createElement('a');
+    link.className = 'wm-btn primary';
+    link.href = data.trial ? 'wonder-log.html?trial=1' : 'wonder-log.html?app=' + encodeURIComponent(data.app);
+    link.textContent = data.teacher ? '담당 학생 원더로그' : '원더로그';
+    link.style.fontFamily = 'Pretendard, sans-serif';
+    link.style.marginBottom = '14px';
+    anchor.before(link);
+  }).catch(() => {});
   if (d.own) {
     const feedRoot = byId('wmFeed');
-    // 검증용 반에서 본인 수강 화면을 연 지정 계정에만 진입 링크를 표시한다.
-    void MONC.sb.rpc('wonder_log', { act: 'entry', p: { app } }).then(({ data, error }) => {
-      if (error || !data?.enabled || !feedRoot?.isConnected) return;
-      const link = document.createElement('a');
-      link.className = 'wm-btn primary';
-      link.href = 'wonder-log.html?trial=1';
-      link.textContent = data.teacher ? '담당 학생 원더로그' : '원더로그';
-      const type = document.createElement('style');
-      type.textContent = "@font-face{font-family:Pretendard;src:url('fonts/classroom/PretendardVariable.woff2') format('woff2');font-weight:45 920;font-display:swap}";
-      document.head.append(type);
-      link.style.fontFamily = 'Pretendard, sans-serif';
-      link.style.marginBottom = '14px';
-      feedRoot.before(link);
-    }).catch(() => {});
     const box = byId('studentMissions');
     const feed = dailyFeed(feedRoot, app, d.tasks, missionUrl);
     let latest = d, midnight, syncing = false;

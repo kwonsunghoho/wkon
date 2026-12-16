@@ -459,6 +459,17 @@ export function groups(host, desk, refresh, kind) {
     ).join('') + '</ul>' +
     (isSlot ? '<div class="wm-actions"><button id="autoSlots">1차 합격자 빈 면접 시간에 자동 배정</button><button id="groupExport">조별 면접 명단 다운로드</button></div>' : '') +
     '<form id="groupForm"></form></section>';
+  if (!isSlot && g.slug === 'wonder-1') {
+    const panel = byId('groupForm')?.parentElement;
+    void MONC.getMyProfile().then(profile => {
+      if (!profile?.is_owner || !panel?.isConnected) return;
+      const link = document.createElement('a');
+      link.href = 'wonder-log.html?manage=1';
+      link.className = 'wm-btn';
+      link.textContent = '원더로그 선생님 권한';
+      panel.querySelector('h2').after(link);
+    }).catch(() => {});
+  }
   if (isSlot) {
     byId('groupExport').onclick = run(() =>
       downloadInterviewContacts(g.id, groups.flatMap((x) => members(x)), groups, '조별-대면면접-명단'));

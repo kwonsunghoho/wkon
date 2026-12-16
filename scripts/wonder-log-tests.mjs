@@ -82,6 +82,61 @@ await query('insert into wonder_private.log_pilot values ($1,$2,$3)',[peerApp,cl
 for (const user of [peer, outsider, admin])
   await assert.rejects(rpc(user, 'open', { app, session: randomUUID() }), { code: '42501' });
 console.log('DB 권한 확인 · 같은 반 친구, 미배정 강사, 관리자 차단');
+// 실제 반 배정 함수와 동일한 수강 경로로 1기 권한 전환을 확인한다.
+await db.exec(`alter table public.members add column is_owner boolean not null default false;
+create table wonder_private.sojae_teachers(class_id uuid,slot smallint,member_id uuid,primary key(class_id,slot),unique(class_id,member_id));`);
+await query('update public.members set is_owner=true where id=$1',[admin]);
+const [official, groupA, groupB, pupil, book] = Array.from({length:5},randomUUID);
+await query("insert into public.members(id,name,role,agreed_at) values($1,'수강생','member',now())",[pupil]);
+await query(`insert into wonder_private.programs(id,slug,name,policy)
+ values($1,'wonder-1','원더몬크 1기',jsonb_build_object('training_start',current_date+7,'weeks',6))`,[official]);
+await query(`insert into wonder_private.groups(id,program_id,kind,name,capacity)
+ values ($1,$3,'class','1반',20),($2,$3,'class','2반',20)`,[groupA,groupB,official]);
+await query(`insert into wonder_private.sojae_teachers values ($1,1,$2),($1,2,$3),($1,3,$4),($5,1,$6)`,
+ [groupA,first,second,admin,groupB,outsider]);
+await db.exec(await readFile('supabase/migrations/20261216130500_wonder_log_first_class.sql','utf8'));
+await query(`insert into wonder_private.applications(id,program_id,member_id,version,draft)
+ values($1,$2,$3,1,'{"name":"수강생"}')`,[book,official,pupil]);
+const granted=(person)=>rpc(person,'entry',{app:book}).then(d=>d.enabled);
+const access=(person,allow)=>rpc(admin,'set_teacher',{group:groupA,person,allow});
+const assign=async group=>db.transaction(async tx=>{
+  await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[admin]);
+  await tx.query("select wonder_private.decision('place_class',$1::jsonb,$2)",[JSON.stringify({app:book,group}),admin]);
+});
+const officialArgs={app:book,session:randomUUID()};
+assert.equal(await granted(pupil),false);
+await query(`update wonder_private.applications set first_result='passed',final_result='passed',final_at=now(),reply='accepted',tuition_pay='confirmed' where id=$1`,[book]);
+assert.equal(await granted(pupil),false);
+await assert.rejects(rpc(pupil,'open',officialArgs),{code:'42501'});
+await assign(groupA);
+assert.equal((await rpc(pupil,'list')).length,1);
+assert.equal((await rpc(pupil,'entry',{app:book})).trial,false);
+assert.equal((await rpc(pupil,'open',officialArgs)).editable,true);
+for (const id of [first,second,admin]) assert.equal((await rpc(id,'open',{app:book,session:randomUUID()})).teacher,true);
+assert.equal(await granted(outsider),false);
+assert.equal((await rpc(admin,'staff'))[0].people.length,3);
+await assert.rejects(rpc(first,'set_teacher',{group:groupA,person:outsider,allow:true}),{code:'42501'});
+await assert.rejects(rpc(admin,'set_teacher',{group:classA,person:outsider,allow:true}),{code:'42501'});
+await assert.rejects(access(pupil,true),{code:'22023'});
+assert.equal((await rpc(admin,'find_teacher',{group:groupA,email:'4@example.invalid'})).id,outsider);
+await access(outsider,true);
+assert.equal(await granted(outsider),true);
+await access(outsider,false);
+assert.equal(await granted(outsider),false);
+await access(second,false);
+assert.equal(await granted(second),false);
+await assert.rejects(rpc(second,'sync',officialArgs),{code:'42501'});
+await access(second,true);
+assert.equal(await granted(second),true);
+await assign(groupB);
+assert.equal(await granted(first),false);
+assert.equal(await granted(outsider),true);
+assert.equal((await rpc(pupil,'open',officialArgs)).book.grp,groupB);
+assert.equal(await one("select count(*)::int value from wonder_private.log_books where app=$1",[book]),1);
+await query("update academy_private.enrollments set status='completed' where member_id=$1",[pupil]);
+assert.equal((await rpc(pupil,'open',officialArgs)).editable,false);
+assert.equal(await granted(outsider),false);
+console.log('1기 가입 전 차단, 반 배정, 세 강사, 오너 지정·회수, 반 이동, 수료 확인');
 const cookies = new Map(),
   getUser = (req) => cookies.get(req.headers.cookie?.split('wl=')[1]);
 const host = createServer(async (req, res) => {
@@ -165,7 +220,7 @@ const browsers = [],
   errors = [],
   blocked = [];
 let next;
-async function launch(id, width = 1280) {
+async function launch(id, width = 1280, query = '?app=' + app + '#w2.q2') {
   const browser = await chromium.launch({
     executablePath: process.env.WONDER_CHROME || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     headless: true,
@@ -196,7 +251,7 @@ async function launch(id, width = 1280) {
   page.on('console', (m) => {
     if (m.type() === 'error') console.error(m.text());
   });
-  await page.goto(base + '/wonder-log.html?app=' + app + '#w2.q2');
+  await page.goto(base + '/wonder-log.html' + query);
   return page;
 }
 const edit = (page, key = 'w2.q2.final') => page.locator('[data-field="' + key + '"] .ql-editor');
@@ -219,10 +274,45 @@ const saved = (page) =>
     .first()
     .waitFor();
 try {
+  const owner = await launch(admin, 375, '?manage=1');
+  owner.on('dialog', d => d.accept());
+  await owner.locator('.staff-row').first().waitFor();
+  await owner.evaluate(() => document.fonts.ready);
+  await owner.screenshot({path:'owner375.png'});
+  for (const width of [375,768,1280]) {
+    await owner.setViewportSize({width,height:870});
+    assert.equal(await owner.evaluate(()=>document.documentElement.scrollWidth),width);
+  }
+  await owner.locator('#invite input').fill('4@example.invalid');
+  await owner.getByText('회원 확인',{exact:true}).click();
+  await owner.locator('.staff-row').nth(3).waitFor();
+  await owner.locator('.staff-row').nth(3).getByText('권한 회수').click();
+  await owner.locator('.staff-row').nth(3).waitFor({state:'detached'});
+  await owner.locator('.staff-row').first().getByText('권한 회수').click();
+  await owner.getByText('다시 허용').click();
+  await owner.getByText('다시 허용').waitFor({state:'detached'});
+  await owner.locator('#group').selectOption(groupB);
+  assert.equal(await owner.locator('.staff-row').count(),1);
+  await owner.close();
+  console.log('오너 권한 화면 · 추가, 회수, 복원, 반 전환 통과');
+  await assign(groupA);
+  const [realStudent,realTeacher] = await Promise.all([launch(pupil,375,''),launch(first,1280,'')]);
+  await realTeacher.locator('.person').click();
+  await edit(realStudent).waitFor();
+  await edit(realTeacher).waitFor();
+  await edit(realStudent).fill('첫 수업 준비');
+  await wait(realTeacher,'첫 수업 준비');
+  await edit(realTeacher).fill('함께 고친 문장');
+  await wait(realStudent,'함께 고친 문장');
+  await access(first,false);
+  await realTeacher.getByText(/열람 권한이 변경/).waitFor();
+  await access(first,true);
+  await Promise.all([realStudent.close(), realTeacher.close()]);
+  console.log('1기 직접 접속 및 담당 학생 선택 · 양방향 반영과 열려 있는 창의 권한 회수 확인');
   const [a, t] = await Promise.all([launch(student, 375), launch(first)]);
   const both = [a, t];
   await Promise.all(both.map((p) => edit(p).waitFor()));
-  assert.equal(await one('select count(*)::int value from wonder_private.log_books'), 1);
+  assert.equal(await one('select count(*)::int value from wonder_private.log_books where app=$1',[app]), 1);
   console.log('학생·강사 개별 브라우저, 동시 최초 개설 1권');
   await edit(a).click();
   await a.keyboard.insertText('걷고 마음을 정리합니다.');
@@ -269,7 +359,7 @@ try {
   );
   console.log(
     '두 창 종료 후 다시 열기 일치 · DB 저장',
-    await one('select revision::int value from wonder_private.log_books'),
+    await one('select revision::int value from wonder_private.log_books where app=$1',[app]),
   );
   const ime = await a2.context().newCDPSession(a2);
   await a2.waitForFunction(() => document.getElementById('peers').textContent === '유리쌤');

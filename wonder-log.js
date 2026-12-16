@@ -57,7 +57,7 @@ function error(s) {
   root.innerHTML =
     '<div class="empty"><h1>원더로그</h1><p>' +
     h(s) +
-    '</p><a href="login.html?choose=1&amp;returnTo=wonder-log.html%3Ftrial%3D1%26v%3D3">다른 계정으로 로그인</a>' +
+    '</p><a href="login.html?choose=1&amp;returnTo=' + encodeURIComponent(location.pathname.split('/').pop() + location.search) + '">다른 계정으로 로그인</a>' +
     '<a href="index.html?wonder=mine">내 원더몬크로</a></div>';
 }
 function modal(title, body) {
@@ -143,7 +143,7 @@ function actions() {
   );
 }
 function rosterView() {
-  const rows = roster.filter((x) => !x.mine);
+  const rows = roster;
   root.innerHTML =
     '<div class="empty roster"><a href="index.html">← 홈</a><h1>담당 학생 원더로그</h1>' +
     [...new Set(rows.map((r) => r.group))]
@@ -177,7 +177,7 @@ function layout() {
     .join('');
   root.innerHTML =
     '<header id="bar"><div class="line"><a class="back" href="' +
-    (info.teacher ? 'index.html?wonder=mine' : 'wonder-training.html?app=' + app) +
+    (info.teacher ? (b.pilot ? 'index.html?wonder=mine' : 'wonder-log.html') : 'wonder-training.html?app=' + app) +
     '" aria-label="뒤로">‹</a>' +
     '<h1><span class="mark">' +
     symbols.book +
@@ -811,17 +811,83 @@ document.addEventListener('click', async (e) => {
     notice('연결과 저장 상태를 확인하고 다시 시도해 주세요.');
   }
 });
+async function permissions() {
+  const call = async (act, p = {}) => {
+    const { data, error } = await MONC.sb.rpc('wonder_log', { act, p });
+    if (error) throw error;
+    return data;
+  };
+  let groups;
+  try {
+    groups = await call('staff');
+  } catch (e) {
+    return error(e.code === '42501' ? '몬크 오너 계정에서 권한을 관리할 수 있어요.' : '권한 정보를 불러오지 못했어요. 다시 열어 주세요.');
+  }
+  if (!groups?.length) return error('등록된 수업반이 없습니다.');
+  root.innerHTML = '<section id="staff" class="roster empty"><a href="wonder-log.html">← 원더로그</a>' +
+    '<p class="cohort">원더몬크 1기</p><h1>선생님 권한 관리</h1>' +
+    '<p>허용한 선생님은 선택한 반의 모든 학생 기록을 보고 함께 수정할 수 있어요.</p>' +
+    '<label>수업반<select id="group">' + groups.map(g => '<option value="' + h(g.id) + '">' + h(g.name) + '</option>').join('') + '</select></label>' +
+    '<div id="people"></div><form id="invite"><label>선생님 추가<input name="mail" type="email" required autocomplete="off" maxlength="254" placeholder="몬크에 가입한 이메일"></label>' +
+    '<button class="primary">회원 확인</button></form><p id="result" role="status"></p></section>';
+  const select = $('group'), form = $('invite'), result = $('result');
+  const selected = () => groups.find(g => g.id === select.value);
+  function render() {
+    const g = selected();
+    $('people').innerHTML = '<h2>담당 선생님 ' + g.people.filter(x => x.active).length + '명 · 수강생 ' + g.count + '명</h2>' +
+      g.people.map(x => '<div class="staff-row"><div><strong>' + h(x.name || '회원') + '</strong><small>' +
+        (x.slot ? '소재 담당 ' + x.slot : '원더로그 전용') + (x.active ? '' : ' · 접근 불가') +
+        '</small></div><button data-person="' + h(x.id) + '">' + (x.allowed ? '권한 회수' : '다시 허용') + '</button></div>').join('') +
+      '<p class="explain">소재 담당 선생님은 자동으로 연결돼요. 여기서 권한을 바꿔도 소재 아카이브에는 영향이 없어요.</p>';
+  }
+  async function change(person, allow, g) {
+    if (!confirm(g.name + ' 원더로그에서 ' + person.name + ' 선생님의 열람·편집 권한을 ' + (allow ? '허용할까요?' : '회수할까요?'))) return;
+    await call('set_teacher', { group:g.id, person:person.id, allow });
+    groups = await call('staff');
+    render();
+    form.reset();
+    result.textContent = g.name + ' · ' + person.name + (allow ? ' 선생님에게 권한을 부여했어요.' : ' 선생님의 권한을 회수했어요.');
+  }
+  let busy = false;
+  async function run(fn) {
+    if (busy) return;
+    busy = select.disabled = true;
+    result.textContent = '';
+    try { await fn(); }
+    catch (e) { result.textContent = e.code === '22023' ? '이 계정은 담당 선생님으로 추가할 수 없어요.' : '권한을 다시 확인해 주세요. 새로고침하면 최신 명단을 볼 수 있어요.'; }
+    finally { busy = select.disabled = false; }
+  }
+  select.onchange = () => {form.reset(); result.textContent = '';render();};
+  $('people').onclick = e => {
+    const g = selected();
+    const person = g.people.find(x => x.id === e.target.dataset.person);
+    if (person) run(() => change(person, !person.allowed, g));
+  };
+  form.onsubmit = e => {
+    e.preventDefault();
+    run(async () => {
+      const g = selected();
+      const person = await call('find_teacher', {group:g.id, email:form.elements.mail.value.trim()});
+      if (!person) { result.textContent = '가입 이메일과 일치하는 회원 한 명을 확인할 수 없어요.'; return; }
+      if (g.people.some(x => x.id === person.id && x.active)) { result.textContent = '이미 권한이 있는 선생님이에요.'; return; }
+      await change(person, true, g);
+    });
+  };
+  render();
+}
 async function init() {
   const progress = $('progress');
   progress.textContent = '로그인 확인 중 · 2/5';
   if (!(await MONC.requireSession())) return;
-  progress.textContent = '검증반 권한 확인 중 · 3/5';
+  progress.textContent = '수강 권한 확인 중 · 3/5';
   if (!(await MONC.requireConsent())) return;
+  if (current.searchParams.get('manage') === '1') return permissions();
   const result = await MONC.sb.rpc('wonder_log', {act: 'list', p: {}});
   if (result.error) throw result.error;
-  roster = result.data;
-  if (!roster.length) return error('검증반의 지정된 학생과 선생님만 사용할 수 있어요.');
-  if (!app && roster.length === 1) app = roster[0].app;
+  const trial = current.searchParams.get('trial') === '1';
+  roster = result.data.filter(r => app ? r.trial === result.data.find(x => x.app === app)?.trial : r.trial === trial);
+  if (!roster.length) return error('반 배정을 마친 수강생과 권한이 있는 선생님만 열 수 있어요.');
+  if (!app && roster.length === 1 && (roster[0].mine || trial)) app = roster[0].app;
   if (!app) return rosterView();
   if (!roster.some((r) => r.app === app)) return error('열 수 있는 기록이 없습니다.');
   progress.textContent = '편집기 준비 중 · 4/5';
