@@ -434,6 +434,7 @@
     .af-tab:focus-visible, .af-chip:focus-visible, .ap-st:focus-visible, .rv-kf:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
     /* 개수 배지(유형 12 · 난이도 4 …) — 탭 글자 옆 흐린 숫자 */
     .af-chip b, .rv-kf b { font-weight: 800; margin-left: 5px; opacity: .62; font-variant-numeric: tabular-nums; }
+    #lrShelfBar { flex-wrap: wrap; }
     .af-cond { display: flex; gap: 10px 16px; align-items: flex-end; flex-wrap: wrap; padding: 12px 0 14px; }
     /* ⚠️ max-width:100% 를 지우지 말 것 — 셀렉트의 고유 폭은 가장 긴 option 만큼이라, 특강·자료 제목이
        길면 이 칸이 화면(375px)을 뚫고 나가 페이지 전체에 가로 스크롤이 생긴다(2026-08-28 오너 신고 실사고).
@@ -2173,11 +2174,10 @@
                한 서가로 보이고 갈래로 갈린다(2026-08-03). 여기서 고른 값이 곧 그 갈래다. -->
           <div class="field"><label for="lrShelf">서가</label>
             <select id="lrShelf">
-              <option value="airline">01 취업 자료실 — 자료</option>
-              <option value="question">01 취업 자료실 — 기출</option>
-              <option value="video">02 영상관</option>
-              <option value="report">03 현장 리포트</option>
-              <option value="calendar">04 채용 캘린더</option>
+              <option value="airline">취업 자료실 — 자료</option>
+              <option value="question">취업 자료실 — 기출</option>
+              <option value="report">현장 리포트</option>
+              <option value="calendar">채용 캘린더</option>
             </select>
             <p style="margin-top:5px;font-size:12px;line-height:1.5;color:var(--text-muted);">자료와 기출은 학생 화면에서 '취업 자료실' 한 서가로 묶여 나옵니다.</p></div>
           <div class="field"><label for="lrAirline">항공사(선택)</label>
@@ -2220,24 +2220,12 @@
              비밀번호 칸은 해시라 되읽지 못해 수정 모드에선 늘 비어 있고, 비운 채 저장 = '유지'다.
              그래서 푸는 길을 따로 둔다 — '비우면 풀리는 줄' 알고 수정을 반복한 실사고(2026-08-09). -->
         <label id="lrPwClearRow" hidden><input id="lrPwClear" type="checkbox"> 🔒 걸려 있는 비밀번호 풀기 — 저장하면 회원 누구나 열 수 있어요</label>
-        <!-- 서가가 '영상관'이면 파일 대신 링크를 받는다(lrKindSync 가 토글) -->
-        <div class="field" id="lrFileWrap">
+        <div class="field">
           <label for="lrFile">파일 <span style="font-weight:600;color:var(--text-muted);">— 여러 개 고르면 한 자료로 묶여요</span><span id="lrFileHint" hidden style="font-weight:600;color:var(--text-muted);"> · 새로 고른 파일은 기존 파일에 더해집니다</span></label>
           <input id="lrFile" type="file" multiple aria-label="연구실 자료 파일 고르기">
           <p id="lrMultiHint" hidden style="margin-top:6px;font-size:12.5px;font-weight:700;color:var(--accent-ink);line-height:1.55;"></p>
           <!-- 수정 중일 때만 — 이 자료에 붙어 있는 파일 목록(개별 삭제) -->
           <div id="lrFileList" hidden style="margin-top:10px;"></div>
-        </div>
-        <div id="lrLinkWrap" hidden>
-          <div style="display:grid;grid-template-columns:1fr 130px;gap:10px;">
-            <div class="field"><label for="lrUrl">유튜브 링크</label><input id="lrUrl" placeholder="https://youtu.be/… 또는 https://www.youtube.com/watch?v=…"></div>
-            <div class="field"><label for="lrDur">길이(선택)</label><input id="lrDur" placeholder="42:10"></div>
-          </div>
-          <p style="font-size:12.5px;color:var(--text-muted);line-height:1.6;margin:-2px 0 4px;">
-            영상은 <b>회원이 눌렀을 때만</b> 링크가 나갑니다. 목록에는 제목·길이만 보여요.
-            다만 <b>링크를 받은 회원이 퍼뜨리면 막을 수 없습니다</b> — 유튜브에서 <b>일부공개(미등록)</b>로 올리고,
-            아래 열람 이력으로 누가 봤는지 확인하세요.
-          </p>
         </div>
         <!-- ⚠️ 옵션·주 버튼·진단을 한 flex 줄에 몰아넣지 말 것 — 2026-08-02 오너 화면(아이폰)에서
              '올리자마자 공개' 글자가 **'자료 올리기' 버튼 뒤로 깔렸다.** 세 칸을 한 줄에 밀어 넣은
@@ -7597,18 +7585,12 @@
        ⚠️ 관리자도 service_role 이 아니라 그냥 로그인 사용자다 — 그래서 lab_resources·
           lab-files 에 is_admin() 정책이 따로 필요하다(20260801130000). 그 정책이 없으면
           업로드·조회가 전부 막힌다. 미적용 환경에서는 안내를 띄우고 조용히 멈춘다. */
-    var LAB_SHELF_LABEL = { airline: '취업 자료실', video: '영상관', question: '기출문제', report: '현장 리포트', calendar: '채용 캘린더' };
-    function fmtDur(sec) {
-      if (!sec) return '';
-      var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-      var p = function (n) { return String(n).padStart(2, '0'); };
-      return h ? (h + ':' + p(m) + ':' + p(s)) : (m + ':' + p(s));
-    }
+    var LAB_SHELF_LABEL = { airline: '취업 자료실', question: '기출문제', report: '현장 리포트', calendar: '채용 캘린더' };
     var LAB_AIR_LABEL = { kal:'대한항공', asiana:'아시아나항공', jinair:'진에어', jejuair:'제주항공', twayair:'트리니티항공', airbusan:'에어부산', airseoul:'에어서울', eastarjet:'이스타항공', airpremia:'에어프레미아', aerok:'에어로케이' };
 
     /* 목록 상태 — 서가 필터와 '이력을 보고 있는 자료'를 기억한다.
-       ⚠️ 다섯 서가를 한 목록에 쏟으면 관리가 안 된다(오너 지적 2026-08-01):
-          "영상관, 항공사 자료실 이렇게 한 방에 다 나오면 정리가 안 되지". */
+       기존 영상의 열람 이력에는 자료 제목이 필요하므로 관리 목록과 구분한다. */
+    let _labLogResources = [];
     let _labRows = [];
     let _labShelf = 'all';
     let _labLogFor = null;      // 이력을 좁혀 볼 자료 id (null 이면 전체)
@@ -7643,7 +7625,8 @@
           + '</div>';
         return;
       }
-      _labRows = data || [];
+      _labLogResources = data || [];
+      _labRows = _labLogResources.filter(r => r.shelf !== 'video');
 
       // 직접 지급 대상 — 유료 자료만(무료는 로그인만으로 열린다)
       const grantSel = document.getElementById('labGrantRes');
@@ -7790,7 +7773,7 @@
           + '<button class="ri-del lab-edit" data-id="' + r.id + '" style="color:var(--action-dark);border-color:var(--action)">수정</button>'
           + '<button class="ri-del lab-log" data-id="' + r.id + '">이력' + (hits.length ? '' : ' 0') + '</button>'
           // 자료별 홍보 주소(2026-09-21) — 이 주소로 들어오면 학생 화면이 그 자료를 바로 연다(lab-shelf.html openDeep).
-          // 서가별 안내판 주소를 써야 카톡 미리보기가 그 서가(자료실·기출·영상관·리포트)를 말한다.
+          // 서가별 안내판 주소를 써야 카톡 미리보기가 그 서가(자료실·기출·리포트)를 말한다.
           // 미리보기 안내판(r/<id 앞 8자>.html — scripts/lab-og-stubs.mjs 가 1시간마다 생성)이 있으면 그 주소를,
           // 아직 없으면(방금 올린 자료) 서가 주소 + ?r= 를 복사한다. 둘 다 같은 자료로 간다 — 미리보기 글자만 다르다.
           + '<button class="ri-del" data-copylink="' + (_labOgSlugs[String(r.id).slice(0, 8)]
@@ -7925,12 +7908,12 @@
 
       // 자료 id → 제목·서가. 거르는 데도 쓰므로 필터보다 먼저 만든다
       const titleOf = {}, shelfOf = {};
-      _labRows.forEach(r => { titleOf[r.id] = r.title; shelfOf[r.id] = r.shelf; });
+      _labLogResources.forEach(r => { titleOf[r.id] = r.title; shelfOf[r.id] = r.shelf; });
 
       const target = _labLogFor ? _labRows.filter(r => r.id === _labLogFor)[0] : null;
 
       /* 이력도 **위 서가 칩을 따른다**(2026-08-03 · 오너 "자료실 열람기록이 기출문제에 뭐하러 뜨냐고").
-         자료실·기출문제·영상관 기록이 한 목록에 섞여 나오면 무엇을 보고 있는지 알 수 없다.
+         자료실·기출문제 기록이 한 목록에 섞여 나오면 무엇을 보고 있는지 알 수 없다.
          우선순위: 자료별([이력] 버튼) > 서가 칩 > 전체. */
       let logs = _labLogs, goneN = 0;
       if (_labLogFor) {
@@ -8071,12 +8054,10 @@
       pwEl.placeholder = r.access === 'password' ? '비우면 지금 비밀번호 유지' : '비우면 회원 누구나';
       document.getElementById('lrPwClearRow').hidden = r.access !== 'password';
       document.getElementById('lrPwClear').checked = false;
-      set('lrUrl', r.external_url || '');
-      set('lrDur', r.duration_sec ? fmtDur(r.duration_sec) : '');
       set('lrPrice', Number(r.price) || 0);
       F.querySelector('#lrFile').value = '';
       F.querySelector('#lrPublish').checked = !!r.published;
-      lrKindSync();
+      lrTypeSync(r.shelf);
       labMultiSync();
       labLoadFiles(r.id);      // 지금 붙어 있는 파일 목록
 
@@ -8091,7 +8072,7 @@
     function labEditCancel() {
       _labEditId = null;
       const F = document.getElementById('labForm');
-      ['lrTitle', 'lrSummary', 'lrPw', 'lrFile', 'lrUrl', 'lrDur', 'lrType'].forEach(k => {
+      ['lrTitle', 'lrSummary', 'lrPw', 'lrFile', 'lrType'].forEach(k => {
         const el = F.querySelector('#' + k); if (el) el.value = '';
       });
       const priceEl = F.querySelector('#lrPrice'); if (priceEl) priceEl.value = '0';   // 값은 매번 다시 정한다
@@ -8245,28 +8226,12 @@
       loadLabFiles();
     });
 
-    /* 영상관은 파일이 아니라 유튜브 링크로 올린다 — 서가에 따라 입력칸을 바꾼다.
-       ⚠️ 링크 자료엔 워터마크를 찍을 수 없다(우리 파일이 아니다) — 해당 칸을 잠근다. */
-    function lrKindSync() {
-      const shelf = document.getElementById('lrShelf').value;
-      const isVideo = shelf === 'video';
-      document.getElementById('lrFileWrap').hidden = isVideo;
-      document.getElementById('lrLinkWrap').hidden = !isVideo;
-      const dv = document.getElementById('lrDelivery');
-      const wm = document.getElementById('lrWm');
-      dv.disabled = isVideo; wm.disabled = isVideo;
-      wm.value = isVideo ? '외부 링크 제외' : 'MONC 6% · 자동 적용';
-      if (isVideo) dv.value = 'view';
-      lrTypeSync(shelf);
-    }
-
     /* 주제 칸 — 서가마다 부르는 이름과 추천 목록이 다르다(상세 화면 SHELVES.type 과 같은 말).
        목록에는 추천값 + 그 서가에 이미 쓴 값을 함께 넣는다. 자유 입력은 그대로 되므로
        여기 없는 주제도 칠 수 있다 — 목록은 강제가 아니라 표기를 맞추려는 것이다. */
-    const LAB_TYPE_LABEL = { airline: '자료 유형', video: '주제', question: '질문 유형', report: '유형', calendar: '상태' };
+    const LAB_TYPE_LABEL = { airline: '자료 유형', question: '질문 유형', report: '유형', calendar: '상태' };
     const LAB_TYPE_SUGGEST = {
       airline: ['한 장 요약', '인재상', '채용 공고', '기출 정리', '이미지·유니폼', '회사 개요'],
-      video:   ['채용 공고 분석', '서류·자소서', '영상 면접', '1차 면접', '임원 면접', '모의 면접', '합격 후기', '이미지·복장', '체력·수영', '외항사', '라이브 다시보기'],
       question:['인성', '상황', '영어', '압박', '롤플레이', '기업 이해'],
       report:  ['서류', '영상 면접', '1차 면접', '임원 면접', '최종'],
       calendar:['진행 중', '마감', '예정']
@@ -8279,27 +8244,9 @@
       document.getElementById('lrTypeList').innerHTML = all.map(v => '<option value="' + esc(v) + '"></option>').join('');
       document.getElementById('lrType').placeholder = all.length ? ('예: ' + all[0]) : '';
     }
-    document.getElementById('lrShelf').addEventListener('change', lrKindSync);
-    lrKindSync();
-
-    // 유튜브 주소에서 영상 id 를 뽑아 표준 링크로 정규화(짧은 주소·재생목록 파라미터 정리)
-    function ytNormalize(raw) {
-      const s = String(raw || '').trim();
-      if (!s) return null;
-      let m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/);
-      if (m) return 'https://www.youtube.com/watch?v=' + m[1];
-      if (/^[A-Za-z0-9_-]{11}$/.test(s)) return 'https://www.youtube.com/watch?v=' + s;
-      return null;
-    }
-    // "42:10" · "1:02:30" · "610"(초) 를 초로
-    function durToSec(raw) {
-      const s = String(raw || '').trim();
-      if (!s) return null;
-      if (/^\d+$/.test(s)) return Number(s);
-      const p = s.split(':').map(Number);
-      if (p.some(isNaN)) return null;
-      return p.reduce((a, b) => a * 60 + b, 0);
-    }
+    const lrShelf = document.getElementById('lrShelf');
+    lrShelf.addEventListener('change', () => lrTypeSync(lrShelf.value));
+    lrTypeSync(lrShelf.value);
 
     /* 파일 여러 개를 lab-files 버킷에 올린다. 하나라도 실패하면 올린 것을 되돌린다
        — 자료 행을 만들기 전에 다 올려야 실패했을 때 빈 자료가 남지 않는다. */
@@ -8432,28 +8379,15 @@
       const btn = F.querySelector('#lrSubmit');
       let pwFailed = '';
       const shelf = fv('lrShelf');
-      const isVideo = shelf === 'video';
+      if (!Object.hasOwn(LAB_SHELF_LABEL, shelf)) { lrSay('서가를 선택하세요.', 'err'); return; }
       const fileEl = F.querySelector('#lrFile');
       const files = fileEl && fileEl.files ? Array.from(fileEl.files) : [];
       const file = files[0] || null;
       const title = fv('lrTitle').trim();
-      // 새로 올릴 때 파일을 골랐으면 제목을 비워도 된다 — 파일명이 제목이 된다.
-      // (여러 개를 고르면 제목 칸은 무시하고 언제나 파일명을 쓴다 — 같은 제목이 여러 개 생기면 안 된다.)
-      const titleFromFile = !isVideo && !_labEditId && files.length > 0;
-      if (!title && !titleFromFile) { lrSay('제목을 입력하세요.', 'err'); return; }
-
-      let path = null, ext = null, size = null, url = null, dur = null;
-
-      if (isVideo) {
-        url = ytNormalize(fv('lrUrl'));
-        if (!url) { lrSay('유튜브 링크를 확인해 주세요.', 'err'); return; }
-        dur = durToSec(fv('lrDur'));
-        btn.disabled = true; lrSay('등록 중…', 'info');
-      } else {
-        // 새로 올릴 때만 파일이 필수다 — 수정 중엔 안 고르면 기존 파일을 그대로 둔다
-        if (!file && !_labEditId) { lrSay('파일을 고르세요.', 'err'); return; }
-        btn.disabled = true; lrSay(_labEditId ? '저장 중…' : '올리는 중…', 'info');
-      }
+      // 새 자료의 제목을 비워 두면 첫 파일명을 쓴다.
+      if (!title && (_labEditId || !file)) { lrSay('제목을 입력하세요.', 'err'); return; }
+      if (!file && !_labEditId) { lrSay('파일을 고르세요.', 'err'); return; }
+      btn.disabled = true; lrSay(_labEditId ? '저장 중…' : '올리는 중…', 'info');
 
       const pw = fv('lrPw').trim();
       // '비밀번호 풀기' 체크 — 수정 모드 + 걸린 자료에서만 보인다(labEditStart 가 토글)
@@ -8465,10 +8399,8 @@
         airline: fv('lrAirline') || null,
         summary: fv('lrSummary').trim() || null,
         doc_type: fv('lrType').trim() || null,
-        external_url: url,
-        duration_sec: dur,
-        delivery: isVideo ? 'view' : fv('lrDelivery'),
-        watermark: !isVideo,
+        delivery: fv('lrDelivery'),
+        watermark: true,
         published: !!F.querySelector('#lrPublish').checked
       };
       /* 값(2026-08-01). ⚠️ **새로 올릴 때만** 0이면 안 넣는다 — 유료 마이그레이션
@@ -8495,7 +8427,7 @@
           catch (error) { btn.disabled = false; lrSay('기존 PDF 표시본 준비 실패 — ' + error.message, 'err'); return; }
         }
         let addedFiles = [];
-        if (!isVideo && files.length) {
+        if (files.length) {
           const up = await labUploadFiles(files, shelf);
           if (up.error) {
             btn.disabled = false;
@@ -8540,10 +8472,6 @@
           const { error: pwErr } = await MONC.sb.rpc('lab_set_password', { p_id: _labEditId, p_pw: pw });
           if (pwErr) pwFailed = '자료는 저장했지만 비밀번호 설정에 실패했어요: ' + pwErr.message;
         }
-      } else if (isVideo) {
-        // ── 영상 새 등록 — 파일이 없으니 링크 한 건 ─────────────────────────
-        const err = await labCreateResource(baseRow, [], title, shelf, pw);
-        if (err) { btn.disabled = false; lrSay('영상 등록이 막혔어요 — ' + err, 'err'); return; }
       } else {
         // ── 파일 새 등록 — 고른 파일은 **전부 한 자료로 묶인다**(2026-08-01 오너 확정) ──
         // 상·하편이 한 자료여야 값도 하나고 구매도 한 번이다.
@@ -8565,8 +8493,7 @@
       if (pwFailed) lrSay(pwFailed, 'err'); else lrSay('', '');
       // 비밀번호를 풀었으면 토스트에 같이 말한다 — '수정했어요'만 뜨고 실제론 안 바뀌던 자리라 더 분명히
       toast(wasEdit ? (pwCleared ? '수정했어요 — 비밀번호를 풀었어요' : '수정했어요')
-        : (isVideo ? '영상을 등록했어요'
-        : (multiCount > 1 ? `파일 ${multiCount}개를 한 자료로 올렸어요` : '자료를 올렸어요')));
+        : (multiCount > 1 ? `파일 ${multiCount}개를 한 자료로 올렸어요` : '자료를 올렸어요'));
       labEditCancel();       // 폼을 비우고 '새로 올리기' 상태로 되돌린다
       // ⚠️ guardSubmit 의 finally 가 이 뒤에 옛 글자를 되돌린다 — 그 뒤에 다시 맞춘다(위 labSyncLabel 주석)
       setTimeout(labSyncLabel, 0);
