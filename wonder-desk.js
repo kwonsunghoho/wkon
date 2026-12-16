@@ -17,7 +17,7 @@ import {
 } from './wonder-common.js?v=20261208-review-submission-order';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261212-interview-export';
 import { bankPage } from './wonder-bank.js';
-import { classTraining } from './wonder-class-training.js?v=20261216-training';
+import { classTraining } from './wonder-class-training.js?v=20261216-week-plan';
 import { downloadIntakeContacts, downloadInterviewContacts } from './wonder-roster-export.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
@@ -28,7 +28,13 @@ let gid = params.get('program'),
   term = '',
   sort = 'number';
 const deskUrl = (view) => '?program=' + encodeURIComponent(gid) + '&tab=' + view;
-const canLeaveAttendance = () => !host.querySelector('[data-unsaved]') || confirm('저장하지 않은 출석 체크가 있습니다. 이동할까요?');
+const canLeaveAttendance = () => !host.querySelector('[data-unsaved]') || confirm('저장하지 않은 변경이 있습니다. 이동할까요?');
+window.addEventListener('beforeunload', event => {
+  if (host.querySelector('.wm-plan[data-unsaved]')) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
 document.querySelector('.wm-home-nav .home-logo-link')?.addEventListener('click', (event) => {
   if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && !canLeaveAttendance()) {
     event.preventDefault();
@@ -59,7 +65,7 @@ const stages = [
   ['접수', [['roster', '지원자 목록'], ['application-settings', '지원서 수정'], ['bank', '입금 대조']]],
   ['영상면접', [['review', '영상 심사'], ['video-totals', '합산 점수'], ['first', '1차 결과'], ['reviewers', '심사위원 배정']]],
   ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
-  ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석 체크'], ['missions', '미션 현황'], ['students', '교육·환급']]],
+  ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석 체크'], ['week-plan', '미션 관리'], ['missions', '미션 현황'], ['students', '교육·환급']]],
 ];
 const staffViews = ['review', 'interview', 'class-training', 'missions', 'students'];
 const viewParents = { archive: 'students', classes: 'registration', scoring: 'review' };
@@ -186,6 +192,12 @@ async function render() {
   }
   if (tab === 'students') {
     await studentsPage();
+    return;
+  }
+  if (tab === 'week-plan') {
+    const program = gid;
+    const { weekPlan } = await import('./wonder-week-manager.js?v=20261216a');
+    if (tab === 'week-plan' && gid === program) await weekPlan(host, desk);
     return;
   }
   if (tab === 'class-training' || tab === 'missions') {
@@ -785,7 +797,7 @@ async function init() {
     const target = new URL(location.href);
     target.searchParams.set('program', gid);
     target.searchParams.delete('class');
-    for (const key of ['period', 'day', 'mission', 'state']) target.searchParams.delete(key);
+    for (const key of ['period', 'day', 'week', 'mission', 'state']) target.searchParams.delete(key);
     history.replaceState(null, '', target);
     await render();
   });

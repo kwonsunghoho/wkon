@@ -804,6 +804,10 @@ try {
   await checkIntake({ db, q, as, api, admin, reviewer, second, setting, answers });
   const { checkDailyFeed } = await import('./wonder-feed-tests.mjs');
   await checkDailyFeed({ db, json, q, as, ids, yes, deny });
+  await db.exec('reset role');
+  await db.exec(await fs.readFile('supabase/migrations/20261216113729_wonder_week_plan.sql', 'utf8'));
+  const { checkWeekPlan } = await import('./wonder-week-plan-tests.mjs');
+  await checkWeekPlan({ db, json, as, ids, yes, deny });
   console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
   if (process.argv.includes('--preview')) {
     const { servePreview } = await import('./wonder-preview.mjs');

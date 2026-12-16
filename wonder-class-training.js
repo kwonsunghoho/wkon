@@ -383,7 +383,7 @@ export async function classTraining(host, program, showMissions = false, policy,
     const dateLabel = (d) => (d === today ? '오늘 · ' : '') + d.replaceAll('-', '.') + ' (' + dayName(d) + ')';
     const weekMode = period === 'week';
     const rangeChoices = choices.map((d) => [d, weekMode ? weekLabel(d) :
-      dateLabel(d) + (assigned.has(d) ? '' : ' · 미션 없음')]);
+      dateLabel(d) + (assigned.has(d) || !data.students.length ? '' : ' · 미션 없음')]);
     const periodName = weekMode ? '주차' : '날짜';
     const go = (value) => {
       cursor = weekMode ? weeks.get(value).days.find((d) => dates.includes(d)) : value;
@@ -452,7 +452,9 @@ export async function classTraining(host, program, showMissions = false, policy,
       (weekMode && !mission ? dailyTable() : '') +
       '<div class="wm-mission-total" data-total></div><ul class="wm-list wm-mission-list" data-results></ul>' +
       '<p class="hint wm-gap" data-feedback-note>같은 반 팀원이 공유한 과제에 참여자들이 댓글로 서로 피드백합니다.</p>' :
-      '<p class="wm-gap">이 ' + (period === 'all' ? '반' : weekMode ? '주차' : '날짜') + '에 등록된 미션이 없습니다.</p>');
+      !data.students.length ? '<p class="wm-gap">집계할 수강생이 없습니다.' +
+        (data.admin ? ' 편성한 일정은 미션 관리에서 확인해 주세요.' : '') + '</p>' :
+      '<p class="wm-gap">이 ' + (period === 'all' ? '반' : weekMode ? '주차' : '날짜') + '에 배정된 미션이 없습니다.</p>');
     if (find('[data-days]')) find('[data-days]').onclick = (event) => {
       const button = event.target.closest('[data-open-day]');
       if (!button) return;

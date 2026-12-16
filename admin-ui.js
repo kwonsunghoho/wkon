@@ -45,6 +45,7 @@ const wonder = [
  ['wonder-desk.html?tab=roster','모집·선발','지원자 목록, 영상 심사와 선발 결과'],
  ['wonder-desk.html?tab=registration','등록·반 배정','기수별 등록과 반 편성'],
  ['wonder-desk.html?tab=class-training','출석 체크','반별 수업과 출석'],
+ ['wonder-desk.html?tab=week-plan','미션 관리','주차별 편성·반 복사·마감 수정'],
  ['wonder-desk.html?tab=missions','미션 현황','제출과 피드백 확인'],
  ['wonder-desk.html?tab=students','교육·환급','학생별 진행 상황'],
  ['sojae.html?category=wonder&view=questions','소재 문제 관리','원더몬크 전용 문항'],
