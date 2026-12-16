@@ -8,6 +8,7 @@
   const msg=(text,error=false,id='acMessage')=>{const el=$(id);if(el){el.textContent=text;el.classList.toggle('ac-error',error);}};
   let boot,user,offset=0,current=null,dirty=false,blocked=false,timer,saveTail=Promise.resolve(),uploadTicket=null,uploadedId=null,resumeUpload=null,recorder=null,recordStream=null,busyUpload=false,submitRequest=null;
   const friendly=e=>/PGRST202|PGRST205|42P01/.test(e.code||'')?'수업 기능을 준비하고 있어요. 등록이 끝나면 이용할 수 있어요.':
+    /mission_unreleased/.test(e.message)?'아직 공개되지 않은 미션입니다. 해당 주차가 시작되면 열 수 있어요.':
     /conflict|40001|new_version/.test((e.code||'')+' '+e.message)?'다른 화면에서 기록이 바뀌었어요. 입력한 글을 복사한 뒤 최신 기록을 다시 불러와 주세요.':
     /42501|forbidden|read_only/.test((e.code||'')+' '+e.message)?'이 작업을 할 권한이 없거나 제출 가능한 기간이 지났어요.':
     /empty_feedback/.test(e.message)?'피드백을 작성해 주세요.':/empty_body/.test(e.message)?'제출할 글을 작성해 주세요.':
@@ -61,10 +62,28 @@
     }
     $('acList').hidden=false;msg('');return true;
   }
+  // 원더몬크 목록을 열어 둔 경우에만 한국 날짜가 바뀌면 첫 페이지부터 다시 받는다.
+  let releaseTimer,releaseAt=0,listVersion=0;
+  function refreshReleased(){
+    if(!releaseAt||document.hidden||$('acList').hidden||Date.now()<releaseAt)return;
+    offset=0;
+    guarded(list);
+  }
+  document.addEventListener('visibilitychange',refreshReleased);
+  window.addEventListener('pageshow',refreshReleased);
   async function list(){
+    const version=++listVersion;
+    clearTimeout(releaseTimer);
+    releaseAt=0;
     const id=desk?$('acCourse').value:$('acEnrollment').value;
     if(!id){$('acTasks').innerHTML='<li class="ac-muted">등록된 수업이 없어요. 수강 등록 여부를 확인해 주세요.</li>';$('acNext').disabled=true;$('acPrevious').disabled=true;return;}
     const r=await api(desk?'queue':'tasks',desk?{course_id:id,state:$('acFilter').value,offset}:{enrollment_id:id,offset});
+    if(version!==listVersion)return;
+    if(r.mission_now){
+      const delay=86400000-(Date.parse(r.mission_now)+9*3600000)%86400000+500;
+      releaseAt=Date.now()+delay;
+      releaseTimer=setTimeout(refreshReleased,delay);
+    }
     $('acTasks').innerHTML=r.items.length?r.items.map((t,i)=>`<li><button type="button" class="ac-task" data-task="${i}"><span class="ac-status">${esc(labels[t.state])} · ${esc(labels[t.kind])}</span><strong>${esc(t.title)}</strong><span class="ac-muted">${desk?esc(t.display_name)+' · 최근 변경 '+date(t.updated_at):'마감 '+date(t.due_at)}</span></button></li>`).join(''):'<li class="ac-muted">'+(desk?'이 상태의 제출물이 없어요.':'등록된 과제가 없어요.')+'</li>';
     $('acPrevious').disabled=offset===0;$('acNext').disabled=r.items.length<30;
     $('acTasks').querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>guarded(()=>open(r.items[Number(b.dataset.task)].task_id||r.items[Number(b.dataset.task)].id,desk?r.items[Number(b.dataset.task)].enrollment_id:id)));

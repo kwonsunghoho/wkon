@@ -105,10 +105,14 @@ export async function weekPlan(host, desk) {
   }
   function render() {
     const source = groups.find(g => g.id !== group)?.id || group;
+    const releaseDay = new Date(Date.parse(plan.start) + first * 7 * 86400000).toISOString().slice(0,10);
     panel.innerHTML =
       '<header class="wp-title"><h2>미션 관리</h2><button data-refresh>새로고침</button></header>' +
       '<div class="wp-pickers"><label>편성할 반<select data-group>' + groupOptions(group) + '</select></label>' +
       '<label>교육 주차<select data-week>' + weekOptions(first) + '</select></label></div>' +
+      '<p class="hint wp-release">' + (releaseDay > plan.today
+        ? '학생 공개 예정 · ' + dateTitle(releaseDay) + ' 00:00 (한국 시간)'
+        : '공개된 주차입니다. 저장하면 바로 반영됩니다.') + '</p>' +
       '<details class="wp-copy"><summary>다른 반·주차에서 복사</summary>' +
       '<div class="wp-pickers"><label>원본 반<select data-from>' + groupOptions(source) + '</select></label>' +
       '<label>원본 주차<select data-from-week>' + weekOptions(first) + '</select></label></div>' +
@@ -167,7 +171,7 @@ export async function weekPlan(host, desk) {
       (skipped.length ? '<p>개별 변경 또는 보호된 일정 ' + skipped.length + '개 유지</p>' : '') +
       '<ul>' + changes.sort((a,b)=>a.day.localeCompare(b.day)).map(t=>'<li><b>'+dateTitle(t.day)+' · '+ (t.remove?'취소':t.id?'수정':'추가') +
       '</b><br>'+h(t.title)+' · '+formats[t.kind]+' · '+h(t.time)+'</li>').join('')+'</ul>' +
-      '<p class="hint">저장하면 해당 반의 실제 과제에 반영됩니다.</p><p role="alert"></p>' +
+      '<p class="hint">저장하면 해당 반의 과제에 반영됩니다. 앞으로 진행할 주차는 각 주차 첫날 한국 시간 0시에 공개됩니다.</p><p role="alert"></p>' +
       '<div class="wm-actions"><button data-back>돌아가기</button><button class="primary" data-save>'+changes.length+'개 저장</button></div>';
     dialog.showModal();
     dialog.oncancel = e => { if (busy) e.preventDefault(); };

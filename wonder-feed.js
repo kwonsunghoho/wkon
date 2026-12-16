@@ -293,10 +293,10 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
       }
     }
   };
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && !busy) load();
-  }, { signal: abort.signal });
-  window.addEventListener('pagehide', dispose, { signal: abort.signal, once: true });
+  function updateTasks(tasks) {
+    allTasks = tasks;
+    if (!busy) load();
+  }
   load({ modal: allTasks.some((t) => t.id === params.get('mission')) });
-  return dispose;
+  return { dispose, updateTasks };
 }

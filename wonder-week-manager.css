@@ -21,6 +21,7 @@
 .wm-plan summary::-webkit-details-marker { display:none }
 .wm-plan summary::after { content:""; width:7px; height:7px; flex:none; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); margin:0 5px 4px auto }
 .wm-plan [open]>summary::after { transform:rotate(225deg); margin-block:4px 0 }
+.wm-plan .wp-release { margin-top:10px; font-size:14px; color:var(--wp-blue) }
 .wm-plan .wp-copy { font-size:14px; margin:6px 0 }
 .wm-plan .wp-copy[open] { padding:0 12px 12px; background:var(--bg2); border-radius:14px }
 .wm-plan .wp-copy .hint { margin-block:10px }

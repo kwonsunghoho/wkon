@@ -1,4 +1,13 @@
 /* 같은 반에 직접 공유한 하루 과제 */
+.wf-week-heading { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px }
+.wf-week-heading [data-mission-week] { font-size:16px; min-height:44px; max-width:100%; min-width:0; padding:8px; color:var(--navy); font-weight:700 }
+.wf-week-heading select:focus-visible { outline:3px solid #3267a9; outline-offset:2px }
+#studentMissions > .hint { margin-top:12px }
+#studentMissions .wm-record-list li { align-items:center; gap:4px 8px; padding:13px 0 }
+#studentMissions .wm-record-list strong { overflow-wrap:anywhere }
+#studentMissions .wm-mission-state { grid-column:1; justify-self:start; font-size:14px }
+#studentMissions .wm-mission-action { grid-column:2; grid-row:1; justify-self:end; padding-inline:12px }
+#studentMissions li:has(.wm-mission-state) .wm-mission-action { grid-row:1 / span 2 }
 .wm:has(#wmFeed:not([hidden])) { background:#fff }
 .wm-training:has(#wmFeed:not([hidden])) { max-width:740px }
 .wm-training:has(#wmFeed:not([hidden])) .wm-heading { margin-bottom:18px }

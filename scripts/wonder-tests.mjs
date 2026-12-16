@@ -50,6 +50,7 @@ try {
     const f = (await fs.readdir('supabase/migrations')).find((x) => x.endsWith(suffix));
     await db.exec(await fs.readFile('supabase/migrations/' + f, 'utf8'));
   }
+  await db.exec(await fs.readFile('supabase/migrations/20261216122529_wonder_week_release.sql', 'utf8'));
   yes(await json("select not public and file_size_limit=52428800 j from storage.buckets where id='wonder-applications'"),
     '지원 영상 버킷은 비공개이며 50MB까지만 저장');
   await db.exec('grant insert on storage.objects to authenticated; create policy fixture_storage_upload on storage.objects for insert to authenticated with check (true)');
@@ -808,6 +809,8 @@ try {
   await db.exec(await fs.readFile('supabase/migrations/20261216113729_wonder_week_plan.sql', 'utf8'));
   const { checkWeekPlan } = await import('./wonder-week-plan-tests.mjs');
   await checkWeekPlan({ db, json, as, ids, yes, deny });
+  const { checkWeekRelease } = await import('./wonder-week-release-tests.mjs');
+  await checkWeekRelease({ db, json, as, api, ids, yes, deny });
   console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
   if (process.argv.includes('--preview')) {
     const { servePreview } = await import('./wonder-preview.mjs');

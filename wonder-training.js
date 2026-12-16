@@ -1,9 +1,10 @@
 import { byId, field, h, label, notice, options, player, rpc, run, when, won } from './wonder-common.js?v=20261204-video-storage';
 import { careServices } from './wonder-services.js';
 import { missionLabel } from './wonder-class-training.js?v=20261215-feed';
-import { dailyFeed } from './wonder-feed.js?v=20261216-training';
+import { dailyFeed } from './wonder-feed.js?v=20261216-release';
+import { dayOf } from './wonder-feed-api.js?v=20261215a';
 const app = new URLSearchParams(location.search).get('app'), host = byId('content');
-let week, stopFeed;
+let week, stopFeed, missionWeek;
 const parts = [['summary', '이번 주 배운 점'], ['review', '이번 주 수업 후기'], ['change', '나의 변화'], [
   'goal',
   '다음 주 훈련 목표',
@@ -91,21 +92,41 @@ async function refresh() {
       (d.own && (t.status !== 'excused' || t.submitted_at) ? '<a class="wm-btn ' + (primary ? 'primary' : 'quiet') +
         ' wm-mission-action" href="' + h(missionUrl(t)) +
         '" aria-label="' + h(t.title + (submitted ? ' 제출·피드백 보기' : ' 미션 열기')) + '">' +
-        (submitted ? '제출·피드백 보기' : '미션 열기') + '</a>' : '') +
+        (submitted ? '제출본 보기' : '미션 열기') + '</a>' : '') +
       (d.admin && !r.refund_state
         ? '<button class="wm-mission-action" data-task="' + h(t.id) + '" data-required="' + t.required + '">' +
           (t.required ? '선택 미션으로 변경' : '필수 미션으로 변경') + '</button>' : '') + '</li>';
   const needsSubmission = (task) => ['upcoming', 'missing'].includes(task.status);
-  const pending = d.tasks.filter(needsSubmission).sort((a, b) => Number(a.status === 'missing') - Number(b.status === 'missing'));
-  const finished = d.tasks.filter((task) => !needsSubmission(task));
-  const taskSection = '<section class="wm-training-section"><h2>' + (d.own ? '해야 할 미션' : '미션 기록') + '</h2>' +
-    (d.own
-      ? (pending.length ? '<ul class="wm-record-list">' + pending.map((t, i) => taskRow(t, false, i === 0)).join('') + '</ul>' :
-        '<p class="hint">' + (d.tasks.length ? '남은 미션이 없습니다.' : '아직 등록된 미션이 없습니다.') + '</p>') +
-        (finished.length ? '<details id="missionHistory" class="wm-record-request"' +
-          (opened.has('missionHistory') ? ' open' : '') + '><summary>제출 기록·피드백</summary><ul class="wm-record-list">' +
-          finished.map((t) => taskRow(t, true)).join('') + '</ul></details>' : '')
-      : '<ul class="wm-record-list">' + d.tasks.map((t) => taskRow(t)).join('') + '</ul>' +
+  function studentMissions(data, historyOpen) {
+    const start = Date.parse(data.mission_start);
+    const numbered = Number.isFinite(start) && data.mission_now && data.week_count;
+    const weekOf = day => Math.max(1,Math.min(data.week_count,1 + Math.floor((Date.parse(day)-start)/604800000)));
+    const serverDay = numbered && dayOf(data.mission_now);
+    if (numbered && serverDay < data.mission_start) {
+      return '<h2>주차별 미션</h2><p class="hint">1주차 미션은 ' + h(data.mission_start) + ' 00:00에 공개됩니다. (한국 시간)</p>';
+    }
+    const latest = numbered ? weekOf(serverDay) : 1;
+    const selected = missionWeek && missionWeek < latest ? missionWeek : latest;
+    const tasks = data.tasks.filter(t => !numbered || weekOf(dayOf(t.due_at)) === selected);
+    const pending = tasks.filter(needsSubmission).sort((a,b) => Number(a.status === 'missing') - Number(b.status === 'missing'));
+    const finished = tasks.filter(t => !needsSubmission(t));
+    const heading = numbered ? '<div class="wf-week-heading"><h2>주차별 미션</h2>' +
+      '<select aria-label="미션 주차" data-mission-week>' +
+      options(Array.from({ length:latest },(_,i) => {
+        const n = latest-i, date = start + (n-1)*604800000;
+        const short = at => new Date(at).toISOString().slice(5,10).replace("-","/");
+        return [n,n+'주차 · '+short(date)+' ~ '+short(date+6*86400000)];
+      }),selected) + '</select></div>' : '<h2>해야 할 미션</h2>';
+    return heading +
+      (pending.length ? '<ul class="wm-record-list">' + pending.map((t,i) => taskRow(t,false,i===0)).join('') + '</ul>' :
+        '<p class="hint">' + (tasks.length ? '남은 미션이 없습니다.' : '공개된 미션이 없습니다.') + '</p>') +
+      (finished.length ? '<details id="missionHistory" class="wm-record-request"' +
+        (historyOpen || selected < latest ? ' open' : '') + '><summary>제출 기록·피드백</summary><ul class="wm-record-list">' +
+        finished.map(t => taskRow(t,true)).join('') + '</ul></details>' : '');
+  }
+  const taskSection = '<section class="wm-training-section">' +
+    (d.own ? '<div id="studentMissions">' + studentMissions(d,opened.has('missionHistory')) + '</div>'
+      : '<h2>미션 기록</h2><ul class="wm-record-list">' + d.tasks.map((t) => taskRow(t)).join('') + '</ul>' +
         (d.tasks.length ? '' : '<p class="hint">등록된 미션이 없습니다.</p>')) +
     (d.can_teach && d.tasks.length && !r.refund_state
       ? '<form id="taskException" class="wm-row"><label class="wm-field"><span>예외 인정할 미션</span><select name="task">' +
@@ -286,8 +307,54 @@ async function refresh() {
       link.style.marginBottom = '14px';
       feedRoot.before(link);
     }).catch(() => {});
+    const box = byId('studentMissions');
+    const feed = dailyFeed(feedRoot, app, d.tasks, missionUrl);
+    let latest = d, midnight, syncing = false;
+    box.onchange = event => {
+      if (!event.target.matches('[data-mission-week]')) return;
+      missionWeek = Number(event.target.value);
+      box.innerHTML = studentMissions(latest,false);
+      box.querySelector('select')?.focus({ preventScroll:true });
+    };
+    // 0시 경계와 백그라운드 복귀 시 목록만 다시 받아 작성 중인 주간 리포트와 댓글을 보존한다.
+    function schedule() {
+      clearTimeout(midnight);
+      if (!latest.mission_now || !latest.mission_start) return;
+      const next = Date.parse(dayOf(latest.mission_now) + 'T00:00:00+09:00') + 86400000;
+      midnight = setTimeout(syncMissions,next-Date.parse(latest.mission_now)+500);
+    }
+    async function syncMissions() {
+      if (document.hidden || syncing || !box.isConnected) return;
+      if (!latest.mission_now) return feed.updateTasks(latest.tasks);
+      syncing = true;
+      try {
+        const fresh = await rpc('training',{app});
+        if (!box.isConnected || !fresh.own) return;
+        if (dayOf(fresh.mission_now) !== dayOf(latest.mission_now)) missionWeek = null;
+        latest = fresh;
+        box.innerHTML = studentMissions(fresh,byId('missionHistory')?.open);
+        feed.updateTasks(fresh.tasks);
+        schedule();
+      } catch {
+        if (!box.isConnected) return;
+        clearTimeout(midnight);
+        midnight = setTimeout(syncMissions,60000);
+      } finally { syncing=false; }
+    }
+    const stop = () => {
+      clearTimeout(midnight);
+      document.removeEventListener('visibilitychange',syncMissions);
+      window.removeEventListener('pagehide',onHide);
+      feed.dispose();
+    };
+    schedule();
+    document.addEventListener('visibilitychange',syncMissions);
+    window.addEventListener('pagehide',onHide);
+    function onHide(event) {
+      if (!event.persisted) stop();
+    }
+    stopFeed = stop;
   }
-  if (d.own) stopFeed = dailyFeed(byId('wmFeed'), app, d.tasks, missionUrl);
   if (d.admin) {
     host.querySelectorAll('[data-task]').forEach((b) =>
       b.onclick = run(() => {
