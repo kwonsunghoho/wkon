@@ -3,6 +3,11 @@ import { isWonderCourse, page } from './wonder-common.js';
 const applicationHref = (slug) => page(slug) + '&apply=1';
 const trainingHref = (id) => 'wonder-training.html?app=' + encodeURIComponent(id);
 const readCatalog = async () => MONC.sb.rpc('wonder_catalog', { p_slug: '' });
+const trainingRecords = (records, programs) => {
+  const wonderSlugs = new Set(programs.filter(isWonderCourse).map((group) => group.slug));
+  return records.filter((record) => record.enrolled && (record.slug === 'wonder-attendance-verification' ||
+    isWonderCourse(record) || wonderSlugs.has(record.slug)));
+};
 
 function link(parent, title, href, className) {
   const a = document.createElement('a');
@@ -17,42 +22,31 @@ const training = document.getElementById('wonderHomeTraining');
 const viewingMine = portal && new URLSearchParams(location.search).get('wonder') === 'mine';
 const catalog = open ? readCatalog().catch(error => ({data:null, error})) : null;
 
-if (open) {
-  async function displayBanners() {
-    try {
-      const [{ readBanners }, { mountBanners }] = await Promise.all([
-        import('./home-banners-data.js'), import('./home-banners.js')
-      ]);
-      const [config, programs] = await Promise.all([readBanners(catalog), catalog]);
-      mountBanners(open, config, programs.data || [], viewingMine ? portal : null);
-    } catch {
-      if (viewingMine) return;
-      document.getElementById('wonderHomeStatus').textContent = '프로그램 안내를 불러오지 못했습니다.';
-      link(portal, '마이페이지에서 내 기록 보기', 'mypage.html', 'wonder-home-retry');
-      portal.hidden = false;
-    }
+async function displayBanners() {
+  try {
+    const [{ readBanners }, { mountBanners }] = await Promise.all([
+      import('./home-banners-data.js'), import('./home-banners.js')
+    ]);
+    const [config, programs] = await Promise.all([readBanners(catalog), catalog]);
+    mountBanners(open, config, programs.data || [], viewingMine ? portal : null);
+  } catch {
+    if (viewingMine) return;
+    document.getElementById('wonderHomeStatus').textContent = '프로그램 안내를 불러오지 못했습니다.';
+    link(portal, '마이페이지에서 내 기록 보기', 'mypage.html', 'wonder-home-retry');
+    portal.hidden = false;
   }
-  displayBanners();
 }
+const banners = open ? displayBanners() : null;
 
 if (training && !viewingMine) {
   async function displayTraining() {
+    await banners;
+    if (open?.querySelector('a[href="index.html?wonder=mine"]:not([hidden])')) return;
     if (!await MONC.getSession()) return;
     const { data, error } = await MONC.sb.rpc('wonder_api', { p_action: 'home', p: {} });
     if (error || !Array.isArray(data?.mine)) return;
-    const enrolled = data.mine.filter((record) => record.enrolled);
-    if (!enrolled.length) return;
-
     const programs = await catalog;
-    const wonderSlugs = new Set((programs?.data || []).filter(isWonderCourse).map((group) => group.slug));
-    const records = enrolled.filter((record) => record.slug === 'wonder-attendance-verification' ||
-      isWonderCourse(record) || wonderSlugs.has(record.slug));
-    const actions = training.querySelector('.recruit-actions');
-    for (const record of records) {
-      const title = records.length === 1 ? '원더몬크 과제 제출' : record.name + ' · 과제 제출';
-      link(actions, title, trainingHref(record.id), 'admission');
-    }
-    training.hidden = !records.length;
+    training.hidden = !trainingRecords(data.mine, programs?.data || []).length;
   }
   displayTraining().catch(() => {});
 }
@@ -81,7 +75,7 @@ if (viewingMine) {
       if (!await MONC.requireSession() || !await MONC.requireConsent()) return;
       const { data, error } = await MONC.sb.rpc('wonder_api', { p_action: 'home', p: {} });
       if (error || !Array.isArray(data?.mine)) throw Error('원더몬크 기록 조회 실패');
-      if (data.admin === true) {
+      if (data.admin === true && !data.mine.some((record) => record.enrolled)) {
         location.replace('wonder-desk.html');
         return;
       }
@@ -92,14 +86,21 @@ if (viewingMine) {
 
       available ??= readCatalog();
       const programs = await available;
-      if (programs.error || !Array.isArray(programs.data)) throw Error('원더몬크 기수 조회 실패');
-      const listed = new Map(programs.data.map((g) => [g.slug, g]));
-      const records = data.mine.filter((record) => {
-        const group = listed.get(record.slug);
-        // 전체 목록의 준비 중 공고는 원더몬크 과정만 포함한다.
-        if (group) return group.phase === 'draft' || isWonderCourse(group);
-        return record.enrolled && isWonderCourse(record);
-      });
+      const groups = Array.isArray(programs.data) ? programs.data : [];
+      let records = trainingRecords(data.mine, groups);
+      if (!records.length) {
+        if (data.admin === true) {
+          location.replace('wonder-desk.html');
+          return;
+        }
+        if (programs.error || !Array.isArray(programs.data)) throw Error('원더몬크 기수 조회 실패');
+        const listed = new Map(groups.map((group) => [group.slug, group]));
+        records = data.mine.filter((record) => {
+          const group = listed.get(record.slug);
+          // 전체 목록의 준비 중 공고는 원더몬크 과정만 포함한다.
+          return group && (group.phase === 'draft' || isWonderCourse(group));
+        });
+      }
       const destination = (record) => record.enrolled ? trainingHref(record.id) : applicationHref(record.slug);
       if (records.length === 1) {
         location.replace(destination(records[0]));
