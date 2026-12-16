@@ -4,6 +4,7 @@
   if (document.getElementById('navbar')) return;
   var LOGO = 'images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp';
   var STUDY = 'community.html?view=activity';
+  var AIRLINE = 'lab-airline.html';
   var YOUTUBE = 'https://www.youtube.com/@monc_lab';
   var KAKAO = 'https://pf.kakao.com/_iajxnX/chat';
   var onHome = document.documentElement.classList.contains('home-programs-page');
@@ -24,7 +25,7 @@
         ['community.html?view=studies&study_category=volunteer', '봉사활동'], [STUDY, '내 스터디']
       ] },
       { label: '자료·정보', links: [
-        ['lab-airline.html', '면접 자료·기출'], ['news.html', '항공사 뉴스·산업분석']
+        [AIRLINE, '면접 자료·기출'], ['news.html', '항공사 뉴스·산업분석']
       ] }
     ] },
     { id: 'reviews', label: '수강 후기', sections: [{ links: [
@@ -240,17 +241,19 @@
       id: 'more', label: '더보기',
       sections: groups.slice(3).map(function (group) { return { label: group.label, links: group.sections[0].links }; })
     });
-    var buttons = items.map(function (item) {
+    var controls = items.map(function (item) {
       return '<button class="primary-toggle" type="button" id="primary-title-' + item.id +
         '" aria-expanded="false" aria-controls="primary-menu-' + item.id +
         '"><span class="primary-label">' + esc(item.label) + '</span>' + chevron + '</button>';
-    }).join('');
+    });
+    // 홈에서는 자료만 바로 열고, 커뮤니티의 기존 링크는 기출을 포함한 전체 목록을 연다.
+    controls.splice(2, 0, '<a href="' + AIRLINE + '?kind=airline" data-menu-destination>항공사 자료</a>');
     var panels = items.map(function (item) {
       return '<div class="primary-panel' + (item.sections.length > 1 ? ' has-columns' : '') +
         '" id="primary-menu-' + item.id + '" role="group" aria-labelledby="primary-title-' +
         item.id + '" hidden>' + groupLinks(item.sections) + '</div>';
     }).join('');
-    return '<nav id="homeSectionNav" aria-label="주요 메뉴"><div class="primary-rail">' + buttons + '</div>' + panels + '</nav>';
+    return '<nav id="homeSectionNav" aria-label="주요 메뉴"><div class="primary-rail">' + controls.join('') + '</div>' + panels + '</nav>';
   }
   function mount() {
     var holder = document.createElement('div');

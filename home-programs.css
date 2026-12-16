@@ -66,7 +66,11 @@ html.home-programs-page { --home-header-height: 67px; --home-inapp-space: 0px; }
   scrollbar-width: none;
 }
 #homeSectionNav .primary-rail::-webkit-scrollbar { display: none; }
-#navbar #homeSectionNav .primary-toggle {
+#navbar #homeSectionNav .primary-rail > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   gap: 6px;
   flex: none;
   width: auto;
@@ -83,7 +87,7 @@ html.home-programs-page { --home-header-height: 67px; --home-inapp-space: 0px; }
 }
 #homeSectionNav .primary-label { position: relative; display: block; }
 #navbar #homeSectionNav .menu-chevron { width: 12px; height: 12px; flex: none; }
-#navbar #homeSectionNav .primary-toggle:is(:hover, [aria-expanded="true"]) { background: transparent; color: #123a64; }
+#navbar #homeSectionNav .primary-rail > :is(:hover, [aria-expanded="true"]) { background: transparent; color: #123a64; }
 #homeSectionNav .primary-toggle[aria-expanded="true"] .primary-label::after {
   content: "";
   position: absolute;
@@ -126,7 +130,7 @@ html.home-programs-page { --home-header-height: 67px; --home-inapp-space: 0px; }
   list-style: none;
 }
 #homeSectionNav .menu-list + .menu-list ul { grid-template-columns: 1fr; }
-#navbar #homeSectionNav a {
+#navbar #homeSectionNav .primary-panel a {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -136,7 +140,7 @@ html.home-programs-page { --home-header-height: 67px; --home-inapp-space: 0px; }
   font-weight: 600;
   line-height: 20px;
 }
-#navbar #homeSectionNav a:hover { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
+#navbar #homeSectionNav .primary-panel a:hover { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
 #navbar #homeSectionNav :focus-visible { outline: 3px solid #276eae; outline-offset: -3px; }
 @media (max-width: 880px) {
   html.home-programs-page { --home-header-height: 102px; }
@@ -156,15 +160,19 @@ html.home-programs-page { --home-header-height: 67px; --home-inapp-space: 0px; }
   .home-catalog #navbar .hamburger { grid-area: menu; margin-right: -6px; }
   #homeSectionNav { grid-area: sections; margin-inline: -20px; border-top: 1px solid #edf0f2; }
   #homeSectionNav .primary-rail { padding-inline: var(--gutter); }
-  #navbar #homeSectionNav .primary-toggle { min-height: 44px; }
+  #navbar #homeSectionNav .primary-rail > * { min-height: 44px; }
 }
 @media (min-width: 881px) and (max-width: 1050px) {
   #homeSectionNav { --menu-inset: 4px; }
+  #homeSectionNav .primary-rail { gap: 8px; }
+  #navbar #homeSectionNav .primary-rail > * { gap: 3px; }
+}
+@media (max-width: 500px) {
+  #homeSectionNav .primary-rail { gap: 8px; justify-content: space-between; padding-inline: clamp(8px, 50vw - 160px, 20px); }
+  #navbar #homeSectionNav .primary-rail > * { gap: 2px; padding-inline: 0; font-size: 13px; }
+  #navbar #homeSectionNav .menu-chevron { width: 10px; height: 10px; }
 }
 @media (max-width: 620px) {
-  #homeSectionNav .primary-rail { gap: 10px; justify-content: flex-start; }
-  #navbar #homeSectionNav .primary-toggle { padding-inline: 2px; font-size: 13px; }
-  #navbar #homeSectionNav .menu-chevron { width: 10px; height: 10px; }
   #homeSectionNav .primary-panel { width: 100%; padding: 12px var(--gutter); }
   #homeSectionNav :is(.primary-panel.has-columns, #primary-menu-more):not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
@@ -174,7 +182,7 @@ html.home-programs-page { --home-header-height: 67px; --home-inapp-space: 0px; }
   #homeSectionNav .menu-list + .menu-list ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 350px) {
-  #homeSectionNav .primary-rail { gap: 7px; }
+  #navbar #homeSectionNav .primary-rail > * { font-size: 12px; }
   /* 좁은 화면에서도 관리자 바로가기와 홈 로고의 터치 영역을 확보한다. */
   .home-catalog #navbar .nav-inner:has(.nav-admin) { column-gap: 2px; }
   .home-catalog #navbar .nav-admin { margin-inline-end: 0; padding-inline: 0; }
