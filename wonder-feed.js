@@ -15,38 +15,17 @@ const icons={
 
 };
 const ico=(k,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[k]}"/></svg>`;
-const portrait=(i)=>{
- const palette=[['#D8EAFB','#30394D','#4d729d','#ffcfab'],['#fbe7d8','#644138','#b8624d','#ffe0bd'],['#e7e3fc','#2f2c46','#72609c','#f2b894'],['#d9f1ec','#403734','#367c78','#ffd3ae'],['#f6e0ea','#523c45','#a35774','#ffcfb0']][i];
- const [bg,hair,coat,skin]=palette;
- const bangs=['M15 26Q20 8 35 10Q51 11 49 27Q43 24 39 18Q29 26 15 26','M14 26Q13 11 31 10Q49 9 50 28L42 24L39 19L38 24L25 23L24 18L22 23Z','M15 25Q18 10 31 10Q48 9 49 25L43 22L40 18L32 24L36 18Q31 22 15 25','M14 26Q12 13 29 10Q47 8 50 24Q36 24 28 17Q24 23 14 26','M15 26Q17 10 29 10Q45 7 49 26Q39 25 31 18Q25 25 15 26'];
- return `<svg class="face" viewBox="0 0 64 64" aria-hidden="true">
- <circle cx="32" cy="32" r="32" fill="${bg}"/>
- ${[0,3].includes(i)?`<circle cx="${i===0?35:45}" cy="${i===0?12:23}" r="10" fill="${hair}"/>`:''}
- <rect x="13" y="9" width="38" height="${[1,4].includes(i)?43:32}" rx="${i===1?14:18}" fill="${hair}"/>
- <path d="M7 66Q11 47 32 47T57 66" fill="${coat}"/>
- <path d="M24 48L32 63 40 48" fill="#fff"/>
- <rect x="27" y="39" width="10" height="13" rx="4" fill="${skin}"/>
- <circle cx="16" cy="32" r="4" fill="${skin}"/><circle cx="48" cy="32" r="4" fill="${skin}"/>
- <rect x="16" y="13" width="32" height="33" rx="16" fill="${skin}"/><path d="${bangs[i]}" fill="${hair}"/>
- <g fill="#3b3543"><ellipse cx="25" cy="30.5" rx="1.35" ry="1.9"/><ellipse cx="39" cy="30.5" rx="1.35" ry="1.9"/></g>
- <path d="M28.5 37.5q3.5 3.4 7 0" stroke="#a95152" stroke-width="1.6" fill="none" stroke-linecap="round"/>
- <g fill="#ed9d82" opacity=".52"><ellipse cx="22" cy="35" rx="3" ry="1.8"/><ellipse cx="42" cy="35" rx="3" ry="1.8"/></g>
- ${i===2?'<path d="M19.5 29h10v5h-10zm15 0h10v5h-10zm-5 1h5" fill="none" stroke="#58443c" stroke-width="1.1"/>':''}
- <path d="M23 47 33 51 40 47 37 54 31 56Z" fill="#a8c9ed"/></svg>`;
-};
-
 const state = { submitted: '정시 제출', upcoming: '대기', late: '지각 제출', excused: '예외 인정', missing: '미제출' };
 const time = (at) => clock(at).slice(0, 5);
 const typeIcon = (item) => ico(item.kind === 'audio' ? 'mic' : item.kind, 16);
 const dateLabel = (d) => Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8)) + '일';
-const key = (name) => [...name].reduce((a, c) => a + c.codePointAt(0), 0) % 5;
 const order = new Map(['보이스', '스피치', '답변', '기업분석'].map((name, i) => [name, i]));
 const byTopic = (a, b) => (order.get(a.title) ?? order.size) - (order.get(b.title) ?? order.size);
 
 function postHtml(post, open, draft) {
   const title = post.name + (post.own ? ' (나)' : '');
   return `<details class="wf-post" data-post="${post.id}" ${open ? 'open' : ''}>
-    <summary>${portrait(key(post.name))}
+    <summary>
       <span class="wf-name"><strong>${h(title)}</strong> <time>${time(post.posted)}</time>
         <small>${post.items.map((s) => h(s.title)).join(' · ')}</small>
       </span>
@@ -57,9 +36,9 @@ function postHtml(post, open, draft) {
       : `<div class="wf-item"><button data-play="${s.id}">${typeIcon(s)} ${h(s.title)}
         <span>재생 · ${(s.bytes / 1048576).toFixed(1)} MB</span>${ico('right', 15)}</button></div>`).join('')}
     <div class="wf-talk">${ico('chat')} 댓글 ${post.comments.length}개<button data-focus>댓글 쓰기</button></div>
-    ${post.comments.map((c) => `<div class="wf-comment">${portrait(key(c.name))}<div>
+    ${post.comments.map((c) => `<div class="wf-comment">
       <b>${h(c.name)}${c.own ? ' (나)' : ''}</b> <time>${dateLabel(dayOf(c.sent))} ${time(c.sent)}</time>
-      <p>${h(c.body)}</p></div></div>`).join('')}
+      <p>${h(c.body)}</p></div>`).join('')}
     <form><textarea rows="2" maxlength="1200" required placeholder="피드백을 남겨 주세요" aria-label="${h(title)}에게 댓글 쓰기">${h(draft)}</textarea>
       <button aria-label="댓글 등록">${ico('send', 20)}</button></form><p class="wf-error" role="status"></p>
   </details>`;
@@ -108,9 +87,11 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     return `<details class="wf-pin"><summary>${ico('pin')}<b>고정 공지</b><span>${h(notice.split('\n')[0])}</span>${ico('down',16)}</summary>
       <p>${h(notice)}</p></details>
       <button class="wf-mission" data-mine>
-        <span class="wf-art"><img alt="" src="images/wonder-training-plane.svg"></span>
-        <span class="wf-title">${dayNumber > 0 ? dayNumber + '일 차 · ' : ''}내 과제 <strong>${n}<small> / ${tasks.length}</small></strong>${ico('right',16)}</span>
-        <span class="wf-due">${ico('clock',14)}${label} ${due ? clock(due.due_at) + ' 마감' + (multi ? ' · 항목별 상이' : '') : '마감 과제 없음'}</span>
+        <span class="wf-mission-head">
+          <span class="wf-title">${dayNumber > 0 ? dayNumber + '일 차 · ' : ''}내 과제 <strong>${n}<small> / ${tasks.length}</small></strong>${ico('right',16)}</span>
+          <span class="wf-due">${ico('clock',14)}<span>${label} ${due ? clock(due.due_at) + ' 마감' + (multi ? ' · 항목별 상이' : '') : '마감 과제 없음'}</span></span>
+          <img class="wf-project-logo" src="images/home-wonder-title.webp" width="102" height="57" alt="신인감독 김몬크">
+        </span>
         <span class="wf-ticks">${tasks.map((t) => `<span><i class="${t.submitted_at ? 'done' : ''}">${t.submitted_at ? ico('check',13) : ''}</i>${h(t.title)}</span>`).join('')}</span>
       </button>
       <div class="wf-tools"><label>${label}의 반 피드 ${ico('down',14)}
