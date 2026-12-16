@@ -1,4 +1,4 @@
-import { Notebook, rpc, snapshot } from './wonder-log-sync.js';
+let Notebook, rpc, snapshot;
 const $ = (id) => document.getElementById(id),
   all = (sel) => Array.from(document.querySelectorAll(sel));
 const h = (s) =>
@@ -53,11 +53,12 @@ function notice(s) {
   timer = setTimeout(() => ($('notice').hidden = true), 4000);
 }
 function error(s) {
-  panel.close();
+  if (panel.open) panel.close();
   root.innerHTML =
     '<div class="empty"><h1>원더로그</h1><p>' +
     h(s) +
-    '</p><a href="index.html?wonder=mine">내 원더몬크로</a></div>';
+    '</p><a href="login.html?choose=1&amp;returnTo=wonder-log.html%3Ftrial%3D1%26v%3D3">다른 계정으로 로그인</a>' +
+    '<a href="index.html?wonder=mine">내 원더몬크로</a></div>';
 }
 function modal(title, body) {
   panel.innerHTML =
@@ -811,12 +812,21 @@ document.addEventListener('click', async (e) => {
   }
 });
 async function init() {
-  if (!(await MONC.requireSession()) || !(await MONC.requireConsent())) return;
-  roster = await rpc('list');
+  const progress = $('progress');
+  progress.textContent = '로그인 확인 중 · 2/5';
+  if (!(await MONC.requireSession())) return;
+  progress.textContent = '검증반 권한 확인 중 · 3/5';
+  if (!(await MONC.requireConsent())) return;
+  const result = await MONC.sb.rpc('wonder_log', {act: 'list', p: {}});
+  if (result.error) throw result.error;
+  roster = result.data;
   if (!roster.length) return error('검증반의 지정된 학생과 선생님만 사용할 수 있어요.');
   if (!app && roster.length === 1) app = roster[0].app;
   if (!app) return rosterView();
   if (!roster.some((r) => r.app === app)) return error('열 수 있는 기록이 없습니다.');
+  progress.textContent = '편집기 준비 중 · 4/5';
+  ({Notebook, rpc, snapshot} = await import('./wonder-log-sync.js'));
+  progress.textContent = '수업 기록 불러오는 중 · 5/5';
   n = new Notebook(app, {
     status: (s) => {
       $('save').textContent = s;
@@ -846,5 +856,8 @@ async function init() {
 }
 init().catch((e) => {
   console.error(e);
-  error('원더로그를 열지 못했습니다. 연결과 수강 상태를 확인해 주세요.');
+  if ($('recovery')) {
+    $('progress').textContent += '에서 연결이 중단됐어요.';
+    $('recovery').hidden = false;
+  } else error('원더로그를 열지 못했습니다. 연결과 수강 상태를 확인해 주세요.');
 });
