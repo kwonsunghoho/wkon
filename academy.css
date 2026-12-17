@@ -28,3 +28,21 @@ body{margin:0;background:var(--bg);font-family:'SUIT Variable',SUIT,'Apple SD Go
 .ac-row{display:grid;grid-template-columns:1fr 1fr;gap:16px}.ac-main fieldset{border:0;padding:0;margin:0;min-width:0}.ac-main legend{font-weight:700;font-size:16px;margin-top:20px}
 @media(max-width:767px){.ac-split,.ac-row{grid-template-columns:1fr}.ac-main{padding-top:96px}.ac-card{padding:20px}.ac-main h1{font-size:26px}}
 @media(prefers-reduced-motion:reduce){.ac-main *{scroll-behavior:auto!important}}
+
+.ac-desk #acTools{display:flex;gap:9px;margin:0 0 18px}
+.ac-desk #acTools button{border-color:#cedaeb;color:#193d70;background:#f3f7fd;font-weight:700;flex:1}
+#acAdmin .ac-actions h2{margin:0 auto 0 0}
+#acAdmin .ac-actions:first-child{margin-top:0}
+#acAdmin details{border-top:1px solid var(--border);margin-top:16px;padding-top:8px}
+#acAdminMessage:empty,#acMessage:empty{display:none}
+.ac-desk #acFeedbackList{margin-top:16px}
+.ac-desk select{min-width:0;max-width:100%}
+.ac-desk .ac-top a{text-decoration:none;font-weight:600;color:#415a77}
+.ac-desk #acAdmin .ac-actions h2+button{flex:none;width:auto;padding-inline:15px}
+.ac-desk #acTools button:hover,.ac-desk #acTools button[aria-expanded=true]{background:#193d70;color:white}
+.ac-desk .ac-card{box-shadow:0 5px 18px #153f6a0a}
+@media(min-width:768px){
+ .ac-desk #acTools button{flex:none;width:auto;padding-inline:24px}
+ .ac-desk #acTools{justify-content:flex-end;margin-top:-63px;margin-bottom:28px}
+ .ac-desk .ac-intro p{max-width:58%}
+}

@@ -123,7 +123,7 @@ function openGuide(){
 }
 
 const searchBtn='<button data-find aria-label="메뉴 찾기">'+icon('search')+'</button>';
-let popup;
+let popup,staffLinks=[],schoolVisible=true;
 const menuHTML='<aside>'+brand+'<button data-find class="searchbtn">'+icon('search')+'메뉴 찾기<kbd>/</kbd></button><nav aria-label="관리자 메뉴">'+nav(0,4)+'<div class="hr"></div>'+nav(4,9)+'<div class="hr"></div>'+nav(9,11)+'</nav>'+guideButton+'<div class="end"><small id="snWho"></small><button id="logoutBtn">로그아웃</button></div></aside><header class="phone">'+brand+'<div class="phone-tools">'+guideButton+searchBtn+'</div></header><nav class="dock" aria-label="주요 업무">'+nav(0,4,true)+go('menu',icon('grid')+'전체')+'</nav>';
 // 전용 업무 페이지에서 강사와 직원의 기존 권한은 그대로 둔다.
 if(desk){
@@ -315,7 +315,7 @@ function bindWonderLog(profile){
 function search(input){
  const norm=s=>s.toLowerCase().replace(/[\s·]/g,'');
  const entries=groups.flatMap(([name,,items])=>items.map(([r,label,keywords])=>[r,label,name,keywords||'']));
- const results=[...entries,...extra,...wonderSections.flatMap(([,section,,items])=>items.map(([r,label,words])=>[r,label,'원더몬크 · '+section,words])),...ops].filter(([,name,h,k])=>norm(name+h+(k||'')).includes(norm(input)));
+ const results=[...staffLinks,...entries.filter(([id])=>schoolVisible||id!=="academy-desk.html"),...extra,...wonderSections.flatMap(([,section,,items])=>items.map(([r,label,words])=>[r,label,'원더몬크 · '+section,words])),...ops].filter(([,name,h,k])=>norm(name+h+(k||'')).includes(norm(input)));
  el('#opsSearch .results').innerHTML=results.map(([r,label,name])=>go(r,'<span>'+label+(name===label?'':'<br><small>'+name+'</small>')+'</span>'+arr)).join('')||'<p>검색한 메뉴가 없습니다.</p>';
 }
 function openSearch(){
@@ -331,7 +331,7 @@ async function mountDesk(){
  if(profile?.role!=='admin')return;
  const css=document.createElement('link');
  css.rel='stylesheet';
- css.href='admin-ui.css?v=20261217-guide';
+ css.href='admin-ui.css?v=20261217-access';
  await new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject;document.head.append(css)});
  const root=document.createElement('div');
  root.className='ops';
@@ -345,6 +345,7 @@ async function mountDesk(){
  document.body.classList.add('admin-desk');
  bindSearch(root);
  bindWonderLog(profile);
+ staffHome(profile).catch(()=>{});
  MONC.sb.auth.onAuthStateChange((event,session)=>{
   if(event==='SIGNED_OUT'||(session&&session.user.id!==profile.id)){
    popup.close();
@@ -354,7 +355,39 @@ async function mountDesk(){
   }
  });
 }
+// 홈페이지 관리자 여부와 별개로 서버가 허용한 학원 기능만 연결한다.
+
+async function staffHome(profile){
+ const {data:d,error}=await MONC.sb.rpc('operations_api',{p_action:'access',p:{}});
+ if(error||!d||typeof d.plan_class!=='boolean')return;
+ const school=d.plan_class||d.register||d.teacher;
+ const links=[];
+ if(d.work)links.push(['operations.html#work','업무·공지','cal',d.targets>1?'배정 가능 '+d.targets+'명':'본인 업무 등록']);
+ if(d.schedule)links.push(['operations.html#schedule','학원 일정','cal','일정 확인·등록']);
+ if(d.teacher)links.push(['academy-desk.html','수업 피드백','book','담당 일반반 '+d.courses.length+'개']);
+ if(d.plan_class)links.push(['academy-desk.html#plan','수업 편성','layout','반·선생님 관리']);
+ if(d.register)links.push(['academy-desk.html#register','학생 등록','users','몬크 회원 연결']);
+ if(d.staff_admin)links.push(['operations.html#staff','직원 권한','approve','계정·업무 설정']);
+ staffLinks=links.map(([url,label,,desc])=>[url,label,'내 업무',desc]);
+ if(!d.allowed){
+  ops.splice(0,ops.length,...ops.filter(([id])=>id!=='operations.html'));
+  document.querySelectorAll('a[href="operations.html"]').forEach(a=>a.hidden=true);
+ }
+ schoolVisible=school;
+ if(!school){
+  document.querySelectorAll('a[href="academy-desk.html"]').forEach(a=>a.hidden=true);
+ }
+ const host=el('#opsHome');
+ if(!host||!links.length)return;
+ const box=document.createElement('section');
+ box.className='staff-launch';
+ box.innerHTML='<div class="staff-title"><h2></h2><span></span></div><div class="staff-links">'+links.map(([href,label,k,desc])=>go(href,icon(k)+'<span><b>'+label+'</b><small>'+desc+'</small></span>'+arr)).join('')+'</div>';
+ box.querySelector('h2').textContent=(profile.name||'직원')+'님의 업무';
+ box.querySelector('.staff-title span').textContent=d.courses.join(' · ');
+ host.querySelector('.pair').before(box);
+}
 function init(profile){
+ staffHome(profile).catch(()=>{});
  sync();
  bindWonderLog(profile);
  bindSearch(el('#tabs'));

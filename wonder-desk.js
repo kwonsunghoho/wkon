@@ -337,7 +337,7 @@ async function studentsPage() {
   host.innerHTML =
     '<section class="wm-panel"><div class="wm-line"><h2>수강생 훈련 기록</h2>' +
     (me.admin ? '<a class="wm-btn" data-desk-view="archive" href="' + h(deskUrl('archive')) + '">주간 리포트</a>' : '') +
-    '</div><div class="wm-actions"><a href="academy-desk.html">수업 과제·영상 피드백</a><a href="' +
+    '</div><div class="wm-actions"><a href="academy-desk.html?scope=wonder">수업 과제·영상 피드백</a><a href="' +
     h('sojae.html?' + new URLSearchParams({ category: 'wonder', view: 'staff', program: gid })) +
     '">원더몬크 소재 아카이브</a></div><div class="wm-metrics"><div>환급 조건 충족<strong>' +
     items.filter((s) => s.eligible).length + '명</strong></div><div>승인 후 지급 대기<strong>' +

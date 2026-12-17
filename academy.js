@@ -9,6 +9,8 @@
   let boot,user,offset=0,current=null,dirty=false,blocked=false,timer,saveTail=Promise.resolve(),uploadTicket=null,uploadedId=null,resumeUpload=null,recorder=null,recordStream=null,busyUpload=false,submitRequest=null;
   const friendly=e=>/PGRST202|PGRST205|42P01/.test(e.code||'')?'수업 기능을 준비하고 있어요. 등록이 끝나면 이용할 수 있어요.':
     /mission_unreleased/.test(e.message)?'아직 공개되지 않은 미션입니다. 해당 주차가 시작되면 열 수 있어요.':
+    /existing_enrollment_conflict/.test(e.message)?'같은 개강일의 수강 내역이 있습니다. 종료일과 수강 상태를 확인해 주세요.':
+    /invalid_period|member_unavailable|selection_required/.test(e.message)?'수업과 회원, 수강 기간을 확인해 주세요.':
     /conflict|40001|new_version/.test((e.code||'')+' '+e.message)?'다른 화면에서 기록이 바뀌었어요. 입력한 글을 복사한 뒤 최신 기록을 다시 불러와 주세요.':
     /42501|forbidden|read_only/.test((e.code||'')+' '+e.message)?'이 작업을 할 권한이 없거나 제출 가능한 기간이 지났어요.':
     /empty_feedback/.test(e.message)?'피드백을 작성해 주세요.':/empty_body/.test(e.message)?'제출할 글을 작성해 주세요.':
@@ -42,21 +44,34 @@
         msg(dirty?'추가 변경을 저장하고 있어요.':'저장됨',false,'acSaveStatus');
         if(dirty)timer=setTimeout(()=>{flush().catch(()=>{});},300);
       }catch(e){
-        blocked=/conflict|40001|new_version/.test((e.code||'')+' '+e.message);
+        blocked=/existing_enrollment_conflict/.test(e.message)?'같은 개강일의 수강 내역이 있습니다. 종료일과 수강 상태를 확인해 주세요.':
+    /invalid_period|member_unavailable|selection_required/.test(e.message)?'수업과 회원, 수강 기간을 확인해 주세요.':
+    /conflict|40001|new_version/.test((e.code||'')+' '+e.message);
         msg(friendly(e),true,'acSaveStatus');throw e;
       }
     };
     saveTail=saveTail.catch(()=>{}).then(run);return saveTail;
   }
   async function fillBoot(){
-    boot=await api('bootstrap');
+    const wonder=desk&&new URLSearchParams(location.search).get('scope')==='wonder';
+    boot=await api('bootstrap',desk?{scope:wonder?'wonder':'desk'}:{});
     if(desk&&!boot.teacher){msg('담당 수업이 등록된 선생님만 이용할 수 있어요.',true);return false;}
     if(!desk)$('acDeskLink').hidden=!boot.teacher;
     if(desk){
       const prev=$('acCourse').value;
       $('acCourse').innerHTML=boot.courses.filter(x=>x.can_teach).map(c=>`<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');
-      if(boot.courses.some(x=>x.id===prev))$('acCourse').value=prev;
-      $('acAdmin').hidden=!boot.admin;
+      if(boot.courses.some(x=>x.id===prev&&x.can_teach))$('acCourse').value=prev;
+      const managed=$('acManageCourse').value;
+      const options=boot.management_courses??boot.courses.filter(x=>x.manageable);
+      $('acManageCourse').innerHTML=options.map(c=>`<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');
+      if(options.some(x=>x.id===managed))$('acManageCourse').value=managed;
+      $('acPlan').hidden=!boot.plan_class;
+      $('acRegister').hidden=!boot.register;
+      $('acTools').hidden=!boot.plan_class&&!boot.register;
+      $('acScope').textContent=(wonder?'원더몬크 수업 ':'담당 수업 ')+$('acCourse').options.length+'개';
+      $('acFeedbackList').hidden=!$('acCourse').value;
+      document.querySelector('.ac-intro p').textContent=wonder?'원더몬크 제출물을 확인하고 피드백을 남겨 주세요.':$('acCourse').value?'담당 반의 제출물을 확인하고 피드백을 남겨 주세요.':'담당 반이 지정되면 이곳에 제출물이 표시됩니다.';
+      if(!boot.plan_class&&!boot.register)$('acAdmin').hidden=true;
     }else{
       $('acEnrollment').innerHTML=boot.enrollments.map(e=>`<option value="${esc(e.id)}">${esc(boot.courses.find(c=>c.id===e.course_id)?.title||'수업')}${e.status==='completed'?' · 수료':''}</option>`).join('');
     }
@@ -204,10 +219,72 @@
       await api('create_task',{course_id:$('acCourse').value,title:$('acTaskTitle').value,prompt:$('acTaskPrompt').value,kind:$('acTaskKind').value,due_at:$('acTaskDue').value+':00+09:00'});
       msg('과제를 등록했어요. 학생의 내 수업에 표시됩니다.',false,'acTaskMessage');$('acTaskForm').reset();
     },'acTaskMessage');};
-    $('acCourseForm').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{await api('create_course',{title:$('acNewCourse').value});await fillBoot();await list();msg('수업을 만들었어요.',false,'acAdminMessage');},'acAdminMessage');};
-    $('acMemberSearch').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{const r=await api('members',{query:$('acSearch').value});$('acMember').innerHTML=r.items.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} · ${esc(m.email)}</option>`).join('');$('acStudentName').value=r.items[0]?.name||'';msg(r.items.length?'이름과 이메일을 확인하고 연결해 주세요.':'일치하는 가입 회원이 없어요.',false,'acAdminMessage');},'acAdminMessage');};
-    $('acEnrollForm').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{await api('enroll',{course_id:$('acCourse').value,member_id:$('acMember').value,name:$('acStudentName').value,starts_on:$('acStart').value,ends_on:$('acEnd').value});msg('학생을 등록했어요. 기존 무료 혜택 설정은 그대로입니다.',false,'acAdminMessage');},'acAdminMessage');};
-    for(const [id,enabled] of [['acAddTeacher',true],['acRemoveTeacher',false]])$(id).onclick=()=>guarded(async()=>{if(!$('acMember').value||!$('acCourse').value)throw new Error('selection_required');await api('set_staff',{course_id:$('acCourse').value,member_id:$('acMember').value,enabled});msg(enabled?'선택한 수업의 선생님 권한을 부여했어요.':'선택한 수업의 선생님 권한을 해제했어요.',false,'acAdminMessage');},'acAdminMessage');
+    const message=text=>msg(text,false,'acAdminMessage');
+    const activeCourse=()=>$('acManageCourse').value;
+    const resetMember=()=>{$('acMember').replaceChildren();$('acEnrollForm').hidden=true;};
+    let lookup=0;
+    async function teachers(){
+      const course_id=activeCourse(),token=++lookup;
+      $('acTeacher').replaceChildren();
+      $('acAddTeacher').disabled=$('acRemoveTeacher').disabled=true;
+      if(!course_id){message('먼저 수업을 만들어 주세요.');return;}
+      const {items}=await api('teachers',{course_id});
+      if(token!==lookup||course_id!==activeCourse())return;
+      $('acTeacher').innerHTML=items.map(m=>`<option value="${esc(m.id)}" data-assigned="${m.assigned}">${esc(m.name)}${m.assigned?' · 담당 중':''}</option>`).join('');
+      $('acTeacher').onchange();
+    }
+    $('acTeacher').onchange=()=>{
+      const v=$('acTeacher').selectedOptions[0]?.dataset.assigned;
+      $('acAddTeacher').disabled=v!=='false';
+      $('acRemoveTeacher').disabled=v!=='true';
+    };
+    $('acManageCourse').onchange=()=>{
+      message('');resetMember();lookup++;
+      if(!$('acPlanning').hidden)guarded(teachers,'acAdminMessage');
+    };
+    function manage(mode){
+      const plan=mode==='plan';
+      if(!(plan?boot.plan_class:boot.register))return;
+      $('acPlan').setAttribute('aria-expanded',plan);
+      $('acRegister').setAttribute('aria-expanded',!plan);
+      $('acAdmin').hidden=false;$('acPlanning').hidden=!plan;$('acRegistration').hidden=plan;
+      $('acManageTitle').textContent=plan?'수업 편성':'학생 등록';
+      $('acManageCourse').onchange();
+    }
+    $('acPlan').onclick=()=>manage('plan');
+    $('acRegister').onclick=()=>manage('register');
+    $('acClose').onclick=()=>{
+      $('acAdmin').hidden=true;resetMember();lookup++;
+      $('acPlan').setAttribute('aria-expanded','false');
+      $('acRegister').setAttribute('aria-expanded','false');
+    };
+    const mode=location.hash.slice(1);
+    if(['plan','register'].includes(mode))manage(mode);
+    $('acCourseForm').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{
+      const r=await api('create_course',{title:$('acNewCourse').value});await fillBoot();
+      $('acManageCourse').value=r.id;$('acNewCourse').value='';await teachers();message('수업을 만들었습니다. 담당 선생님을 지정해 주세요.');
+    },'acAdminMessage');};
+    $('acSearch').oninput=()=>{lookup++;resetMember();};
+    $('acMemberSearch').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{
+      if(!activeCourse())throw Error('selection_required');
+      const token=++lookup;resetMember();
+      const {items}=await api('members',{query:$('acSearch').value});
+      if(token!==lookup)return;
+      $('acMember').innerHTML='<option value="">본인 계정을 선택하세요</option>'+items.map(m=>`<option value="${esc(m.id)}">${esc(m.name)} · ${esc(m.email)}</option>`).join('');
+      $('acEnrollForm').hidden=!items.length;
+      message(items.length?'이름과 이메일을 모두 확인해 주세요.':'일치하는 가입 회원이 없습니다.');
+    },'acAdminMessage');};
+    $('acStart').onchange=()=>{$('acEnd').min=$('acStart').value;};
+    $('acEnrollForm').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{
+      if(!activeCourse()||!$('acMember').value)throw Error('selection_required');
+      await api('enroll',{course_id:activeCourse(),member_id:$('acMember').value,starts_on:$('acStart').value,ends_on:$('acEnd').value});
+      resetMember();$('acSearch').value='';message('수강 등록을 확인했습니다. 기존 자료 혜택은 유지됩니다.');
+    },'acAdminMessage');};
+    for(const [id,enabled] of [['acAddTeacher',true],['acRemoveTeacher',false]])$(id).onclick=()=>guarded(async()=>{
+      if(!$('acTeacher').value||!activeCourse())throw Error('selection_required');
+      await api('set_staff',{course_id:activeCourse(),member_id:$('acTeacher').value,enabled});
+      await fillBoot();await teachers();await list();message(enabled?'담당 선생님을 지정했습니다.':'담당을 해제했습니다.');
+    },'acAdminMessage');
   }
   window.addEventListener('beforeunload',e=>{if(dirty||busyUpload||recorder?.state==='recording'){backup();e.preventDefault();e.returnValue='';}});
   window.addEventListener('pagehide',()=>{if(recordStream)recordStream.getTracks().forEach(t=>t.stop());});

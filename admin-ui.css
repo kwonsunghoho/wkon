@@ -642,3 +642,32 @@ body.authed .smain{--shadow:var(--desk-shadow);--text-muted:#526279;--text-dim:#
  .ops .guide-list{max-height:calc(88dvh - 160px)}
  .ops .guide-list li{gap:8px}
 }
+
+/* 관리자 홈에서 현재 직원에게 허용된 학원 업무만 표시한다. */
+.ops a[hidden]{display:none!important}
+.ops .staff-launch{margin:0 0 24px;padding:20px 22px;border:1px solid #d8e2ef;border-radius:18px;background:#fff;box-shadow:0 5px 14px #253f6509}
+.ops .staff-title,.ops .staff-links a{display:flex;align-items:center;gap:12px}
+.ops .staff-title{flex-wrap:wrap;justify-content:space-between;gap:6px 14px;margin-bottom:15px}
+.ops .staff-title h2{font-size:19px;font-weight:750;letter-spacing:-.035em;margin:0;color:#142e53}
+.ops .staff-title span,.ops .staff-links small{color:#50647b;font-size:13px;line-height:1.4}
+.ops .staff-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ops .staff-links a{padding:14px;background:#f2f6fb;border-radius:12px;color:#183963;min-width:0}
+.ops .staff-links a:hover,.ops .staff-links a:focus-visible{background:#e4edf9}
+.ops .staff-links b,.ops .staff-links small{display:block}
+.ops .staff-links b{font-size:16px;line-height:1.4;font-weight:700}
+.ops .staff-links small{margin-top:3px}
+.ops .staff-links .arr{margin-left:auto}
+.ops .staff-links svg{width:20px;height:20px;flex:none}
+.ops .staff-links .arr svg{width:14px;height:14px}
+@media(min-width:1051px){
+ .ops .staff-links:has(>a:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ops .staff-links:has(>a:nth-child(5):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
+ .ops .staff-links:has(>a:nth-child(5):last-child) a{grid-column:span 2}
+ .ops .staff-links:has(>a:nth-child(5):last-child) a:nth-last-child(-n+2){grid-column:span 3}
+}
+@media(max-width:1050px){
+ .ops .staff-links a:last-child:nth-child(odd){grid-column:1/-1}
+ .ops .staff-links a:last-child:nth-child(odd)>span:first-of-type{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex:auto}
+}
+@media(max-width:1050px){.ops .staff-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.ops .staff-launch{padding:16px;margin:0 0 18px}.ops .staff-title{display:grid;margin-bottom:12px}.ops .staff-links{gap:8px}.ops .staff-links a{display:block;padding:11px 12px}.ops .staff-links .arr,.ops .staff-links a>svg{display:none}.ops .staff-links b{font-size:15px}.ops .staff-links small{font-size:12px}}

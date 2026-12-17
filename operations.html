@@ -12,7 +12,7 @@
 <!-- 작성 폼이 있는 화면: bfcache 자동 reload 대신 복귀 시 목록만 갱신한다. -->
 </head><body>
 <main id="main" class="ops-main">
-<div class="ops-back"><a href="mypage.html">← 마이페이지</a><a id="opsAdmin" href="admin.html" hidden>관리자 페이지</a></div>
+<div class="ops-back"><a href="mypage.html">← 마이페이지</a><a id="opsSchool" href="academy-desk.html" hidden>수업 피드백</a><a id="opsAdmin" href="admin.html" hidden>관리자 페이지</a></div>
 <header class="ops-heading"><div><p class="ops-eyebrow">MONC · STAFF</p><h1>학원 운영</h1></div><span id="opsIdentity"></span></header>
 <p id="opsMessage" role="status" aria-live="polite">직원 권한을 확인하고 있어요.</p>
 <div id="opsApp" hidden>
@@ -23,6 +23,6 @@
 </main>
 <dialog id="opsDialog" aria-labelledby="opsDialogTitle"><div class="ops-dialog-head"><h2 id="opsDialogTitle"></h2><button id="opsClose" aria-label="창 닫기">닫기</button></div><div id="opsDialogBody"></div><p id="opsDialogMessage" role="status" aria-live="polite"></p></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script><script src="supabase-config.js"></script>
-<script src="operations-utils.js?v=1"></script><script src="operations-slots.js?v=1"></script><script src="operations.js?v=1"></script>
-  <script src="admin-ui.js?v=20261217-guide" data-admin-section="ops" defer></script>
+<script src="operations-utils.js?v=1"></script><script src="operations-slots.js?v=1"></script><script src="operations.js?v=20261217-access"></script>
+  <script src="admin-ui.js?v=20261217-access" data-admin-section="ops" defer></script>
 </body></html>
