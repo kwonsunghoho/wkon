@@ -159,7 +159,7 @@ function rosterView() {
         );
       })
       .join('') +
-    (rows.length ? '' : '<p>배정된 학생이 없습니다.</p>') +
+    (rows.length ? '' : '<p>아직 배정된 학생이 없어요. 반 배정이 끝나면 여기에 학생 명단이 표시돼요.</p>') +
     '</div>';
 }
 function layout() {
@@ -886,6 +886,10 @@ async function init() {
   if (result.error) throw result.error;
   const trial = current.searchParams.get('trial') === '1';
   roster = result.data.filter(r => app ? r.trial === result.data.find(x => x.app === app)?.trial : r.trial === trial);
+  if (!app && !trial && !roster.length) {
+    const access = await MONC.sb.rpc('wonder_log', {act: 'teacher_home', p: {}});
+    if (!access.error && access.data === true) return rosterView();
+  }
   if (!roster.length) return error('반 배정을 마친 수강생과 권한이 있는 선생님만 열 수 있어요.');
   if (!app && roster.length === 1 && (roster[0].mine || trial)) app = roster[0].app;
   if (!app) return rosterView();

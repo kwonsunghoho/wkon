@@ -38,6 +38,101 @@ async function displayBanners() {
 }
 const banners = open ? displayBanners() : null;
 
+// 배너 설정과 무관하게 원더로그 진입점을 하나만 유지한다.
+const teacherEntry = document.getElementById('wonderLogHome');
+if (teacherEntry && !viewingMine) {
+  const instant = document.createElement('style');
+  instant.textContent = '@view-transition { navigation: none; }';
+  let generation = 0;
+  let account;
+  let restore;
+  function showEntry() {
+    if (!teacherEntry.hidden) return;
+    const card = Array.from(open.querySelectorAll('.is-wonder')).find(panel => {
+      const href = panel.querySelector('.recruit-link')?.href;
+      return href && new URL(href).searchParams.get('program') === 'wonder-1';
+    });
+    if (card) {
+      const title = card.querySelector('.recruit-title');
+      const description = card.querySelector('.selection-type');
+      const mine = card.querySelector('.wonder-home-mine');
+      const visual = card.querySelector('.recruit-visual');
+      const original = [title.textContent, description.textContent, description.hidden,
+        visual.href, visual.getAttribute('aria-label'), mine.classList.contains('admission')];
+      card.classList.add('log-access');
+      title.textContent = '원더몬크 1기';
+      description.textContent = '담당 학생의 답변을 함께 작성하고 수정하세요.';
+      description.hidden = false;
+      visual.href = mine.href;
+      visual.setAttribute('aria-label', '내 원더몬크');
+      mine.classList.add('admission');
+      teacherEntry.classList.remove('shell');
+      mine.after(teacherEntry);
+      restore = () => {
+        card.classList.remove('log-access');
+        [title.textContent, description.textContent, description.hidden, visual.href] = original;
+        visual.setAttribute('aria-label', original[4]);
+        mine.classList.toggle('admission', original[5]);
+        teacherEntry.classList.add('shell');
+        open.before(teacherEntry);
+      };
+    }
+    teacherEntry.hidden = false;
+  }
+  function clearEntry() {
+    ++generation;
+    account = null;
+    instant.remove();
+    teacherEntry.hidden = true;
+    restore?.();
+    restore = null;
+  }
+  async function checkTeacher() {
+    const check = ++generation;
+    try {
+      const session = await MONC.getSession();
+      if (check !== generation) return;
+      if (!session?.user?.id) return clearEntry();
+      if (account && session.user.id !== account) {
+        clearEntry();
+        return checkTeacher();
+      }
+      account = session.user.id;
+      const { data, error } = await MONC.sb.rpc('wonder_log', { act: 'teacher_home', p: {} });
+      if (check !== generation) return;
+      if (error || data !== true) return clearEntry();
+      await banners;
+      if (check === generation) showEntry();
+    } catch {
+      if (check === generation) clearEntry();
+    }
+  }
+  window.MONC?.sb?.auth?.onAuthStateChange?.((event, session) => {
+    if (event === 'SIGNED_OUT' || !session?.user) return clearEntry();
+    if (event === 'SIGNED_IN' && session.user.id !== account) {
+      clearEntry();
+      setTimeout(checkTeacher, 0);
+    }
+  });
+  // 원더로그는 편집 상태 유지를 위해 페이지 간 전환 효과를 사용하지 않는다.
+  teacherEntry.addEventListener('pointerenter', () => document.head.append(instant));
+  teacherEntry.addEventListener('focusin', () => document.head.append(instant));
+  teacherEntry.addEventListener('pointerleave', () => instant.remove());
+  teacherEntry.addEventListener('focusout', () => instant.remove());
+  window.addEventListener('pagehide', clearEntry);
+  window.addEventListener('pageshow', e => { if (e.persisted) { instant.remove(); checkTeacher(); } });
+  window.addEventListener('focus', checkTeacher);
+  // 수업 중 홈을 계속 열어 둔 경우에도 마지막 반의 권한 회수를 반영한다.
+  setInterval(() => {
+    if (!document.hidden && !teacherEntry.hidden) checkTeacher();
+  }, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearEntry();
+    else checkTeacher();
+  });
+  checkTeacher();
+}
+
 if (training && !viewingMine) {
   async function displayTraining() {
     await banners;
