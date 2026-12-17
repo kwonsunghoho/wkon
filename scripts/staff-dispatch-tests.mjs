@@ -10,6 +10,11 @@ const deny=async(a,code='42501')=>{await assert.rejects(a,{code});n++};
 const f=await staffFixture({definitions});
 const {db,op,ac,run,people,staff,classes,student,twin,other}=f;
 try{
+ if(process.env.MONC_TEST_WORK_FLOW==='1')await db.exec(await readFile('supabase/migrations/20261217155212_monc_work_flow.sql','utf8'));
+ if(process.env.MONC_TEST_WORK_FLOW==='1')await db.exec(await readFile('supabase/migrations/20261217201151_monc_work_deadlines.sql','utf8'));
+ if(process.env.MONC_TEST_WORK_FLOW==='1')await db.exec(await readFile('supabase/migrations/20261217203207_monc_staff_handover.sql','utf8'));
+ if(process.env.MONC_TEST_WORK_FLOW==='1')await db.exec(await readFile('supabase/migrations/20261217210557_monc_work_library.sql','utf8'));
+ if(process.env.MONC_TEST_WORK_FLOW==='1')await db.exec(await readFile('supabase/migrations/20261217210616_monc_work_performance.sql','utf8'));
  const job=(i,j,extra={})=>op(i,'work_save',{type:'task',title:'공유 업무',body:'자료 확인',assignees:[staff[j]],due_date:'2030-01-01',request_id:randomUUID(),...extra});
  const first=classes[0],next=classes[1];
  for(let i=0;i<4;i++){
