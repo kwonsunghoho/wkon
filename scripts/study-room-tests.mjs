@@ -584,4 +584,34 @@ await board(leader,'pin',{id:titled,pinned:false},newStudy);
 assert.equal((await studyFeed()).items[0].id,newestAnswer.id);
 assert.equal((await studyFeed()).pinned_id,null);
 console.log('통과: 고정 공지와 새 과제 순서·필터·페이지 경계·공지 교체 및 해제');
+// 기존 비공개 정책에서 관리자 열람으로 전환한 뒤에도 쓰기와 다른 방 접근은 별도로 검사한다.
+await applyMigration('20261217053940_study_room_admin_board_read.sql');
+const teamPosts = await feed(leader,{kind:'post'});
+const adminPosts = await feed(admin,{kind:'post'});
+assert(teamPosts.items.length > 0);
+assert.deepEqual(adminPosts.items,teamPosts.items);
+assert.deepEqual(adminPosts.authors,teamPosts.authors);
+assert.deepEqual((await feed(admin)).items,(await feed(leader)).items);
+// 종료된 방의 읽기를 확인한 뒤 진행 중인 방에서도 관리자 권한을 검사한다.
+assert.equal((await board(admin,'post',{id:teamPosts.items[0].id},existing)).posts.length,1);
+await db.query("update monc_community.studies set status='closed' where id=$1",[existing]);
+const readId = teamPosts.items[0].id;
+await board(leader,'create-comment',{post:readId,id:randomUUID(),body:'관리자 열람 확인'},existing);
+assert((await board(admin,'list',{},existing)).posts.some(p=>p.id===readId));
+assert.equal((await board(admin,'post',{id:readId},existing)).posts[0].id,readId);
+assert((await board(admin,'comments',{post:readId},existing)).comments.some(c=>c.body==='관리자 열람 확인'));
+assert.equal((await boardFile(admin,'read',{id:newBoardFile},room)).name,replacement.name);
+await assert.rejects(()=>boardFile(admin,'read',{id:newBoardFile},existing),/board_missing/);
+for(const action of ['create-post','create-comment','edit-post','delete-post','pin','set-like']){
+  await assert.rejects(()=>board(admin,action,{id:readId,post:readId,body:'차단'},existing),/forbidden/);
+}
+await assert.rejects(()=>boardFile(admin,'upload-check',{id:readId},existing),/forbidden/);
+await assert.rejects(()=>board(outside,'list',{},existing),/forbidden/);
+await assert.rejects(()=>feed(outside),/forbidden/);
+await assert.rejects(()=>boardFile(outside,'read',{id:newBoardFile},room),/forbidden/);
+await assert.rejects(()=>board(null,'list',{},existing,'anon'),/permission denied/);
+await db.query('update monc_community.profiles set blocked=true where user_id=$1',[admin]);
+await assert.rejects(()=>board(admin,'list',{},existing),/forbidden/);
+await db.query('update monc_community.profiles set blocked=false where user_id=$1',[admin]);
+console.log('통과: 팀 외 관리자 전체 글·게시판·댓글·첨부 조회, 쓰기 차단, 방별 접근과 이용 제한 유지');
 await db.close();

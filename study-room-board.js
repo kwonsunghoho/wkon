@@ -109,20 +109,18 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
     if (!host?.isConnected) return;
     const focus = document.activeElement;
     const focusKey = host.contains(focus) && focus.dataset.board ? [focus.dataset.board,focus.dataset.id] : null;
-    const canRead = room.role !== 'observer';
     const empty = posts?.length === 0;
     const feedback=`<p class="board-feedback" role="status">${esc(message)}</p><p class="board-feedback" role="alert">${esc(error)}</p>`;
     if(thread){
       host.innerHTML=`<div class="board-detail-back">${button('back',thread.fromFeed?'‹ 전체 글로':'목록으로')}</div>${feedback}
         ${thread.post?postDetail(thread.post):error?button('retry-post','글 다시 불러오기'):'<p class="board-state" role="status">게시글을 불러오는 중입니다.</p>'}`;
     }else host.innerHTML = `<div class="board-heading"><h2>게시글</h2><div class="board-links">
-      ${canRead && posts ? button('refresh',refreshIcon,'aria-label="새로고침" title="게시글 새로고침"') : ''}
+      ${posts ? button('refresh',refreshIcon,'aria-label="새로고침" title="게시글 새로고침"') : ''}
       ${writable() && posts ? button('write',writeIcon + ' 글쓰기','class="primary"') : ''}</div></div>
-      ${!canRead ? '<p class="board-state">팀원으로 승인되면 게시판을 이용할 수 있습니다.</p>' : ''}
-      ${canRead && room.status === 'ended' ? '<p class="board-state">활동이 끝난 스터디입니다. 지난 게시글과 댓글을 볼 수 있습니다.</p>' : ''}
+      ${room.status === 'ended' ? '<p class="board-state">활동이 끝난 스터디입니다. 지난 게시글과 댓글을 볼 수 있습니다.</p>' : ''}
       ${feedback}
-      ${canRead && !posts ? (error ? button('refresh','다시 불러오기') : '<p class="board-state" role="status">게시판을 불러오는 중입니다.</p>') : ''}
-      ${empty ? '<div class="board-empty"><h3>아직 올라온 글이 없습니다.</h3><p>연습 영상이나 팀원에게 묻고 싶은 질문을 올려보세요.</p></div>' : ''}
+      ${!posts ? (error ? button('refresh','다시 불러오기') : '<p class="board-state" role="status">게시판을 불러오는 중입니다.</p>') : ''}
+      ${empty ? `<div class="board-empty"><h3>아직 올라온 글이 없습니다.</h3>${writable() ? '<p>연습 영상이나 팀원에게 묻고 싶은 질문을 올려보세요.</p>' : ''}</div>` : ''}
       ${posts?.length?`<ul class="board-index">${posts.map(postRow).join('')}</ul>`:''}${more ? button('more','게시글 더 보기','class="board-more"') : ''}`;
     for (const slot of host.querySelectorAll('[data-board-media]')) {
       const preview = media.get(slot.dataset.boardMedia);
@@ -527,14 +525,14 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
           drafts.set(key,{...drafts.get(key),text:event.target.value});
         }
       });
-      if (postId && room.role !== 'observer') {
+      if (postId) {
         error = message = '';
         openPost(postId,fromFeed);
         return;
       }
       if (thread) {closePost();error = message = '';}
       render();
-      if (room.role !== 'observer' && !posts && !error) run(() => list());
+      if (!posts && !error) run(() => list());
     },
     lock() {
       generation++;

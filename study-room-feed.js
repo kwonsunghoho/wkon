@@ -98,8 +98,7 @@ window.createStudyRoomFeed = function ({roomId, esc, fmt, answerTitle, attachmen
     lock() {invalidate(true); host = null;},
     mount(element, room, writeButton = '') {
       host = element;
-      const types = room.role === 'observer' ? [['all','전체'],['answer','과제 제출물']] :
-        [['all','전체'],['post','게시판 글'],['answer','과제 제출물']];
+      const types = [['all','전체'],['post','게시판 글'],['answer','과제 제출물']];
       host.innerHTML = `<div class="feed-toolbar"><div class="feed-types" role="group" aria-label="글 종류">
         ${types.map(([value,label]) => `<button type="button" data-feed-kind="${value}">${label}</button>`).join('')}</div>
         <button type="button" data-feed-refresh aria-label="전체 글 새로고침" title="새로고침">↻</button></div>

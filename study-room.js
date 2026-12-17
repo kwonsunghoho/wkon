@@ -326,9 +326,10 @@
   function render(){
     if(!room)return;
     const t=task(),parent=t&&parentTask(t),ongoing=room.status!=='ended',canPost=room.role!=='observer'&&ongoing;
+    const roleLabel = room.role==='observer' ? '관리자 열람' : room.role==='owner' ? '조장' : '팀원';
     const createTask=tab==='task'&&canPost?`<div class="actions">${button('add','과제 올리기')}</div>`:'';
     root.innerHTML=`<header${tab==='board'||tab==='feed'?' class="room-board-header"':''}><div class="wrap">${back}<h1>${esc(room.title)}</h1>
-      <p class="muted">${room.members.length}명 참여 · ${esc(room.schedule)}</p>
+      <p class="muted">${roleLabel} · ${room.members.length}명 참여 · ${esc(room.schedule)}</p>
       <nav class="tabs" aria-label="스터디 메뉴">${Object.entries(tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
       ${tab==='feed'?`<section class="wrap board" aria-label="전체 글" id="study-feed"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}<div id="feed-content"></div></section>`:
       tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content${tab==='log'?' feedback-content':''}"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
