@@ -342,3 +342,36 @@ body.admin-desk{box-sizing:border-box;padding-left:var(--side);padding-top:0;max
  .ca-shortcut{min-height:72px}
 }
 @media(max-width:359px){#panel-community .op-wrap{padding-left:16px;padding-right:16px}.ca-nav-group button{font-size:13px}.ca-metrics>div{padding:0 8px}}
+
+/* 원더몬크 업무 목록 */
+#opsWonder .wonder-group{
+ margin:0 0 12px;border:1px solid #dce4ee;border-radius:15px;
+ background:#fff;box-shadow:0 2px 3px #19386609,0 5px 14px -9px #16355b26
+}
+#opsWonder .wonder-group[open]{border-color:#bfd1ea;box-shadow:0 2px 0 #e1eaf7,0 8px 18px -13px #19386640}
+#opsWonder summary{
+ display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 18px;
+ font-size:17px;font-weight:710;letter-spacing:-.03em;cursor:pointer;list-style:none;border-radius:14px
+}
+#opsWonder summary::-webkit-details-marker{display:none}
+#opsWonder .group-icon{
+ display:grid;place-items:center;background:#f1f4f8;color:#526984;width:34px;height:34px;border-radius:10px
+}
+#opsWonder .item-count{font-size:14px;font-weight:620;color:#62738b;margin-left:auto}
+#opsWonder summary .arr{transform:rotate(90deg)}
+#opsWonder summary .arr svg{width:19px;height:19px;stroke-width:2}
+#opsWonder [open] summary{background:#eff5fd;border-radius:14px 14px 0 0;color:var(--accent)}
+#opsWonder [open] .item-count{color:var(--accent)}
+#opsWonder [open] .group-icon{color:#fff;background:#1b3a6b;box-shadow:0 2px 3px #19386627}
+#opsWonder [open] summary .arr{transform:rotate(-90deg);color:var(--accent)}
+#opsWonder .group-list{padding:0 18px}
+#opsWonder .entry{padding:12px 4px;min-height:66px}
+#opsWonder .entry b{font-size:16px;font-weight:670}
+#opsWonder .entry .arr{display:flex}
+#opsWonder .entry:last-child{border-bottom:0}
+@media(hover:hover){#opsWonder summary:hover{background:#f4f7fc;color:var(--accent)}}
+@media(max-width:480px){
+ #opsWonder summary{min-height:60px;padding:12px 14px;gap:10px;font-size:16px}
+ #opsWonder .group-list{padding-inline:14px}
+ #opsWonder .entry b{font-size:15px}
+}

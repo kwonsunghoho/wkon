@@ -42,15 +42,24 @@ const groups = [
  ['학원 운영','cal',[['ops','학원 운영']]],
  ['설정','more',[['creditsettings','크레딧 설정','무료 제공량 단가 상품'],['terms','첨삭 표현 사전','감점 사전']]]
 ];
-const wonder = [
- ['wonder-desk.html?tab=roster','모집·선발','지원자 목록, 영상 심사와 선발 결과'],
- ['wonder-desk.html?tab=registration','등록·반 배정','기수별 등록과 반 편성'],
+const lessons = [
  ['wonder-desk.html?tab=class-training','출석 체크','반별 수업과 출석'],
- ['wonder-desk.html?tab=week-plan','미션 관리','주차별 편성·반 복사·마감 수정'],
- ['wonder-desk.html?tab=missions','미션 현황','제출과 피드백 확인'],
- ['wonder-desk.html?tab=students','교육·환급','학생별 진행 상황'],
- ['sojae.html?category=wonder&view=questions','소재 문제 관리','원더몬크 전용 문항'],
- ['sojae.html?category=wonder&view=staff','소재 피드백','학생별 소재 확인']
+ ['wonder-desk.html?tab=students','교육·환급','학생별 진행 상황']
+];
+const wonderSections = [
+ ['recruit','모집·등록','approve',[
+  ['wonder-desk.html?tab=roster','모집·선발','지원자 목록, 영상 심사와 선발 결과'],
+  ['wonder-desk.html?tab=registration','등록·반 배정','기수별 등록과 반 편성']
+ ]],
+ ['lessons','수업·학생 관리','book',lessons],
+ ['mission','미션','cal',[
+  ['wonder-desk.html?tab=week-plan','미션 관리','주차별 편성·반 복사·마감 수정'],
+  ['wonder-desk.html?tab=missions','미션 현황','제출과 피드백 확인']
+ ]],
+ ['material','소재','folder',[
+  ['sojae.html?category=wonder&view=questions','소재 문제 관리','원더몬크 전용 문항'],
+  ['sojae.html?category=wonder&view=staff','소재 피드백','학생별 소재 확인']
+ ]]
 ];
 const ops = [['operations.html','학원 일정·업무','직원 일정과 업무 관리'],['talent-admin.html','인재 채용','채용 지원서 확인']];
 const extra = [['members/students','재학생 승인','회원 관리'],['community/studies','스터디·활동','커뮤니티'],['community/history','처리 이력','커뮤니티'],
@@ -77,8 +86,22 @@ popup=el('#opsSearch');
 el('#tabs').innerHTML=menuHTML;
 const tiles=(name,a,b)=>sub(name)+'<div class="tiles">'+nav(a,b)+'</div>';
 el('#all').innerHTML=head('전체 메뉴')+tiles('주요 업무',0,4)+tiles('회원·수업·콘텐츠',4,9)+tiles('운영 관리',9,11)+'<button id="opsLogout">로그아웃</button>';
-const hub=(name,items)=>head(name)+items.map(([url,title,note])=>go(url,'<span><b>'+title+'</b><small>'+note+'</small></span>'+arr,'entry')).join('');
-el('#opsWonder').innerHTML=hub('원더몬크',wonder);
+const entryLinks=items=>items.map(([url,title,note])=>go(url,'<span><b>'+title+'</b><small>'+note+'</small></span>'+arr,'entry')).join('');
+const hub=(name,items)=>head(name)+entryLinks(items);
+const wonderRoot=el('#opsWonder');
+const lastSection='monc_admin_wonder_section';
+let expanded='lessons';
+try{expanded=sessionStorage.getItem(lastSection)??expanded}catch{}
+wonderRoot.innerHTML=head('원더몬크')+wonderSections.map(([id,title,key,items])=>
+ '<details class="wonder-group" name="wonder-menu" data-group="'+id+'"'+(expanded===id?' open':'')+'>'+
+ '<summary><span class="group-icon">'+icon(key)+'</span>'+title+'<span class="item-count">'+items.length+'</span>'+arr+'</summary>'+
+ '<div class="group-list">'+entryLinks(items)+'</div></details>'
+).join('');
+wonderRoot.addEventListener('toggle',e=>{
+ if(!e.target.matches('details.wonder-group'))return;
+ const selected=wonderRoot.querySelector('details[open]')?.dataset.group||'';
+ try{sessionStorage.setItem(lastSection,selected)}catch{}
+},true);
 el('#opsWork').innerHTML=hub('학원 운영',ops);
 
 // 탭 버튼은 초기화 전에 한 번만 생성한다. 보조 경로와 기존 주소도 같은 권한과 이동 규칙을 쓴다.
@@ -170,11 +193,15 @@ function bindWonderLog(profile){
  if(profile?.role!=='admin')return;
  let seq=0;
  function display(entry){
-  const pos=wonder.findIndex(([,label])=>label==='원더로그 관리');
-  if((pos<0&&!entry)||(pos>=0&&wonder[pos][0]===entry?.[0]))return;
-  if(pos>=0)wonder.splice(pos,1);
-  if(entry)wonder.splice(2,0,entry);
-  if(!desk)el('#opsWonder').innerHTML=hub('원더몬크',wonder);
+  const pos=lessons.findIndex(([,label])=>label==='원더로그 관리');
+  if((pos<0&&!entry)||(pos>=0&&lessons[pos][0]===entry?.[0]))return;
+  if(pos>=0)lessons.splice(pos,1);
+  if(entry)lessons.unshift(entry);
+  if(!desk){
+   const box=wonderRoot.querySelector('[data-group="lessons"]');
+   box.querySelector('.item-count').textContent=lessons.length;
+   box.querySelector('.group-list').innerHTML=entryLinks(lessons);
+  }
   if(popup?.open)search(popup.querySelector('input').value);
  }
  async function check(){
@@ -206,7 +233,7 @@ function bindWonderLog(profile){
 function search(input){
  const norm=s=>s.toLowerCase().replace(/[\s·]/g,'');
  const entries=groups.flatMap(([name,,items])=>items.map(([r,label,keywords])=>[r,label,name,keywords||'']));
- const results=[...entries,...extra,...wonder.map(([r,label,words])=>[r,label,'원더몬크',words]),...ops].filter(([,name,h,k])=>norm(name+h+(k||'')).includes(norm(input)));
+ const results=[...entries,...extra,...wonderSections.flatMap(([,section,,items])=>items.map(([r,label,words])=>[r,label,'원더몬크 · '+section,words])),...ops].filter(([,name,h,k])=>norm(name+h+(k||'')).includes(norm(input)));
  el('#opsSearch .results').innerHTML=results.map(([r,label,name])=>go(r,'<span>'+label+(name===label?'':'<br><small>'+name+'</small>')+'</span>'+arr)).join('')||'<p>검색한 메뉴가 없습니다.</p>';
 }
 function openSearch(){
