@@ -639,6 +639,7 @@
     .rv-bulk-status .err { color: var(--st-alert); font-weight: 700; }
     .rv-searchrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0 12px; }
     .rv-searchrow .search { flex: 1; min-width: 180px; margin-bottom: 0; }
+    .rv-grid > .empty { grid-column: 1 / -1; }
     .rv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
     .rv-item { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius-sm); overflow: hidden; }
     .rv-item img { width: 100%; display: block; aspect-ratio: 3/4; object-fit: cover; background: var(--surface2); }
@@ -1214,7 +1215,7 @@
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
-  <link rel="stylesheet" href="admin-ui.css?v=20261217-depth">
+  <link rel="stylesheet" href="admin-ui.css?v=20261217-guide">
   <link rel="stylesheet" href="home-youtube-admin.css">
   <link rel="stylesheet" href="home-banners-admin.css">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script></head>
@@ -2636,13 +2637,13 @@
   <dialog id="caDialog" class="ca-root" aria-labelledby="caDialogTitle"><header class="ca-dialog-head"><h2 id="caDialogTitle"></h2><button type="button" class="op-btn secondary" data-ca="close">닫기</button></header><div id="caDialogBody"></div></dialog>
   <div id="caToast" role="status" hidden></div>
   <script src="community-study-delete.js?v=20261128-delete"></script>
-  <script src="community-admin.js?v=20261216-ops"></script>
+  <script src="community-admin.js?v=20261217-guide"></script>
   <link rel="stylesheet" href="online-course-refunds.css?v=20261103-applicants">
   <script src="online-course-refunds.js?v=20261103-applicants"></script>
 <script src="online-course-admin.js?v=20261104-course-delete"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261128-common-reuse"></script>
-  <script src="admin-ui.js?v=20261217-depth"></script>
+  <script src="admin-ui.js?v=20261217-guide"></script>
 
   <script src="media-storage.js?v=2"></script>
   <script src="refund-details.js?v=1"></script>
@@ -4312,6 +4313,13 @@
         const cb = document.getElementById('wlHideDone');
         document.getElementById('wlFilter').value = '';
         cb.checked = true; cb.dispatchEvent(new Event('change'));
+      }
+      if (name === 'today' && focus === 'day') window.MONCAdminUI.openDay();
+      if (name === 'reviews' && focus === 'pending') {
+        const pending = document.getElementById('rvPendingChip');
+        document.getElementById('rvSearch').value = '';
+        setReviewFilter(pending, true);
+        pending.scrollIntoView({block:'start',inline:'nearest'});
       }
       if (name === 'labfiles' && ['form','log'].includes(focus)) {
         const target = document.getElementById(focus === 'log' ? 'labLogFold' : 'labForm');
@@ -6768,7 +6776,6 @@
         data = _rvRows = res.data || [];
       }
       renderRvChSum(data);
-      if (!data.length) { grid.innerHTML = '<div class="empty" style="color:var(--text-dim);padding:20px">등록된 후기가 없습니다. 카톡 스크린샷을 업로드하세요.</div>'; return; }
       const CH_OPTS = [''].concat(RV_CH_OPTS, RV_CH_EXTRA);
       // kind 컬럼 마이그레이션(20260801180000) 전이면 undefined → 전부 챌린지로 취급
       /* 종류 필터 + 검색. ⚠️ 이름 컬럼은 `reviewer_name` 이다 — `name` 으로 읽어 이름이 한 번도
@@ -6798,7 +6805,7 @@
       document.getElementById('rvCount').textContent =
         rq || rvKindFilter !== 'all' ? `${rows.length} / ${data.length}장` : `${data.length}장`;
       if (!rows.length) {
-        grid.innerHTML = '<div class="empty">' + (rq ? '검색과 맞는 후기가 없습니다.' : '이 종류의 후기가 아직 없습니다.') + '</div>';
+        grid.innerHTML = '<div class="empty">' + (rq ? '검색과 맞는 후기가 없습니다.' : rvKindFilter === 'pending' ? '승인 대기 중인 후기가 없습니다.' : !data.length ? '등록된 후기가 없습니다.' : '이 종류의 후기가 아직 없습니다.') + '</div>';
         return;
       }
       // 화면에 그리는 것만 끊는다 — 위 건수·챌린지별 요약은 전량(data)으로 센다.
@@ -6941,12 +6948,15 @@
     wireCopyLinks(document.getElementById('rvLinkBox'));   // 수업 후기 링크 [복사] — 제출·후기 링크 판과 같은 복사 함수
 
     // 종류 필터 — 108건 목록에서 상담 후기만 뽑아 보려면 필요하다
-    document.getElementById('rvKindFilter').addEventListener('click', e => {
-      const b = e.target.closest('.rv-kf'); if (!b) return;
+    function setReviewFilter(b, waitForLoad=false) {
       rvKindFilter = b.dataset.k;
       _rvShown = R_PAGE;   // 조건이 바뀌면 표시 수를 처음으로
       document.querySelectorAll('#rvKindFilter .rv-kf').forEach(x => x.classList.toggle('on', x === b));
-      loadReviewsAdmin(true);
+      if (!waitForLoad || _rvRows) loadReviewsAdmin(true);
+    }
+    document.getElementById('rvKindFilter').addEventListener('click', e => {
+      const b = e.target.closest('.rv-kf');
+      if (b) setReviewFilter(b);
     });
     document.getElementById('rvSearch').addEventListener('input', () => { _rvShown = R_PAGE; loadReviewsAdmin(true); });
 

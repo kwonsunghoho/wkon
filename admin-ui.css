@@ -606,3 +606,39 @@ body.authed .smain{--shadow:var(--desk-shadow);--text-muted:#526279;--text-dim:#
  #opsTasks .todo{gap:6px}
  #opsSections .tabs button{padding-inline:7px;font-size:13px}
 }
+
+/* 운영 홈의 하루 조회와 관리자 사용법 */
+.ops .ops-guide-btn{justify-content:center;gap:7px;min-height:44px;border-radius:10px;font-size:14px;color:#26497b;font-weight:650}
+.ops aside .ops-guide-btn{margin-top:16px;flex:none;background:#f0f4fa}
+.ops .phone .phone-tools{display:flex;align-items:center;gap:8px}
+.ops .phone .ops-guide-btn{width:auto;padding-inline:9px;gap:5px;margin:0}
+.ops .ops-guide-btn svg{width:18px;height:18px}
+.ops .day-control{display:flex;align-items:center;justify-content:space-between;gap:4px;border-radius:12px;background:#f1f5fb;margin:10px 0}
+.ops .day-control button{min-width:44px;justify-content:center;color:var(--accent);border-radius:10px}
+.ops .day-control button:disabled{opacity:.35;cursor:default}
+.ops .day-control [data-step="-1"] svg{transform:rotate(180deg)}
+.ops .day-control label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;min-width:148px;font-weight:650;color:var(--accent)}
+.ops .day-control label:focus-within{outline:3px solid #386ecc;border-radius:8px}
+.ops .day-control input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.ops .day-control input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;margin:0;padding:0}
+.ops .day-control svg{width:17px;height:17px}
+.ops .guide-list{max-height:min(58dvh,550px);overflow-y:auto;overscroll-behavior:contain;margin-top:12px}
+.ops .guide-list details{border-bottom:1px solid var(--rule);text-align:left}
+.ops .guide-list summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;padding:14px 5px;list-style:none}
+.ops .guide-list summary::-webkit-details-marker{display:none}
+.ops .guide-list summary b{font-size:16px;font-weight:680}
+.ops .guide-list small{display:block;line-height:1.55;margin-top:3px}
+.ops .guide-list .arr{transform:rotate(90deg)}
+.ops .guide-list [open] .arr{transform:rotate(-90deg)}
+.ops .guide-list [open] summary{color:var(--accent)}
+.ops .guide-list ol{margin:0 5px;padding:0;list-style:none;counter-reset:guide;display:grid;gap:12px}
+.ops .guide-list li{display:flex;gap:10px;font-size:15px;line-height:1.55;color:#30425d;counter-increment:guide}
+.ops .guide-list li::before{content:counter(guide);flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e8effb;color:#1b4176;font-size:13px;font-weight:700}
+.ops .guide-list p{font-size:14px;line-height:1.55;color:#475b75;padding:11px 13px;background:#f3f6fa;border-radius:10px;margin:14px 4px 0}
+.ops .guide-list .guide-go{justify-content:center;border-radius:10px;background:#1b3a6b;color:white;font-size:15px;font-weight:650;margin:14px 4px 18px;gap:6px}
+.ops .guide-go svg{width:16px;height:16px}
+@media(max-width:480px){
+ .ops .pop:has(.guide-list){padding-inline:14px}
+ .ops .guide-list{max-height:calc(88dvh - 160px)}
+ .ops .guide-list li{gap:8px}
+}

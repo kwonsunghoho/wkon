@@ -62,7 +62,7 @@ const wonderSections = [
  ]]
 ];
 const ops = [['operations.html','학원 일정·업무','직원 일정과 업무 관리'],['talent-admin.html','인재 채용','채용 지원서 확인']];
-const extra = [['members/students','재학생 승인','회원 관리'],['community/studies','스터디·활동','커뮤니티'],['community/history','처리 이력','커뮤니티'],
+const extra = [['members/students','재학생 승인','회원 관리'],['community/studies','스터디·활동','커뮤니티','지원자 참여자 관리'],['community/proofs','면접 경험 인증','커뮤니티 · 회원·인증'],['community/profiles','몬크 실력검증','커뮤니티 · 회원·인증'],['reviews/pending','후기 승인 대기','홈 편집'],['community/history','처리 이력','커뮤니티'],
  ['labfiles/form','자료 등록','자료실'],['labfiles/log','열람 기록','자료실'],['rounds/upload','영상 업로드','챌린지']];
 const arr='<span class="arr">'+icon('next')+'</span>';
 const brand='<a class="brand" href="index.html" aria-label="몬크 홈으로"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC" width="88" height="29"><span>관리자</span></a>';
@@ -74,9 +74,57 @@ const go=(to,body,cls='')=>{
 const head=(name,right='')=>'<div class="head"><h1>'+name+'</h1>'+right+'</div>';
 const sub=name=>'<div class="subhead"><h2>'+name+'</h2></div>';
 const nav=(a,b,short=false)=>groups.slice(a,b).map(([name,key,items])=>go(items[0][0],icon(key)+(short&&key==='home'?'홈':name))).join('');
+// 관리자 작업 순서. 목록과 설명은 관리자 페이지에서만 사용하는 고정 문구다.
+const manuals=[
+ ["스터디 지원자 승인","커뮤니티 › 콘텐츠 › 스터디·활동","community/studies","스터디 목록 열기",["모집글 제목이나 모집자 닉네임으로 찾아 ‘관리’를 누르세요.","‘지원자·참여자 관리’에서 지원자의 프로필과 모집 조건을 대조하세요.","참여를 승인한 뒤 참여자 명단에 들어갔는지 확인하세요."],"모집글을 숨기면 대기 중인 지원이 종료됩니다. 다시 공개해도 복구되지 않습니다."],
+ ["면접 경험 인증 심사","커뮤니티 › 회원·인증 › 면접 경험 인증","community/proofs","인증 대기 목록 열기",["대기 항목에서 ‘서류 심사’를 누르고 ‘인증 원본 열기’를 선택하세요.","회원 이름, 항공사·연도·전형, 합격 또는 진출 사실을 원본과 대조하세요.","세 항목이 맞으면 모두 체크하고 처리 사유를 적어 승인하세요. 반려할 때는 회원이 보완할 점을 사유에 적으세요."],"승인하면 면접 경험 배지가 생깁니다. 스터디 참여는 별도로 승인합니다."],
+ ["몬크 실력검증 등록","커뮤니티 › 회원·인증 › 몬크 실력검증","community/profiles","회원 검색 열기",["이름이나 닉네임으로 회원을 찾아 ‘관리’를 누르세요.","‘실력검증 등록·수정’에서 수업 평가 또는 레벨테스트를 고르고 평가일을 입력하세요.","평가한 레벨과 확인한 항목을 선택하고 근거를 적은 뒤 ‘평가 결과 저장’을 누르세요."],"수강만으로 자동 부여되지 않습니다. 이 화면에서 기존 인증과 커뮤니티 이용 제한 상태도 확인할 수 있습니다."],
+ ["회원이 쓴 후기 승인","홈 편집 › 수강 후기 관리 › 승인 대기","reviews/pending","승인 대기 열기",["‘승인 대기’에서 회원이 올린 후기의 내용과 공개할 닉네임을 확인하세요.","공개해도 되는 후기만 ‘승인’을 누르세요. 승인한 글은 ‘회원 제출’에서 다시 찾을 수 있습니다.","홈에는 공개된 수업 후기 중 최신 5편까지 표시됩니다. 챌린지와 상담 후기는 각 후기 목록에서 확인하세요."],"사진에 실명이나 전화번호가 남아 있으면 공개하기 전에 가리세요."],
+ ["하루 운영 실적 보기","운영 홈 › 운영 현황","today/day","1일 현황 열기",["‘1일’을 선택하면 한국 시간으로 오늘 0시부터 조회한 시각까지의 합계가 나옵니다.","화살표로 전날이나 다음 날을 보세요. 날짜를 누르면 최근 90일 중 하루를 고를 수 있습니다.","‘7일’과 ‘30일’은 오늘을 포함한 기간입니다. 원하는 지표를 누르면 일별 추이를 볼 수 있습니다."],"‘커뮤니티 관리’는 운영자가 처리한 건수입니다. 회원들이 쓴 글 수나 방문자 수와는 다릅니다."],
+ ["신고 확인과 처리 이력","커뮤니티 › 운영 › 신고·이용 제한","community/reports","신고 목록 열기",["대기 중인 신고에서 ‘관리’를 눌러 사유와 대상 글을 확인하세요.","조치가 필요하면 ‘콘텐츠 숨김·신고 처리’를, 사유가 충분하지 않으면 ‘조치 없이 신고 종결’을 선택하세요.","처리 사유를 기록하고 ‘운영 › 처리 이력’에서 결과를 확인하세요."]],
+ ["재학생 수업 권한 승인","회원 관리 › 회원 목록 › 재학생 명단","members/students","재학생 명단 열기",["재학생 명단 위쪽의 신청 대기 목록에서 수강생을 확인하세요.","실제 수강 기간에 맞춰 종료일을 정하고 승인하세요.","명단에 반영된 상태와 종료일을 확인하세요."],"면접 경험 인증과 별개인 수업 접근 권한입니다."],
+ ["신청자와 입금 상태 확인","신청·결제 › 신청자 현황","apps","신청자 현황 열기",["상품 종류와 신청 기간을 선택하세요. 필요하면 이름이나 상품명으로 검색하세요.","계좌이체 확인이 필요한 경우 ‘미입금만 보기’를 선택하세요.","실제 입금 내역에서 금액과 입금자를 대조한 뒤 처리하세요."],"온라인 강의 결제 대기는 계좌이체 미입금 건수에 포함되지 않습니다."],
+ ["오픈 알림 연락 대상 확인","신청·결제 › 오픈 알림","waitlist/waiting","연락 전 목록 열기",["챌린지를 고르고 ‘연락 완료 숨기기’를 켜세요.","기존 상담 기록을 먼저 확인해 중복 연락을 피하세요.","연락을 마친 회원만 완료로 표시하고 목록을 다시 확인하세요."],"‘연락 전’은 관리자 화면에 기록된 상태입니다."],
+ ["크레딧 충전·지급·설정 구분","회원 관리 › 회원별 크레딧","credits","회원별 크레딧 열기",["구매 내역과 결제번호는 ‘신청·결제 › 크레딧 충전’에서 확인하세요.","개별 잔액이나 지급·회수 내역은 ‘회원 관리 › 회원별 크레딧’에서 이름이나 이메일로 찾으세요.","하루 무료분, 사용 단가, 충전 상품은 ‘설정 › 크레딧 설정’에서 변경합니다."],"상품 가격과 사용 단가는 여러 회원에게 영향을 줍니다. 개별 보상은 회원별 크레딧에서 처리하세요."],
+ ["홈 모집 포스터 바꾸기","홈 편집 › 메인 배너 관리","homebanners","배너 관리 열기",["‘배너 추가’ 또는 기존 배너의 ‘편집’을 누르세요.","제목, 포스터, 연결 링크를 확인하고 위아래 버튼으로 순서를 맞추세요.","‘홈에 저장’을 누르고 공개 홈에서 제목과 이동 경로를 확인하세요."],"모집이 끝나도 표시됩니다. 내리려면 ‘홈에서 내리기’를 누른 후 저장하세요."],
+ ["항공사 자료 등록","자료실 › 자료 등록","labfiles/form","자료 등록 열기",["서가와 항공사를 고르고 제목과 설명을 입력하세요.","파일과 열람 방식, 가격, 비밀번호 설정을 확인하세요.","‘자료 올리기’를 누른 뒤 등록 목록에서 제목과 열람 조건을 확인하세요."],"관리자는 유료 자료도 바로 열 수 있으므로 회원의 구매 여부는 결제 내역에서 확인하세요."],
+ ["원더몬크 출석과 미션 확인","원더몬크 › 수업·학생 관리 / 미션","wonder","원더몬크 열기",["‘수업·학생 관리 › 출석 체크’에서 해당 기수와 반을 확인하세요.","과제 제출과 피드백은 ‘미션 › 미션 현황’에서 확인하세요.","일정이나 마감을 조정할 때만 ‘미션 관리’를 여세요."]],
+ ["챌린지 영상 올리기","운영 홈 › 빠른 작업 › 영상 업로드","rounds/upload","영상 업로드 열기",["‘영상 업로드’에서 대상 챌린지와 기수를 먼저 확인하세요.","해당 주차와 원본 영상 파일을 선택해 업로드하세요.","완료 후 미리보기에서 선택한 주차의 영상이 맞는지 확인하세요."]],
+ ["재학생 과제 피드백","수업·과제","academy-desk.html","수업·과제 열기",["학생과 수업을 선택한 뒤 최신 ‘제출’을 확인하세요.","‘피드백’에 구체적인 개선점과 다음 연습 방법을 적으세요.","저장한 뒤 같은 제출 건에 내용이 남아 있는지 확인하세요."]],
+ ["직원 일정과 채용 지원서 찾기","학원 운영","ops","학원 운영 열기",["직원 일정과 업무를 확인할 때는 ‘학원 일정·업무’를 여세요.","채용 지원서를 확인할 때는 ‘인재 채용’을 여세요."]]
+];
+const guideButton='<button type="button" class="ops-guide-btn" aria-haspopup="dialog">'+icon('book')+'사용법</button>';
+function openGuide(){
+ popup.innerHTML='<div class="titlebtn"><h2 id="opsSearchTitle">관리자 사용법</h2><button class="close" aria-label="닫기">'+icon('x')+'</button></div>'+
+  '<label class="finder">'+icon('search')+'<input type="search" aria-label="사용법 검색" placeholder="스터디, 인증, 후기 등" autocomplete="off"></label>'+
+  '<div class="guide-list">'+manuals.map(([title,path,route,label,steps,note])=>
+   '<details name="ops-tutorial"><summary><span><b>'+title+'</b><small>'+path+'</small></span>'+arr+'</summary>'+
+   '<ol>'+steps.map(step=>'<li>'+step+'</li>').join('')+'</ol>'+(note?'<p>'+note+'</p>':'')+
+   go(route,label+icon('next'),'guide-go')+'</details>').join('')+'<p hidden>일치하는 사용법이 없습니다.</p></div>';
+ const list=popup.querySelector('.guide-list'), entries=[...list.querySelectorAll('details')];
+ const normalize=t=>t.toLowerCase().replace(/[\s·›]/g,'');
+ const input=popup.querySelector('input');
+ input.oninput=()=>{
+  const query=normalize(input.value);
+  for(const item of entries){
+   item.hidden=!normalize(item.textContent).includes(query);
+   if(item.hidden)item.open=false;
+  }
+  list.lastElementChild.hidden=entries.some(item=>!item.hidden);
+  list.scrollTop=0;
+ };
+ list.addEventListener('toggle',e=>{
+  if(!e.target.open)return;
+  for(const item of entries)if(item!==e.target)item.open=false;
+  list.scrollTop+=e.target.getBoundingClientRect().top-list.getBoundingClientRect().top;
+ },true);
+ popup.querySelector('.close').onclick=()=>popup.close();
+ popup.showModal();
+}
+
 const searchBtn='<button data-find aria-label="메뉴 찾기">'+icon('search')+'</button>';
 let popup;
-const menuHTML='<aside>'+brand+'<button data-find class="searchbtn">'+icon('search')+'메뉴 찾기<kbd>/</kbd></button><nav aria-label="관리자 메뉴">'+nav(0,4)+'<div class="hr"></div>'+nav(4,9)+'<div class="hr"></div>'+nav(9,11)+'</nav><div class="end"><small id="snWho"></small><button id="logoutBtn">로그아웃</button></div></aside><header class="phone">'+brand+searchBtn+'</header><nav class="dock" aria-label="주요 업무">'+nav(0,4,true)+go('menu',icon('grid')+'전체')+'</nav>';
+const menuHTML='<aside>'+brand+'<button data-find class="searchbtn">'+icon('search')+'메뉴 찾기<kbd>/</kbd></button><nav aria-label="관리자 메뉴">'+nav(0,4)+'<div class="hr"></div>'+nav(4,9)+'<div class="hr"></div>'+nav(9,11)+'</nav>'+guideButton+'<div class="end"><small id="snWho"></small><button id="logoutBtn">로그아웃</button></div></aside><header class="phone">'+brand+'<div class="phone-tools">'+guideButton+searchBtn+'</div></header><nav class="dock" aria-label="주요 업무">'+nav(0,4,true)+go('menu',icon('grid')+'전체')+'</nav>';
 // 전용 업무 페이지에서 강사와 직원의 기존 권한은 그대로 둔다.
 if(desk){
  mountDesk().catch(()=>{}); // 프로필 확인 실패 시에는 본래 업무 화면만 유지한다.
@@ -144,8 +192,30 @@ function tasks(rows,failed){
  }else if(!rows.length)list.textContent='지금 확인할 일이 없습니다.';
 }
 const metrics=[['materials','자료 이용','건','일반 회원 열람·다운로드','labfiles/log','자료실'],['applications','원더몬크 지원','건','원더몬크 지원서 제출','wonder-desk.html?tab=roster','모집·선발'],['moderation','커뮤니티 관리','건','커뮤니티 운영 조치','community/history','처리 이력'],['signups','신규 가입','명','전체 신규 가입','members','회원 목록']];
-let period=30,active=0,dates=[],series=[],loading=false;
+let period=30,active=0,dates=[],series=[],loading=false,selectedDay='';
 const points=i=>series.slice(-period).map(r=>Number(r[metrics[i][0]]));
+const dayIndex=()=>selectedDay?series.findIndex(r=>r.day===selectedDay):series.length-1;
+function dayControl(){
+ const i=dayIndex(),day=series[i].day,last=series.at(-1).day;
+ const caption=(day===last?'오늘 · ':'')+Number(day.slice(5,7))+'월 '+Number(day.slice(8))+'일';
+ return '<div class="day-control">'+
+  '<button data-step="-1" aria-label="이전 날짜" '+(i===0?'disabled':'')+'>'+icon('next')+'</button>'+
+  '<label>'+icon('cal')+'<span aria-live="polite">'+caption+'</span><input type="date" aria-label="조회 날짜" value="'+day+'" min="'+series[0].day+'" max="'+last+'"></label>'+
+  '<button data-step="1" aria-label="다음 날짜" '+(day===last?'disabled':'')+'>'+icon('next')+'</button></div>';
+}
+function selectDay(i,focusSelector){
+ if(!series[i])return;
+ selectedDay=i===series.length-1?'':series[i].day;
+ trends();
+ const target=el('#trend '+focusSelector);
+ (target?.disabled?el('#trend input'):target)?.focus({preventScroll:true});
+}
+function openDay(){
+ period=1;selectedDay='';
+ if(series.length&&el('#trend .sumbox'))trends();
+ el('#trend').scrollIntoView({block:'nearest'});
+}
+
 async function refresh(){
  if(loading)return;
  loading=true;
@@ -153,6 +223,7 @@ async function refresh(){
   const {data,error}=await MONC.sb.rpc('admin_activity_series');
   if(error||data?.length!==90||data.some(r=>!/^\d{4}-\d{2}-\d{2}$/.test(r.day)||metrics.some(([k])=>!Number.isSafeInteger(Number(r[k])))))throw Error();
   series=data;
+  if(dayIndex()<0)selectedDay='';
   dates=data.map(r=>r.day.slice(5).replace('-','.'));
   trends();
   el('#opsStamp').textContent=new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'})+' 기준 · 한국 시간';
@@ -163,11 +234,22 @@ async function refresh(){
  }finally{loading=false}
 }
 function trends(){
- const panel=el('#trend');if(!panel)return;
- let [k,label,unit,name,r,link]=metrics[active];
- panel.innerHTML='<div class="subhead"><h2>운영 현황</h2><div class="period" role="group" aria-label="집계 기간">'+[7,30,90].map(n=>'<button data-period="'+n+'" class="'+(n===period?'on':'')+'" aria-pressed="'+(n===period)+'">'+n+'일</button>').join('')+'</div></div><div class="chartbox"><div class="sumbox">'+metrics.map(([id,n,u],i)=>'<button data-metric="'+i+'" aria-pressed="'+(active===i)+'" class="num '+(active===i?'on':'')+'">'+n+'<strong>'+points(i).reduce((a,b)=>a+b,0)+'<small>'+u+'</small></strong></button>').join('')+'</div><div class="legend"><span><i></i>'+name+'</span>'+go(r,link+arr)+'</div><div class="plot" tabindex="0" role="group" aria-label="'+name+' 일별 집계, 좌우 방향키로 날짜 이동"></div></div>';
- draw();
+ const panel=el('#trend');if(!panel||!series.length)return;
+ const [,,,name,r,link]=metrics[active];
+ const single=period===1;
+ const daily=series[dayIndex()];
+ const buttons=[1,7,30].map(n=>'<button data-period="'+n+'" class="'+(n===period?'on':'')+'" aria-pressed="'+(n===period)+'">'+n+'일</button>');
+ const totals=metrics.map(([id,n,u],i)=>{
+  const total=single?Number(daily[id]):points(i).reduce((a,b)=>a+b,0);
+  return '<button data-metric="'+i+'" aria-pressed="'+(active===i)+'" class="num '+(active===i?'on':'')+'">'+n+'<strong>'+total+'<small>'+u+'</small></strong></button>';
+ });
+ panel.innerHTML='<div class="subhead"><h2>운영 현황</h2><div class="period" role="group" aria-label="집계 기간">'+buttons.join('')+'</div></div>'+
+  '<div class="chartbox">'+(single?dayControl():'')+'<div class="sumbox">'+totals.join('')+'</div>'+
+  '<div class="legend"><span><i></i>'+name+'</span>'+go(r,link+arr)+'</div>'+
+  (single?'':'<div class="plot" tabindex="0" role="group" aria-label="'+name+' 일별 집계, 좌우 방향키로 날짜 이동"></div>')+'</div>';
+ if(!single)draw();
 }
+
 function draw(){
  const box=el('#trend .plot');if(!box?.clientWidth)return;
  const w=box.clientWidth,h=box.clientHeight,l=27,r=w-16,t=9,b=h-27,days=dates.slice(-period),v=points(active),n=v.length,unit=metrics[active][2];
@@ -249,7 +331,7 @@ async function mountDesk(){
  if(profile?.role!=='admin')return;
  const css=document.createElement('link');
  css.rel='stylesheet';
- css.href='admin-ui.css?v=20261217-depth';
+ css.href='admin-ui.css?v=20261217-guide';
  await new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject;document.head.append(css)});
  const root=document.createElement('div');
  root.className='ops';
@@ -276,6 +358,18 @@ function init(profile){
  sync();
  bindWonderLog(profile);
  bindSearch(el('#tabs'));
+ el('#trend').addEventListener('click',e=>{
+  const button=e.target.closest('[data-step]');
+  if(!button)return;
+  const step=Number(button.dataset.step);
+  selectDay(dayIndex()+step,'[data-step="'+step+'"]');
+ });
+ el('#trend').addEventListener('change',e=>{
+  if(!e.target.matches('input[type=date]'))return;
+  const index=series.findIndex(row=>row.day===e.target.value);
+  if(index<0){e.target.value=series[dayIndex()].day;return}
+  selectDay(index,'input');
+ });
  el('#opsLogout').onclick=()=>el('#logoutBtn').click();
  document.addEventListener('click',e=>{
   const b=e.target.closest('.ops [data-route],#trend [data-period],#trend [data-metric]');
@@ -292,7 +386,10 @@ function init(profile){
    delete target.dataset.focus;
    return;
   }
-  if(b.dataset.period)period=Number(b.dataset.period);else active=Number(b.dataset.metric);
+  if(b.dataset.period){
+   period=Number(b.dataset.period);selectedDay='';
+   if(period===1)refresh();
+  }else active=Number(b.dataset.metric);
   trends();el(b.dataset.period?'#trend [data-period].on':'#trend [data-metric].on').focus({preventScroll:true});
  });
  if(window.ResizeObserver)new ResizeObserver(draw).observe(el('#trend'));
@@ -300,6 +397,7 @@ function init(profile){
  refresh();
 }
 function bindSearch(root){
+ root.querySelectorAll('.ops-guide-btn').forEach(b=>b.addEventListener('click',openGuide));
  root.querySelectorAll('[data-find]').forEach(b=>b.addEventListener('click',openSearch));
  popup.addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();popup.close()}
@@ -315,5 +413,5 @@ function bindSearch(root){
   }
  });
 }
-window.MONCAdminUI={init,sync,tasks,refresh};
+window.MONCAdminUI={init,sync,tasks,refresh,openDay};
 })();

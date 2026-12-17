@@ -444,7 +444,7 @@ async function renderRoute() {
   if (boot.admin && (staff() || mode() === 'questions') && !document.querySelector('script[data-admin-section]')) {
     const menu = document.createElement('script');
     menu.dataset.adminSection = 'wonder';
-    menu.src = 'admin-ui.js?v=20261217-depth';
+    menu.src = 'admin-ui.js?v=20261217-guide';
     document.head.append(menu);
   }
   data = null;
