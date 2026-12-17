@@ -165,6 +165,44 @@ function draw(){
 }
 
 
+// 오너는 반별 권한을 관리하고, 담당 선생님은 학생 명단에서 공동 편집을 시작한다.
+function bindWonderLog(profile){
+ if(profile?.role!=='admin')return;
+ let seq=0;
+ function display(entry){
+  const pos=wonder.findIndex(([,label])=>label==='원더로그 관리');
+  if((pos<0&&!entry)||(pos>=0&&wonder[pos][0]===entry?.[0]))return;
+  if(pos>=0)wonder.splice(pos,1);
+  if(entry)wonder.splice(2,0,entry);
+  if(!desk)el('#opsWonder').innerHTML=hub('원더몬크',wonder);
+  if(popup?.open)search(popup.querySelector('input').value);
+ }
+ async function check(){
+  const token=++seq;
+  if(profile.is_owner===true){
+   display(['wonder-log.html?manage=1','원더로그 관리','반별 선생님 권한 부여·회수']);
+   return;
+  }
+  try{
+   const {data,error}=await MONC.sb.rpc('wonder_log',{act:'teacher_home',p:{}});
+   if(token===seq)display(!error&&data===true?['wonder-log.html','원더로그 관리','담당 학생 기록 확인·공동 편집']:null);
+  }catch{if(token===seq)display(null)}
+ }
+ function refreshLog(){if(!document.hidden)check()}
+ function stop(){
+  ++seq;
+  display(null);
+  document.removeEventListener('visibilitychange',refreshLog);
+  window.removeEventListener('pageshow',resume);
+ }
+ function resume(e){if(e.persisted)refreshLog()}
+ MONC.sb.auth.onAuthStateChange((event,session)=>{
+  if(event==='SIGNED_OUT'||(session&&session.user.id!==profile.id))stop();
+ });
+ document.addEventListener('visibilitychange',refreshLog);
+ window.addEventListener('pageshow',resume);
+ check();
+}
 function search(input){
  const norm=s=>s.toLowerCase().replace(/[\s·]/g,'');
  const entries=groups.flatMap(([name,,items])=>items.map(([r,label,keywords])=>[r,label,name,keywords||'']));
@@ -197,6 +235,7 @@ async function mountDesk(){
  document.body.prepend(root);
  document.body.classList.add('admin-desk');
  bindSearch(root);
+ bindWonderLog(profile);
  MONC.sb.auth.onAuthStateChange((event,session)=>{
   if(event==='SIGNED_OUT'||(session&&session.user.id!==profile.id)){
    popup.close();
@@ -206,8 +245,9 @@ async function mountDesk(){
   }
  });
 }
-function init(){
+function init(profile){
  sync();
+ bindWonderLog(profile);
  bindSearch(el('#tabs'));
  el('#opsLogout').onclick=()=>el('#logoutBtn').click();
  document.addEventListener('click',e=>{
