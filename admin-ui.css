@@ -1,4 +1,4 @@
-/* 관리자 메뉴와 운영 홈 전용. 개별 업무 양식에는 적용하지 않는다. */
+/* 관리자 공용 메뉴와 업무 화면 */
 @font-face{font-family:OpsPretendard;src:url("fonts/classroom/PretendardVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
 body.authed .shell{display:grid;grid-template-columns:var(--side) minmax(0,1fr);align-items:start}
 body:not(.authed) #opsSections{display:none}
@@ -100,8 +100,6 @@ body:not(.authed) #opsSections{display:none}
 .ops .tabs button.active{border-color:#244f91;color:var(--accent);font-weight:720}
 .ops .entry{min-height:64px;gap:10px}
 .ops .entry>span:first-child{flex:1}
-.ops td){padding:15px 8px;text-align:right;border-bottom:1px solid var(--rule);font-weight:600}
-.ops td):first-child{text-align:left;font-weight:510;max-width:180px}
 .ops .pop{border:none;border-radius:18px;width:min(600px,94vw);max-height:86dvh;padding:18px 22px 22px;color:var(--ink);box-shadow:0 20px 60px #142c4c22;overscroll-behavior:contain}
 .ops .pop::backdrop{background:#121f355e}
 .ops .pop .titlebtn{justify-content:space-between;margin-bottom:12px}
@@ -160,7 +158,6 @@ body:not(.authed) #opsSections{display:none}
 .ops #trend{margin-top:32px}
 .ops .entry b{font-size:14px}
 .ops .entry small, .ops .entry .arr{display:none}
-.ops td){padding:14px 5px}
 }
 @media(max-width:700px){
 .ops .ops-content{padding:16px 20px calc(91px + env(safe-area-inset-bottom))}
@@ -374,4 +371,238 @@ body.admin-desk{box-sizing:border-box;padding-left:var(--side);padding-top:0;max
  #opsWonder summary{min-height:60px;padding:12px 14px;gap:10px;font-size:16px}
  #opsWonder .group-list{padding-inline:14px}
  #opsWonder .entry b{font-size:15px}
+}
+
+/* 업무 화면의 깊이. 큰 작업 묶음만 띄우고 내부 행은 여백으로 구분한다. */
+body.authed,body.admin-desk{
+ --desk-base:#f1f4f9;
+ --desk-line:#e0e6ef;
+ --desk-shadow:0 1px 2px #172e5010,0 5px 12px -5px #172e5014,0 14px 30px -18px #132d5621;
+ --desk-blue:linear-gradient(135deg,#284e85,#163668);
+ --desk-glow:inset 0 1px 0 #ffffff26,0 2px 4px #183a6514,0 5px 12px -5px #132d5663;
+ --desk-gap:clamp(16px,1.8vw,24px);
+}
+body.authed{background:var(--desk-base);color:#1c2a3a;font-family:OpsPretendard,-apple-system,sans-serif}
+body.authed .smain{--shadow:var(--desk-shadow);--text-muted:#526279;--text-dim:#576980}
+.ops{--muted:#54637a;--rule:var(--desk-line)}
+.ops aside{background:#fff;box-shadow:4px 0 24px -12px #1f375824;padding-inline:16px}
+.ops .searchbtn{box-shadow:inset 0 2px 3px #203f6508;background:#f4f6fa;color:#4f6079}
+.ops aside nav a{margin-block:4px;font-weight:580}
+.ops aside nav a[aria-current]{background:var(--desk-blue);color:white;box-shadow:var(--desk-glow)}
+.ops .phone{box-shadow:0 3px 14px #1328460a}
+.ops .dock{border-color:#dae1eb;box-shadow:0 -4px 16px #1328460a}
+.ops .dock a{border-radius:14px}
+.ops .dock a[aria-current]{color:#163e78;background:#eaf1fb}
+.ops .pop{box-shadow:0 24px 80px #11223f38,0 8px 20px #11223f17}
+.ops .ops-content{padding:32px clamp(24px,3.8vw,72px) 44px}
+.ops .head{margin-bottom:20px}
+.ops .head time{color:#50617b;font-weight:560}
+.ops .subhead{min-height:30px;margin-bottom:10px}
+.ops .subhead h2{font-weight:710}
+.ops .subhead h2 i{background:#f0ae3b}
+.ops .pair{align-items:stretch;gap:var(--desk-gap)}
+.ops .pair section,.ops #trend,#opsWonder .wonder-group,#opsWork .entry,.ops .tiles a{
+ background:#fff;border:1px solid var(--desk-line);border-radius:20px;box-shadow:var(--desk-shadow)
+}
+.ops .pair section{padding:20px 24px 12px}
+.ops .pair section:first-child:not(:has(.todo)) #opsTasks{color:#52647b}
+.ops .pair section:first-child:not(:has(.todo)) .subhead{margin:0}
+.ops .pair section:first-child{flex:1.15}
+#opsTasks{color:var(--muted);font-size:15px}
+#opsTasks .todo{min-height:72px;border:0;gap:12px;color:var(--ink);padding:10px 0}
+#opsTasks .todo+.todo{border-top:1px solid var(--rule)}
+#opsTasks .todo i{width:40px;height:40px;background:linear-gradient(#f1f6ff,#e4edfb);box-shadow:inset 0 0 0 1px #143e7d0c,0 2px 3px #17335d0c}
+#opsTasks .todo:first-child i{background:linear-gradient(#fff7df,#ffedbd);color:#895600}
+#opsTasks .todo strong{color:var(--accent);font-size:15px}
+#opsTasks .todo strong em{font-size:23px}
+#opsTasks .todo b{font-weight:670}
+#opsTasks .todo small{font-size:14px}
+#opsTasks:not(:has(.todo)){padding:12px 0 20px}
+
+/* 자주 누르는 작업은 네이비 바탕 위에 한 줄씩 정렬한다. */
+.ops .pair section:last-child{
+ color:white;border:0;
+ background:radial-gradient(ellipse at 100% 0%,#4773af80,transparent 70%),linear-gradient(125deg,#203f70,#132e58);
+ box-shadow:inset 0 1px #ffffff33,0 2px 4px #142e561a,0 10px 24px -12px #152d5680;
+ display:flex;flex-direction:column
+}
+.ops .pair section:last-child h2{color:#fff}
+.ops .quick{flex:1;min-height:140px;height:auto;background:none;padding:0;gap:4px 10px}
+.ops .quick a{border-radius:14px;padding:0 2px;gap:12px;color:white}
+.ops .quick b{letter-spacing:-.018em;font-weight:600}
+.ops .quick i{
+ width:42px;height:42px;border-radius:14px;color:#f6fbff;
+ background:linear-gradient(150deg,#ffffff36,#d4ebff10);
+ box-shadow:inset 0 1px #ffffff47,inset 0 0 0 1px #b4d6ff2b,0 3px 6px #06193626
+}
+.ops .quick svg{stroke-width:1.8}
+.ops .quick a:is(:hover,:focus-visible){background:#ffffff14;color:white;outline-color:#fff}
+.ops .quick a:active i{box-shadow:inset 0 2px 6px #0a214980}
+.ops #trend{margin-top:var(--desk-gap);padding:22px 26px 16px}
+.ops .period{background:#edf1f7;box-shadow:inset 0 1px 3px #1c2f470e}
+.ops .period button{min-height:34px;color:#46566b}
+.ops .period .on{box-shadow:0 1px 4px #142d5029;color:var(--accent)}
+.ops .chartbox{padding:0;border:0}
+.ops .num,.ops .num+.num{padding:12px 0 16px;align-items:center;color:#54637a}
+.ops .num.on,.ops .num.on strong{color:#2059aa}
+.ops .num strong{font-size:28px}
+.ops .num.on:after{left:10%;width:80%}
+.ops .num:hover{border-radius:8px}
+.ops .legend{margin:6px 0 0}
+.ops .plot{margin-top:4px;height:clamp(160px,20vh,230px)}
+.ops .plot text{fill:#52647f}
+.ops .plot>svg>circle{filter:drop-shadow(0 2px 3px #235aab55)}
+.ops .foot{margin:12px 2px 0;color:#536780}
+.ops .tiles a{padding:12px 16px;min-height:60px;font-weight:630;border-radius:14px}
+.ops .tiles svg{color:var(--accent)}
+#opsWork .entry{padding:16px 20px;margin-bottom:12px}
+#opsWork .entry small{display:block}
+#opsWonder .wonder-group[open]{border-color:#c9d9ef;box-shadow:var(--desk-shadow)}
+#opsWonder .wonder-group{border-radius:14px}
+#opsWonder [open] summary{background:linear-gradient(100deg,#e5eefc,#f4f8ff)}
+#opsWonder [open] .group-icon{background:var(--desk-blue);box-shadow:var(--desk-glow)}
+#opsWonder .entry small{font-size:14px}
+#opsWonder .group-list{padding-block:3px}
+
+/* 마스터 전용 오류 현황 */
+#ops-alerts{
+ margin-bottom:var(--desk-gap);padding:10px 20px;background:#fcfdff;border:1px solid var(--desk-line);
+ border-radius:14px;color:#263c55;font-size:14px;line-height:1.5;box-shadow:0 2px 6px #21395708
+}
+#ops-alerts .alert-heading,#ops-alerts li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ops-alerts h2{font-size:16px;font-weight:680;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+#ops-alerts[data-state] h2:before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#188463;box-shadow:0 0 0 4px #e0f4ee;margin:0 4px}
+#ops-alerts[data-state="attention"]{background:#fff8f5;border-color:#f2c6b5}
+#ops-alerts[data-state="attention"] h2{color:#9d3717}
+#ops-alerts[data-state="attention"] h2:before{background:#c34212;box-shadow:0 0 0 4px #ffe5d9}
+#ops-alerts button{background:none;color:#254b80;font-size:14px;min-height:44px;font-weight:620;white-space:nowrap;gap:6px}
+#ops-alerts button svg{width:16px;height:16px;stroke-width:2}
+#ops-alerts ul{list-style:none;margin:4px 0;padding:0}
+#ops-alerts li{padding:9px 0;border-top:1px solid var(--desk-line)}
+#ops-alerts li strong{white-space:nowrap}
+#ops-alerts small{font-size:13px;color:var(--muted)}
+#ops-alerts summary{cursor:pointer;font-size:14px;padding:10px 0}
+#ops-alerts[data-state="clear"]:not(:has(details)){display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:18px;padding-block:4px}
+#ops-alerts[data-state="clear"]:not(:has(details)) .alert-heading{display:contents}
+#ops-alerts[data-state="clear"]:not(:has(details)) button{grid-column:3;grid-row:1}
+
+/* 업무별 탭과 목록, 입력 면 */
+#opsSections>[data-section]{padding:28px 24px 0}
+#opsSections .tabs{margin:14px 0 0;border:0;gap:6px 8px}
+#opsSections .tabs button{padding:0 14px;border:none;border-radius:10px;color:#41526c;min-height:44px;font-weight:620}
+#opsSections .tabs button.active{border:0;background:var(--desk-blue);color:white;box-shadow:var(--desk-glow)}
+#opsSections .tabs button:not(.active):hover{background:#e0e7f2}
+#main .tab-panel>:is(.rounds-wrap,.reviews-wrap,.apps-wrap){padding:22px 24px 40px}
+#main .tab-panel :is(.round-form,.round-list,.adm-help,.btn,.ad-sq,.af-select,input,textarea,select){font-family:inherit}
+#main .tab-panel :is(.rounds-wrap,.reviews-wrap)>.adm-help,
+#main .tab-panel :is(.rounds-wrap,.apps-wrap,.reviews-wrap)>.adm-fold,
+#main .tab-panel .oca-section,#main .tab-panel .ca-navigation,#main .tab-panel .ca-queue,#main .tab-panel .ca-metrics,
+#main .hb-list,#main #layout>.side{
+ background:#fff;box-shadow:var(--desk-shadow);border:1px solid var(--desk-line);border-radius:14px
+}
+#main .tab-panel :is(.rounds-wrap,.apps-wrap,.reviews-wrap)>.adm-fold{padding:10px 16px!important}
+#main .tab-panel .adm-fold>.round-list{box-shadow:none}
+#main .round-form .field>label,#layout>.side h2{color:#42546d;font-size:14px;font-weight:630}
+#main .tab-panel :is(.round-form,.side) :is(input:not([type="checkbox"],[type="radio"],[type="file"]),textarea,select){background-color:#fbfcfe;box-shadow:inset 0 2px 4px #0c24490a}
+#main #layout{margin:22px 24px;gap:18px;align-items:start}
+#main #layout>.side{min-width:0}
+#layout .main{min-width:0;padding:0}
+#main .hb-list{padding:0 16px}
+#main .hb-foot{border:1px solid var(--desk-line);border-radius:14px;padding-inline:16px}
+#main .adm-help>summary:after{flex-shrink:0}
+#panel-creditsettings summary{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:14px 16px;font-size:15px;line-height:1.5;word-break:keep-all}
+#panel-creditsettings summary:after{grid-column:2;grid-row:1/3}
+#panel-creditsettings summary .adm-help-v{font-size:13px;grid-column:1}
+#panel-creditsettings .adm-help-body>div{box-shadow:none!important;padding:14px 2px!important;border:none!important;border-top:1px solid var(--desk-line)!important;border-radius:0!important}
+#panel-creditsettings .field label{font-size:14px;font-weight:600}
+#main .apps-toolbar{align-items:center}
+#main .apps-toolbar .ad-srch{margin-bottom:0}
+#main .apps-toolbar .search{margin:0}
+@media(max-width:700px){
+ #afKind{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 4px;background:#fff;box-shadow:var(--desk-shadow);border:1px solid var(--desk-line);padding:6px;border-radius:14px}
+ #afKind .af-tab{padding:4px 0;border:0;border-radius:8px;font-size:14px;font-weight:600}
+ #afKind [data-kind="online"]{grid-column:span 2}
+ #afKind .on{color:var(--accent-ink);background:#e7effc;font-weight:730}
+ #panel-creditsettings .adm-help-body .field{flex:1 1 43%!important;min-width:114px!important}
+}
+#main .hb-list li:last-child{border-bottom:0}
+#main .ca-navigation{padding:14px 16px}
+#main .ca-metrics{padding:18px 0}
+#main .ca-queue.has-pending{border-color:#bfd4f0}
+#main .ca-mobile-groups button[aria-pressed=true]{background:var(--desk-blue);box-shadow:var(--desk-glow)}
+#main .ca-queue b{color:#214d87}
+#main .ca-queue:hover{background:#f7faff}
+@media(hover:hover){
+ .ops .tiles a:hover,#opsWork .entry:hover,#opsTasks .todo:hover{background:#f4f8fe;color:#183e78}
+}
+@media(min-width:701px) and (max-width:1050px){
+ .ops .pair section{padding:16px 14px 10px}
+ .ops .quick{gap:4px}
+ .ops .quick a{gap:7px;padding:0}
+ .ops .quick b{font-size:14px}
+ .ops .quick i{width:34px;height:36px;border-radius:10px}
+ #opsTasks .todo{gap:8px}
+ #opsTasks .todo small{font-size:13px}
+ #opsTasks .todo i{width:34px;height:34px}
+}
+@media(max-width:880px){
+ .ops .ops-content{padding:24px 22px 8px}
+ #opsSections>[data-section]{padding:20px 16px 0}
+ #main .tab-panel>:is(.rounds-wrap,.reviews-wrap,.apps-wrap){padding:20px 16px 12px}
+ #main #layout{margin:20px 16px}
+ #opsSections .tabs{gap:6px 4px;margin-top:12px}
+ #opsSections .tabs button{padding-inline:10px;font-size:14px}
+}
+@media(max-width:700px){
+ body.authed{--desk-gap:14px}
+ .ops .ops-content{padding:16px 14px 8px}
+ .ops .head{margin:0 3px 14px}
+ .ops .pair section{padding:14px 16px 6px;border-radius:16px}
+ .ops .pair section+section{margin-top:var(--desk-gap);padding:14px 8px 13px}
+ .ops .pair section+section .subhead{padding-left:8px;margin-bottom:8px}
+ .ops .subhead{min-height:26px;margin-bottom:2px}
+ #opsTasks .todo{min-height:61px;gap:10px;padding:9px 0}
+ #opsTasks .todo i{width:34px;height:34px}
+ #opsTasks .todo small{font-size:13px}
+ #opsTasks .todo strong em{font-size:19px}
+ #opsTasks .todo .arr svg{width:14px}
+ .ops .quick{min-height:68px;gap:0}
+ .ops .quick i{width:38px;height:38px;border-radius:12px}
+ .ops .quick a{gap:6px;padding:2px 0}
+ .ops .quick b{font-size:13px}
+ .ops .quick svg{width:21px;height:21px}
+ .ops #trend{padding:12px 12px 10px;border-radius:16px}
+ .ops #trend .subhead{margin:0 1px 6px 3px}
+ .ops .num,.ops .num+.num{padding:7px 0 10px;gap:4px;font-size:13px}
+ .ops .num:nth-child(2),.ops .num:nth-child(3){flex:1.25}
+ .ops .num strong{font-size:21px}
+ .ops .num.on:after{width:90%;left:5%}
+ .ops .legend{margin:0 3px}
+ .ops .plot{height:130px;margin:0}
+ .ops .foot{margin:9px 4px}
+ #ops-alerts{padding:6px 14px 10px}
+ #ops-alerts[data-state="clear"]:not(:has(details)){display:block;padding:3px 14px}
+ #ops-alerts[data-state="clear"]:not(:has(details)) .alert-heading{display:flex}
+ #ops-alerts[data-state="clear"]:not(:has(details)) #ops-results{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #ops-alerts[data-state="clear"]:not(:has(details)) h2:after{content:"최근 24시간";font-size:12px;color:#55657a;font-weight:520}
+ #ops-alerts[data-state="clear"]:not(:has(details)) h2{flex-wrap:wrap;row-gap:0}
+ #ops-alerts li small{display:block}
+ #ops-alerts h2{font-size:15px}
+ #ops-alerts #ops-results>small{display:block;margin-top:-3px}
+ #main .ca-navigation{padding:10px}
+ #main .ca-nav-group button{padding-inline:3px}
+ #main .ca-metrics{padding:14px 0}
+ #main .ca-metrics>div{padding:0 8px}
+ #main .hb-list{padding:0 12px}
+ .ops .tiles{gap:10px}
+ .ops .tiles a{padding:10px;min-height:54px}
+}
+@media(max-width:360px){
+ #ops-alerts[data-state="clear"]:not(:has(details)) h2{gap:5px;font-size:14px}
+ #ops-alerts[data-state="clear"]:not(:has(details)){padding-inline:9px}
+ #ops-alerts button{font-size:13px;gap:3px}
+ .ops .ops-content{padding-inline:10px}
+ .ops .num,.ops .num+.num,.ops .quick b{font-size:12px}
+ #opsTasks .todo{gap:6px}
+ #opsSections .tabs button{padding-inline:7px;font-size:13px}
 }

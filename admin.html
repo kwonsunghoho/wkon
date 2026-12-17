@@ -1214,23 +1214,9 @@
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
-  <link rel="stylesheet" href="admin-ui.css?v=20261217-wonder-groups">
+  <link rel="stylesheet" href="admin-ui.css?v=20261217-depth">
   <link rel="stylesheet" href="home-youtube-admin.css">
   <link rel="stylesheet" href="home-banners-admin.css">
-  <style>
-    #ops-alerts{margin:0 0 20px;padding:14px 18px;border:1px solid #d9e2ec;border-radius:12px;color:#21354f;font-size:14px;line-height:1.55}
-    #ops-alerts[data-state="attention"]{background:#fff8f5;border-color:#f2c6b5}
-    #ops-alerts .alert-heading,#ops-alerts li{display:flex;align-items:center;justify-content:space-between;gap:8px}
-    #ops-alerts h2{font:inherit;font-size:17px;font-weight:750;margin:0}
-    #ops-alerts[data-state="attention"] h2{color:#a23414}
-    #ops-alerts button{background:none;border:0;color:#244973;font:inherit;font-size:13px;cursor:pointer;padding:8px 0 8px 10px;white-space:nowrap}
-    #ops-alerts ul{list-style:none;margin:6px 0;padding:0}
-    #ops-alerts li{padding:9px 0;border-top:1px solid #e7dcd6}
-    #ops-alerts li strong{white-space:nowrap}
-    #ops-alerts small{font-size:13px;color:#566477}
-    #ops-alerts summary{cursor:pointer;font-size:13px;padding:6px 0}
-    @media(max-width:600px){#ops-alerts{padding:10px 14px;margin-bottom:14px}#ops-alerts li small{display:block}}
-  </style>
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script></head>
 <body>
   <!-- 라인 아이콘 스프라이트(9대 원칙 3 — 이모지 혼용 금지, currentColor 리컬러) -->
@@ -2656,7 +2642,7 @@
 <script src="online-course-admin.js?v=20261104-course-delete"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261128-common-reuse"></script>
-  <script src="admin-ui.js?v=20261217-wonder-groups"></script>
+  <script src="admin-ui.js?v=20261217-depth"></script>
 
   <script src="media-storage.js?v=2"></script>
   <script src="refund-details.js?v=1"></script>
@@ -9991,12 +9977,12 @@
         const expanded=results.querySelector('details')?.open;
         results.innerHTML=(unresolved?rows('unresolved'):'')+'<small>최근 24시간 · 회원 화면에서 감지한 오류</small>'+
           (recovered?'<details '+(expanded?'open':'')+'><summary>재시도 성공 '+recovered+'건</summary>'+rows('recovered')+'</details>':'');
-        button.textContent='새로고침';
+        button.querySelector('span').textContent='새로고침';
       } catch {
         panel.dataset.state='attention';
         title.textContent='오류 현황 확인 실패';
         results.textContent='연결을 확인하고 다시 시도해 주세요.';
-        button.textContent='다시 시도';
+        button.querySelector('span').textContent='다시 시도';
       } finally {clearTimeout(timeout);button.disabled=false;}
     }
     // 진입 가드 + 초기 로드
@@ -10008,7 +9994,7 @@
       const homeHeading=document.querySelector('#opsHome .head');
       if (admin.role==='admin' && admin.is_owner===true && homeHeading) {
         homeHeading.insertAdjacentHTML('afterend',`<section id="ops-alerts" aria-labelledby="ops-title">
-        <div class="alert-heading"><h2 id="ops-title" aria-live="polite">오류 확인 중…</h2><button type="button" id="ops-refresh">새로고침</button></div>
+        <div class="alert-heading"><h2 id="ops-title" aria-live="polite">오류 확인 중…</h2><button type="button" id="ops-refresh"><svg aria-hidden="true"><use href="#i-refresh"/></svg><span>새로고침</span></button></div>
         <div id="ops-results"></div>
       </section>`);
         const alerts=document.getElementById('ops-alerts');

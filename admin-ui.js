@@ -249,7 +249,7 @@ async function mountDesk(){
  if(profile?.role!=='admin')return;
  const css=document.createElement('link');
  css.rel='stylesheet';
- css.href='admin-ui.css?v=20261216-desk';
+ css.href='admin-ui.css?v=20261217-depth';
  await new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject;document.head.append(css)});
  const root=document.createElement('div');
  root.className='ops';
