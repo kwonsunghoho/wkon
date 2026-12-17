@@ -19,7 +19,7 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
   let message = '', error = '';
   const drafts = new Map();
   const media = new Map();
-  const writable = (state = room) => ['open','closed'].includes(state.status) && ['owner','member'].includes(state.role);
+  const writable = (state = room) => ['open','closed'].includes(state.status) && ['owner','member','observer'].includes(state.role);
   const currentPost = (id) => thread?.post && thread.post.id === id ? thread.post : posts?.find(post => post.id === id);
   const postTitle = (post) => post.title || post.preview_title || post.body?.trim().split('\n')[0]?.trim().slice(0,100) || post.files[0]?.name.slice(0,100) || '제목 없는 글';
   const playable = (mime) => /^(audio|video)\//.test(mime);
@@ -92,7 +92,7 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
       <div class="board-post-head">${author(post)}${options ? `<details class="board-post-menu"><summary aria-label="글 옵션">${optionsIcon}</summary><div>${options}</div></details>` : ''}</div>
       ${post.body ? `<p class="board-body">${esc(post.body)}</p>` : ''}
       ${post.files.length ? `<div class="board-files">${post.files.map(attachment).join('')}</div>` : ''}
-      <div class="board-reactions">${writable() ? button('like',likes,`${idAttr(post.id)} aria-pressed="${!!post.liked}"`) : post.like_count ? `<span>${likes}</span>` : ''}
+      <div class="board-reactions">${writable() && room.role !== 'observer' ? button('like',likes,`${idAttr(post.id)} aria-pressed="${!!post.liked}"`) : post.like_count ? `<span>${likes}</span>` : ''}
       ${button('comments',`${commentIcon}<span>댓글 ${post.comment_count}개</span>`,`${idAttr(post.id)} aria-expanded="${expanded}"${expanded ? ` aria-controls="board-comments-${esc(post.id)}"` : ''}`)}</div>
       ${comments(post)}</article>`;
   }

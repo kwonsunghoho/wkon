@@ -268,7 +268,7 @@
       (a.file_name ? attachment({id:a.id,name:a.file_name,mime:a.mime}) : '');
   }
   function homework(t){
-    if(room.role==='observer')return notice('관리자 열람 중입니다. 팀원 답변에서 제출물과 피드백을 확인할 수 있습니다.');
+    if(room.role==='observer')return notice('관리자 계정으로 보고 있습니다. 팀원 답변에서 제출물과 피드백을 확인할 수 있습니다.');
     const a=mine(t), open=canSubmit(t);
     if(a && (!open || !drafts.get(t.id)?.editing))return `<h3>내 제출물</h3>${asset(a)}
       ${open?`<div class="actions">${button('edit-answer','제출 수정')}</div>`:notice(t.repetition?'반복 설정 전의 제출 기록입니다.':'제출 수정 기간이 지났습니다.')}
@@ -326,7 +326,7 @@
   function render(){
     if(!room)return;
     const t=task(),parent=t&&parentTask(t),ongoing=room.status!=='ended',canPost=room.role!=='observer'&&ongoing;
-    const roleLabel = room.role==='observer' ? '관리자 열람' : room.role==='owner' ? '조장' : '팀원';
+    const roleLabel = room.role==='observer' ? '관리자' : room.role==='owner' ? '조장' : '팀원';
     const createTask=tab==='task'&&canPost?`<div class="actions">${button('add','과제 올리기')}</div>`:'';
     root.innerHTML=`<header${tab==='board'||tab==='feed'?' class="room-board-header"':''}><div class="wrap">${back}<h1>${esc(room.title)}</h1>
       <p class="muted">${roleLabel} · ${room.members.length}명 참여 · ${esc(room.schedule)}</p>
