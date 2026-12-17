@@ -1,7 +1,7 @@
 /* 반별 주간 편성 */
 .wm-plan {
   --wp-blue:#194d89;
-  max-width:880px;
+  max-width:1080px;
   margin:18px auto;
   border-radius:var(--radius);
   background:white;
@@ -10,34 +10,17 @@
   padding:20px;
 }
 .wm-plan :is(button,summary,select,input,textarea):focus-visible { outline:3px solid #3271b5; outline-offset:2px }
-.wm-plan :is(.wp-title,.wp-heading,.wp-calendar > div:first-child,.wp-removed) { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px }
+.wm-plan :is(.wp-title,.wp-removed,.wp-nav,.wp-foot,.wp-line,.wp-band) { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px }
 .wm-plan .wp-title h2 { font-size:23px; letter-spacing:-.04em; font-weight:800 }
-.wm-plan :is(.wp-title,.wp-heading) button { color:var(--wp-blue); background:#edf4fd; border:0; font-size:14px; font-weight:700; padding-inline:12px }
-.wm-plan .wp-pickers,.wm-plan .wp-fields > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:12px }
+.wm-plan :is(.wp-title,.wp-nav) button { color:var(--wp-blue); background:#edf4fd; border:0; font-size:14px; font-weight:700; padding-inline:12px }
+.wm-plan .wp-fields > div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:12px }
 .wm-plan label:not(.choice) { display:grid; gap:5px; font-size:14px; font-weight:700; color:#344e70; min-width:0 }
 .wm-plan :is(select,input:not([type=checkbox]),textarea) { min-width:0; width:100%; line-height:1.35; padding:10px 8px }
-.wm-plan .wp-pickers { margin-top:12px }
 .wm-plan summary { display:flex; align-items:center; cursor:pointer; gap:8px; min-height:44px; list-style:none; color:var(--navy); font-weight:700 }
 .wm-plan summary::-webkit-details-marker { display:none }
 .wm-plan summary::after { content:""; width:7px; height:7px; flex:none; border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg); margin:0 5px 4px auto }
 .wm-plan [open]>summary::after { transform:rotate(225deg); margin-block:4px 0 }
 .wm-plan .wp-release { margin-top:10px; font-size:14px; color:var(--wp-blue) }
-.wm-plan .wp-copy { font-size:14px; margin:6px 0 }
-.wm-plan .wp-copy[open] { padding:0 12px 12px; background:var(--bg2); border-radius:14px }
-.wm-plan .wp-copy .hint { margin-block:10px }
-.wm-plan [data-targets] { display:flex; flex-wrap:wrap; gap:0 16px }
-.wm-plan .wp-calendar { background:linear-gradient(126deg,#102949,#1b457f 85%,#285993); color:white; padding:14px; border-radius:20px; box-shadow:0 6px 14px -4px #132e5740 }
-.wm-plan .wp-calendar > div:first-child { padding:0 3px 11px; font-size:17px }
-.wm-plan .wp-calendar span { font-size:13px; color:#dbebff }
-.wm-plan .wp-days { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px }
-.wm-plan .wp-days button { border:none; flex-direction:column; color:white; gap:2px; background:#ffffff10; padding:8px 0; border-radius:14px }
-.wm-plan .wp-days button:focus-visible { outline-color:white }
-.wm-plan .wp-days strong { font-size:17px }
-.wm-plan .wp-days small { font-size:12px; color:#d8edff; font-weight:700 }
-.wm-plan .wp-days [aria-pressed=true] { color:var(--navy); background:white; box-shadow:0 2px 8px #09193663 }
-.wm-plan .wp-days [aria-pressed=true] :is(span,small) { color:var(--wp-blue) }
-.wm-plan .wp-heading { margin:20px 0 10px }
-.wm-plan .wp-heading h3 { font-size:18px; letter-spacing:-.03em }
 .wm-plan .wp-empty { text-align:center; color:var(--muted); padding:18px 8px; background:var(--bg2); border-radius:14px; font-size:14px }
 .wm-plan .wp-item { border:1px solid var(--border-soft); border-radius:14px; box-shadow:0 3px 7px #102f600a; margin:8px 0; padding:0 14px }
 .wm-plan .wp-item summary { padding:11px 0; gap:10px; min-height:60px }
@@ -47,13 +30,11 @@
 .wm-plan .wp-fields { display:grid; gap:12px; padding-top:12px; border-top:1px solid var(--border-soft) }
 .wm-plan .wp-fields > div { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .wm-plan .wp-remove { border:0; background:#fcf1ee; color:#873923; justify-self:end; font-size:14px }
-.wm-plan .wp-range { padding-top:14px; margin-top:12px; border-top:1px solid var(--border-soft) }
-.wm-plan .wp-range .hint { font-size:13px; margin-top:6px }
 .wm-plan footer { position:sticky; bottom:0; background:white; padding:10px 0 max(10px,env(safe-area-inset-bottom)); z-index:1 }
 .wm-plan [data-preview] { width:100%; border-radius:14px; min-height:48px; font-size:16px; font-weight:800; background:linear-gradient(115deg,#102c55,#194a88) }
 .wm-plan [data-status]:not(:empty),.wm-plan [role=alert]:not(:empty) { font-size:14px; color:#16624e; background:#edf7f5; padding:10px; margin-bottom:8px; border-radius:8px }
 .wm-plan [data-status].is-error,.wm-plan [role=alert]:not(:empty) { color:#853323; background:#fff0eb }
-.wm-plan dialog { width:min(450px,calc(100% - 32px)); max-height:88dvh; border:none; border-radius:20px; padding:20px; color:var(--ink); box-shadow:0 12px 52px #10224436 }
+.wm-plan dialog { width:min(540px,calc(100% - 32px)); max-height:88dvh; border:none; border-radius:20px; padding:20px; color:var(--ink); box-shadow:0 12px 52px #10224436 }
 .wm-plan dialog::backdrop { background:#0c203899; backdrop-filter:blur(3px) }
 .wm-plan dialog p { font-size:14px; margin-top:6px }
 .wm-plan dialog ul { max-height:38dvh; padding:0; list-style:none; overflow:auto; overscroll-behavior:contain; background:var(--bg2); border-radius:14px }
@@ -61,16 +42,105 @@
 .wm-plan dialog li+li { border-top:1px solid var(--line) }
 .wm-plan dialog .wm-actions { margin-top:12px; gap:8px }
 .wm-plan dialog .primary { flex:1 }
+
+.wm-plan :is(.wp-editor,.wp-calendar) { min-width:0; scroll-margin:90px 0 100px }
+.wm-plan .wp-title { flex-wrap:nowrap; margin-bottom:14px }
+.wm-plan .wp-title h2 { margin-right:auto; flex:none }
+.wm-plan .wp-title [data-group] { width:min(47%,240px); font-weight:700; color:var(--navy) }
+.wm-plan [data-refresh] { min-width:44px }
+.wm-plan .wp-columns { display:grid; grid-template-columns: minmax(0,1.22fr) minmax(0,1fr); gap:24px; align-items:start }
+.wm-plan :is(.wp-tools,.wp-tabs) { display:grid; grid-template-columns:1fr 1.34fr 1fr; gap:6px; margin:12px 0 16px }
+.wm-plan .wp-tools button,.wm-plan .wp-tabs button { padding:8px 4px; font-size:15px; font-weight:750; min-height:44px; color:var(--wp-blue); background:#edf4fd; border:none; border-radius:12px }
+.wm-plan .wp-tools [data-bulk],.wm-plan .wp-tabs [aria-pressed=true] { color:white; background:var(--navy) }
+.wm-plan .wp-calendar { border-radius:18px; overflow:hidden; border:1px solid #dae4f0; box-shadow:0 5px 15px #09254d0d }
+.wm-plan .wp-band { background:linear-gradient(118deg,#10294e 15%,#1c548e); padding:15px 18px; color:#fff }
+.wm-plan .wp-band :is(strong,b) { color:white; font-size:21px; font-weight:800 }
+.wm-plan .wp-band small { display:block; font-size:13px; color:#dbeaff; margin-top:3px; font-weight:600 }
+.wm-plan [data-count] { text-align:right }
+.wm-plan .wp-grid { display:grid; grid-template-columns: .8fr repeat(5,minmax(0,1fr)); gap:6px; padding:10px 12px 6px 6px; text-align:center; align-items:center; font-variant-numeric:tabular-nums }
+.wm-plan .wp-grid>span { font-size:14px; font-weight:700; color:var(--muted); padding-block:3px }
+.wm-plan .wp-grid>strong { font-size:15px; color:var(--navy) }
+.wm-plan .wp-grid button { position:relative; min-height:55px; flex-direction:column; gap:1px; padding:4px 0; border:1px solid #e0eafa; border-radius:11px; background:#eff5fd; color:#193e72; line-height:1.3 }
+.wm-plan .wp-grid time { color:inherit; opacity:.86; font-size:13px; font-weight:550 }
+.wm-plan .wp-grid b { color:inherit; font-size:16px; font-weight:800 }
+.wm-plan .wp-grid :is(.is-empty,.is-past) { background:#fafbfd; color:#59697f; border-color:#ecf0f6 }
+.wm-plan .wp-grid button:hover { border-color:#5c8bc7 }
+.wm-plan .wp-grid [aria-pressed=true] { background:linear-gradient(120deg,#15396e,#245b9d); color:white; border-color:#173c73; box-shadow:0 4px 9px #14376533 }
+.wm-plan .wp-grid .is-dirty:after,.wm-plan .wp-key i { content:""; display:inline-block; width:7px; height:7px; border-radius:100%; background:#eb823a; box-shadow:0 0 0 1px white }
+.wm-plan .wp-grid .is-dirty:after { position:absolute; top:2px; right:2px }
+.wm-plan .wp-key { display:flex; gap:12px; padding:6px 14px 12px; color:#495e79; font-size:13px; font-weight:550 }
+.wm-plan .wp-key span:first-child { margin-right:auto }
+.wm-plan .wp-key i { margin-right:4px; vertical-align:middle }
+.wm-plan .wp-nav { justify-content:flex-start; gap:6px; flex-wrap:nowrap }
+.wm-plan .wp-nav h3 { font-size:18px; color:var(--navy); text-align:center; flex:1; margin:0 }
+.wm-plan .wp-nav [data-step] { font-size:24px; padding:0; width:44px; line-height:1 }
+.wm-plan [data-top] { display:none }
+.wm-plan .wp-release { font-size:14px; margin:7px 0 12px; text-align:center }
+.wm-plan :is([data-add],[data-duplicate],[data-more],[data-starter]) { width:100%; margin-top:8px; font-size:14px }
+.wm-plan [data-add] { border:1px dashed #89a7c9; color:var(--wp-blue); background:#f6faff }
+.wm-plan [data-duplicate] { border:none; color:var(--wp-blue) }
+.wm-plan :is(.wp-item,.wp-removed,dialog) { overflow-wrap:anywhere }
+.wm-plan .wp-foot { display:grid; grid-template-columns:auto 1fr }
+.wm-plan .wp-foot button { min-height:48px; padding-inline:12px; border-radius:12px }
+.wm-plan footer { margin-top:12px; border-top:1px solid var(--border-soft) }
+.wm-plan dialog { margin:auto; overscroll-behavior:contain }
+.wm-plan dialog h3 { font-size:21px; font-weight:800; color:var(--navy) }
+.wm-plan dialog .wp-tabs { grid-template-columns:1fr 1fr }
+.wm-plan dialog fieldset { border:none; margin:10px 0; min-width:0; padding:0 }
+.wm-plan dialog legend { color:#344e70; font-size:14px; font-weight:700; margin-bottom:5px }
+.wm-plan .wp-picks { display:grid; grid-template-columns:repeat(auto-fit,minmax(40px,1fr)); gap:5px }
+.wm-plan .wp-picks label { position:relative; display:block; cursor:pointer }
+.wm-plan .wp-picks input { position:absolute; opacity:0; width:1px; height:1px }
+.wm-plan .wp-picks span { display:grid; place-items:center; min-height:44px; border-radius:10px; border:1px solid #cedbed; font-size:15px }
+.wm-plan .wp-picks input:checked+span { background:#19477f; color:white; border-color:#19477f }
+.wm-plan .wp-picks input:focus-visible+span { outline:3px solid #609ceb; outline-offset:1px }
+.wm-plan .wp-batch { margin-top:14px }
+.wm-plan .wp-batch [data-drop] { margin:4px 0 0 auto; border:0; font-size:13px; color:#913b24 }
+.wm-plan dialog :is([data-edit],.wp-patch,.wp-line,[data-receive]),.wm-plan dialog>label { margin-top:12px }
+.wm-plan .wp-line button { flex:1; padding-inline:5px; font-size:14px }
+.wm-plan .wp-patch { display:grid; grid-template-columns:110px 1fr; align-items:center; gap:4px }
+.wm-plan .wp-patch .choice,.wm-plan dialog .choice { font-size:14px; display:flex; align-items:center; gap:6px; min-height:44px }
+.wm-plan .wp-sample { margin-top:12px; display:grid; grid-template-columns:repeat(2,1fr) 1.6fr 1.6fr 1.6fr 2fr; text-align:center; gap:6px 2px; padding:10px 4px; background:var(--bg2); font-size:12px; color:var(--wp-blue); border-radius:10px; word-break:keep-all }
+.wm-plan .wp-sample span:nth-child(-n+6) { font-weight:800 }
+.wm-plan [data-paste] { white-space:pre; tab-size:7; overflow:auto }
+.wm-plan [data-template] { width:100%; margin-top:8px; font-size:14px; color:var(--navy); background:#edf4fd; border:none }
+.wm-plan .wp-picks label+label { margin:0 }
+.wm-plan button:disabled { cursor:default }
+.wm-plan :is(dialog input,dialog textarea,dialog select) { scroll-margin-bottom:82px }
+.wm-plan [data-rows] :is(input,textarea,select,summary) { scroll-margin-bottom:150px }
+@media(max-width:880px) {
+  .admin-desk .wm-plan footer { bottom:calc(62px + env(safe-area-inset-bottom)); padding-bottom:10px }
+  .admin-desk .wm-plan { scroll-margin-top:62px }
+}
+.wm-plan [data-paste] { margin-top:10px }
+.wm-plan dialog li small { display:block; color:#924820; font-size:14px }
+.wm-plan dialog li p { white-space:pre-wrap }
+.wm-plan dialog .wm-actions { position:sticky; bottom:-18px; background:white; padding-block:10px; flex-wrap:nowrap; z-index:1 }
+@media(max-width:900px) {
+  .wm-plan .wp-columns { grid-template-columns:100%; gap:16px }
+  .wm-plan [data-top] { display:flex }
+}
 @media(max-width:560px) {
-  .wm-plan { padding:14px }
-  .wm-plan .wp-pickers { grid-template-columns:minmax(0,1fr); gap:8px }
-  .wm-plan .wp-pickers label:not(.choice) { grid-template-columns:60px minmax(0,1fr); align-items:center }
-  .wm-plan .wp-calendar { padding:12px 10px }
-  .wm-plan .wp-days span { font-size:12px }
+  .wm-plan { padding:12px }
+  .wm-plan .wp-title h2 { font-size:20px }
+  .wm-plan .wp-grid { gap:4px; padding:6px 6px 5px 2px }
+  .wm-plan .wp-grid button { min-height:48px; border-radius:9px }
+  .wm-plan .wp-grid time { font-size:12px }
+  .wm-plan .wp-grid b,.wm-plan .wp-grid>strong { font-size:14px }
+  .wm-plan .wp-band { padding:12px 14px }
+  .wm-plan .wp-band :is(strong,b) { font-size:19px }
+  .wm-plan .wp-key { font-size:12px; gap:9px; padding:5px 9px 10px }
+  .wm-plan .wp-tools button { font-size:14px }
+  .wm-plan .wp-nav h3 { font-size:16px }
   .wm-plan .wp-fields > div { gap:8px }
+  .wm-plan dialog { padding:16px }
+  .wm-plan dialog .wm-actions { bottom:-15px }
 }
 @media(max-width:355px) {
-  .wm-plan { padding:10px }
-  .wm-plan .wp-calendar { padding-inline:7px }
+  .wm-plan { padding:8px }
+  .wm-plan .wp-band { padding-inline:10px; flex-wrap:nowrap }
+  .wm-plan .wp-band small { font-size:12px }
+  .wm-plan .wp-tools button,.wm-plan .wp-key { font-size:12px }
+  .wm-plan .wp-nav [data-top] { padding-inline:5px }
   .wm-plan .wp-fields > div { grid-template-columns:minmax(0,1fr) }
 }

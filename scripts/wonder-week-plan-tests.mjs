@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { calendarFor, newItem, changesFor } from '../wonder-week-plan.js';
+import { combine, edits, exportSheet, parseSheet } from '../wonder-plan-editor.js';
 
 export async function checkWeekPlan({ db, json, as, ids, deny, yes }) {
   await db.exec('reset role');
@@ -59,5 +60,38 @@ export async function checkWeekPlan({ db, json, as, ids, deny, yes }) {
   const locked=await call(b);
   assert.ok(at(locked,0,'발성').locked);
   await deny(()=>call(b,{revision:locked.revision,changes:[{...copy[0],id:tid,remove:true}]}),'작성 중인 과제 보호');
+  await db.exec('reset role');
+  await db.query("update wonder_private.programs set policy=policy||jsonb_build_object('training_start',current_date+(9-extract(isodow from current_date)::int),'weeks',6) where id=$1",[program]);
+  const blank=await group('6주 시험반');
+  await as(ids[0]);
+  const empty=await call(blank), calendar=calendarFor(empty);
+  const dates=calendar.flatMap(w=>w.days);
+  assert.equal(dates.length,30);
+  assert.equal(new Date(dates[0]).getUTCDay(),2);
+  assert.equal(new Date(dates.at(-1)).getUTCDay(),1);
+  const lessons=dates.flatMap((d,i)=>[['보이스','audio'],['스피치','video'],['답변','text'],['기업분석','text']].map(([title,kind])=>
+    newItem(d,{title,kind,prompt:'안내 '+i+'\n"문장"\t연습'})));
+  const sheet=exportSheet(lessons,calendar);
+  const parsed=parseSheet(sheet,calendar);
+  assert.equal(exportSheet(parsed,calendar),sheet);
+  assert.throws(()=>parseSheet('7\t월\t오류\t글',calendar));
+  assert.throws(()=>parseSheet('1\t화\t오류\t글\t24:30',calendar));
+  assert.throws(()=>parseSheet('1\t화\t오류\t글\n1\t화\t오류\t영상',calendar));
+  const inputRows=combine([],parsed,empty.today);
+  const batch={revision:empty.revision,changes:edits(empty,inputRows.rows)};
+  const saved=await call(blank,batch);
+  yes(saved.items.length===120 && saved.items.every(t=>t.time==='23:59'),'화요일 개강 6주 표의 120개 과제 일괄 저장');
+  await deny(()=>call(blank,batch),'이전 편성표 중복 재시도 거부');
+  assert.equal(combine(saved.items,parsed,saved.today).skipped,120);
+  const voice=saved.items.filter(t=>t.title==='보이스');
+  const patch=voice.map(t=>({...t,patch:{time:'21:15'}}));
+  const edited=combine(saved.items,patch,saved.today,'edit');
+  assert.equal(edited.updated,30);
+  const update=edits(saved,edited.rows);
+  const final=await call(blank,{revision:saved.revision,changes:update});
+  yes(voice.every(t=>final.items.some(v=>v.id===t.id&&v.prompt===t.prompt&&v.time==='21:15')),'마감만 일괄 수정할 때 서로 다른 안내와 과제 번호 보존');
+  const protectedRows=[{...voice[0],single:true},{...voice[1],locked:'작업 시작'},{...voice[2],cancelled:true}];
+  assert.equal(combine(protectedRows,voice.slice(0,3).map(t=>({...t,time:'16:00'})),saved.today,'repeat').skipped,3);
+  assert.equal(combine(protectedRows,patch.slice(1,3),saved.today,'edit').skipped,2);
   await db.exec('reset role');
 }
