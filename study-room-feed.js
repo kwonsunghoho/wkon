@@ -96,7 +96,7 @@ window.createStudyRoomFeed = function ({roomId, esc, fmt, answerTitle, attachmen
       }
     },
     lock() {invalidate(true); host = null;},
-    mount(element, room) {
+    mount(element, room, writeButton = '') {
       host = element;
       const types = room.role === 'observer' ? [['all','전체'],['answer','과제 제출물']] :
         [['all','전체'],['post','게시판 글'],['answer','과제 제출물']];
@@ -104,7 +104,8 @@ window.createStudyRoomFeed = function ({roomId, esc, fmt, answerTitle, attachmen
         ${types.map(([value,label]) => `<button type="button" data-feed-kind="${value}">${label}</button>`).join('')}</div>
         <button type="button" data-feed-refresh aria-label="전체 글 새로고침" title="새로고침">↻</button></div>
         <div class="feed-filters"><select id="feed-author" aria-label="작성자 필터"></select>
-        <select id="feed-task" aria-label="과제 필터"></select></div>
+        <select id="feed-task" aria-label="과제 필터"></select>
+        ${writeButton}</div>
         <div class="feed-list">${items.map(card).join('')}</div>
         <p role="status" data-feed-status></p><p role="alert"></p><button type="button" data-feed-next hidden></button>`;
       host.addEventListener('click', event => {

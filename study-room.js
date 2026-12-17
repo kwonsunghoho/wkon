@@ -48,6 +48,13 @@
   }});
   const board = window.createStudyRoomBoard({roomId,esc,fmt,session:sessionScope.signal,
     onChange:() => feed.invalidate(), onReplies:feed.updateReplies, showDialog,
+    onFeedPost() {
+      // 작성자·과제 필터로 방금 올린 게시글이 가려지지 않게 한다.
+      feed.invalidate(true);
+      message = '팀 게시판에 글을 올렸습니다.';
+      render();
+      root.querySelector('[data-cmd="feed-write"]')?.focus({preventScroll:true});
+    },
     onOpen(postId) {
       pushView();
       boardPostId = postId;
@@ -332,7 +339,7 @@
       ${tab!=='log'?`<aside><h3>모임 안내</h3><p>${esc(t?.notice||'등록된 공지가 없습니다.')}</p>${t?`<hr><h3>팀 제출 현황</h3><p>${t.answers.filter(a=>room.members.some(m=>m.id===a.member)).length} / ${room.members.length}명</p>
       ${room.role==='owner'&&ongoing?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside>`:''}</div>`}`;
     if(tab==='board')board.mount(document.getElementById('study-board'),room,boardPostId,!!feedSource);
-    if(tab==='feed')feed.mount(document.getElementById('feed-content'),room);
+    if(tab==='feed')feed.mount(document.getElementById('feed-content'),room,board.feedWriteButton(room));
     visibleFeedback?.disconnect();
     root.querySelectorAll('[data-seen]').forEach(node=>visibleFeedback?.observe(node));
     rememberView();
@@ -468,6 +475,7 @@
         } else {selectVisibleTask();render();}
         root.querySelector('[aria-current=page]')?.focus();return;
       }
+      if(cmd==='feed-write'){board.writeFromFeed(room);return;}
       if(cmd==='feed-back'){navigation.back();return;}
       if(cmd==='feed-detail'){
         const {kind,id,task:sourceTask}=b.dataset;

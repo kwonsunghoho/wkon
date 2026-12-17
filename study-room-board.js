@@ -1,5 +1,5 @@
 'use strict';
-window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, session, onChange, onReplies, onOpen, onBack, showDialog}) {
+window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, session, onChange, onFeedPost, onReplies, onOpen, onBack, showDialog}) {
   const dialog = document.getElementById('board-editor');
   const form = dialog.querySelector('form');
   const confirmDialog = document.getElementById('board-confirm');
@@ -19,7 +19,7 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
   let message = '', error = '';
   const drafts = new Map();
   const media = new Map();
-  const writable = () => room.status !== 'ended' && room.role !== 'observer';
+  const writable = (state = room) => ['open','closed'].includes(state.status) && ['owner','member'].includes(state.role);
   const currentPost = (id) => thread?.post && thread.post.id === id ? thread.post : posts?.find(post => post.id === id);
   const postTitle = (post) => post.title || post.preview_title || post.body?.trim().split('\n')[0]?.trim().slice(0,100) || post.files[0]?.name.slice(0,100) || '제목 없는 글';
   const playable = (mime) => /^(audio|video)\//.test(mime);
@@ -202,8 +202,8 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
     render();
   }
 
-  function showEditor(post) {
-    editor = {id:post?.id || uuid(),change:uuid(),post,removed:new Set()};
+  function showEditor(post, fromFeed = false) {
+    editor = {fromFeed,id:post?.id || uuid(),change:uuid(),post,removed:new Set()};
     form.reset();
     form.elements.title.value = post ? postTitle(post) : '';
     form.elements.body.value = post?.body || '';
@@ -460,9 +460,15 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
             throw error;
           });
         window.reportOperation?.('post',editing.id,'ok');
-        onChange();
         if (editor !== editing) return;
         dialog.close();
+        if (editing.fromFeed) {
+          // 팀 게시판에 다시 들어갈 때 새 글까지 불러온다.
+          posts = null;
+          onFeedPost();
+          return;
+        }
+        onChange();
         message = editing.post ? '글을 수정했습니다.' : '팀 게시판에 글을 올렸습니다.';
         try {
           if(editing.post&&thread?.id===editing.id){media.clear();await loadPost(thread);}
@@ -502,6 +508,14 @@ window.createStudyRoomBoard = function createStudyRoomBoard({roomId, esc, fmt, s
 
   return {
     saving:() => busy,
+    feedWriteButton(state) {
+      return writable(state) ? `<button type="button" class="primary" data-cmd="feed-write" aria-haspopup="dialog">${writeIcon} 글쓰기</button>` : '';
+    },
+    writeFromFeed(state) {
+      if (!writable(state)) return;
+      if (busy) throw {userMessage:'게시판을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.'};
+      showEditor(null, true);
+    },
     mount(element, state, postId, fromFeed) {
       host = element;
       room = state;
