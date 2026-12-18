@@ -121,9 +121,9 @@
    }finally{locked=false;}
   }
   const unload=e=>{if(dirty){e.preventDefault();e.returnValue='';}};
-  // 담당자가 학생 명단에서 연 로그북만 같은 주소에 한 단계 더 기록한다.
+  // 담당자가 학생 명단이나 교재 미리보기에서 연 로그북을 한 단계만 기록한다.
   // 학생과 주차를 바꿔도 뒤로가기 한 번이면 원래 명단으로 돌아간다.
-  const fromList=students.length>0;
+  const fromList=students.length>0||!!preview;
   const listUrl=location.href;
   const inBook=()=>fromList&&history.state?.moncStudentBook===true;
   function addEntry(){
@@ -265,7 +265,10 @@
   dialog.oncancel=e=>{e.preventDefault();close();};
   window.addEventListener('beforeunload',unload);
   dialog.textContent='승준로그북을 불러오는 중입니다.';dialog.showModal();
-  if(fromList){addEntry();window.addEventListener('popstate',onBack);}
+  if(fromList){
+   window.MONC_DESK_HISTORY?.book(()=>window.MONC_BOOK({api,esc,enrollment,students,preview,start:unit,voiceImages,plates}));
+   addEntry();window.addEventListener('popstate',onBack);
+  }
   if(preview){
    book={voiceImages,plates,student:'',course:'',today:'',visible:true,editable:false,teacher:false,units:preview,pages:[]};
    unit=start;draw();

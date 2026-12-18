@@ -128,7 +128,7 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
   x.start.onchange=()=>{if(x.end.value<x.start.value||x.end.value===day)x.end.value=x.start.value;x.end.min=x.start.value;update();};
   f.oninput=update;update();
   f.onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(f));run(()=>write('schedule_share',data),async()=>{
-   close();S.date=data.start;S.tab='schedule';S.view='month';history.replaceState(history.state,'','#schedule');await refresh();message('팀 일정에 공유했습니다.');
+   await close();S.date=data.start;S.tab='schedule';S.view='month';history.replaceState(history.state,'','#schedule');await refresh();message('팀 일정에 공유했습니다.');
   });};
  }
  function availability(r){
@@ -227,7 +227,7 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
     $('#tmReturn').onclick=()=>compare(items,dest,note);
     $('#tmCommit').onclick=()=>run(()=>write('schedule_transfer',{source:owner,target:dest,note,
      expected:items.map(({kind,id,revision,new_due})=>({kind,id,revision,new_due}))}),async()=>{
-     close();await refresh();message(name(dest)+' 님에게 '+items.length+'건을 인계했습니다.');
+     await close();await refresh();message(name(dest)+' 님에게 '+items.length+'건을 인계했습니다.');
     });
    };
   }

@@ -1,5 +1,5 @@
 // 기존 반 시간표에서 학생 등록과 과제 배정을 마친다.
-window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
+window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
  const $=id=>document.getElementById(id);
  const action=(text,key,primary=false)=>btn(text,key,'',primary);
  const head=(t,title)=>`<header class="ct-head"><div><small class="rs-sub">${esc(t.title)} · ${day(t.starts)} 개강</small><h2>${title}</h2></div>${action('반으로','back')}</header>`;
@@ -137,7 +137,7 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
   }
   if(k==='feedback'){
    if(!Array.from($('acCourse').options).some(x=>x.value===t.course_id))throw Error('forbidden');
-   $('acCourse').value=t.course_id;mode('');$('acCourse').dispatchEvent(new Event('change'));return;
+   await change('',t.course_id);return;
   }
   if(k==='roster')await roster(t);else await tasks(t);
   box.scrollIntoView({block:'start'});

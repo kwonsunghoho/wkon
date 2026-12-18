@@ -60,7 +60,8 @@
    connectBook();
    hub.scrollIntoView({block:'start'});
    window.MONC_FLIGHT?.archive($('flightArchive'),eid);
-   bind('#lrBack',()=>{if(location.hash==='#archive')history.replaceState(null,'',location.pathname+location.search);return desk?teacher():student();});
+   if(desk)window.MONC_DESK_HISTORY?.open('archive',()=>hub.openArchive?.(eid));
+   bind('#lrBack',()=>{if(desk&&window.MONC_DESK_HISTORY?.back('archive'))return;if(location.hash==='#archive')history.replaceState(null,'',location.pathname+location.search);return desk?teacher():student();});
    if(!eid)return;
    let parent=null;
    bind('[data-edit]',b=>{const n=a.notes[b.dataset.edit];parent=n.id;$('lrNote').value=n.body;$('lrNotes').querySelector('button').textContent='수정 이력 남기기';$('lrNote').focus();});
@@ -138,7 +139,11 @@
     ${d.missing.map(contact).join('')||'<p>연락할 학생이 없습니다.</p>'}</section></div><h3>피드백 목록</h3>`);
    if(location.hash==='#follow')$('follow').scrollIntoView({block:'start'});
    connectBook(readers);
-   bind('[data-student]',b=>{const s=d.students[b.dataset.student];return archive(s.id,s.name);});
+   hub.openArchive=eid=>{
+    const s=d.students.find(row=>row.id===eid);
+    if(s&&valid())return archive(s.id,s.name);
+   };
+   bind('[data-student]',b=>hub.openArchive(d.students[b.dataset.student].id));
    if($('lrStart'))$('lrStart').onsubmit=e=>{e.preventDefault();action(async()=>{
     const weeks=Array.from({length:7},(_,i)=>({prompt:$('prompt'+(i+1)).value.trim(),kind:$('kind'+(i+1)).value}));
     if(!confirm(d.term.title+'에 평일 과제를 일괄 배정합니다. 시작 후에는 다시 배정할 수 없습니다.'))return;

@@ -41,6 +41,10 @@ if(process.env.MONC_WEEK_SAMPLE==='1'){
  }
  await p.setViewportSize({width,height:width===375?812:900});
 }
+await p.click('.wk-actions summary');await p.click('#opAddEvent');await p.waitForSelector('#opEventForm');
+await p.goBack();await p.waitForSelector('#opsDialog',{state:'hidden'});await p.waitForSelector('.wk-top');
+assert.equal(new URL(p.url()).hash,'#schedule');
+await p.goForward();await p.waitForSelector('#opEventForm');await p.keyboard.press('Escape');await p.waitForSelector('#opsDialog',{state:'hidden'});
 await p.click('#tmFilter');await p.selectOption('#tmWho',{label:'한지우'});await p.waitForSelector('.wk-board tbody tr:only-child',{state:'attached'});
 await p.selectOption('#tmWho','');
 await p.click('[data-unit=month]');await p.waitForSelector('.tm-agenda :text("김하늘")');
@@ -75,7 +79,8 @@ await visit(1,'work');await p.click('.job-row:has-text("주간 면접 자료")')
 await p.waitForSelector('#jobConfirm');await p.waitForSelector('.tm-guide:has-text("이가람 → 윤서진")');await p.waitForSelector('.job-log:has-text("수업 자료는 공유 폴더에 올렸습니다. 상담 전 신청 내용을 확인해 주세요.")');
 await p.evaluate(()=>{const d=document.querySelector('dialog');d.scrollTop=0;});await p.mouse.move(0,0);
 if(process.env.MONC_QA_OUTPUT)await p.screenshot({path:require('node:path').join(process.env.MONC_QA_OUTPUT,'sreceived'+width+'.png')});
-await p.click('#jobConfirm');await p.waitForSelector('[data-transition=doing]');await p.click('#opsClose');
+await p.goBack();await p.waitForSelector('#opsDialog',{state:'hidden'});await p.waitForSelector('.job-sheet');
+await p.click('.job-row:has-text("주간 면접 자료")');await p.click('#jobConfirm');await p.waitForSelector('[data-transition=doing]');await p.click('#opsClose');
 await visit(2,'work');assert.equal(await p.locator('.job-row:has-text("주간 면접 자료")').count(),0);
 await visit(2,'schedule');await p.click('.wk-actions summary');await p.click('#tmTransfer');await p.waitForSelector('#tmPick');assert.equal(await p.locator('#tmNext').count(),0);
 assert.deepEqual(errors,[]);console.log(width,'휴무 등록·취소, 3건 인계·확인, 권한 및 일정 화면 전환 통과');

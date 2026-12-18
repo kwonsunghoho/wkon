@@ -17,6 +17,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.exposeFunction('localCall',async (name,a)=>{
     try{
      if(failOnce&&a?.p_action==='log_write'){failOnce=false;return {error:{message:'offline'}};}
+     // 이 시나리오의 DB는 재학생 자격 열 도입 전 버전이다. 합성 학생에게만 승인 상태를 준다.
+     if(role===4&&name==='academy_api'&&a.p_action==='bootstrap')return {data:{...await ac(student,'bootstrap',a.p),logEligible:true}};
      if(firstClass&&a?.p_action==='term_board')return {data:{...await ac(0,'term_board',a.p),terms:[]}};
      if(name==='monc_hub_api')return {data:{plan:false,items:[]}};
      if(!['academy_api','operations_api'].includes(name))return {data:[]};
@@ -144,7 +146,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.click('#gdPreview');await p.waitForSelector('#acBook .bk-week-task');
    assert.ok(await p.locator('#acBook textarea').first().getAttribute('readonly')!==null);
    assert.match(await p.innerText('#acBook'),/첫 문장에서/);
-   await shot('preview');await p.click('#bkExit');
+   await shot('preview');await p.goBack();await p.waitForSelector('#acBook',{state:'detached'});
+   assert.match(await p.inputValue('#gdTask'),/스크립트/);
    await p.click('#gdSave');await p.waitForFunction(()=>document.querySelector('#gdInfo').textContent.includes('저장 완료'));
    await p.reload();await p.waitForSelector('#gdTask');await week(1);
    assert.match(await p.inputValue('#gdTask'),/스크립트/);

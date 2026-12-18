@@ -59,9 +59,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.evaluate(()=>window.scrollTo(0,0));await p.waitForSelector('text=저장됨',{state:'attached',timeout:2600}).catch(()=>{});
   if(process.env.MONC_TERM_SHOTS)await p.screenshot({path:path.join(process.env.MONC_TERM_SHOTS,'hub-draft'+width+'.png'),fullPage:true});
+  await p.goBack();await p.waitForSelector('#follow');
+  await p.goForward();await p.waitForSelector('#acFeedback');
+  assert.match(await p.inputValue('#acFeedback'),/연습 예시/);
   await p.click('#acBack');await p.waitForSelector('#follow');
   await p.click('[data-student="0"]');await p.fill('#lrNote','강점과 근거를 연결하는 연습');await p.click('#lrNotes button');
-  await p.waitForSelector('[data-edit]');await p.click('#lrBack');await p.waitForSelector('#follow');
+  await p.waitForSelector('[data-edit]');await p.goBack();await p.waitForSelector('#follow');
+  await p.goForward();await p.waitForSelector('#lrNote');await p.click('#lrBack');await p.waitForSelector('#follow');
   await visit(4);await p.waitForSelector('#acTasks li');await shot('student');
   await p.click('#lrArchive');await p.click('.lr-fold summary');await p.waitForSelector('blockquote');await shot('archive');
   assert.equal(await p.locator('#lrNote').count(),0);assert.ok(!await p.isVisible('#acTasks'));

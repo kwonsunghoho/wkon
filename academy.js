@@ -114,6 +114,11 @@
   async function open(taskId,enrollmentId){
     await flush();stopRecording();
     const data=await api('open',{task_id:taskId,enrollment_id:enrollmentId});
+    if(desk&&!current)window.MONC_DESK_HISTORY?.open('editor',()=>open(taskId,enrollmentId),()=>guarded(async()=>{
+      await flush();
+      if(dirty)throw Error('conflict');
+      current=null;$('acEditor').hidden=true;$('acList').hidden=false;
+    }));
     current=data;current.enrollment_id=enrollmentId;dirty=false;blocked=false;uploadedId=null;uploadTicket=null;resumeUpload=null;submitRequest=null;
     $('acList').hidden=true;$('acEditor').hidden=false;msg('');renderEditor();$('acEditor').scrollIntoView({block:'start'});
   }
@@ -146,7 +151,7 @@
       });
       $('acBack').after(back);
     }
-    $('acBack').onclick=()=>guarded(async()=>{if(busyUpload||recorder?.state==='recording'){msg('업로드 또는 녹음이 끝난 뒤 이동해 주세요.',true);return;}await flush();stopRecording();current=null;dirty=false;$('acEditor').hidden=true;$('acList').hidden=false;await list();});
+    $('acBack').onclick=()=>window.MONC_DESK_HISTORY?.back('editor')||guarded(async()=>{if(busyUpload||recorder?.state==='recording'){msg('업로드 또는 녹음이 끝난 뒤 이동해 주세요.',true);return;}await flush();stopRecording();current=null;dirty=false;$('acEditor').hidden=true;$('acList').hidden=false;await list();});
     if($('acPlay'))$('acPlay').onclick=()=>guarded(async()=>{
       const data=await MONC_MEDIA.read(v.media.id);
       if(data.expired){$('acPlayer').textContent='보관기간이 끝나 파일을 재생할 수 없어요. 제출 기록과 피드백은 남아 있어요.';return;}
@@ -283,6 +288,7 @@
     function manage(mode){
       const plan=mode==='plan';
       if(!(plan?boot.plan_class:boot.register))return;
+      window.MONC_DESK_HISTORY?.open(mode,()=>manage(mode),clearAdmin);
       $('acPlan').setAttribute('aria-expanded',plan);
       $('acRegister').setAttribute('aria-expanded',!plan);
       $('acAdmin').hidden=false;$('acPlanning').hidden=!plan;$('acRegistration').hidden=plan;
@@ -291,13 +297,14 @@
     }
     $('acPlan').onclick=()=>manage('plan');
     $('acRegister').onclick=()=>manage('register');
-    $('acClose').onclick=()=>{
+    $('acClose').onclick=()=>window.MONC_DESK_HISTORY?.back($('acPlanning').hidden?'register':'plan')||clearAdmin();
+    function clearAdmin(){
       $('acAdmin').hidden=true;resetMember();lookup++;
       $('acPlan').setAttribute('aria-expanded','false');
       $('acRegister').setAttribute('aria-expanded','false');
     };
     const mode=location.hash.slice(1);
-    if(['plan','register'].includes(mode))manage(mode);
+    if(['plan','register'].includes(mode))queueMicrotask(()=>manage(mode));
     $('acCourseForm').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{
       const r=await api('create_course',{title:$('acNewCourse').value});await fillBoot();
       $('acManageCourse').value=r.id;$('acNewCourse').value='';listTools();await teachers();message('수업을 만들었습니다. 담당 선생님을 지정해 주세요.');

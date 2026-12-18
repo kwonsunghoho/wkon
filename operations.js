@@ -137,10 +137,33 @@
   $('#opsTools').innerHTML=`<form id="opMemberSearch" class="ops-filter"><label>홈페이지 회원 찾기<input name="query" minlength="2" required placeholder="이름 또는 이메일"></label><button class="primary">회원 검색</button></form><div id="opMembers"></div>`;
   $('#opsContent').innerHTML=panel('등록된 직원',S.staff.map(s=>`<div class="ops-staff-row ops-row"><div><strong>${E(s.name)}</strong><p class="ops-caption">${s.active?[s.schedule?'일정':'',s.work?'업무·공지':''].filter(Boolean).join(' · ')||'메뉴 미부여':'비활성'}${!s.member_id?' · 계정 연결 없음':''}</p></div>${s.member_id?button('권한 수정',`data-staff="${s.id}"`):''}</div>`).join(''));
  }
- function show(title,html){if(!dialog.open)focusBefore=document.activeElement;dialog.scrollTop=0;$('#opsDialogTitle').textContent=title;$('#opsDialogBody').innerHTML=html;$('#opsDialogMessage').textContent='';$('#opsDialogMessage').className='';if(!dialog.open)dialog.showModal();else $('#opsClose').focus({preventScroll:true});dialog.scrollTop=0;}
- function close(){dialog.close();}
+ // 일정·업무 창은 같은 탭에서 한 단계만 차지한다. 창 안의 내용 변경은 기록을 늘리지 않는다.
+ let layer=0,closing=null,submitted=false;
+ function show(title,html){
+  if(!dialog.open){
+   focusBefore=document.activeElement;submitted=false;
+   history.pushState({...history.state,opsLayer:++layer},'');
+  }
+  dialog.scrollTop=0;$('#opsDialogTitle').textContent=title;$('#opsDialogBody').innerHTML=html;$('#opsDialogMessage').textContent='';$('#opsDialogMessage').className='';if(!dialog.open)dialog.showModal();else $('#opsClose').focus({preventScroll:true});dialog.scrollTop=0;}
+ function close(){
+  if(!dialog.open)return;
+  if(history.state?.opsLayer===layer){
+   return new Promise(resolve=>{closing=resolve;history.back();});
+  }
+  dialog.close();
+ }
+ dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+ window.addEventListener('popstate',()=>{
+  if(history.state?.opsLayer===layer){
+   if(submitted){history.back();return;}
+   if(!dialog.open&&layer)dialog.showModal();
+   return;
+  }
+  if(dialog.open)dialog.close();
+  if(closing){const done=closing;closing=null;done();}
+ });
  dialog.addEventListener('close',()=>{const id=focusBefore?.dataset.work;const target=id?document.querySelector(`[data-work="${id}"]`):focusBefore;(target?.isConnected?target:$('#opsRefresh')).focus();});
- async function run(fn,done){const buttons=[...dialog.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);$('#opsDialogMessage').textContent='저장 중…';try{await fn();if(done)await done();else{close();await refresh();message('저장했습니다.');}}catch(e){$('#opsDialogMessage').textContent=errorText(e);$('#opsDialogMessage').className='ops-error';$('#opsDialogMessage').scrollIntoView({block:'nearest'});}finally{buttons.forEach(b=>b.disabled=false);}}
+ async function run(fn,done){const buttons=[...dialog.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);$('#opsDialogMessage').textContent='저장 중…';try{await fn();submitted=true;if(done)await done();else{await close();await refresh();message('저장했습니다.');}}catch(e){$('#opsDialogMessage').textContent=errorText(e);$('#opsDialogMessage').className='ops-error';$('#opsDialogMessage').scrollIntoView({block:'nearest'});}finally{buttons.forEach(b=>b.disabled=false);}}
  function checks(staff,selected,key){return `<div class="ops-checks">${staff.map(s=>`<label class="ops-checkrow"><input type="checkbox" name="${key}" value="${s.id}" ${selected.includes(s.id)?'checked':''}>${E(s.name)}</label>`).join('')}</div>`;}
  async function editEvent(event){
   const series=event?(await api('schedule_series',{id:event.id})).items:[];
@@ -345,7 +368,7 @@
   if($('#opComment'))$('#opComment').onsubmit=e=>{e.preventDefault();save('work_comment',Object.fromEntries(new FormData(e.target)));};
  }
 
- function editStaff(m,s){show('직원 권한',`<form id="opStaffForm" class="ops-form"><label>표시 이름<input name="name" maxlength="80" required value="${E(s?.name||m.name||'')}"></label><label class="ops-checkrow"><input name="active" type="checkbox" ${s?.active!==false?'checked':''}>활성 직원</label><label class="ops-checkrow"><input name="schedule" type="checkbox" ${s?.schedule?'checked':''}>일정 공유</label><label class="ops-checkrow"><input name="work" type="checkbox" ${s?.work?'checked':''}>업무·공지 공유</label><button class="primary">권한 저장</button></form>`);$('#opStaffForm').onsubmit=ev=>{ev.preventDefault();const d=new FormData(ev.target);run(()=>write('staff_save',{member_id:s?.member_id||m.id,revision:s?.revision,name:d.get('name'),active:d.has('active'),schedule:d.has('schedule'),work:d.has('work')}),async()=>{Object.assign(S,await api('bootstrap'));close();render();});};}
+ function editStaff(m,s){show('직원 권한',`<form id="opStaffForm" class="ops-form"><label>표시 이름<input name="name" maxlength="80" required value="${E(s?.name||m.name||'')}"></label><label class="ops-checkrow"><input name="active" type="checkbox" ${s?.active!==false?'checked':''}>활성 직원</label><label class="ops-checkrow"><input name="schedule" type="checkbox" ${s?.schedule?'checked':''}>일정 공유</label><label class="ops-checkrow"><input name="work" type="checkbox" ${s?.work?'checked':''}>업무·공지 공유</label><button class="primary">권한 저장</button></form>`);$('#opStaffForm').onsubmit=ev=>{ev.preventDefault();const d=new FormData(ev.target);run(()=>write('staff_save',{member_id:s?.member_id||m.id,revision:s?.revision,name:d.get('name'),active:d.has('active'),schedule:d.has('schedule'),work:d.has('work')}),async()=>{Object.assign(S,await api('bootstrap'));await close();render();});};}
  $('#opsClose').onclick=close;$('#opsRefresh').onclick=refresh;
  document.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
@@ -356,8 +379,8 @@
    S.scope=b.dataset.scope;S.assignee='';S.filters=false;S.date=U.today();searchJobs('');return;
   }
   if(b.dataset.tab){
-   S.bulk=false;S.tab=b.dataset.tab;S.archived=false;S.date=U.today();
-   history.replaceState(history.state,'','#'+S.tab);refresh();
+   if(b.dataset.tab===S.tab)return;
+   location.hash=b.dataset.tab;
   }
   if(b.dataset.work)safe(()=>workDetail(b.dataset.work));
   if(b.dataset.event)safe(()=>eventDetail(S.events.find(e=>e.id===b.dataset.event)));
