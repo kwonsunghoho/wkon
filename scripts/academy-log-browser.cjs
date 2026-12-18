@@ -119,6 +119,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.waitForFunction(()=>document.querySelector('#bkStatus').textContent==='저장됨');
    if(width===375){await p.click('#bkMenu');await shot('index');await p.click('#bkNav [data-bk-to="0"]');}
    else await go(0);
+   assert.equal(await p.locator('.bk-controls [data-bk-to="0"]').textContent(),'주차');
+   assert.equal(await p.locator('#bkNav [data-bk-to="0"] b').textContent(),'주차');
+   assert.match(await p.innerText('.bk-banner'),/자기탐색/);
    await shot('before');
    for(let i=1;i<=8;i++){await go(i);await shot('week'+i);}
    assert.equal(await p.locator(root+'.bk-week textarea').count(),0);

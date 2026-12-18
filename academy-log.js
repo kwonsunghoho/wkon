@@ -271,7 +271,7 @@
    // 확대 자료만 닫았거나 미전송 피드백을 계속 작성하면 다음 뒤로가기도 보호한다.
    if(dialog.open&&location.href===listUrl)addEntry();
   }
-  const nav=()=>chapterNames().map((c,i)=>`<button data-bk-to="${i}" ${i===unit?'aria-current="page"':''}><b>${i?String(i).padStart(2,'0'):'준비'}</b>${esc(c)}</button>`).join('');
+  const nav=()=>chapterNames().map((c,i)=>`<button data-bk-to="${i}" ${i===unit?'aria-current="page"':''}><b>${i?String(i).padStart(2,'0'):'주차'}</b>${esc(c)}</button>`).join('');
   const show=(u,t,i,label)=>`<div class="bk-read"><b>${esc(label)}</b><p>${esc(pageText(u,t,i))}</p></div>`;
   const prior=(u,t,title)=>written(u,t)?`<details class="bk-prior" ${unit===8&&t?'open':''}><summary>${title}</summary>${labels(u,t).map((l,i)=>pageText(u,t,i).trim()?show(u,t,i,l):'').join('')}</details>`:'';
   function fieldsFor(t){
@@ -340,7 +340,7 @@
     <div id="bkAlert" role="alert" hidden></div></div>
     <div class="bk-sheet"><div class="bk-index">
     <aside id="bkNav"><strong>8주 수업 기록</strong>${nav()}</aside>
-    <div class="bk-controls" aria-label="주차 선택">${chapterNames().map((c,i)=>`<button data-bk-to="${i}" aria-label="${tag(i)} ${esc(c)}" ${unit===i?'aria-current="page"':''}>${i||'준비'}</button>`).join('')}</div>
+    <div class="bk-controls" aria-label="주차 선택">${chapterNames().map((c,i)=>`<button data-bk-to="${i}" aria-label="${i?tag(i):'주차 · 시작 전'} ${esc(c)}" ${unit===i?'aria-current="page"':''}>${i||'주차'}</button>`).join('')}</div>
     ${notes?`<nav id="bkTabs" aria-label="메모 탭" hidden>
      <strong>${enrollment==='admin-practice'?'연습 메모':'공유 메모'}</strong>
      <div id="bkTabList"></div>
