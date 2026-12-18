@@ -94,3 +94,18 @@ html:has(#acBook[open]){overflow:hidden}
 #ctBody .rs-book-list button,.bk-gate button span,#ctBody .rs-book-list button span{font-size:17px}
 #learnHub .bk-gate button:not(:only-child),#ctBody .rs-book-list button{font-size:15px;background:#fff;color:#193b6b;border-color:#d2dfef}
 #learnHub .bk-gate button:hover,#ctBody .rs-book-list button:hover,#ctBody .rs-book button:hover{box-shadow:0 0 0 2px #90acd5}
+
+:is(#gdRoot,#acBook) .bk-original{color:#193250;line-height:1.65;word-break:keep-all;overflow-wrap:anywhere}
+:is(#gdRoot,#acBook) .bk-original :is(h2,h3,p){white-space:pre-wrap;margin:14px 0;font-size:16px}
+:is(#gdRoot,#acBook) .bk-original h2{font-size:23px;line-height:1.35}
+:is(#gdRoot,#acBook) .bk-original h3{font-size:19px;margin-top:32px;padding-top:18px;border-top:1px solid #d8e1ed}
+:is(#gdRoot,#acBook) .bk-original p:first-child{font-weight:700;font-size:14px;color:#456388}
+.bk-ident,.bk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:20px}
+.bk-grid{grid-template-columns:1fr 1fr 1.55fr;gap:1px;padding:1px;background:#d1dbe8}
+.bk-grid>*{background:white;padding:4px;font-size:14px;margin:0;min-width:0}
+.bk-grid>b{background:#eff4fc;text-align:center}
+#acBook .bk-grid textarea{padding:4px;border:0;margin:0;font-size:16px}
+#acBook .bk-ident textarea{min-height:48px;padding:9px}
+#gdRoot .bk-original textarea{font:inherit;margin:3px 0}
+#gdRoot .bk-original .bk-grid textarea{font-size:14px;padding:3px}
+#gdRoot .bk-grid>div{min-height:36px}

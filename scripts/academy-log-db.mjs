@@ -6,6 +6,7 @@ export async function bookFixture(){
  await f.db.exec((await readFile('supabase/migrations/20261218083511_monc_registered_log_access.sql','utf8')).replaceAll('now()','public.class_now()'));
  await f.db.exec((await readFile('supabase/migrations/20261218084551_monc_log_curriculum.sql','utf8')).replaceAll('now()','public.class_now()'));
  await f.db.exec((await readFile('supabase/migrations/20261218090026_monc_auto_log_practice.sql','utf8')).replaceAll('now()','public.class_now()'));
+ await f.db.exec(await readFile('supabase/migrations/20261218093000_monc_preparation_sheet.sql','utf8'));
  await f.at('2027-05-06 15:00');
  return f;
 }

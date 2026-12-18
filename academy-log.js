@@ -25,6 +25,17 @@
   const plane='<path d="M24 40l20-3 23-23q8-7 13-2t-3 13L55 48l-3 20-6 4-6-21-21-6zM46 35 27 19l5-4 26 8M58 46l15 18 4-4-8-26" fill="white"/>';
   return '<svg class="bk-art" viewBox="0 0 107 84" aria-hidden="true"><circle cx="53" cy="42" r="35" fill="#dfeaf9"/><g fill="none" stroke="#244974" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">'+([1,7].includes(u)?mic:[5,6].includes(u)?plane:note)+'</g><path d="m84 5 2.6 7 7 2.6-7 2.6-2.6 7-2.6-7-7-2.6 7-2.6z" fill="#ffbf30"/></svg>';
  };
+ // 개강 전 과제북의 순서와 답변 번호를 편집·미리보기·학생 화면에서 공유한다.
+ window.MONC_SHEET=(w,field,note)=>{
+  const pair=(a,b)=>Array.from({length:b-a+1},(_,j)=>field(a+j)).join('');
+  const head=i=>note('sheet',i,'h3'),p=i=>note('sheet',i,'p');
+  return '<div class="bk-original">'+p(0)+note('title',null,'h2')+
+   '<div class="bk-ident">'+pair(0,1)+'</div>'+note('tip',null,'p')+head(1)+p(2)+
+   [[2,5],[6,9],[10,14],[15,18],[19,21],[22,24],[25,26]].map(([a,b],j)=>head(j+3)+pair(a,b)).join('')+
+   head(10)+p(11)+'<div class="bk-grid">'+[27,28,29].map(i=>'<b>'+note('questions',i,'span')+'</b>').join('')+
+   Array.from({length:9},(_,j)=>field(27+j,true)).join('')+'</div>'+
+   head(12)+p(13)+head(14)+pair(36,37)+head(15)+pair(38,39)+p(16)+head(17)+pair(40,41)+head(18)+field(42)+p(19)+'</div>';
+ };
  window.MONC_BOOK=async({api,esc,enrollment,students=[],preview=null,start=0})=>{
   if(document.querySelector('#acBook'))return;
   const dialog=document.createElement('dialog');
@@ -34,7 +45,7 @@
   let book,unit=0,dirty=false,saving=null,timer,locked=false,conflict=false;
   const chapterNames=()=>book.units?.map(w=>w.title)||(!book.visible&&book.custom?chapters.map((_,i)=>i?'나의 기록':'준비 기록'):chapters);
   const labels=(u,t)=>{
-   if(!book.visible&&book.custom)return Array.from({length:16},(_,i)=>'기록 '+(i+1));
+   if(!book.visible&&book.custom)return Array.from({length:u===0?43:16},(_,i)=>'기록 '+(i+1));
    return book.units?.[u]?.[t?'teacher':'questions']||(t?teacherFields(u):fields[u]);
   };
   const get=(u,t)=>book.pages.find(x=>x.unit===u&&x.teacher===t);
@@ -102,6 +113,13 @@
     return `<label class="bk-field"><span>${esc(label)}</span><textarea ${preview?'readonly':''} name="f${i}" rows="${unit===1&&i===0?5:2}" maxlength="4000" placeholder="${hint}">${esc(text)}</textarea></label>`;
    }).join('');
   }
+  function worksheet(w){
+   const canWrite=!preview&&!book.teacher&&book.editable;
+   return window.MONC_SHEET(w,(i,cell)=>{
+    const label=w.questions[i],text=pageText(0,false,i);
+    return `<label class="bk-field">${cell?'':'<span>'+esc(label)+'</span>'}<textarea aria-label="${esc(label)}" ${canWrite?'':'readonly'} name="f${i}" rows="${i<2?1:2}" maxlength="4000">${esc(text)}</textarea></label>`;
+   },(key,i,tag)=>'<'+tag+'>'+esc(i==null?w[key]:w[key][i])+'</'+tag+'>');
+  }
   function draw(){
    const t=book.teacher,lesson=book.lessons?.[unit-1],edit=book.editable&&(t?unit>0:unit<8);
    const mobileName=preview?'미리보기 · 입력 내용은 저장되지 않습니다':esc(book.student)+' · '+esc(book.course);
@@ -116,7 +134,7 @@
     <div class="bk-sheet"><aside id="bkNav"><strong>8주 수업 기록</strong>${nav()}</aside>
     <article class="bk-paper">
     <div class="bk-controls" aria-label="주차 선택">${chapterNames().map((c,i)=>`<button data-bk-to="${i}" aria-label="${tag(i)} ${esc(c)}" ${unit===i?'aria-current="page"':''}>${i||'준비'}</button>`).join('')}</div>
-    <header class="bk-banner"><div><span>${tag(unit)}${lesson?'　'+Number(lesson.day.slice(5,7))+'월 '+Number(lesson.day.slice(8))+'일':''}</span>
+    ${!unit&&book.visible&&w?.sheet?worksheet(w):`<header class="bk-banner"><div><span>${tag(unit)}${lesson?'　'+Number(lesson.day.slice(5,7))+'월 '+Number(lesson.day.slice(8))+'일':''}</span>
     <h2>${esc(chapterNames()[unit])}</h2><small>${lesson?esc(lesson.name)+' 선생님':unit?'나의 수업 기록':'나를 알아가는 시간'}</small></div>${art(unit)}</header>
     <p class="bk-intro">${!book.visible?'수강 기간이 끝나 내가 쓴 글만 볼 수 있어요.':w?esc(w.tip):unit===8&&!t?'마지막 수업은 선생님이 기록해요.':tips[unit]}</p>
     ${w?.task&&book.visible?`<section class="bk-week-task"><h3>${unit===0?'준비 과제':'이번 주 과제'}</h3><p>${esc(w.task)}</p></section>`:''}
@@ -124,6 +142,7 @@
     ${unit<8?`<section class="bk-student"><h3>${t?'학생 기록':'나의 기록'}</h3>${fieldsFor(false)}</section>`:''}
     ${unit&&book.visible?`<section class="bk-teacher"><h3>${unit===8?'8주차 최종 평가':unit===4?'선생님 평가':'선생님 피드백'}</h3>${t&&edit?'<small>전달하면 학생도 바로 볼 수 있습니다.</small>':''}${fieldsFor(true)}
      ${t&&edit?'<button id="bkSend" disabled>학생에게 전달</button>':''}</section>`:''}
+    `}
     <div class="bk-footer"><button data-bk-step="-1" ${!unit?'disabled':''}>‹ 이전</button><button id="bkRefresh">새로고침</button>${unit<8?'<button data-bk-step="1">다음 주차 ›</button>':'<button id="bkFinish">닫기</button>'}</div>
     </article></div>`;
    refresh();notice(preview?'미리보기':!edit?'열람 중':t?'선생님':written(unit,false)?'저장됨':'자동 저장');

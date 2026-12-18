@@ -24,7 +24,11 @@ try{
  await assert.rejects(ac(3,'log_read',{enrollment:before}),/forbidden/);
  await assert.rejects(ac(student,'log_write',{enrollment:before,unit:1,content:{f1:'항목 없음'},revision:0}),/invalid_page/);
  await ac(student,'log_write',{enrollment:before,unit:1,content:{f0:'기존 답변'},revision:0});
- const next=structuredClone(units);next[1].questions=['수정 질문','추가 질문'];next[1].task='새 과제';
+ const next=structuredClone(units);
+ next[0].task='';next[0].sheet=Array(20).fill('양식');
+ await assert.rejects(publish(1,next),/invalid_guide/);
+ next[0].questions=Array(43).fill('기록');
+next[1].questions=['수정 질문','추가 질문'];next[1].task='새 과제';
  assert.equal((await publish(1,next)).revision,2);
  assert.equal((await view(eid)).units,null);
  assert.deepEqual((await view(before)).units,units);
@@ -33,6 +37,10 @@ try{
  const after=await enroll(student,'연습',cid,'2027-02-03','2027-08-02');
  assert.deepEqual((await view(after)).units,next);
  assert.deepEqual((await view(after)).pages,[]);
+ const entry={enrollment:after,unit:0,revision:0};
+ await assert.rejects(ac(student,'log_write',{...entry,content:{f43:'범위 밖'}}),/invalid_page/);
+ await ac(student,'log_write',{...entry,content:{f42:'마지막 답변'}});
+ assert.equal((await view(after)).pages[0].content.f42,'마지막 답변');
  await at('2029-01-01 14:00');
  const past=await view(before);
  assert.ok(!past.units&&!past.visible);assert.equal(past.pages[0].content.f0,'기존 답변');

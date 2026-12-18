@@ -38,9 +38,16 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
      <button type="button" data-move="1" ${i===arr.length-1?'disabled':''}>↓ 아래로</button>
      <button type="button" data-move="0" ${arr.length===1?'disabled':''}>삭제</button></div></div>`).join('')}</section>`;
  }
+ function worksheet(w){
+  const input=(key,i,tag)=>{
+   const t=i==null?w[key]:w[key][i];
+   return `<${tag}><textarea rows="1" aria-label="${esc(t)}" data-col="${key}" ${i==null?'id="'+(key==='title'?'gdTitle':'gdTip')+'"':'data-index="'+i+'"'} maxlength="${key==='title'?40:key==='questions'?400:1000}">${esc(t)}</textarea></${tag}>`;
+  };
+  return window.MONC_SHEET(w,(i,cell)=>cell?'<div></div>':input('questions',i,'div'),input);
+ }
  function render(){
   const w=units[current];
-  $('gdEdit').innerHTML=`<div class="gd-week"><span>${title(current)} <small>· 제목과 안내를 눌러 수정하세요</small></span>
+  $('gdEdit').innerHTML=(!current&&w.sheet?worksheet(w):`<div class="gd-week"><span>${title(current)} <small>· 제목과 안내를 눌러 수정하세요</small></span>
     <input id="gdTitle" aria-label="주차 제목" data-col="title" value="${esc(w.title)}" maxlength="40" placeholder="주차 제목">
     <textarea id="gdTip" aria-label="수업 안내" data-col="tip" rows="1" maxlength="1000" placeholder="수업 안내를 입력하세요">${esc(w.tip)}</textarea></div>
     <div class="gd-task"><label for="gdTask">${current?'이번 주 과제':'준비 과제'}</label>
@@ -50,7 +57,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
     <p class="gd-help" id="gdNote" ${w.kind?'':'hidden'}>반을 개설하면 자동 배정됩니다. 수업 다음 날부터 6일 중 평일에만 제출합니다.</p>`:''}</div>
     ${rows('questions')}
     ${current===8?rows('teacher'):current?`<details id="gdTeacher"><summary>선생님 기록란 편집</summary>${rows('teacher')}</details>`:''}
-    <div class="gd-bottom"><button type="button" data-week-step="-1" ${!current?'disabled':''}>‹ 이전</button><button id="gdBottomSave" type="button" hidden>변경 저장</button><button type="button" data-week-step="1" ${current===8?'disabled':''}>다음 주차 ›</button></div>`;
+    `)+`<div class="gd-bottom"><button type="button" data-week-step="-1" ${!current?'disabled':''}>‹ 이전</button><button id="gdBottomSave" type="button" hidden>변경 저장</button><button type="button" data-week-step="1" ${current===8?'disabled':''}>다음 주차 ›</button></div>`;
   if($('gdTeacher'))$('gdTeacher').ontoggle=()=>{if($('gdTeacher').open)$('gdTeacher').querySelectorAll('textarea').forEach(grow);};
   box.querySelectorAll('textarea').forEach(grow);
   update();
@@ -67,7 +74,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
  function validate(){
   for(const [i,w] of units.entries()){
    let key=!w.title.trim()?'title':w.kind&&!w.task.trim()?'task':null,idx;
-   for(const col of ['questions','teacher'])if(!key){
+   for(const col of (w.sheet?['questions','teacher','sheet']:['questions','teacher']))if(!key){
     const j=w[col].findIndex(s=>!s.trim());
     if(j!==-1){key=col;idx=j;}
    }
@@ -135,6 +142,9 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
   $('gdRoot').oninput=e=>{
    const node=e.target,{col,index}=node.dataset;if(!col||saving)return;
    if(index==null)units[current][col]=node.value;else units[current][col][+index]=node.value;
+   if(current===0&&units[0].sheet&&col==='questions'&&+index>=27&&+index<30){
+    units[0].questions[+index+3]=units[0].questions[+index+6]=node.value;
+   }
    if(col==='kind')$('gdNote').hidden=!node.value;
    if(node.tagName==='TEXTAREA')grow(node);
    update();
