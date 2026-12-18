@@ -6,6 +6,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  try{
  for(const width of [375,1280,768]){
   const f=await bookFixture();await f.at('2027-01-02 15:00');
+  for(const [i,uid] of [f.student,f.twin].entries()){
+   await f.run("update public.members set phone=$1,verified_at=now() where id=$2",'0000000110'+i,uid);
+   await f.run("insert into public.academy_students(phone_norm,member_id,status,valid_until) values($1,$2,'approved',current_date+360)",'0000000110'+i,uid);
+  }
+  await f.db.exec(fs.readFileSync('supabase/migrations/20261218141000_monc_roster_owner.sql','utf8').replaceAll('now()','public.class_now()'));
   const {ac,op,student,people}=f,base='http://127.0.0.1:5821/',errors=[];
   const p=await browser.newPage({viewport:{width,height:width===375?812:900},timezoneId:'Asia/Seoul'});
   try{
@@ -76,10 +81,42 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.fill('#rsText0','수요일 수업만 수정');await p.click('#rsPractice button');await ready();
    assert.equal((await f.post(2,'template',{course_id:third.course_id})).weeks[0].prompt,f.weeks[0].prompt);
    role=0;await p.reload();await ready();
-   assert.equal(await p.locator('[data-term=roster]').count(),0);
+   assert.equal(await p.locator('[data-term=roster]').count(),1);
+   await f.at('2027-02-22 15:00');
+   await p.clock.setFixedTime(new Date('2027-02-22T15:00:00+09:00'));
+   await visit('?course='+third.course_id+'#term');await ready();
+   assert.equal((await f.post(0,'board')).register,false);
+   await assert.rejects(f.ac(0,'members',{query:'김하늘'}),/forbidden/);
+   await assert.rejects(f.ac(3,'members',{query:'김하늘',course_id:third.course_id}),/forbidden/);
+   await assert.rejects(f.post(3,'roster',{course_id:third.course_id}),/forbidden/);
+   await shot('owner');await click('roster');await p.waitForSelector('#rsFound button');
+   assert.equal(await p.locator('#rsFound button').count(),2);await shot('active');await p.fill('#rsQuery','김하늘');
+   await p.click('#rsSearch button');await p.click('#rsFound button');await p.selectOption('#rsList select','6');
+   await p.check('#rsConfirmed');await shot('owner-add');await p.click('#rsAdd');await ready();
+   assert.match(await p.innerText('.rs-roster'),/수강생 1명/);
+   assert.equal((await f.post(0,'roster',{course_id:third.course_id})).items.length,1);
+   assert.equal((await f.run('select count(*)::int n from operations_private.sales')).n,0);
+   await click('books');await p.waitForSelector('[data-open-book]');await shot('readers');
+   await p.click('[data-open-book="0"]');await p.waitForSelector('#acBook .bk-banner');await p.click('#bkExit');await click('back');await ready();
    assert.equal(await p.locator('[data-term=feedback]').count(),1);
    await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('[data-term=inquiry]');
    assert.equal(await p.locator('.ct-hint').count(),0);
+   const legacy=(await f.ac(0,'create_course',{title:'이전 일반반'})).id;
+   const toggle=(i,course_id)=>f.ac(i,'legacy_course_list',{course_id,removed:true});
+   await assert.rejects(toggle(1,legacy),/forbidden/);
+   await assert.rejects(toggle(0,third.course_id),/forbidden/);
+   await visit('?legacy=1');await p.click('#acPlan');await p.waitForSelector('#acManageCourse');
+   await p.selectOption('#acManageCourse',legacy);await p.waitForSelector('#acRemoveClass');
+   await p.locator('#acAdmin').screenshot({path:process.env.MONC_CLASS_SHOTS?path.join(process.env.MONC_CLASS_SHOTS,'regular-remove'+width+'.png'):undefined});
+   await p.click('#acRemoveClass');await p.waitForSelector('#acRemoved summary');
+   assert.equal(await p.locator('#acManageCourse option[value="'+legacy+'"]').count(),0);
+   await p.click('#acRemoved summary');await p.click('[data-restore="'+legacy+'"]');
+   await p.waitForSelector('#acRemoved',{state:'hidden'});
+   assert.equal(await p.inputValue('#acManageCourse'),legacy);
+   const d=await f.ac(1,'learn_class',{course_id:third.course_id});
+   assert.equal(d.book_students.length,1);
+   assert.equal((await f.ac(1,'log_read',{enrollment:d.book_students[0].id})).teacher,true);
+   await assert.rejects(f.ac(3,'log_read',{enrollment:d.book_students[0].id}),/forbidden/);
    assert.deepEqual(errors,[]);
    console.log(width,'편성 → 2명 추가 → 과제 적용·피드백 → 다음 반 재사용, 담당자별 메뉴 통과');
   }catch(e){console.log(errors,await p.locator('#ctNotice').textContent({timeout:500}).catch(()=>''),await p.locator('#acMessage').textContent({timeout:500}).catch(()=>''));throw e}

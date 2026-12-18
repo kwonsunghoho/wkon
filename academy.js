@@ -66,7 +66,7 @@
         if(first)$('acCourse').value=first.value;
       }
       const managed=$('acManageCourse').value;
-      const options=boot.management_courses??boot.courses.filter(x=>x.manageable);
+      const options=(boot.management_courses??boot.courses.filter(x=>x.manageable)).filter(x=>!x.removed);
       $('acManageCourse').innerHTML=options.map(c=>`<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');
       if(options.some(x=>x.id===managed))$('acManageCourse').value=managed;
       $('acPlan').hidden=!boot.plan_class;
@@ -250,8 +250,34 @@
       $('acAddTeacher').disabled=v!=='false';
       $('acRemoveTeacher').disabled=v!=='true';
     };
+    function listTools(){
+      if(!$('acListTools'))return;
+      const all=boot.management_courses||[],row=all.find(x=>x.id===activeCourse());
+      $('acGoTerm').hidden=!row?.scheduled;
+      if(row?.scheduled)$('acGoTerm').href='academy-desk.html?course='+encodeURIComponent(row.id)+'#term';
+      $('acListTools').hidden=!(boot.admin&&boot.plan_class);
+      $('acRemoveClass').hidden=!row||row.scheduled||row.protected;
+      const removed=all.filter(x=>x.removed);
+      $('acRemoved').hidden=!removed.length;
+      $('acRemovedList').innerHTML=removed.map(x=>`<div><span>${esc(x.title)}</span><button type="button" data-restore="${esc(x.id)}">복구</button></div>`).join('');
+    }
+    if($('acListTools'))$('acListTools').onclick=async ev=>{
+      const btn=ev.target.closest('button');if(!btn||btn.disabled)return;
+      const removed=btn.id==='acRemoveClass',course_id=removed?activeCourse():btn.dataset.restore;
+      const item=boot.management_courses.find(x=>x.id===course_id);
+      if(!item||item.protected||item.scheduled||!confirm(removed?
+       '「'+item.title+'」을 기존 반 관리 목록에서 삭제할까요? 학생의 수강 권한과 과제·피드백은 유지되며 나중에 복구할 수 있습니다.':
+       '「'+item.title+'」을 관리 목록에 복구할까요?'))return;
+      btn.disabled=true;
+      try{await guarded(async()=>{
+       await api('legacy_course_list',{course_id,removed});
+       await fillBoot();if(!removed)$('acManageCourse').value=course_id;
+       $('acManageCourse').onchange();
+       message(item.title+(removed?'을 관리 목록에서 삭제했습니다.':'을 복구했습니다.'));
+      },'acAdminMessage');}finally{btn.disabled=false;}
+    };
     $('acManageCourse').onchange=()=>{
-      message('');resetMember();lookup++;
+      message('');resetMember();lookup++;listTools();
       if(!$('acPlanning').hidden)guarded(teachers,'acAdminMessage');
     };
     function manage(mode){
@@ -274,7 +300,7 @@
     if(['plan','register'].includes(mode))manage(mode);
     $('acCourseForm').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{
       const r=await api('create_course',{title:$('acNewCourse').value});await fillBoot();
-      $('acManageCourse').value=r.id;$('acNewCourse').value='';await teachers();message('수업을 만들었습니다. 담당 선생님을 지정해 주세요.');
+      $('acManageCourse').value=r.id;$('acNewCourse').value='';listTools();await teachers();message('수업을 만들었습니다. 담당 선생님을 지정해 주세요.');
     },'acAdminMessage');};
     $('acSearch').oninput=()=>{lookup++;resetMember();};
     $('acMemberSearch').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{

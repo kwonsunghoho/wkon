@@ -6,33 +6,40 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
  const line=(n,title,hint,control,done)=>`<div class="rs-step"><span class="${done?'done':''}">${done?'✓':n}</span><div><b>${title}</b><small>${hint}</small></div>${control}</div>`;
  function panel(t,reg){
   const closed=t.lessons.at(-1).day<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
-  const students=reg?action(closed?'명단 보기':'학생 추가','roster',!t.enrolled&&!closed):'';
+  const students=reg?action(closed?'명단 보기':'＋ 학생 추가','roster',!closed):'';
   const tasks=t.teach?(t.tasks?action('피드백 보기','feedback'):closed||t.book_linked?'':action('직접 설정','tasks')):'';
   const books=t.book_count&&t.teach&&window.MONC_BOOK?'<div class="rs-book">'+action('승준로그북 열기 · '+t.book_count+'명','books',true)+'</div>':'';
-  return `${books}<div class="rs-steps">
+  return `<div class="rs-steps">
+   <div class="rs-roster"><div><b>수강생 ${t.enrolled}명</b><small>${closed?'수업 종료':reg?'결제 완료 학생을 이 반에 추가하세요.':'학생 등록은 마스터 또는 등록 담당자에게 요청하세요.'}</small></div>${students}</div>${books}
    ${line(1,'반 편성','8회 수업과 담당 강사가 일정에 연결됐습니다.','',true)}
-   ${line(2,'수강생 '+t.enrolled+'명',closed?'수업 종료':reg?'이미 결제한 학생은 바로 추가하세요.':'등록 담당자가 학생을 추가합니다.',students,t.enrolled)}
-   ${line(3,'매일 과제',t.tasks?(t.book_linked?'자동 배정 ':'배정 완료 ')+t.tasks+'건':closed?'수업 종료':t.book_linked?'로그북에만 표시 · 제출 과제 없음':'저장된 로그북 과제 없음',tasks,t.tasks||t.book_linked)}
+   ${line(2,'매일 과제',t.tasks?(t.book_linked?'자동 배정 ':'배정 완료 ')+t.tasks+'건':closed?'수업 종료':t.book_linked?'로그북에만 표시 · 제출 과제 없음':'저장된 로그북 과제 없음',tasks,t.tasks||t.book_linked)}
   </div>`;
  }
  async function roster(t){
-  const {items,reserved}=await api('term_roster',{course_id:t.course_id});
+  const {items,reserved,candidates=[],search_members:searchMembers=true}=await api('term_roster',{course_id:t.course_id});
   const picked=new Map(),blocked=new Set(items.map(x=>x.id));
   const closed=t.lessons.at(-1).day<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
   const enrolled=`<details class="rs-enrolled" ${closed?'open':''}><summary>등록된 학생 ${items.length}명</summary>${items.map(s=>`<div class="rs-person"><b>${esc(s.name)}</b><small>${s.direct?'기존 결제':'수강 등록'} · ${esc(s.ends)}까지</small></div>`).join('')}</details>`;
   box.innerHTML=head(t,closed?'수강생 명단':'학생 추가')+enrolled;
   if(closed)return;
   box.insertAdjacentHTML('beforeend',`
-   <p class="rs-info">기존 결제자는 매출·점수 없이 등록됩니다. <a href="#intake">신규 상담·결제 →</a></p>
-   <form id="rsSearch"><label for="rsQuery">몬크 회원 찾기</label><div class="ct-find">
-    <input id="rsQuery" type="search" autocomplete="off" required minlength="2" placeholder="이름 두 글자 이상 또는 이메일"><button>검색</button></div></form>
+   <p class="rs-info">학생과 수강 기간을 선택하면 담당 선생님이 이 반의 승준로그북을 열 수 있습니다. 매출과 점수는 그대로입니다.</p>
+   <form id="rsSearch"><label for="rsQuery">재학생 명단 · ${candidates.length}명</label><div class="ct-find">
+    <input id="rsQuery" type="search" autocomplete="off" placeholder="이름 또는 휴대폰 끝 4자리"><button>검색</button></div>
+    ${searchMembers?'<label class="rs-check rs-all"><input id="rsAll" type="checkbox">전체 회원에서 찾기 · 이름 또는 이메일</label>':''}</form>
    <div id="rsFound" aria-live="polite"></div>
    <form id="rsBatch" hidden><h3 id="rsCount"></h3><div id="rsList"></div>
    <label class="rs-check"><input id="rsConfirmed" type="checkbox" required>선택한 학생의 결제 완료와 수강 기간을 확인했습니다.</label>
    <button class="ac-primary rs-submit" id="rsAdd"></button></form>`);
   const results=$('rsFound'),input=$('rsQuery'),batch=$('rsBatch');
-  let matches=[];
-  const label=m=>`<div><b>${esc(m.name)}</b><small>${esc(m.email)}</small></div>`;
+  let matches=candidates;
+  const filterRoster=()=>{
+   const q=input.value.trim().toLowerCase();
+   matches=$('rsAll')?.checked?[]:candidates.filter(m=>m.name?.toLowerCase().includes(q)||m.tail===q);
+   showResults();
+   if(!matches.length&&!$('rsAll')?.checked)results.textContent='일치하는 재학생이 없습니다. 본인 인증과 재학생 승인 상태를 확인하세요.';
+  };
+  const label=m=>`<div><b>${esc(m.name)}</b><small>${m.tail?'끝번호 '+esc(m.tail):esc(m.email)}</small></div>`;
   function showResults(){
    results.innerHTML=matches.map((m,i)=>{
     const why=blocked.has(m.id)?'등록 완료':reserved.includes(m.id)?'상담 진행 중':picked.has(m.id)?'선택됨':'';
@@ -52,13 +59,18 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
   results.onclick=e=>{
    const b=e.target.closest('[data-pick-student]');if(!b)return;
    const m=matches[+b.dataset.pickStudent];
-   picked.set(m.id,{...m,months:null});matches=[];input.value='';redraw();input.focus();
+   picked.set(m.id,{...m,months:null});input.value='';redraw();filterRoster();
   };
-  input.oninput=()=>{matches=[];showResults();};
+  filterRoster();
+  input.oninput=filterRoster;
+  if($('rsAll'))$('rsAll').onchange=()=>{
+   input.value='';input.placeholder=$('rsAll').checked?'이름 두 글자 이상 또는 이메일':'이름 또는 휴대폰 끝 4자리';filterRoster();
+  };
   $('rsSearch').onsubmit=wrap(async()=>{
-   const query=input.value.trim();if(query.length<2)return;
-   const res=await api('members',{query});
-   if(input.value.trim()!==query)return;
+   if(!$('rsAll')?.checked){filterRoster();return;}
+   const query=input.value.trim();if(query.length<2){results.textContent='두 글자 이상 입력하세요.';return;}
+   const res=await api('members',{query,course_id:t.course_id});
+   if(input.value.trim()!==query||!$('rsAll')?.checked||!input.isConnected)return;
    matches=res.items;showResults();
    if(!matches.length)results.textContent='일치하는 계정이 없습니다. 몬크 가입 여부와 이메일을 확인하세요.';
   });
@@ -119,8 +131,7 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
   if(k==='books'){
    const {book_students:students=[]}=await api('learn_class',{course_id:t.course_id});
    const openBook=i=>window.MONC_BOOK({api,esc,students,enrollment:students[i].id});
-   if(students.length===1)return openBook(0);
-   box.innerHTML=head(t,'승준로그북')+(students.length?'<p>학생을 선택해 수업 기록을 여세요.</p><div class="rs-book-list">'+students.map((s,i)=>`<button type="button" data-open-book="${i}">${esc(s.name)} <span aria-hidden="true">›</span></button>`).join('')+'</div>':'<p>현재 열 수 있는 로그북이 없습니다.</p>');
+   box.innerHTML=head(t,'승준로그북')+(students.length?'<p>학생을 선택하면 해당 학생의 8주 로그북이 열립니다.</p><div class="rs-book-list">'+students.map((s,i)=>`<button type="button" data-open-book="${i}"><span>${esc(s.name)}${s.ends?'<small>수강 기간 '+esc(s.starts)+' ~ '+esc(s.ends)+'</small>':''}</span> <span aria-hidden="true">›</span></button>`).join('')+'</div>':'<p>현재 열 수 있는 로그북이 없습니다.</p>');
    box.querySelectorAll('[data-open-book]').forEach(b=>b.onclick=()=>openBook(+b.dataset.openBook));
    box.scrollIntoView({block:'start'});return;
   }

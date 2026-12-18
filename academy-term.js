@@ -33,7 +33,7 @@
    <span>${next?esc(next.subject)+' · '+esc(next.teacher)+' 선생님':''}</span></div>
    <details><summary>전체 시간표 <span>수강 만료 ${esc(t.ends)}</span></summary>${agenda(t)}</details>`;
  }
- const messages={book_preview_changed:'로그북이 변경됐습니다. 시간표 미리보기를 다시 눌러 과제를 확인해 주세요.',check_students:'학생과 수강 기간, 기존 결제 여부를 확인해 주세요.',request_conflict:'등록 상태가 바뀌었습니다. 반 명단을 다시 확인하세요.',template_changed:'다른 선생님이 공통 과제를 변경했습니다. 이 반만 적용하려면 공통 저장 체크를 해제하세요.',already_started:'이미 과제가 배정됐습니다. 반 관리에서 확인하세요.',incomplete_weeks:'1~7회차 안내와 형식을 확인하세요.',no_days:'과제를 배정할 수 있는 평일이 남아 있지 않습니다.',common_curriculum:'정규반 공통 과목이 변경되었습니다. 다시 불러와 주세요.',expiry_short:'마지막 수업일까지 포함하는 수강 만료일이 필요합니다. 휴강 시에도 기존 만료일은 유지됩니다.',private_full:'이미 다른 학생과 연결된 1대1 수업입니다.',invalid_timetable:'화~토요일, 12~20시 시작으로 과정과 회차를 확인해 주세요.',class_finished:'마지막 수업이 끝난 반입니다. 첫 수업일과 수업 횟수를 확인해 주세요.',future_class:'첫 수업일을 확인해 주세요.',invalid_skip:'개강 후 2회부터 중 아직 시작하지 않은 수업을 선택해 주세요.',teacher_busy:'같은 시간에 강사 일정이 있습니다. 요일·시각 또는 강사를 바꿔 주세요.',rooms_full:'해당 시간에 두 수업이 이미 편성돼 있습니다.',teacher_away:'담당 강사의 휴무·외근·근무 시간과 겹칩니다.',teacher_required:'모든 주차의 과목과 활성 강사를 지정해 주세요.',calendar_missing:'2027년 말까지 공휴일 검수가 끝났습니다. 이후 수업은 달력 갱신이 필요합니다.',preview_changed:'편성이 바뀌었습니다. 미리보기를 다시 확인해 주세요.',duplicate_code:'이미 등록된 상담번호입니다.',stale_case:'다른 직원이 처리했습니다. 목록을 새로고침해 주세요.',duplicate_sale:'이미 연결된 거래번호입니다. 기존 실적을 확인해 주세요.',already_assigned:'같은 반의 등록 내역이 있습니다.',invalid_sale:'원거래 번호와 결제일, 금액을 확인해 주세요.',refund_invalid:'환불 가능 잔액을 다시 확인해 주세요.',invalid_term:'수업이 종료되었거나 선택할 수 없는 반입니다.',member_unavailable:'회원 상태를 다시 확인해 주세요.',forbidden:'이 작업을 할 수 있는 담당 권한이 필요합니다.'};
+ const messages={student_not_active:'재학생 자격을 확인할 수 없습니다. 명단을 다시 열어 주세요.',book_preview_changed:'로그북이 변경됐습니다. 시간표 미리보기를 다시 눌러 과제를 확인해 주세요.',check_students:'학생과 수강 기간, 기존 결제 여부를 확인해 주세요.',request_conflict:'등록 상태가 바뀌었습니다. 반 명단을 다시 확인하세요.',template_changed:'다른 선생님이 공통 과제를 변경했습니다. 이 반만 적용하려면 공통 저장 체크를 해제하세요.',already_started:'이미 과제가 배정됐습니다. 반 관리에서 확인하세요.',incomplete_weeks:'1~7회차 안내와 형식을 확인하세요.',no_days:'과제를 배정할 수 있는 평일이 남아 있지 않습니다.',common_curriculum:'정규반 공통 과목이 변경되었습니다. 다시 불러와 주세요.',expiry_short:'마지막 수업일까지 포함하는 수강 만료일이 필요합니다. 휴강 시에도 기존 만료일은 유지됩니다.',private_full:'이미 다른 학생과 연결된 1대1 수업입니다.',invalid_timetable:'화~토요일, 12~20시 시작으로 과정과 회차를 확인해 주세요.',class_finished:'마지막 수업이 끝난 반입니다. 첫 수업일과 수업 횟수를 확인해 주세요.',future_class:'첫 수업일을 확인해 주세요.',invalid_skip:'개강 후 2회부터 중 아직 시작하지 않은 수업을 선택해 주세요.',teacher_busy:'같은 시간에 강사 일정이 있습니다. 요일·시각 또는 강사를 바꿔 주세요.',rooms_full:'해당 시간에 두 수업이 이미 편성돼 있습니다.',teacher_away:'담당 강사의 휴무·외근·근무 시간과 겹칩니다.',teacher_required:'모든 주차의 과목과 활성 강사를 지정해 주세요.',calendar_missing:'2027년 말까지 공휴일 검수가 끝났습니다. 이후 수업은 달력 갱신이 필요합니다.',preview_changed:'편성이 바뀌었습니다. 미리보기를 다시 확인해 주세요.',duplicate_code:'이미 등록된 상담번호입니다.',stale_case:'다른 직원이 처리했습니다. 목록을 새로고침해 주세요.',duplicate_sale:'이미 연결된 거래번호입니다. 기존 실적을 확인해 주세요.',already_assigned:'같은 반의 등록 내역이 있습니다.',invalid_sale:'원거래 번호와 결제일, 금액을 확인해 주세요.',refund_invalid:'환불 가능 잔액을 다시 확인해 주세요.',invalid_term:'수업이 종료되었거나 선택할 수 없는 반입니다.',member_unavailable:'회원 상태를 다시 확인해 주세요.',forbidden:'이 작업을 할 수 있는 담당 권한이 필요합니다.'};
  function desk({api,reload,guideAccess}){
   const box=$('ctBody'),tools=$('ctTools'),notice=$('ctNotice');
   const guide=guideAccess&&window.MONC_GUIDE?.({api,box,esc,status:(...args)=>status(...args)});
@@ -98,7 +98,7 @@
    box.innerHTML=`<header class="ct-head"><h2>반 관리</h2>${state.plan?btn('새 반 편성','new','',true):''}</header>
     ${t?`<select id="ctPick" aria-label="과정 선택">${choices(state.terms.map(x=>[x.course_id,x.title]),t.course_id)}</select>
      <div class="ct-hero"><small>${tracks[t.track]||tracks.regular}${minutes(t.track)===90?'':' · '+t.lessons.length+'회'}</small><strong>${day(t.starts)} – ${day(t.lessons.at(-1).day)}</strong><span>매주 ${'일월화수목금토'[new Date(t.starts+'T12:00:00Z').getUTCDay()]}요일 · ${period(t)} · ${minutes(t.track)}분${t.valid_until?' · 만료 '+esc(t.valid_until):''}</span></div>
-     ${regular&&state.simple&&t.track==='regular'?regular.panel(t,state.register):''}
+     ${regular&&state.simple&&t.track==='regular'?regular.panel(t,state.manage_roster??state.register):''}
      ${state.plan&&t.lessons.some(x=>x.seq>1&&x.day>=today())?'<div class="ct-manage">'+btn('휴강 일정 변경','pause')+'</div>':''}${agenda(t)}${caption('공휴일과 휴강은 이후 수업을 한 주씩 미룹니다. '+(t.valid_until?'지정한 수강 만료일은 유지됩니다.':'수강 만료일은 실제 개강일 기준입니다.'))}`:
      `<div class="ct-empty"><h3>아직 편성된 수업이 없습니다.</h3>${caption(state.plan?'정규반은 주차별 선생님만 배정하면 됩니다.':'담당하는 수업이 이곳에 표시됩니다.')}</div>`}`;
    if(t)$('ctPick').onchange=e=>{selected=e.target.value;schedule();};
@@ -171,7 +171,7 @@
    target.scrollIntoView({block:'start'});
   }
   function cases(){
-   const link=state.simple&&state.register?'<p class="rs-info">이미 결제한 정규반 학생은 <a href="#term">반 관리 → 학생 추가</a>에서 바로 등록하세요.</p>':'';
+   const link=state.simple&&(state.manage_roster??state.register)?'<p class="rs-info">이미 결제한 정규반 학생은 <a href="#term">반 관리 → 학생 추가</a>에서 바로 등록하세요.</p>':'';
    const row=x=>{
     const step=x.closed?'종료':x.refunded?'전액 환불':x.partial?'부분 환불':x.paid?'등록 완료':x.registered?roles[x.method]+' 확인':x.final?'반 배정':'상담 중';
     let actions='';
