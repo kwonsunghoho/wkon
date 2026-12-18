@@ -18,6 +18,7 @@
 |---|---|
 | 연락처 | 저장은 `MONC.saveMyProfile()`만 사용한다. 하이픈 표준형, 마스킹 전 `+82`를 국내 표기로 정규화한다. [회원 정책](auth-consent.md) |
 | 재학생 신청 | 본인인증 뒤 ‘내 정보’에서만 제공한다. `my_student_status()`로 적용 중(만료일)·대기·신청 가능·만료 후 재신청을 구분하고, `MONC.requestStudent()` 성공 뒤 상태를 다시 읽는다. 미적용·조회 실패면 숨긴다. |
+| 승준로그북 열기 | 이름 아래에서 [내 수업](../../academy.html#logbook)으로 이동한다. 재학생 개인 기록과 관리자 연습장 등 여러 권이 있으면 선택한다. [승준로그북 이용 기준](academy.md#정규반-승준로그북) |
 | 재학생 바로가기 | `mypage.html?student=1`로 ‘내 정보’를 열고 신청 칸으로 이동한다. 로그인·인증 후에도 쿼리를 보존한다. 미인증이면 인증 버튼으로 안내한다. |
 | 스터디·수업·직원 | 정규반 등록 시 승준로그북 열기(academy.html#logbook)를 이름 바로 아래에 표시한다. 스터디 프로필은 `community.html?view=profile`로 연결한다. [내 수업](academy.md)은 `academy_api`에서 학생·교사 배정이 확인될 때, [직원 운영](operations.md)은 `operations_api('access')`가 허용할 때만 보인다. |
 | 온라인 필기 | `#onlineLearning`은 동의 후 별도 조회한다. 본인의 필기를 검색·수정하고 수강 가능한 영상 구간으로 이동한다. 수강 종료 후에도 필기는 남는다. [온라인 강의](online-courses.md) |
