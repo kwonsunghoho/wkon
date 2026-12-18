@@ -34,8 +34,10 @@
    <details><summary>전체 시간표 <span>수강 만료 ${esc(t.ends)}</span></summary>${agenda(t)}</details>`;
  }
  const messages={check_students:'학생과 수강 기간, 기존 결제 여부를 확인해 주세요.',request_conflict:'등록 상태가 바뀌었습니다. 반 명단을 다시 확인하세요.',template_changed:'다른 선생님이 공통 과제를 변경했습니다. 이 반만 적용하려면 공통 저장 체크를 해제하세요.',already_started:'이미 과제가 배정됐습니다. 반 관리에서 확인하세요.',incomplete_weeks:'1~7회차 안내와 형식을 확인하세요.',no_days:'과제를 배정할 수 있는 평일이 남아 있지 않습니다.',common_curriculum:'정규반 공통 과목이 변경되었습니다. 다시 불러와 주세요.',expiry_short:'마지막 수업일까지 포함하는 수강 만료일이 필요합니다. 휴강 시에도 기존 만료일은 유지됩니다.',private_full:'이미 다른 학생과 연결된 1대1 수업입니다.',invalid_timetable:'화~토요일, 12~20시 시작으로 과정과 회차를 확인해 주세요.',future_class:'지금 이후의 첫 수업 시간을 선택해 주세요.',invalid_skip:'개강 후 2회부터 중 아직 시작하지 않은 수업을 선택해 주세요.',teacher_busy:'같은 시간에 강사 일정이 있습니다. 요일·시각 또는 강사를 바꿔 주세요.',rooms_full:'해당 시간에 두 수업이 이미 편성돼 있습니다.',teacher_away:'담당 강사의 휴무·외근·근무 시간과 겹칩니다.',teacher_required:'모든 주차의 과목과 활성 강사를 지정해 주세요.',calendar_missing:'2027년 말까지 공휴일 검수가 끝났습니다. 이후 수업은 달력 갱신이 필요합니다.',preview_changed:'편성이 바뀌었습니다. 미리보기를 다시 확인해 주세요.',duplicate_code:'이미 등록된 상담번호입니다.',stale_case:'다른 직원이 처리했습니다. 목록을 새로고침해 주세요.',duplicate_sale:'이미 연결된 거래번호입니다. 기존 실적을 확인해 주세요.',already_assigned:'같은 반의 등록 내역이 있습니다.',invalid_sale:'원거래 번호와 결제일, 금액을 확인해 주세요.',refund_invalid:'환불 가능 잔액을 다시 확인해 주세요.',invalid_term:'수업이 종료되었거나 선택할 수 없는 반입니다.',member_unavailable:'회원 상태를 다시 확인해 주세요.',forbidden:'이 작업을 할 수 있는 담당 권한이 필요합니다.'};
- function desk({api,reload}){
+ function desk({api,reload,guideAccess}){
   const box=$('ctBody'),tools=$('ctTools'),notice=$('ctNotice');
+  const guide=guideAccess&&window.MONC_GUIDE?.({api,box,esc,status:(...args)=>status(...args)});
+  if(guide)tools.querySelector('[data-view="guide"]').hidden=false;
   const query=new URLSearchParams(location.search);
   let startNew=query.get('new')==='1',requested=query.get('course');
   let state,tab='',selected=requested||'',draft=null,filters={offset:0,query:'',filter:'open'},version=0,busy=false,retry;
@@ -56,7 +58,7 @@
    };
   }
   function mode(k){
-   tab=k;version++;window.StaffNav?.change(k);
+   tab=k;version++;window.StaffNav?.change(k==='guide'?'class':k);
    document.querySelector('.ac-intro h1').textContent='수업 운영';
    document.querySelector('.ac-intro p').textContent=k==='term'?'반을 선택해 학생과 과제를 관리하세요.':k==='intake'?'최종 상담부터 반 배정과 결제 확인까지 관리합니다.':'담당 반의 제출물을 확인하고 피드백을 남겨 주세요.';
    for(const b of tools.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===k));
@@ -70,7 +72,9 @@
    if(tab==='intake')cases();
   }
   async function load(){
-   const v=++version;const result=await apiCall('board',filters);
+   const v=++version;
+   if(tab==='guide'&&guide){await guide.open();return;}
+   const result=await apiCall('board',filters);
    if(v!==version)return;
    state=result;
    state.teachers??=[];
@@ -123,7 +127,7 @@
     inputs.valid_until.disabled=regular;
     $('ctEnd').hidden=regular;
     $('ctLength').textContent='화~토요일 주 1회 · '+minutes(k)+'분 수업입니다. 공휴일을 건너뛰고 대체공휴일은 수업합니다.';
-    $('ctRule').innerHTML=caption(regular?(source?'8회 수업 · 등록 시 6개월 또는 1년을 선택합니다.':'처음 정한 8회 과목 순서는 다음 정규반도 함께 사용합니다.'):
+    $('ctRule').innerHTML=caption(regular?'승준로그북은 반을 만들 때 자동으로 연결됩니다. '+(source?'8회 수업 · 등록 시 6개월 또는 1년을 선택합니다.':'처음 정한 8회 과목 순서는 다음 정규반도 함께 사용합니다.'):
       (fixed?counts[k]+'회 수업 · ':'')+'마지막 수업일까지 포함해 만료일을 지정하세요. 정규반 자동 과제와 무료 자료, 등록 점수는 적용되지 않습니다.');
     $('ctCopy').innerHTML=source&&regular?caption('공통 커리큘럼과 최근 반의 담당 강사를 불러왔습니다. 이번 반의 강사만 확인하세요.'):source?caption('최근 편성한 '+source.title+' 기준입니다. 변경은 새 반에만 적용됩니다.'):'';
     const previous=reset?[]:Array.from($('ctSlots').children,row=>({subject:row.querySelector('input').value,staff:row.querySelector('select').value}));
@@ -227,13 +231,19 @@
   }
   tools.hidden=false;
   document.querySelector('.ac-intro h1').textContent='수업 운영';
-  const go=wrap(async e=>{const b=e.target.closest('[data-view]');if(!b)return;mode(b.dataset.view);if(tab){box.innerHTML=caption('불러오는 중…');await load();}});
+  const go=wrap(async e=>{const b=e.target.closest('[data-view]');if(!b)return;
+   if(tab==='guide'&&guide){
+    if(b.dataset.view===tab){history.replaceState(null,'',location.pathname+'#guide');return;}
+    if(!guide.leave()){history.replaceState(null,'',location.pathname+'#guide');return;}
+   }
+   if(b.dataset.view==='guide'&&!guide)return;
+   mode(b.dataset.view);if(!tab&&$('acCourse').value)$('acCourse').dispatchEvent(new Event('change'));if(tab){box.innerHTML=caption('불러오는 중…');await load();}});
   tools.onclick=go;
   const act=wrap(async e=>{
    const b=e.target.closest('[data-term]');if(!b)return;
    const {term:k,id}=b.dataset;
    if(k==='new')create();
-   else if(regular&&state.simple&&['roster','tasks','feedback'].includes(k))await regular.open(k,selectedTerm());
+   else if(regular&&state.simple&&['roster','tasks','feedback','books'].includes(k))await regular.open(k,selectedTerm());
    else if(k==='back')paint();
    else if(k==='pause'){
     const t=selectedTerm();
@@ -253,8 +263,8 @@
   box.onclick=e=>{if(e.target.closest("[data-term]"))act(e);};
   const regular=window.MONC_REGULAR?.({api,box,esc,day,btn,wrap,save,load,status,mode});
   const hash=location.hash.slice(1);
-  window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['term','intake',''].includes(h))tools.querySelector('[data-view="'+h+'"]').click();});
-  if(['term','intake'].includes(hash))tools.querySelector('[data-view="'+hash+'"]').click();
+  window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['term','intake','',...(guide?['guide']:[])].includes(h))tools.querySelector('[data-view="'+h+'"]').click();});
+  if(['term','intake',...(guide?['guide']:[])].includes(hash))tools.querySelector('[data-view="'+hash+'"]').click();
  }
  globalThis.MONC_TERM={desk,student};
 })();

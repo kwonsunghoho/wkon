@@ -36,7 +36,7 @@
   <!-- 뒤로 왔을 때 보던 자리로 되돌리기 — 위 bfcache 새로고침이 스크롤을 버리는 걸 메운다 -->
   <script src="scroll-keep.js?v=3"></script>
   <style>
-    #academyEntry[hidden], #academyDeskEntry[hidden], #operationsEntry[hidden] { display: none !important; }
+    #myBookLink[hidden], #academyEntry[hidden], #academyDeskEntry[hidden], #operationsEntry[hidden] { display: none !important; }
     /* ══ 마이페이지 '오늘 한 칸' 구조 (2026-07-31 재설계 ②안 확정 — outputs/mypage-mockup.html) ══
        원칙: 위에는 '지금 할 일' 하나(다크 네이비 카드), 과거 기록은 전부 접힌 줄.
        "오늘 미션이 안 올라왔어요" 같은 문장은 금지 — 제출이 카톡방이라 사이트가 모른다.
@@ -258,6 +258,7 @@
     /* 비 챌린지 상태 — 소재 발굴 카드 + 빈 안내 줄 */
     .v2-q-tag { display: block; font-size: 12px; font-weight: 700; color: var(--action); margin-bottom: 6px; }
     .v2-q { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text); word-break: keep-all; font-weight: 700; }
+    #myBookLink {background:#193b6b;color:white;border-color:#193b6b;margin:16px auto 0;min-height:48px;font-size:16px}
     .v2-outline { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
       min-height: 46px; margin-top: 12px; padding: 0 16px; background: var(--surface); color: var(--action);
       border: 1.5px solid var(--action); border-radius: 999px; font-size: 15px; font-weight: 800;
@@ -348,6 +349,7 @@
         <a class="v2-admin" id="adminLink" href="admin.html" style="display:none;">관리자 →</a>
       </div>
 
+      <a class="v2-outline" id="myBookLink" hidden href="academy.html#logbook">승준로그북 열기 →</a>
       <a class="v2-outline" href="community.html?view=profile" style="margin:16px auto">내 스터디 프로필 →</a>
       <section id="study-today" hidden aria-label="오늘 할 일 · 스터디"></section>
       <!-- 오늘 한 칸: 문구는 사이트가 아는 사실만. 내용은 회원 상태별로 스크립트가 채운다. -->
@@ -1617,13 +1619,14 @@
       void MONCStart.mount(document.getElementById('myStartChoice'),true);
       // 수업 기능 미적용 환경에는 새 입구를 표시하지 않는다.
       MONC.sb.rpc('academy_api', { p_action: 'bootstrap', p: {} }).then(({ data, error }) => {
-        if (!error && data && (data.enrollments.length || data.teacher)) {
+        if (!error && data && (data.enrollments.length || data.teacher || Object.keys(data.timetables||{}).length)) {
           document.getElementById('academyEntry').hidden = false;
           document.getElementById('academyDeskEntry').hidden = !data.teacher || !document.getElementById('operationsEntry').hidden;
-          if(data.learning && data.enrollments.length){
+          if(data.learning && (data.enrollments.length||Object.keys(data.timetables||{}).length)){
             document.getElementById('learningArchive').hidden=false;
-            if(Object.keys(data.timetables||{}).length)MONC.sb.rpc('academy_api',{p_action:'learn_home',p:{}}).then(({data:h})=>{
+            MONC.sb.rpc('academy_api',{p_action:'learn_home',p:{}}).then(({data:h})=>{
               if(!h?.courses.length)return;
+              document.getElementById('myBookLink').hidden=!h.courses.some(c=>c.track==='regular');
               const tasks=h.courses.flatMap(c=>c.tasks);
               const next=h.courses.filter(c=>c.next).sort((a,b)=>(a.next.day+a.time).localeCompare(b.next.day+b.time))[0];
               document.querySelector('#academyEntry .v2-cs-hint').textContent='오늘 남은 과제 '+tasks.filter(t=>t.day===h.today&&!t.submitted_at).length+'개 · 피드백 '+tasks.filter(t=>t.published_at).length+'개'+(next?' · 다음 수업 '+next.next.day.slice(5).replace('-','/')+' '+next.time.slice(0,5)+' '+next.next.subject:'');

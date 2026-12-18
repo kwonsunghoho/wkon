@@ -25,8 +25,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.route('**/*',async r=>{
     const url=new URL(r.request().url()),file=url.pathname.slice(1);
     if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
+    // 마이페이지의 수업 카드와 실제 조회 코드를 분리해 비관련 결제·외부 호출은 실행하지 않는다.
+    if(file==='mypage.html'){
+     const html=fs.readFileSync(file,'utf8');
+     const styles=html.match(/<style[^>]*>[\s\S]*?<\/style>/g).join('');
+     const top=html.slice(html.indexOf('<main class="v2">'),html.indexOf('<section id="study-today"')).replace('style="display:none;"','');
+     const card=html.slice(html.indexOf('<div class="v2-card" id="academyEntry"'),html.indexOf('<div class="v2-card" id="operationsEntry"'));
+     const rpc=html.slice(html.indexOf("MONC.sb.rpc('academy_api', { p_action: 'bootstrap'"),html.indexOf('// 직원 입구만 확인'));
+     return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="tokens.css">'+styles+top+card+'<div id="operationsEntry" hidden></div><script src="supabase-config.js"></script><script>'+rpc+'</script></div></main></html>'});
+    }
     if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 담당자',role:'admin'}),sb:{rpc:window.localCall,auth:{onAuthStateChange(){}}}};`});
-    if(!/^(monc-hub\.(js|css)|operations-nav\.(js|css)|academy(-desk|-term|-regular|-learning|-log)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+    if(!/^(monc-hub\.(js|css)|operations-nav\.(js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
     await r.fulfill({path:path.resolve(file)});
    });
    const root='#acBook ',open=async()=>{
@@ -42,6 +51,30 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     assert.deepEqual(issue,[],key+' '+issue);
     if(process.env.MONC_CLASS_SHOTS)await p.screenshot({path:path.join(process.env.MONC_CLASS_SHOTS,'log-'+key+width+'.png')});
    };
+   const entry=async(key,selector)=>{
+    await p.waitForSelector(selector);
+    await p.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)});
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),key);
+    if(process.env.MONC_CLASS_SHOTS)await p.screenshot({path:path.join(process.env.MONC_CLASS_SHOTS,'log-'+key+width+'.png')});
+   };
+   await f.at('2027-01-02 15:00');
+   await p.clock.setFixedTime(new Date('2027-01-02T15:00:00+09:00'));
+   await p.goto(base+'mypage.html');await entry('mypage','#myBookLink');assert.match(await p.innerText('#myBookLink'),/승준로그북/);
+   await p.click('#myBookLink');await p.waitForSelector('#acBook .bk-banner');
+   assert.match(await p.innerText('.bk-banner'),/자기탐색/);
+   await p.fill('#acBook textarea[name=f0]','수업 전 기록');
+   await p.click('#bkExit');await p.waitForSelector('#acBook',{state:'detached'});
+   await entry('entry','.bk-gate');
+   role=0;await p.goto(base+'academy-desk.html?course='+f.course_id+'#term');
+   await entry('manager','[data-term=books]');await p.click('[data-term=books]');
+   await entry('list','[data-open-book]');await p.click('[data-open-book="0"]');
+   await p.waitForSelector('#acBook .bk-banner');
+   if(!(await p.innerText('#acBook')).includes('수업 전 기록'))await p.click('#bkNext');
+   await p.getByText('수업 전 기록',{exact:true}).waitFor();
+   await p.click('#bkExit');await p.click('#ctTools [data-view=""]');
+   await entry('instructor','.bk-gate');await open();await p.click('#bkExit');
+   await f.at('2027-05-06 15:00');role=4;
+   await p.clock.setFixedTime(new Date('2027-05-06T15:00:00+09:00'));
    await p.goto(base+'academy.html');await open();await shot('first');
    failOnce=true;await p.fill('textarea[name=f0]','첫 연습 기록');
    await p.waitForSelector('#bkRetry');assert.equal(await p.inputValue('textarea[name=f0]'),'첫 연습 기록');await p.click('#bkRetry');
@@ -69,7 +102,49 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await p.inputValue('textarea[name=f0]'),'첫 연습 기록');
    await go(8);assert.ok(await p.locator(root+'[aria-current]:visible').first().evaluate(b=>getComputedStyle(b).backgroundColor==='rgb(27, 58, 107)'));assert.match(await p.innerText('#acBook'),/시선과 표정/);await shot('final');
    await p.click('#bkExit');await p.click('#lrArchive');await open();
-   assert.deepEqual(errors,[]);console.log(width,'학생 9개 항목, 자동 저장·재접속, 담당 강사 평가·다음 학생, 중간·최종 비교, 아카이브 통과');
+   await p.click('#bkExit');
+   await f.at('2027-01-02 15:00');
+   await p.clock.setFixedTime(new Date('2027-01-02T15:00:00+09:00'));
+   role=0;
+   await p.goto(base+'academy-desk.html#term');
+   await p.click('[data-view=guide]');
+   await p.waitForSelector('#gdTitle');
+   const week=i=>p.click('[data-week="'+i+'"]');
+   const q=(i)=>p.locator('textarea[data-col=questions]').nth(i);
+   await p.fill('#gdTask','스크립트를 읽고 강조할 단어 세 개를 표시해 보세요.');
+   await p.selectOption('#gdKind','audio');
+   await q(0).fill('첫 문장에서 어떤 인상을 주고 싶나요?');
+   await p.click('[data-add=questions]');
+   await q(5).fill('추가 연습');
+   await p.click('[data-more=questions-5]');await p.click('#gd-questions-5 [data-move="-1"]');
+   assert.equal(await q(4).inputValue(),'추가 연습');
+   await p.click('[data-more=questions-4]');await p.click('#gd-questions-4 [data-move="0"]');
+   assert.equal(await p.locator('textarea[data-col=questions]').count(),5);
+   await week(8);await p.fill('textarea[data-col=teacher][data-index="0"]','최종 질문');
+   await week(0);await q(0).fill('나를 설명하는 한 단어는?');
+   await week(1);
+   await entry('guide','#gdEdit');
+   await p.locator('#gdTask').evaluate(el=>el.scrollIntoView({block:'center'}));
+   if(process.env.MONC_CLASS_SHOTS)await p.screenshot({path:path.join(process.env.MONC_CLASS_SHOTS,'log-questions'+width+'.png')});
+   await p.click('#gdPreview');await p.waitForSelector('#acBook .bk-week-task');
+   assert.ok(await p.locator('#acBook textarea').first().getAttribute('readonly')!==null);
+   assert.match(await p.innerText('#acBook'),/첫 문장에서/);
+   await shot('preview');await p.click('#bkExit');
+   await p.click('#gdSave');await p.waitForFunction(()=>document.querySelector('#gdInfo').textContent.includes('저장 완료'));
+   await p.reload();await p.waitForSelector('#gdTask');
+   assert.match(await p.inputValue('#gdTask'),/스크립트/);
+   const cid=(await f.create()).course_id;
+   const fresh=await f.enroll(student,'연습',cid,f.term.starts,'2027-08-01');
+   await p.goto(base+'academy-desk.html?course='+cid+'#term');await p.click('[data-term=tasks]');await p.waitForSelector('#rsText0');
+   assert.equal(await p.inputValue('#rsKind0'),'audio');assert.match(await p.inputValue('#rsText0'),/스크립트/);
+   role=4;await p.goto(base+'academy.html#logbook');await p.click('[data-book="'+fresh+'"]');
+   await p.waitForSelector('.bk-student');assert.match(await p.innerText('.bk-student'),/나를 설명하는 한 단어/);
+   await go(1);assert.match(await p.innerText('#acBook'),/스크립트를 읽고/);
+   await p.click('#bkExit');await open();assert.doesNotMatch(await p.innerText('#acBook'),/나를 설명하는 한 단어/);
+   await p.click('#bkExit');
+   role=2;await p.goto(base+'academy-desk.html#term');await p.waitForSelector('#ctPick');
+   assert.equal(await p.isVisible('[data-view=guide]'),false);
+   assert.deepEqual(errors,[]);console.log(width,'학생 9개 항목, 자동 저장·재접속, 담당 강사 평가·다음 학생, 중간·최종 비교, 아카이브, 편집·미리보기·저장과 반별 적용 통과');
   }catch(e){console.log(errors,(await p.locator('body').innerText()).slice(0,350));throw e}
   finally{await p.close();await f.db.close()}
  }

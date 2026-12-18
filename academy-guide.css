@@ -1,0 +1,64 @@
+.ac-desk:has(#ctTools [data-view=guide][aria-pressed=true]) .ac-intro{display:none}
+.ac-desk[data-section] #ctTools:has([data-view=guide]:not([hidden])){grid-template-columns:1fr .85fr 1.4fr}
+#ctTools:has([data-view=guide]:not([hidden])){flex-wrap:wrap}
+@media(max-width:740px){#ctTools [data-view=guide]:not([hidden]){flex-grow:1.4}}
+#ctBody:has(#gdRoot){padding:0;border:none;box-shadow:none;background:none}
+#gdRoot .gd-week span small{font-size:13px;font-weight:500;color:#51647a}
+#gdRoot #gdBottomSave{background:#193b6b;color:white;border-color:#193b6b}
+#ctPanel:has(#gdRoot){padding:0;border:none;box-shadow:none;background:none}
+#gdRoot{color:#193250;word-break:keep-all;overflow-wrap:anywhere;font-family:BookPretendard,Pretendard,sans-serif;scroll-margin-top:94px}
+#gdRoot :is(h2,h3,p,label){margin:0}
+#gdRoot button{min-height:40px;padding:8px 13px;border-radius:9px;font-size:15px;font-weight:620}
+#gdRoot :is(textarea,input,select){font-family:inherit;font-size:16px;color:#193250;line-height:1.5;border:1px solid #d7e0ec;border-radius:9px;padding:10px 12px;margin:0;min-width:0;width:100%;height:auto}
+#gdRoot textarea{display:block;resize:vertical;min-height:45px;max-height:340px}
+#gdRoot .gd-row,#gdRoot .gd-kind,.gd-bottom,.gd-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gd-toolbar{background:white;padding:18px 22px;border:1px solid #dfe5ee;border-radius:16px;box-shadow:0 4px 14px #22395d08}
+#gdRoot .gd-toolbar h2{font-size:21px;line-height:1.35}
+#gdRoot .gd-toolbar p{font-size:15px;color:#52667e;line-height:1.55;margin:6px 0 12px}
+#gdRoot #gdInfo{color:#355d78;font-size:14px;line-height:1.45;font-weight:600}
+#gdRoot #gdInfo.gd-error,#gdRoot [data-move="0"]{color:#ae3535}
+#gdRoot #gdSave{flex:none;background:#193b6b;color:#fff;border-color:#193b6b;padding:11px 16px}
+#gdRoot button:disabled{opacity:.53}
+#gdBody{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start;margin-top:20px}
+#gdBody nav{position:sticky;top:95px;display:grid;gap:4px;max-height:calc(100dvh - 110px);overflow:auto}
+#gdBody nav button{border:none;display:flex;align-items:center;text-align:left;color:#53667e;background:none;gap:12px;padding:12px 8px;white-space:normal}
+#gdBody nav b{font-size:14px;min-width:28px;text-align:center}
+#gdBody nav button[aria-current=page]{background:#193b6b;color:white}
+#gdEdit{padding:22px;border:1px solid #dfe5ee;border-radius:16px;background:white;min-width:0}
+.gd-week{background:#eff5fc;border-radius:12px;padding:16px 18px}
+.gd-week span{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700}
+.gd-week span:before{content:'';width:15px;height:5px;background:#f3c54b;border-radius:3px}
+#gdRoot .gd-week :is(input,textarea){background:transparent;border:1px solid transparent;padding:5px 0;resize:none}
+#gdRoot .gd-week input{font-size:22px;font-weight:750;margin-top:2px}
+#gdRoot .gd-week textarea{font-size:15px;color:#4c6180;min-height:35px}
+#gdRoot .gd-week :is(input,textarea):is(:hover,:focus){border-color:#a6bbd9;background:white}
+#gdRoot .gd-task{margin:20px 0}
+#gdRoot .gd-task label,#gdRoot h3{font-size:17px;font-weight:720;line-height:1.4}
+#gdRoot #gdTask{margin:9px 0}
+#gdRoot .gd-kind{font-size:14px;color:#536881}
+#gdRoot .gd-kind select{width:auto;font-size:14px;min-height:42px;padding-right:26px}
+#gdRoot .gd-help{font-size:14px;color:#52657d;line-height:1.55;margin-top:8px}
+.gd-group{border-top:1px solid #e1e6ee;padding:16px 0}
+.gd-item{display:grid;grid-template-columns:24px minmax(0,1fr) 36px;align-items:start;gap:8px;margin:10px 0}
+.gd-item b{font-size:14px;padding-top:11px;color:#637792}
+#gdRoot .gd-more{border:none;background:#f1f5fa;color:#1a3c6a;padding:0;min-height:46px;font-size:12px}
+.gd-actions{grid-column:2/-1;justify-content:flex-start}
+#gdRoot .gd-actions button{font-size:14px;padding-inline:11px}
+#gdRoot #gdTeacher summary{font-size:16px;cursor:pointer;color:#50627a;padding:10px 0}
+.gd-bottom{padding-top:16px;margin-top:8px;border-top:1px solid #e1e6ee}
+@media(max-width:740px){
+ #gdBody{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
+ #gdBody nav{grid-template-columns:1.45fr repeat(8,1fr);gap:2px;position:static}
+ #gdBody nav button{padding:0;justify-content:center;min-width:0}
+ #gdBody nav button span{display:none}
+ #gdRoot .gd-toolbar h2{font-size:19px}
+ #gdRoot .gd-toolbar p{font-size:14px}
+ #gdRoot .gd-toolbar,#gdEdit{padding:14px}
+ #gdRoot .gd-week{padding:12px}
+ #gdRoot .gd-week input{font-size:20px}
+ #gdRoot button{padding:8px 10px;font-size:14px}
+ #gdRoot #gdSave{padding:10px 12px}
+ .gd-item{grid-template-columns:20px minmax(0,1fr) 34px;gap:5px}
+ #gdRoot #gdInfo{font-size:13px}
+ #ctTools:has([data-view=guide]:not([hidden])) button{font-size:14px}
+}

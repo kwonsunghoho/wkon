@@ -7,8 +7,9 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
  function panel(t,reg){
   const closed=t.lessons.at(-1).day<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
   const students=reg?action(closed?'명단 보기':'학생 추가','roster',!t.enrolled&&!closed):'';
-  const tasks=t.teach?(t.tasks?action('피드백 보기','feedback'):closed?'':action('과제 적용','tasks',!!t.enrolled||!reg)):'';
-  return `<div class="rs-steps">
+  const tasks=t.teach?(t.tasks?action('피드백 보기','feedback'):closed?'':action('과제 적용','tasks',!t.book_count&&(!!t.enrolled||!reg))):'';
+  const books=t.book_count&&t.teach&&window.MONC_BOOK?'<div class="rs-book">'+action('승준로그북 열기 · '+t.book_count+'명','books',true)+'</div>':'';
+  return `${books}<div class="rs-steps">
    ${line(1,'반 편성','8회 수업과 담당 강사가 일정에 연결됐습니다.','',true)}
    ${line(2,'수강생 '+t.enrolled+'명',closed?'수업 종료':reg?'이미 결제한 학생은 바로 추가하세요.':'등록 담당자가 학생을 추가합니다.',students,t.enrolled)}
    ${line(3,'매일 과제',t.tasks?'총 '+t.tasks+'건 적용 완료':closed?'수업 종료':t.teach?'1~7회차 과제를 한 번에 배정합니다.':'담당 강사가 과제를 적용합니다.',tasks,t.tasks)}
@@ -76,21 +77,23 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
   });
  }
  async function tasks(t){
-  const tpl=await api('term_template',{course_id:t.course_id}),reuse=tpl.weeks.length===7;
+  const tpl=await api('term_template',{course_id:t.course_id}),linked=Object.keys(tpl.guide_tasks||{}).length;
+  const weeks=Array.from({length:7},(_,i)=>tpl.guide_tasks?.[i]||tpl.weeks[i]);
+  const reuse=weeks.every(w=>w?.prompt);
   const kinds=[['text','글'],['audio','음성'],['video','영상']];
   box.innerHTML=head(t,'과제 적용')+`
-   <p class="rs-info">${reuse?'공통 과제 7개를 불러왔습니다. 그대로 적용하거나 이 반만 수정할 수 있습니다.':'처음 한 번만 7회차 과제를 입력하세요. 다음 정규반에서 그대로 불러옵니다.'}</p>
+   <p class="rs-info">${linked?'로그북에서 '+linked+'개 과제를 불러왔습니다. '+(reuse?'확인 후 이 반에 적용하세요.':'비어 있는 회차를 채워 주세요.'):reuse?'공통 과제 7개를 불러왔습니다. 그대로 적용하거나 이 반만 수정할 수 있습니다.':'처음 한 번만 7회차 과제를 입력하세요. 다음 정규반에서 그대로 불러옵니다.'}</p>
    <form id="rsPractice">
    ${reuse?'<details class="rs-reuse"><summary>7회차 내용 확인·수정</summary>':''}
    <div class="rs-fields">
    ${t.lessons.slice(0,7).map(({seq,subject},i)=>{
-    const w=tpl.weeks[i];
+    const w=weeks[i];
     return `<div class="rs-week"><label for="rsText${i}">${seq}회 · ${esc(subject)}</label>
      <select aria-label="${seq}회 제출 형식" id="rsKind${i}">${kinds.map(([key,v])=>`<option value="${key}" ${w?.kind===key?'selected':''}>${v}</option>`).join('')}</select>
      <textarea id="rsText${i}" required maxlength="12000" rows="2" placeholder="매일 연습할 내용을 적어 주세요.">${esc(w?.prompt)}</textarea></div>`;
    }).join('')}
    </div>
-   <label class="rs-check"><input type="checkbox" id="rsDefault" ${reuse?'':'checked'}>${reuse?'수정한 내용을 다음 반에도 사용할 공통 과제로 저장':'다음 반에도 사용할 공통 과제로 저장'}</label>
+   <label class="rs-check"><input type="checkbox" id="rsDefault" ${reuse||linked?'':'checked'}>${linked?'다른 반의 매일 과제 기본값으로도 저장 (로그북 양식은 유지)':reuse?'수정한 내용을 다음 반에도 사용할 공통 과제로 저장':'다음 반에도 사용할 공통 과제로 저장'}</label>
    ${reuse?'</details>':''}
    <p class="ac-meta">각 수업 다음 날부터 6일 중 평일 23:59 마감입니다. 지난 날짜는 제외됩니다. 이 반에는 한 번만 배정할 수 있습니다.</p>
    <button class="ac-primary rs-submit">이 반에 과제 적용</button></form>`;
@@ -112,6 +115,14 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
   });
  }
  async function open(k,t){
+  if(k==='books'){
+   const {book_students:students=[]}=await api('learn_class',{course_id:t.course_id});
+   const openBook=i=>window.MONC_BOOK({api,esc,students,enrollment:students[i].id});
+   if(students.length===1)return openBook(0);
+   box.innerHTML=head(t,'승준로그북')+(students.length?'<p>학생을 선택해 수업 기록을 여세요.</p><div class="rs-book-list">'+students.map((s,i)=>`<button type="button" data-open-book="${i}">${esc(s.name)} <span aria-hidden="true">›</span></button>`).join('')+'</div>':'<p>현재 열 수 있는 로그북이 없습니다.</p>');
+   box.querySelectorAll('[data-open-book]').forEach(b=>b.onclick=()=>openBook(+b.dataset.openBook));
+   box.scrollIntoView({block:'start'});return;
+  }
   if(k==='feedback'){
    if(!Array.from($('acCourse').options).some(x=>x.value===t.course_id))throw Error('forbidden');
    $('acCourse').value=t.course_id;mode('');$('acCourse').dispatchEvent(new Event('change'));return;

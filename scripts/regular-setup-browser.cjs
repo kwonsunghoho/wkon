@@ -1,11 +1,11 @@
 // 가상 계정과 메모리 DB만 사용한다. 외부 요청은 모두 차단한다.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 (async()=>{
- const {setupFixture}=await import('./regular-setup-db.mjs');
+ const {bookFixture}=await import('./academy-log-db.mjs');
  const browser=await chromium.launch({channel:'msedge'});
  try{
  for(const width of [375,1280,768]){
-  const f=await setupFixture();
+  const f=await bookFixture();await f.at('2027-01-02 15:00');
   const {ac,op,student,people}=f,base='http://127.0.0.1:5821/',errors=[];
   const p=await browser.newPage({viewport:{width,height:width===375?812:900},timezoneId:'Asia/Seoul'});
   try{
@@ -25,7 +25,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const url=new URL(r.request().url()),file=url.pathname.slice(1);
     if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
     if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 담당자',role:'admin'}),sb:{rpc:window.localCall,auth:{onAuthStateChange(){}}}};`});
-    if(!/^(monc-hub\.(js|css)|operations-nav\.(js|css)|academy(-desk|-term|-regular|-learning)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+    if(!/^(monc-hub\.(js|css)|operations-nav\.(js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
     await r.fulfill({path:path.resolve(file)});
    });
    const shot=async key=>{
@@ -46,7 +46,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await visit('?new=1#term');await p.waitForSelector('#ctPlan');await p.waitForSelector('#staffNav');
    assert.equal(await p.inputValue('#ctSlots input[name=subject]'),f.term.slots[0].subject);
    await p.fill('[name=title]','화요일 오후 정규반');await p.fill('[name=starts]','2027-02-02');
+   assert.equal(await p.locator('[data-term=books]').count(),0);
    await shot('create');await p.click('#ctPlan button');await click('confirm');await ready();await shot('start');
+   assert.equal(await p.locator('[data-term=books]').count(),0);
    await click('roster');await p.waitForSelector('#rsQuery');
    for(const [q,d] of [['김하늘','6'],['이가온','12']]){
     await p.fill('#rsQuery',q);await p.click('#rsSearch button');await p.click('#rsFound button');
@@ -54,6 +56,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    await p.check('#rsConfirmed');await shot('add');await p.click('#rsAdd');await ready();
    assert.match(await p.innerText('.rs-steps'),/수강생 2명/);
+   await click('books');await p.waitForSelector('[data-open-book]');assert.equal(await p.locator('[data-open-book]').count(),2);
+   await p.click('[data-open-book="0"]');await p.waitForSelector('#acBook .bk-banner');await p.click('#bkExit');await click('back');await ready();
    await click('tasks');await p.waitForSelector('#rsPractice');
    for(const [i,w] of f.weeks.entries()){
     await p.fill('#rsText'+i,w.prompt);await p.selectOption('#rsKind'+i,w.kind);

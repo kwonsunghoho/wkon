@@ -41,6 +41,10 @@ html:has(#acBook[open]){overflow:hidden}
 .bk-field textarea::placeholder{color:#728096}
 #acBook .bk-read p,.bk-empty{white-space:pre-wrap;margin-top:6px;font-size:16px;font-weight:400}
 #acBook .bk-empty{color:var(--muted);font-size:15px;margin-top:10px}
+.bk-week-task{padding:16px 18px;margin:0 0 20px;border-radius:12px;background:#fff9e8;border-left:4px solid #efc358}
+#acBook .bk-week-task h3{font-size:16px}
+#acBook .bk-week-task p{white-space:pre-wrap;margin-top:5px;font-size:16px}
+#acBook .bk-intro,.bk-field span,.bk-read b{white-space:pre-wrap}
 .bk-teacher,.bk-prior{border-radius:12px;background:#f3f6fa;padding:20px;margin-top:22px}
 .bk-teacher small{display:block;font-size:14px;color:var(--muted);margin-top:4px}
 .bk-prior{border:1px solid var(--line);background:white;margin:10px 0}
@@ -78,3 +82,15 @@ html:has(#acBook[open]){overflow:hidden}
 .bk-teacher,.bk-prior{padding:16px}
 .bk-field{margin-top:15px}
 }
+
+/* 수업에 들어갈 때 과제보다 로그북을 먼저 보여 준다. */
+#learnHub .bk-gate{margin:0 0 16px;padding:18px;background:#eff5fc;color:#18365e;border:1px solid #dce6f3;border-radius:14px}
+#learnHub .bk-gate h2{display:flex;gap:9px;align-items:center;font-size:19px;font-weight:750;margin:0;color:#18365e}
+.bk-gate h2:before{content:'';width:6px;height:17px;background:#efbd3f;border-radius:3px}
+#learnHub .bk-gate p{font-size:14px;color:#445b77;margin:5px 0 14px}
+.bk-gate>div,.rs-book-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:8px}
+#learnHub .bk-gate button,#ctBody .rs-book-list button,#ctBody .rs-book button{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;color:#fff;border:1px solid #193b6b;background:#193b6b;min-height:46px;font:inherit;font-weight:650;border-radius:10px;text-align:left;overflow-wrap:anywhere}
+#ctBody .rs-book button{width:100%;justify-content:center;margin:0 0 12px}
+#ctBody .rs-book-list button,.bk-gate button span,#ctBody .rs-book-list button span{font-size:17px}
+#learnHub .bk-gate button:not(:only-child),#ctBody .rs-book-list button{font-size:15px;background:#fff;color:#193b6b;border-color:#d2dfef}
+#learnHub .bk-gate button:hover,#ctBody .rs-book-list button:hover,#ctBody .rs-book button:hover{box-shadow:0 0 0 2px #90acd5}
