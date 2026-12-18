@@ -7,6 +7,7 @@ try{
  await db.exec((await readFile('supabase/migrations/20261218130000_monc_full_logbook.sql','utf8')).replaceAll('now()','public.class_now()'));
  await db.exec((await readFile('supabase/migrations/20261218133000_monc_admin_book_practice.sql','utf8')).replaceAll('now()','public.class_now()'));
  await db.exec((await readFile('supabase/migrations/20261218141000_monc_roster_owner.sql','utf8')).replaceAll('now()','public.class_now()'));
+ await db.exec((await readFile('supabase/migrations/20261218180000_monc_logbook_memos.sql','utf8')).replaceAll('now()','public.class_now()'));
  await at('2027-01-02 15:00');
  await run("update academy_private.enrollments set status='revoked' where member_id=$1",student);
  await db.exec("insert into academy_private.book_plates values(1,'YWJj'),(2,'YWJj'),(3,'YWJj')");
@@ -24,6 +25,12 @@ try{
  assert.equal((await boot()).adminBook,false);
  await assert.rejects(read(training,student),/forbidden/);
  await assert.rejects(write({f0:'권한 확인'},0,training,2,student),/forbidden/);
+ const memo=(user,enrollment,action='read',data={})=>ac(user,'memo_'+action,{enrollment,...data});
+ const trial=(await memo(0,training,'create')).memo;
+ assert.deepEqual((await memo(1,training)).tabs,[]);
+ await assert.rejects(memo(1,training,'read',{id:trial.id}),/forbidden/);
+ await assert.rejects(memo(student,training,'create'),/forbidden/);
+ await assert.rejects(memo(student,'waiting','create'),/forbidden/);
  const first=await read(training,0);
  assert.deepEqual(first.units,units);
  assert.equal(first.teacher,false);
@@ -86,6 +93,26 @@ try{
  await assert.rejects(f.post(0,'prepaid',packet),/already_assigned/);
  const [{id}]=(await ac(1,'learn_class',{course_id})).book_students;
  const teacher=await read(id,1);
+ const tab=(await memo(student,id,'create')).memo;
+ const note={...tab,title:'면접 연습',body:'한 문장씩'};
+ const saved=(await memo(1,id,'write',note)).memo;
+ assert.equal(saved.revision,2);
+ assert.deepEqual((await memo(student,id,'read',{id:tab.id})).memo,saved);
+ await assert.rejects(memo(student,id,'write',note),/conflict/);
+ const updated=(await memo(student,id,'write',{...saved,body:'다시 연습'})).memo;
+ assert.equal((await memo(0,id,'read',{id:tab.id})).memo.body,'다시 연습');
+ for(const user of [3,twin]){
+  await assert.rejects(memo(user,id),/forbidden/);
+  await assert.rejects(memo(user,id,'create'),/forbidden/);
+  await assert.rejects(memo(user,id,'write',updated),/forbidden/);
+ }
+ await assert.rejects(memo(0,training,'read',{id:tab.id}),/forbidden/);
+ await assert.rejects(memo(1,id,'write',trial),/conflict/);
+ await assert.rejects(memo(student,id,'write',{...updated,body:'가'.repeat(30001)}),/invalid_memo/);
+ assert.equal((await memo(1,id)).tabs.length,1);
+ const copy=(await memo(student,id,'create',{title:'면접 연습 (사본)',body:'충돌 사본'})).memo;
+ const more=(await memo(1,id,'create')).memo;
+ assert.deepEqual((await memo(student,id)).tabs.map(t=>t.id),[tab.id,copy.id,more.id]);
  assert.deepEqual(teacher.units,units);
  assert.equal(teacher.pages[0].content.f17,'두 번째 글');
  await assert.rejects(read(id,3),/forbidden/);
@@ -101,11 +128,16 @@ try{
  await write({f13:'평가'},0,id,8,0);
  assert.equal((await read(id)).pages[1].content.f13,'평가');
  await approve(false);
+ await assert.rejects(memo(student,id),/forbidden/);
  const expired=await read(id);
  assert(!expired.units&&!expired.plates&&!expired.visible&&!expired.editable);
  assert.equal(expired.pages.length,1);
  assert.equal(expired.pages[0].content.f17,'반 배정 후');
  await assert.rejects(write({f17:'차단'},3,id),/forbidden/);
  await assert.rejects(read(f.second,twin),/forbidden/);
+ await at('2028-01-02 15:00');await approve(true);
+ await assert.rejects(memo(student,id,'read',{id:tab.id}),/forbidden/);
+ await assert.rejects(memo(0,id,'write',updated),/forbidden/);
+ console.log('공유 메모 생성·쌍방 수정·다른 학생 및 비담당자 차단·충돌·수강 만료 검증 통과');
  console.log('관리자 전용 연습 · 계정 분리 · 재학생 승인 · 반 배정 전 저장 · 충돌 · 이관 · 권한 · 만료 검증 통과');
 }finally{await db.close()}

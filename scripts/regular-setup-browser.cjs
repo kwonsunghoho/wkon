@@ -1,7 +1,7 @@
 // 가상 계정과 메모리 DB만 사용한다. 외부 요청은 모두 차단한다.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 (async()=>{
- const {bookFixture,installClassRoster}=await import('./academy-log-db.mjs');
+ const {bookFixture,installClassRoster,installBookMemos}=await import('./academy-log-db.mjs');
  const browser=await chromium.launch({channel:'msedge'});
  try{
  for(const width of [375,1280,768]){
@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await f.run("update public.members set phone=$1,verified_at=now() where id=$2",'0000000110'+i,uid);
    await f.run("insert into public.academy_students(phone_norm,member_id,status,valid_until) values($1,$2,'approved',current_date+360)",'0000000110'+i,uid);
   }
-  await installClassRoster(f);
+  await installClassRoster(f);await installBookMemos(f);
   const {ac,op,student,people}=f,base='http://127.0.0.1:5821/',errors=[];
   const p=await browser.newPage({viewport:{width,height:width===375?812:900},timezoneId:'Asia/Seoul'});
   try{

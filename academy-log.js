@@ -64,7 +64,7 @@
   dialog.id='acBook';dialog.setAttribute('aria-label','승준로그북');
   document.body.append(dialog);
   const $=s=>dialog.querySelector(s);
-  let book,unit=0,dirty=false,saving=null,timer,locked=false,conflict=false;
+  let memos,book,unit=0,dirty=false,saving=null,timer,locked=false,conflict=false;
   const chapterNames=()=>book.units?.map(w=>w.title)||(!book.visible&&book.custom?chapters.map((_,i)=>i?'나의 기록':'준비 기록'):chapters);
   const labels=(u,t)=>{
    if(!book.visible&&book.custom)return Array.from({length:u===0?43:u===2?18:16},(_,i)=>'기록 '+(i+1));
@@ -77,7 +77,7 @@
   const notice=(s,error=false)=>{
    const status=$('#bkStatus');status.textContent=s;status.classList.toggle('bk-error',error);
   };
-  const value=()=>Object.fromEntries([...dialog.querySelectorAll('textarea')].map(el=>[el.name,el.value]));
+  const value=()=>Object.fromEntries([...dialog.querySelectorAll('.bk-sheet textarea')].map(el=>[el.name,el.value]));
   const refresh=()=>{
    for(const item of dialog.querySelectorAll('[data-bk-to]')){
     const u=+item.dataset.bkTo;
@@ -110,17 +110,137 @@
    })();
    return saving;
   }
+  // 주차별 답변과 미전송 피드백은 그대로 둔 채 별도 공유 메모를 연다.
+  function setupMemos(){
+   const row=$('#bkTabs');
+   if(!row)return;
+   const key=enrollment, list=$('#bkTabList'), panel=$('#bkMemo'), status=$('#bkMemoStatus');
+   const title=$('#bkTitle'), body=$('#bkBody'), alert=$('#bkMemoAlert');
+   let current=null,tabs=[],changed=false,stale=false,pending,delay,version=0,scroll=0;
+   const live=()=>row.isConnected&&dialog.open;
+   const call=(op,data={})=>api('memo_'+op,{enrollment:key,...data});
+   const mark=(text,error=false)=>{status.textContent=text;status.classList.toggle('bk-error',error);};
+   const fields=()=>({title:title.value,body:body.value});
+   const render=items=>{
+    tabs=items;
+    list.replaceChildren(...items.map(item=>{
+     const b=document.createElement('button');
+     b.type='button';b.textContent=item.title;b.title=item.title;
+     if(item.id===current?.id)b.setAttribute('aria-current','page');
+     b.onclick=()=>switchTo(item.id);
+     return b;
+    }));
+    const selected=list.querySelector('[aria-current]');
+    if(selected)list.scrollLeft=selected.offsetLeft-(list.clientWidth-selected.offsetWidth)/2;
+   };
+   const report=(text,label,fn)=>{
+    alert.hidden=false;alert.textContent=text+' ';
+    const b=document.createElement('button');b.textContent=label;b.onclick=fn;alert.append(b);
+   };
+   function display(data){
+    if(!current)scroll=dialog.scrollTop;
+    current=data.memo;
+    const active=!!current;
+    $('.bk-sheet').hidden=$('#bkMenu').hidden=$('#bkStatus').hidden=active;
+    $('#bkAlert').classList.toggle('bk-away',active);
+    $('#bkNav').classList.remove('bk-open');$('#bkMenu').setAttribute('aria-expanded','false');
+    panel.hidden=status.hidden=!active;
+    $('#bkLessons').setAttribute('aria-current',active?'false':'page');
+    if(active){
+     title.value=current.title;body.value=current.body;body.scrollTop=0;
+     mark('저장됨');
+    }
+    alert.hidden=true;changed=stale=false;
+    render(data.tabs);
+    dialog.scrollTop=active?0:scroll;
+   }
+   async function persist(copy=false){
+    clearTimeout(delay);
+    if(pending)return pending;
+    if(!changed||stale&&!copy)return !changed;
+    const data=fields();
+    const payload=copy?{title:(data.title.trim()||'새 메모').slice(0,54)+' (사본)',body:data.body}:data;
+    mark('저장 중');
+    pending=(async()=>{
+     try{
+      const result=await call(copy?'create':'write',{id:current.id,revision:current.revision,...payload});
+      current=result.memo;stale=false;alert.hidden=true;render(result.tabs);
+      changed=title.value!==data.title||body.value!==data.body;
+      if(copy&&!changed)title.value=current.title;
+      mark(changed?'편집 중':'저장됨');
+      if(changed)delay=setTimeout(persist,650);
+      return true;
+     }catch(e){
+      stale=copy||/conflict/.test(e.message);mark('미저장',true);
+      if(stale)report('다른 화면에서 먼저 저장했어요. 지금 쓴 글은 별도 탭에 보관할 수 있어요.','사본 저장',()=>persist(true));
+      else report('저장하지 못했어요. 입력한 글은 남아 있어요.','다시 저장',()=>persist());
+      return false;
+     }finally{pending=null;}
+    })();
+    return pending;
+   }
+   async function flush(){
+    if(pending)await pending;
+    if(changed&&!stale)await persist();
+    return !changed;
+   }
+   async function switchTo(id){
+    if(locked||id===current?.id||(!current&&id==='lessons'))return;
+    locked=true;version++;panel.inert=true;
+    try{
+     if(!await flush())return;
+     const result=id==='lessons'?{memo:null,tabs}:id==='new'?await call('create'):await call('read',{id});
+     display(result);panel.inert=false;
+     if(id==='new'){title.focus();title.select();}
+     else if(current)body.focus({preventScroll:true});
+    }catch{
+     report('메모를 열지 못했어요.','다시 시도',()=>switchTo(id));
+    }finally{panel.inert=false;locked=false;}
+   }
+   async function sync(){
+    if(!live()||locked||changed||pending||document.hidden)return;
+    const ticket=++version;
+    try{
+     const result=await call('read',{id:current?.id});
+     if(!live()||ticket!==version||changed||locked)return;
+     row.hidden=false;
+     if(current&&result.memo.revision!==current.revision){
+      display(result);mark('업데이트됨');
+     }else if(JSON.stringify(tabs)!==JSON.stringify(result.tabs))render(result.tabs);
+     alert.hidden=true;
+    }catch(e){
+     if(!live()||ticket!==version||changed||locked)return;
+     if(/forbidden/.test(e.message)){
+      display({memo:null,tabs:[]});title.value=body.value='';row.hidden=true;stop();
+     }else report('공유 메모를 불러오지 못했어요.','다시 시도',sync);
+    }
+   }
+   title.oninput=body.oninput=()=>{
+    changed=true;version++;clearTimeout(delay);
+    if(!stale){mark('편집 중');delay=setTimeout(persist,650);}
+   };
+   title.onblur=()=>{if(!title.value.trim())title.value='새 메모';};
+   title.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();body.focus();}};
+   $('#bkLessons').onclick=()=>switchTo('lessons');
+   $('#bkAdd').onclick=()=>switchTo('new');
+   status.onclick=()=>changed?persist():sync();
+   const interval=setInterval(sync,15000);
+   const stop=()=>{clearInterval(interval);window.removeEventListener('focus',sync);};
+   window.addEventListener('focus',sync);setTimeout(sync,0);
+   return {stop,flush,dirty:()=>changed};
+  }
   async function leave(fn){
    if(locked)return;
-   locked=true;
+   locked=true;dialog.inert=true;
    try{
+    if(memos&&!await memos.flush()&&!confirm('저장되지 않은 메모가 있어요. 변경 내용을 버리고 나갈까요?'))return;
     if(saving)await saving;
     if(dirty&&(!book.teacher&&!conflict))await save();
     if(dirty&&!confirm('저장하지 않은 글이 있습니다. 이 글을 버리고 이동할까요?'))return;
-    clearTimeout(timer);dirty=false;conflict=false;await fn();
-   }finally{locked=false;}
+    clearTimeout(timer);dirty=false;conflict=false;memos?.stop();await fn();
+   }finally{locked=false;dialog.inert=false;}
   }
-  const unload=e=>{if(dirty){e.preventDefault();e.returnValue='';}};
+  const unload=e=>{if(dirty||memos?.dirty()){e.preventDefault();e.returnValue='';}};
   // 담당자가 학생 명단이나 교재 미리보기에서 연 로그북을 한 단계만 기록한다.
   // 학생과 주차를 바꿔도 뒤로가기 한 번이면 원래 명단으로 돌아간다.
   const fromList=students.length>0||!!preview;
@@ -198,15 +318,26 @@
   }
   function draw(){
    const t=book.teacher,lesson=book.lessons?.[unit-1],edit=book.editable&&(t?unit>0:unit<8);
+   const notes=!preview&&book.visible&&enrollment!=='waiting';
    const idx=students.findIndex(x=>x.id===enrollment),number=students[idx]?.number;
    const mobileName=preview?'미리보기 · 입력 내용은 저장되지 않습니다':esc(book.student)+(number?' '+esc(number):'')+' · '+esc(book.course);
    const w=book.units?.[unit];
    dialog.innerHTML=`<div class="bk-top"><div class="bk-line">
      <button class="bk-back" aria-label="로그북 닫기" id="bkExit">‹</button>${icon}<strong>승준로그북</strong>
-     <button id="bkStatus" aria-live="polite"></button>
+     <button id="bkStatus" aria-live="polite"></button><button id="bkMemoStatus" aria-live="polite" hidden></button>
      ${idx>=0&&students.length>1?'<button id="bkNext">다음 학생 ›</button>':''}
     </div><div class="bk-sub"><span>${mobileName}</span><button id="bkMenu" aria-expanded="false" aria-controls="bkNav">목차 ﹀</button></div>
+    ${notes?`<nav id="bkTabs" aria-label="로그북 탭" hidden>
+     <button id="bkLessons" aria-current="page">8주 수업</button>
+     <div id="bkTabList"></div>
+     <button id="bkAdd" aria-label="새 메모 탭 추가"><span aria-hidden="true">＋</span> 메모</button>
+    </nav><div id="bkMemoAlert" role="alert" hidden></div>`:''}
     <div id="bkAlert" role="alert" hidden></div></div>
+    ${notes?`<article id="bkMemo" class="bk-paper" hidden>
+     <div class="bk-scope"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${enrollment==='admin-practice'?'관리자 연습용 · 나만 볼 수 있어요':t?'이 학생과 담당 선생님만 함께 편집해요':'나와 담당 선생님만 함께 편집해요'}</div>
+     <input id="bkTitle" aria-label="메모 제목" maxlength="60" placeholder="메모 제목">
+     <textarea id="bkBody" aria-label="메모 내용" maxlength="30000" placeholder="여기에 자유롭게 적어 보세요."></textarea>
+    </article>`:''}
     <div class="bk-sheet"><aside id="bkNav"><strong>8주 수업 기록</strong>${nav()}</aside>
     <article class="bk-paper">
     <div class="bk-controls" aria-label="주차 선택">${chapterNames().map((c,i)=>`<button data-bk-to="${i}" aria-label="${tag(i)} ${esc(c)}" ${unit===i?'aria-current="page"':''}>${i||'준비'}</button>`).join('')}</div>
@@ -241,7 +372,7 @@
     unit=b.dataset.bkTo!==undefined?+b.dataset.bkTo:unit+Number(b.dataset.bkStep);draw();
    }));
    const grow=el=>{el.style.height='auto';el.style.height=(el.scrollHeight+3)+'px';};
-   dialog.querySelectorAll('textarea').forEach(el=>{
+   dialog.querySelectorAll('.bk-sheet textarea').forEach(el=>{
     grow(el);
     el.oninput=()=>{
      dirty=true;grow(el);notice('편집 중');clearTimeout(timer);
@@ -249,6 +380,7 @@
      else timer=setTimeout(save,650);
     };
    });
+   memos=setupMemos();
    dialog.scrollTop=0;$('#bkExit').focus({preventScroll:true});
   }
   async function load(id,u){

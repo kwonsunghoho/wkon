@@ -1,11 +1,13 @@
 // 가상 계정과 메모리 DB만 사용한다. 외부 요청은 모두 차단한다.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 (async()=>{
- const {bookFixture,installClassRoster}=await import('./academy-log-db.mjs');
+ const {bookFixture,installClassRoster,installBookMemos}=await import('./academy-log-db.mjs');
  const browser=await chromium.launch({channel:'msedge'});
  try{
  for(const width of [375,1280,768]){
   const f=await bookFixture();await installClassRoster(f);
+  await installBookMemos(f);
+  await f.db.exec("create or replace function public.monc_is_student() returns boolean language sql as $$select auth.uid()='"+f.student+"'::uuid$$");
   const {ac,op,student,people}=f,base='http://127.0.0.1:5821/',errors=[];
   const p=await browser.newPage({viewport:{width,height:width===375?812:900},timezoneId:'Asia/Seoul'});
   try{
@@ -17,13 +19,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.exposeFunction('localCall',async (name,a)=>{
     try{
      if(failOnce&&a?.p_action==='log_write'){failOnce=false;return {error:{message:'offline'}};}
-     // 이 시나리오의 DB는 재학생 자격 열 도입 전 버전이다. 합성 학생에게만 승인 상태를 준다.
-     if(role===4&&name==='academy_api'&&a.p_action==='bootstrap')return {data:{...await ac(student,'bootstrap',a.p),logEligible:true}};
      if(firstClass&&a?.p_action==='term_board')return {data:{...await ac(0,'term_board',a.p),terms:[]}};
      if(name==='monc_hub_api')return {data:{plan:false,items:[]}};
      if(!['academy_api','operations_api'].includes(name))return {data:[]};
      return {data:await (name==='academy_api'?ac:op)(role===4?student:people[role],a.p_action,a.p)};
-    }catch(e){errors.push(a.p_action+' '+e.message);return {error:{message:e.message}}}
+    }catch(e){if(a.p_action==='memo_write'&&e.message==='conflict')return {error:{message:e.message}};errors.push(a.p_action+' '+e.message);return {error:{message:e.message}}}
    });
    await p.route('**/*',async r=>{
     const url=new URL(r.request().url()),file=url.pathname.slice(1);
@@ -78,6 +78,36 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await f.at('2027-05-06 15:00');role=4;
    await p.clock.setFixedTime(new Date('2027-05-06T15:00:00+09:00'));
    await p.goto(base+'academy.html');await open();await shot('first');
+   await p.click('#bkAdd');
+   await p.fill('#bkTitle','답변 연습');
+   await p.fill('#bkBody','오늘의 질문\n좋은 팀워크를 경험한 적이 있나요?\n\n다음 수업 전까지\n내가 먼저 건넨 말과 그 뒤에 달라진 점을 한 문장씩 적어 보기.');
+   await p.waitForFunction(()=>document.querySelector('#bkTabList').textContent==='답변 연습');
+   await p.click('#bkAdd');await p.waitForSelector('#bkTabList button:nth-child(2)[aria-current]');await p.fill('#bkTitle','보이스');
+   await p.fill('#bkBody','첫 문장을 천천히 읽기');
+   await p.click('#bkTabList button:first-child');
+   await p.waitForFunction(()=>document.querySelector('#bkBody').value.includes('팀워크'));
+   assert.match(await p.inputValue('#bkBody'),/팀워크/);
+   await p.locator('#bkBody').blur();await shot('memo');
+   await p.click('#bkLessons');await shot('memo-tabs');
+   await p.click('#bkTabList button:first-child');await p.waitForSelector('#bkMemo');
+   const other=async body=>{
+    const {tabs}=await ac(0,'memo_read',{enrollment:f.eid});
+    const {memo}=await ac(0,'memo_read',{enrollment:f.eid,id:tabs[0].id});
+    return ac(0,'memo_write',{enrollment:f.eid,...memo,body});
+   };
+   await other('팀워크 · 새로 저장한 글');
+   await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await p.waitForFunction(()=>document.querySelector('#bkBody').value==='팀워크 · 새로 저장한 글');
+   await other('팀워크 · 선생님의 수정');
+   await p.fill('#bkBody','학생이 동시에 입력한 글');
+   await p.waitForSelector('#bkMemoAlert button');
+   assert.equal(await p.inputValue('#bkBody'),'학생이 동시에 입력한 글');
+   await p.click('#bkMemoAlert button');
+   await p.waitForFunction(()=>document.querySelectorAll('#bkTabList button').length===3);
+   assert.equal(await p.inputValue('#bkBody'),'학생이 동시에 입력한 글');
+   await p.click('#bkTabList button:first-child');
+   await p.waitForFunction(()=>document.querySelector('#bkBody').value==='팀워크 · 선생님의 수정');
+   await p.click('#bkLessons');
    failOnce=true;await p.fill('textarea[name=f0]','첫 연습 기록');
    await p.waitForSelector('#bkRetry');assert.equal(await p.inputValue('textarea[name=f0]'),'첫 연습 기록');await p.click('#bkRetry');
    await p.waitForFunction(()=>document.querySelector('#bkStatus').textContent==='저장됨');
@@ -85,24 +115,38 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    else await go(0);
    await shot('before');
    for(let i=1;i<=8;i++){await go(i);await shot('week'+i);}
-   assert.equal(await p.locator(root+'textarea').count(),0);
+   assert.equal(await p.locator(root+'.bk-sheet textarea').count(),0);
    await go(4);await p.fill('textarea[name=f2]','다음 수업의 연습 목표');
    await p.click('#bkExit');await p.waitForSelector('#acBook',{state:'detached'});
    role=0;await p.goto(base+'academy-desk.html?course='+f.course_id);
    await p.waitForSelector('#acCourse',{state:'attached'});
    if(await p.locator('#ctPanel').isVisible())await p.click('#ctTools [data-view=""]');
    await open();assert.match(await p.innerText('.bk-student'),/첫 연습 기록/);
+   await p.click('#bkTabList button:first-child');
+   await p.waitForSelector('#bkMemo');
+   assert.match(await p.inputValue('#bkBody'),/팀워크/);
+   await p.fill('#bkBody','선생님과 함께 바꾼 문장');
+   await p.click('#bkLessons');
    await go(4);await p.fill('textarea[name=f0]','시선을 안정적으로 유지했습니다.');
    await p.fill('textarea[name=f1]','경험과 역할을 구분해 보세요.');
    await p.click('#bkSend');await p.waitForFunction(()=>document.querySelector('#bkStatus').textContent==='전달 완료');
    await go(8);await shot('teacher');
    await p.fill('textarea[name=f8]','시선과 표정을 자연스럽게 유지했습니다.');
    await p.click('#bkSend');await p.waitForFunction(()=>document.querySelector('#bkStatus').textContent==='전달 완료');
+   await p.click('#bkTabList button:last-child');await p.waitForSelector('#bkMemo');
+   assert.equal(await p.inputValue('#bkBody'),'학생이 동시에 입력한 글');
+   await p.fill('#bkBody','휴지와 호흡 확인');
    await p.click('#bkNext');await p.waitForFunction(()=>!document.querySelector('.bk-prior'));
    assert.equal(await p.inputValue('textarea[name=f8]'),'');
+   await p.waitForSelector('#bkTabs');
+   assert.equal(await p.locator('#bkTabList button').count(),0);
    await p.click('#bkExit');role=4;await p.goto(base+'academy.html');await open();
    assert.equal(await p.inputValue('textarea[name=f0]'),'첫 연습 기록');
-   await go(8);assert.ok(await p.locator(root+'[aria-current]:visible').first().evaluate(b=>getComputedStyle(b).backgroundColor==='rgb(27, 58, 107)'));assert.match(await p.innerText('#acBook'),/시선과 표정/);await shot('final');
+   await p.click('#bkTabList button:first-child');await p.waitForSelector('#bkMemo');
+   assert.equal(await p.inputValue('#bkBody'),'선생님과 함께 바꾼 문장');
+   await p.click('#bkTabList button:last-child');await p.waitForFunction(()=>document.querySelector('#bkBody').value==='휴지와 호흡 확인');
+   await p.click('#bkLessons');
+   await go(8);assert.ok(await p.locator(root+'[data-bk-to][aria-current]:visible').first().evaluate(b=>getComputedStyle(b).backgroundColor==='rgb(27, 58, 107)'));assert.match(await p.innerText('#acBook'),/시선과 표정/);await shot('final');
    await p.click('#bkExit');await p.click('#lrArchive');await open();
    await p.click('#bkExit');
    await f.at('2027-01-02 15:00');
@@ -193,7 +237,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    role=2;await p.goto(base+'academy-desk.html#term');await p.waitForSelector('#ctPick');
    assert.equal(await p.isVisible('[data-view=guide]'),false);
    assert.deepEqual(errors,[]);console.log(width,'학생 9개 항목, 자동 저장·재접속, 담당 강사 평가·다음 학생, 중간·최종 비교, 아카이브, 편집·미리보기·반 개설 즉시 과제 자동 배정 통과');
-  }catch(e){console.log(errors,(await p.locator('body').innerText()).slice(0,350));throw e}
+  }catch(e){console.log(errors,await p.locator('#bkTabList').allTextContents(),await p.locator('#bkBody').evaluateAll(nodes=>nodes.map(el=>el.value)));throw e}
   finally{await p.close();await f.db.close()}
  }
  }finally{await browser.close()}

@@ -5,6 +5,11 @@ export async function installClassRoster(f){
   await f.db.exec((await readFile('supabase/migrations/'+file+'.sql','utf8')).replaceAll('now()','public.class_now()'));
  }
 }
+export async function installBookMemos(f){
+ for(const file of ['20261218130000_monc_full_logbook','20261218133000_monc_admin_book_practice','20261218180000_monc_logbook_memos']){
+  await f.db.exec((await readFile('supabase/migrations/'+file+'.sql','utf8')).replaceAll('now()','public.class_now()'));
+ }
+}
 export async function bookFixture(){
  const f=await setupFixture();
  await f.db.exec((await readFile('supabase/migrations/20261218082711_monc_academy_log.sql','utf8')).replaceAll('now()','public.class_now()'));
