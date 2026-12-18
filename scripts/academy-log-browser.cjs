@@ -10,13 +10,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   const p=await browser.newPage({viewport:{width,height:width===375?812:900},timezoneId:'Asia/Seoul'});
   try{
    p.setDefaultTimeout(5200);
-   let role=4,failOnce=false;
+   let role=4,failOnce=false,firstClass=false;
    await p.clock.setFixedTime(new Date('2027-05-06T15:00:00+09:00'));
    p.on('pageerror',e=>errors.push(e.message));
    p.on('dialog',d=>d.accept());
    await p.exposeFunction('localCall',async (name,a)=>{
     try{
      if(failOnce&&a?.p_action==='log_write'){failOnce=false;return {error:{message:'offline'}};}
+     if(firstClass&&a?.p_action==='term_board')return {data:{...await ac(0,'term_board',a.p),terms:[]}};
      if(name==='monc_hub_api')return {data:{plan:false,items:[]}};
      if(!['academy_api','operations_api'].includes(name))return {data:[]};
      return {data:await (name==='academy_api'?ac:op)(role===4?student:people[role],a.p_action,a.p)};
@@ -147,7 +148,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.click('#gdSave');await p.waitForFunction(()=>document.querySelector('#gdInfo').textContent.includes('저장 완료'));
    await p.reload();await p.waitForSelector('#gdTask');await week(1);
    assert.match(await p.inputValue('#gdTask'),/스크립트/);
-   await p.goto(base+'academy-desk.html?new=1#term');await p.waitForSelector('#ctPlan');
+   const newClass=async()=>{await p.goto(base+'academy-desk.html?new=1#term');await p.waitForSelector('#ctPlan')};
+   const assignment=async key=>{
+    await p.locator('#ctAssignTitle').evaluate(e=>window.scrollTo({top:scrollY+e.getBoundingClientRect().top-80,behavior:'instant'}));
+    assert.equal(await p.locator('#ctSlots select').count(),8);
+    assert.deepEqual(await p.locator('#ctSlots span').allTextContents(),f.term.slots.map(x=>x.subject));
+    assert.equal(await p.locator('#ctSlots input:visible').count(),0);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(process.env.MONC_CLASS_SHOTS)await p.screenshot({path:path.join(process.env.MONC_CLASS_SHOTS,key+width+'.png')});
+   };
+   firstClass=true;await newClass();
+   await assignment('first');assert.equal(await p.locator('#ctSlots select:invalid').count(),8);
+   await p.selectOption('[name=track]','one3');assert.equal(await p.locator('#ctSlots input:visible').count(),3);
+   await p.selectOption('[name=track]','regular');
+   for(const [i,s] of f.term.slots.entries())await p.locator('#ctSlots select').nth(i).selectOption(s.staff);
+   assert.equal(await p.locator('#ctSlots select:invalid').count(),0);
+   firstClass=false;await newClass();await assignment('fixed');
+   assert.equal(await p.locator('#ctSlots select:invalid').count(),0);
    await p.fill('[name=title]','수요일 정규반');await p.fill('[name=starts]','2026-12-16');
    await p.click('#ctPlan button');await p.waitForSelector('#ctRunning');
    assert.match(await p.innerText('#ctRunning'),/4회차/);

@@ -9,6 +9,9 @@ export async function bookFixture(){
  await f.db.exec(await readFile('supabase/migrations/20261218093000_monc_preparation_sheet.sql','utf8'));
  await f.db.exec(await readFile('supabase/migrations/20261218100000_monc_voice_sheet.sql','utf8'));
  await f.db.exec((await readFile('supabase/migrations/20261218120000_monc_running_classes.sql','utf8')).replaceAll('now()','public.class_now()'));
+ await f.db.exec(await readFile('supabase/migrations/20261218122000_monc_fixed_curriculum.sql','utf8'));
+ const subjects=(await f.ac(0,'term_board',{})).regular_subjects;
+ f.term.slots.forEach((slot,i)=>{slot.subject=subjects[i]});
  await f.at('2027-05-06 15:00');
  return f;
 }

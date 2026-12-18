@@ -125,3 +125,26 @@
 #ctBody .ct-hero{padding-block:14px;gap:3px}
 #ctBody .rs-steps{margin-top:0}
 #ctBody .rs-step{padding-block:12px}
+
+/* 정규반 과목은 고정하고 배정 가능한 강사만 선택한다. */
+#ctSlots.ct-fixed{grid-template-columns:1fr;gap:0;border-top:1px solid #dce5f0}
+#ctSlots.ct-fixed>div{grid-template-columns:46px minmax(0,1fr) minmax(100px,32%);gap:10px;padding:9px 0;border-bottom:1px solid #e2e9f3}
+#ctSlots.ct-fixed b{border-radius:8px;background:#edf3fb;color:#224879;font-weight:700;line-height:32px;font-size:14px;text-align:center}
+#ctSlots.ct-fixed span{font-size:16px;line-height:1.42;font-weight:650;color:#172e4b;word-break:keep-all}
+#ctSlots.ct-fixed select{width:100%;min-height:44px;border:1px solid #bacce2;box-shadow:0 2px 0 #e2ebf6;background-color:white;margin:0;color:#183e6b;font-weight:600}
+#ctSlots.ct-fixed select:invalid{color:#49617d;font-weight:500}
+#ctAssignTitle{scroll-margin-top:90px}
+#ctPlan #ctAssignTitle{margin-bottom:6px}
+#ctCopy .ct-guide{margin:0 0 12px;font-size:14px;color:#566985}
+@media(min-width:1060px){
+ #ctSlots.ct-fixed{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;grid-template-rows:repeat(4,auto);grid-auto-flow:column}
+}
+@media(max-width:960px){
+ #ctBody:has(#ctSlots.ct-fixed){padding-bottom:74px}
+}
+@media(max-width:500px){
+ #ctSlots.ct-fixed>div{grid-template-columns:41px minmax(0,1fr) 98px;gap:8px;padding:7px 0}
+ #ctSlots.ct-fixed span{font-size:15px;letter-spacing:-.025em;text-wrap:balance}
+ #ctSlots.ct-fixed select{font-size:15px;padding:7px}
+ #ctSlots.ct-fixed b{font-size:13px}
+}

@@ -100,7 +100,7 @@
      <div class="ct-hero"><small>${tracks[t.track]||tracks.regular}${minutes(t.track)===90?'':' · '+t.lessons.length+'회'}</small><strong>${day(t.starts)} – ${day(t.lessons.at(-1).day)}</strong><span>매주 ${'일월화수목금토'[new Date(t.starts+'T12:00:00Z').getUTCDay()]}요일 · ${period(t)} · ${minutes(t.track)}분${t.valid_until?' · 만료 '+esc(t.valid_until):''}</span></div>
      ${regular&&state.simple&&t.track==='regular'?regular.panel(t,state.register):''}
      ${state.plan&&t.lessons.some(x=>x.seq>1&&x.day>=today())?'<div class="ct-manage">'+btn('휴강 일정 변경','pause')+'</div>':''}${agenda(t)}${caption('공휴일과 휴강은 이후 수업을 한 주씩 미룹니다. '+(t.valid_until?'지정한 수강 만료일은 유지됩니다.':'수강 만료일은 실제 개강일 기준입니다.'))}`:
-     `<div class="ct-empty"><h3>아직 편성된 수업이 없습니다.</h3>${caption(state.plan?'첫 반의 주차별 과목과 강사를 정하면 다음 반부터 그대로 불러옵니다.':'담당하는 수업이 이곳에 표시됩니다.')}</div>`}`;
+     `<div class="ct-empty"><h3>아직 편성된 수업이 없습니다.</h3>${caption(state.plan?'정규반은 주차별 선생님만 배정하면 됩니다.':'담당하는 수업이 이곳에 표시됩니다.')}</div>`}`;
    if(t)$('ctPick').onchange=e=>{selected=e.target.value;schedule();};
   }
   function create(){
@@ -114,7 +114,7 @@
     <label>시작 시각<input name="time" type="time" min="12:00" max="20:00" required value="14:00"></label></div>
     <p class="rs-info">이미 개강한 반은 실제 첫 수업일을 입력하세요. 지난 마감일의 과제는 배정되지 않습니다.</p>
     <p id="ctLength" class="ac-meta"></p>
-    <h3>주차별 과목과 강사</h3>
+    <h3 id="ctAssignTitle">주차별 과목과 강사</h3>
     <div id="ctCopy"></div><div class="ct-slots" id="ctSlots"></div>
     <div class="ac-actions"><button class="ac-primary">시간표 미리보기</button></div></form><div id="ctPreview"></div>`;
    const inputs=$('ctPlan').elements;
@@ -128,12 +128,19 @@
     inputs.valid_until.disabled=regular;
     $('ctEnd').hidden=regular;
     $('ctLength').textContent='화~토요일 주 1회 · '+minutes(k)+'분 수업입니다. 공휴일을 건너뛰고 대체공휴일은 수업합니다.';
-    $('ctRule').innerHTML=caption(regular?'승준로그북은 반을 만들 때 자동으로 연결됩니다. '+(source?'8회 수업 · 등록 시 6개월 또는 1년을 선택합니다.':'처음 정한 8회 과목 순서는 다음 정규반도 함께 사용합니다.'):
+    $('ctRule').innerHTML=caption(regular?'8주 정규반을 개설하면 승준로그북이 자동으로 연결됩니다.':
       (fixed?counts[k]+'회 수업 · ':'')+'마지막 수업일까지 포함해 만료일을 지정하세요. 정규반 자동 과제와 무료 자료, 등록 점수는 적용되지 않습니다.');
-    $('ctCopy').innerHTML=source&&regular?caption('공통 커리큘럼과 최근 반의 담당 강사를 불러왔습니다. 이번 반의 강사만 확인하세요.'):source?caption('최근 편성한 '+source.title+' 기준입니다. 변경은 새 반에만 적용됩니다.'):'';
+    const subjects=regular&&state.regular_subjects?.length===8?state.regular_subjects:null;
+    $('ctSlots').classList.toggle('ct-fixed',!!subjects);
+    $('ctAssignTitle').textContent=subjects?'8주 커리큘럼 · 선생님 배정':'주차별 과목과 강사';
+    $('ctCopy').innerHTML=subjects?'<p class="ct-guide">'+(source?'최근 반 기준입니다. 바뀐 선생님만 선택하세요.':'주차별 선생님만 선택하세요.')+'</p>':source?caption('최근 편성한 '+source.title+' 기준입니다. 변경은 새 반에만 적용됩니다.'):'';
     const previous=reset?[]:Array.from($('ctSlots').children,row=>({subject:row.querySelector('input').value,staff:row.querySelector('select').value}));
     $('ctSlots').innerHTML=Array.from({length:+inputs.count.value},(_,i)=>{
      const x=previous[i]||source?.lessons[i];
+     if(subjects){
+      const subject=esc(subjects[i]);
+      return `<div><b>${i+1}주차</b><span>${subject}</span><input type="hidden" name="subject" value="${subject}"><select aria-label="${i+1}주차 ${subject} 담당 선생님" name="staff" required>${choices([['','선택'],...state.teachers.map(t=>[t.id,t.name])],x?.staff)}</select></div>`;
+     }
      return `<div><b>${i+1}회</b><input aria-label="${i+1}회 과목" name="subject" ${regular&&source?'readonly':''} placeholder="과목" required maxlength="40" value="${esc(x?.subject)}"><select aria-label="${i+1}회 강사" name="staff" required>${choices([['','강사 선택'],...state.teachers.map(t=>[t.id,t.name])],x?.staff)}</select></div>`;
     }).join('');
    }

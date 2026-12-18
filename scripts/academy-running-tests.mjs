@@ -7,6 +7,9 @@ try{
  await ac(0,'book_publish',{revision:0,units});
  const ongoing={...term,title:'기존 수요반',starts:'2026-12-30',time:'15:00'};
  await assert.rejects(post(0,'preview',{...ongoing,starts:'2026-09-02'}),/class_finished/);
+ assert.deepEqual(ongoing.slots.map(x=>x.subject),['보이스·스피치','필수답변 경험 정리','필수답변 10개 완성·피드백','중간 모의면접','항공사 분석','항공사별 답변 작성','항공사 롤플레이','최종 모의면접']);
+ const changed=structuredClone(ongoing);changed.slots[0].subject='다른 과목';
+ await assert.rejects(post(0,'preview',changed),/common_curriculum/);
  const r=await post(0,'preview',ongoing);
  assert.equal(r.starts,ongoing.starts);
  assert.deepEqual(r.practice.weeks,[3,4,5,6,7]);
