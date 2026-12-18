@@ -33,7 +33,7 @@ const groups = [
  ['운영 홈','home',[['today','운영 홈']]],
  ['원더몬크','plane',[['wonder','원더몬크']]],
  ['커뮤니티','chat',[['community','커뮤니티 관리']]],
- ['자료실','folder',[['labfiles','연구실 자료']]],
+ ['자료실','folder',[['labfiles','연구실 자료'],['reccal','채용·전형 관리']]],
  ['신청·결제','inbox',[['apps','신청자 현황','결제 환불 입금 확인'],['waitlist','오픈 알림'],['creditpay','크레딧 충전']]],
  ['회원 관리','users',[['members','회원 목록'],['credits','회원별 크레딧','지급 회수 잔액 원장']]],
  ['수업·과제','book',[['academy-desk.html','수업·과제 피드백']]],
@@ -155,7 +155,7 @@ el('#opsWork').innerHTML=hub('학원 운영',ops);
 // 탭 버튼은 초기화 전에 한 번만 생성한다. 보조 경로와 기존 주소도 같은 권한과 이동 규칙을 쓴다.
 const tabButton=([id,label])=>'<button type="button" class="tabbtn'+(id==='today'?' active':'')+'" data-tab="'+id+'">'+label+'</button>';
 el('#opsSections').innerHTML=groups.map(([name,,items])=>items[0][0].includes('.html')?'':'<div hidden data-section="'+items[0][0]+'"><h1>'+name+'</h1><nav class="tabs" aria-label="'+name+' 세부 메뉴">'+items.map(tabButton).join('')+'</nav></div>').join('')+
- '<div hidden>'+[['menu','전체'],['feedback','판정 피드백'],['approgram','일문일답'],['reccal','채용 캘린더']].map(tabButton).join('')+'</div>';
+ '<div hidden>'+[['menu','전체'],['feedback','판정 피드백'],['approgram','일문일답']].map(tabButton).join('')+'</div>';
 const quick=[['wonder-desk.html?tab=roster','plane','모집·선발'],['community/studies','chat','스터디 관리'],['labfiles/form','upload','자료 등록'],['rounds/upload','video','영상 업로드']];
 el('#opsHome').innerHTML=head('운영 홈','<small><time>'+icon('cal')+'<span id="opsDate"></span></time></small>')+
  '<div class="pair"><section>'+sub('확인할 일<i hidden></i>')+'<div id="opsTasks" aria-live="polite">불러오는 중…</div></section><section>'+sub('빠른 작업')+

@@ -1,0 +1,39 @@
+.flight,.flight *{box-sizing:border-box}.flight [hidden],.flight[hidden]{display:none!important}
+.flight{color:#19283e;font:500 15px/1.55 'SUIT Variable',SUIT,'Apple SD Gothic Neo',sans-serif;text-align:left;word-break:keep-all;overflow-wrap:anywhere;scroll-margin-top:110px;min-width:0}
+#flightBoard,#flightAdmin,#flightArchive:not(:empty){margin-block:24px 32px}
+#flightAdmin{padding:18px;border:1px solid #dbe3ef;border-radius:16px;background:#fff}
+#flightBoard[data-page=home]{margin-block:34px 42px}
+.flight .fl-head,.flight .fl-actions{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.flight .fl-head{margin-bottom:12px}
+.flight .fl-head h2{font-size:21px;color:inherit;letter-spacing:-.04em;margin:0;font-weight:800}
+.flight .fl-head>span{font-size:13px;font-weight:700;color:#87530c;background:#fff2c1;border-radius:6px;padding:4px 9px}
+.flight h3{font-weight:750;font-size:18px;color:inherit;margin:6px 0;line-height:1.45}
+.flight p{margin:8px 0 14px;font-size:14px;white-space:pre-line;color:#475970;line-height:1.6}
+.flight small{display:block;color:#526278;font-size:13px;line-height:1.55}
+.flight article{border-top:1px solid #e0e6ec;padding:15px 0}.flight .fl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(335px,100%),1fr));gap:14px}
+.flight .fl-card{display:flex;flex-direction:column;margin:0;padding:22px;border-radius:16px;background:#f3f6fa;border:1px solid #dce4ef;min-width:0}
+.flight .fl-timing{display:flex;gap:4px 12px;flex-wrap:wrap}.flight .fl-timing span{white-space:nowrap;font-size:13px}
+.flight .fl-card .fl-actions{margin-top:auto;padding-top:8px}.flight .fl-card strong{font-size:16px;font-weight:800}
+.flight .fl-card .fl-head{margin:0 0 5px}.flight .fl-card .fl-head>span{color:#38506f;background:none;padding:0}
+#flightBoard[data-page=home] .fl-card:first-child{background:#17273f;color:#fff;border-color:#17273f}
+#flightBoard[data-page=home] .fl-card:first-child :is(a,p,.fl-head>span){color:#e0eaf7}
+.flight a{color:#194581;font-size:14px;text-decoration:underline;text-underline-offset:4px;font-weight:700}
+.flight .fl-actions{margin:12px 0 0}.flight button{display:inline-flex;justify-content:center;align-items:center;min-height:44px;padding:9px 14px;background:white;border:1px solid #c9d3e0;border-radius:10px;line-height:1.4;font-family:inherit;font-weight:700;font-size:14px;color:#1f3550;cursor:pointer}
+.flight button.fl-primary{background:#ffdb57;color:#182438;border-color:#ffdb57}
+.flight button:disabled,.flight[aria-busy=true] button{opacity:.6;cursor:wait}
+.flight button:hover{box-shadow:inset 0 0 0 1px #1d3453}.flight :focus-visible{outline:3px solid #3287d8;outline-offset:3px}
+.flight.fl-dialog{padding:24px;border:0;width:min(520px,calc(100% - 24px));max-width:100%;background:#fff;max-height:90dvh;overflow:auto;overscroll-behavior:contain;border-radius:20px;margin:auto;box-shadow:0 14px 60px #07142c30}
+.fl-dialog::backdrop{background:#111b2d9e}.flight .fl-path{padding:0;list-style:none;margin:12px 0}.flight .fl-path li{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e2e8f0;font-size:14px}.flight .fl-path small{width:100%}
+.flight hr{border:0;border-top:1px solid #d6deea;margin:18px 0}
+.flight .fl-fold{border:1px solid #dce4ef;border-radius:12px;margin:12px 0;padding:4px 15px;background:#fff}
+.flight summary{font-size:15px;cursor:pointer;padding:12px 0;line-height:1.45;font-weight:750}.flight details[open]{padding-bottom:12px}
+.flight label{display:block;font-size:14px;font-weight:700;color:#30445c;margin:12px 0 8px;min-width:0}
+.flight :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;min-width:0;max-width:100%;min-height:46px;border:1px solid #cbd5e2;border-radius:9px;font:inherit;font-size:16px;font-weight:500;background:#fff;color:#17273f;padding:10px;margin:6px 0}
+.flight textarea{min-height:98px;resize:vertical}.flight label.fl-check{display:flex;gap:8px;font-weight:500}.flight label.fl-check input{width:18px;height:18px;flex:none;accent-color:#1b385a;margin:3px 0}
+.flight .fl-pair,.flight .fl-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.flight .fl-metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:14px 0;gap:6px}
+.flight .fl-metrics>div{padding:12px 8px;border-radius:10px;background:#eff4fa;font-size:12px;color:#455b74;font-weight:650}
+.flight .fl-metrics b{font-size:20px;line-height:1.4;color:#163563;display:block;letter-spacing:-.035em}
+.flight .fl-note{background:#fff7db;color:#604507;padding:10px 14px;border-radius:10px}.flight [role=status]{color:#a22a1e}.flight [role=status]:empty{display:none}
+.flight .fl-image{width:100%;height:auto;display:block;border:1px solid #e2e8f0}.flight .fl-card a{padding:10px 0}
+@media(max-width:550px){.flight .fl-card,.flight.fl-dialog{padding:18px}.flight .fl-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.flight button{padding:9px 11px}.flight .fl-actions{gap:6px}.flight .fl-head h2{font-size:19px}.flight .fl-pair{gap:7px}.flight .fl-pair label{margin:6px 0}}

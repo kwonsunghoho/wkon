@@ -37,12 +37,13 @@
    const [a,rooms]=await Promise.all([api('learn_archive',eid?{enrollment:eid}:{}),eid?[]:study('my_study_feedback')]);
    if(!valid())return;
    const group=(title,rows)=>`<details class="lr-fold"><summary>${title} · ${rows.length}</summary>${rows.map(r=>`<article><small>${esc(r.course)} ${esc(date(r.at||r.submitted))}</small><h3>${esc(r.title)}</h3><p>${esc(r.body||r.draft||'파일 제출')}</p>${r.body&&r.draft&&r.draft!==r.body?'<p>작성 중 · '+esc(r.draft)+'</p>':''}${(r.feedback||[]).map(s=>'<blockquote>강사 피드백<br>'+esc(s)+'</blockquote>').join('')}</article>`).join('')||'<p>아직 기록이 없습니다.</p>'}</details>`;
-   panel(`<div class="lr-head"><h2>${eid?esc(name)+' · ':''}승준 아카이브</h2><button id="lrBack">돌아가기</button></div>
+   panel(`<div class="lr-head"><h2>${eid?esc(name)+' · ':''}승준 아카이브</h2><button id="lrBack">돌아가기</button></div><div class="flight" id="flightArchive"></div>
     ${group('수업 답변과 첨삭',a.classwork)}${group('개인 면접 답변',a.answers)}${group('경험 소재',a.stories)}
     ${eid?`<div class="lr-slab"><h3>강사 메모 · 학생 비공개</h3><form id="lrNotes"><label for="lrNote">강점, 보완점, 다음 지도 방향</label><textarea required maxlength="3000" id="lrNote"></textarea><button class="ac-primary">메모 저장</button></form>
     ${a.notes.map((n,i)=>`<article><small>${esc(n.author)} · ${date(n.at)} ${n.previous?' · 이전 기록':n.parent?' · 수정됨':''}</small><p>${esc(n.body)}</p>${n.mine&&!n.previous?`<button data-edit="${i}">수정</button>`:''}</article>`).join('')}</div>`:
-    `<div class="lr-links"><a href="answers.html">승준노트 ↗</a><a href="sojae.html">소재 발굴 ↗</a></div><h3>스터디 피드백</h3>${rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,true))}">${esc(r.room_title||'스터디 기록')} · ${Number(r.note_count)}건 →</a>`).join('')||(rooms?'받은 피드백이 없습니다.':'스터디 기록을 로드하지 못했습니다.') }<p>내가 쓴 글은 만료 후에도 남아요. 강사 피드백은 수강 기간에만 보이고 스터디 기록은 방별 열람 권한을 따라요.</p>`}`);
+    `<div class="lr-links"><a href="answers.html">승준노트 ↗</a><a href="sojae.html">소재 발굴 ↗</a></div><h3>스터디 피드백</h3>${rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,true))}">${esc(r.room_title||r.title||'스터디 기록')} · ${Number(r.note_count)}건 →</a>`).join('')||(rooms?'받은 피드백이 없습니다.':'스터디 기록을 로드하지 못했습니다.') }<p>내가 쓴 글은 만료 후에도 남아요. 강사 피드백은 수강 기간에만 보이고 스터디 기록은 방별 열람 권한을 따라요.</p>`}`);
    hub.scrollIntoView({block:'start'});
+   window.MONC_FLIGHT?.archive($('flightArchive'),eid);
    bind('#lrBack',()=>{if(location.hash==='#archive')history.replaceState(null,'',location.pathname+location.search);return desk?teacher():student();});
    if(!eid)return;
    let parent=null;

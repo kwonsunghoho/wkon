@@ -319,7 +319,7 @@
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="challenge-start-choice.css?v=20261202">
   <script src="challenge-start-choice.js?v=20261202"></script>
-</head>
+<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=5" defer></script></head>
 <body data-nav-offset>
   <!-- 페이지 제목 h1 (2026-08-02 D-2) — 이 화면의 시각 제목은 이미지·장식 요소라
        태그를 h1 으로 바꾸면 조판이 깨진다. 낭독기·검색엔진용으로만 둔다.
@@ -351,6 +351,7 @@
       <a class="v2-outline" href="community.html?view=profile" style="margin:16px auto">내 스터디 프로필 →</a>
       <section id="study-today" hidden aria-label="오늘 할 일 · 스터디"></section>
       <!-- 오늘 한 칸: 문구는 사이트가 아는 사실만. 내용은 회원 상태별로 스크립트가 채운다. -->
+      <section id="flightBoard" class="flight" data-page="my" aria-label="나의 지원 관리" hidden></section>
       <div class="v2-today">
         <div class="v2-today-top">
           <span class="v2-today-tag" id="todayTag"></span>
@@ -463,7 +464,7 @@
           <div class="v2-cs-h"><span class="v2-cs-t">내 수업</span></div>
           <p class="v2-cs-hint">과제를 제출하고 선생님의 피드백을 확인하세요.</p>
           <a class="v2-outline" href="academy.html">과제 · 피드백 열기</a>
-          <a class="v2-outline" id="learningArchive" hidden href="academy.html#archive">승준 아카이브</a>
+          <a class="v2-outline" id="learningArchive" hidden href="academy.html#archive">승준 아카이브 · 성장 리포트</a>
           <a class="v2-outline" href="academy-desk.html" id="academyDeskEntry" hidden>선생님 피드백</a>
         </div>
         <div class="v2-card" id="operationsEntry" hidden>
