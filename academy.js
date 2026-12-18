@@ -7,7 +7,7 @@
   const date=s=>s?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(s)):'';
   const msg=(text,error=false,id='acMessage')=>{const el=$(id);if(el){el.textContent=text;el.classList.toggle('ac-error',error);}};
   let boot,user,offset=0,current=null,dirty=false,blocked=false,timer,saveTail=Promise.resolve(),uploadTicket=null,uploadedId=null,resumeUpload=null,recorder=null,recordStream=null,busyUpload=false,submitRequest=null;
-  const friendly=e=>/PGRST202|PGRST205|42P01/.test(e.code||'')?'수업 기능을 준비하고 있어요. 등록이 끝나면 이용할 수 있어요.':
+  const friendly=e=>e.message==='use_admission'?'8회 정규반은 상담·등록 메뉴에서 결제 확인까지 진행해 주세요.':e.message==='linked_teacher'?'시간표에 배정된 강사입니다. 수업 담당을 해제할 수 없습니다.':/PGRST202|PGRST205|42P01/.test(e.code||'')?'수업 기능을 준비하고 있어요. 등록이 끝나면 이용할 수 있어요.':
     /mission_unreleased/.test(e.message)?'아직 공개되지 않은 미션입니다. 해당 주차가 시작되면 열 수 있어요.':
     /existing_enrollment_conflict/.test(e.message)?'같은 개강일의 수강 내역이 있습니다. 종료일과 수강 상태를 확인해 주세요.':
     /invalid_period|member_unavailable|selection_required/.test(e.message)?'수업과 회원, 수강 기간을 확인해 주세요.':
@@ -91,6 +91,7 @@
     clearTimeout(releaseTimer);
     releaseAt=0;
     const id=desk?$('acCourse').value:$('acEnrollment').value;
+    if(!desk)globalThis.MONC_TERM?.student(boot.timetables?.[id]);
     if(!id){$('acTasks').innerHTML='<li class="ac-muted">등록된 수업이 없어요. 수강 등록 여부를 확인해 주세요.</li>';$('acNext').disabled=true;$('acPrevious').disabled=true;return;}
     const r=await api(desk?'queue':'tasks',desk?{course_id:id,state:$('acFilter').value,offset}:{enrollment_id:id,offset});
     if(version!==listVersion)return;
@@ -291,7 +292,7 @@
   async function init(){
     const session=await MONC.requireSession();if(!session||!(await MONC.requireConsent()))return;user=session.user.id;
     if(!await fillBoot())return;
-    if(desk){setupDesk();if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
+    if(desk){setupDesk();if(boot.stage3)MONC_TERM.desk({api,reload:async()=>{await fillBoot();await list();}});if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
     else $('acEnrollment').onchange=()=>guarded(async()=>{offset=0;await list();});
     $('acPrevious').onclick=()=>guarded(async()=>{offset=Math.max(0,offset-30);await list();});$('acNext').onclick=()=>guarded(async()=>{offset+=30;await list();});
     if(!desk){

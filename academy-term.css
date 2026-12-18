@@ -1,0 +1,78 @@
+/* 기존 수업 화면의 색과 타이포를 유지하고 시간표와 상담 대기열을 구분한다. */
+#acList:has(#ctTools:not([hidden])) #acTools{justify-content:flex-start;margin:16px 0 24px}
+#ctTools{display:flex;gap:24px;margin:16px 0 24px;border-bottom:1px solid #dce4ee}
+#ctTools button{border:0;border-bottom:3px solid transparent;background:transparent;color:#596a80;border-radius:0;padding:10px 4px 13px;font-size:16px}
+#ctTools button[aria-pressed=true]{color:#193960;border-color:currentColor;font-weight:800}
+.ct-panel{overflow-wrap:anywhere;word-break:keep-all;color:#192e49}
+#ctBody{background:white;border:1px solid #dbe3ee;border-radius:18px;padding:24px 28px;box-shadow:0 6px 22px #113a6b09}
+#ctBody[aria-busy=true]{pointer-events:none}
+#ctNotice:empty{display:none}
+#ctNotice,#ctPreview{scroll-margin-top:100px}
+.ct-head,.ct-actions,.ct-case,.ct-cases li,.ct-panel summary{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.ct-head{margin-bottom:18px}.ct-head h2{margin:0;font-size:20px;letter-spacing:-.04em}
+.ct-hero{display:grid;gap:6px;padding:22px 24px;border-radius:14px;color:white;background:linear-gradient(112deg,#142e52,#255586);margin:16px 0 12px}
+.ct-hero small{font-size:14px;color:#ffdc82;font-weight:750}
+.ct-hero strong{font-size:23px;line-height:1.4;letter-spacing:-.04em}
+.ct-hero span{font-size:15px;line-height:1.6;color:#e8eef7}
+.ct-days,.ct-cases{list-style:none;padding:0;margin:0}
+.ct-days li{display:grid;grid-template-columns:56px minmax(120px,1fr) minmax(0,2fr) minmax(70px,1fr);align-items:center;gap:10px;padding:9px 8px;min-height:60px;border-bottom:1px solid #e5ebf3;font-size:15px}
+.ct-days li>span,.ct-case>span{font-weight:750;color:#295889;background:#ecf3fb;font-size:14px;border-radius:6px;padding:6px;text-align:center}
+.ct-days .ct-next>span{color:#fff;background:#193960}
+.ct-days .ct-pause>span{background:#fff2ce;color:#805410}
+.ct-days .ct-pause b{grid-column:3/-1;font-weight:500;color:#745215}
+.ct-days em{font-style:normal;color:#50617a}
+.ct-manage{display:flex;justify-content:flex-end;margin-bottom:4px}.ct-manage button{border:0;color:#294d78;padding:6px 0}
+.ct-panel summary{cursor:pointer;padding:12px 0;font-weight:750}
+.ct-panel summary span{font-size:14px;color:#5a6879;font-weight:500;margin-left:auto}
+.ct-panel summary:after{content:'+'}.ct-panel details[open] summary:after{content:'−'}
+.ct-fields,.ct-slots,.ct-slots>div,#ctSearch,.ct-find{display:grid;align-items:center;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ct-fields{grid-template-columns:1.4fr 1fr .8fr}
+.ct-fields label{margin:0}
+.ct-fields input,#ctForm label input,#ctForm label select{margin-top:7px;display:block}
+.ct-slots{gap:14px 32px}
+.ct-slots>div{grid-template-columns:32px minmax(0,1fr) minmax(0,1fr)}
+.ct-panel :is(input,select){min-width:0;padding:9px 10px}
+.ct-panel h3{margin:24px 0 12px}
+#ctForm{max-width:600px}
+#ctPreview:not(:empty){border-top:1px solid #dde5ec;margin-top:28px;padding-top:24px}
+.ct-hint{background:#f1f5fa;color:#415672;padding:16px;border-radius:12px;line-height:1.6;font-size:15px}
+.ct-hint a{font-weight:750;white-space:nowrap}
+#ctSearch{grid-template-columns:130px 1fr auto;margin:20px 0}
+.ct-find{grid-template-columns:1fr auto}
+.ct-cases li{padding:18px 0;border-top:1px solid #e2e8f0}
+.ct-cases p{margin:6px 0 0}
+.ct-actions,.ct-case{justify-content:flex-start;flex-wrap:wrap}
+.ct-actions button{white-space:nowrap}
+.ct-empty{padding:24px 0}
+.ct-panel button{padding:10px 14px}
+@media(max-width:960px){
+ .ct-slots{grid-template-columns:1fr}
+ #ctTools{gap:0}
+ #ctTools button{flex:1;white-space:nowrap;padding-inline:0;font-size:15px}
+ .ct-days li{grid-template-columns:44px 1fr minmax(0,1fr) auto}
+
+ .ct-days b{grid-column:2;grid-row:2}
+ .ct-days em{grid-column:3;grid-row:2}
+ .ct-days time{grid-column:2/4;font-size:14px;color:#54667e}
+ .ct-days li>span{grid-row:1/3}
+ .ct-days .ct-pause b{grid-column:2/-1}
+}
+@media(max-width:640px){
+ .ac-desk{padding-inline:16px}
+ #ctBody{padding:16px}
+ .ct-hero{padding:16px}
+ .ct-hero strong{font-size:20px}
+ .ct-days li{padding:12px 0;gap:5px 8px;grid-template-columns:41px minmax(0,1fr) minmax(0,.8fr) auto}
+
+ .ct-head h2{font-size:18px}
+ .ct-fields{grid-template-columns:1fr}
+ .ct-slots>div{gap:7px}
+ .ct-panel :is(input,select){font-size:16px;padding-inline:7px}
+ .ct-cases li{align-items:stretch;flex-direction:column}
+ .ct-actions:empty{display:none}
+ #ctSearch{grid-template-columns:96px minmax(0,1fr) auto;gap:6px}
+ #ctSearch button{padding-inline:10px}
+ .ct-actions button{padding:8px 11px}
+ #ctTools button{font-size:14px}
+ .ct-panel button{width:auto}
+}
