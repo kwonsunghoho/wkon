@@ -121,7 +121,28 @@
    }finally{locked=false;}
   }
   const unload=e=>{if(dirty){e.preventDefault();e.returnValue='';}};
-  const close=()=>leave(()=>{window.removeEventListener('beforeunload',unload);dialog.close();dialog.remove();});
+  // 담당자가 학생 명단에서 연 로그북만 같은 주소에 한 단계 더 기록한다.
+  // 학생과 주차를 바꿔도 뒤로가기 한 번이면 원래 명단으로 돌아간다.
+  const fromList=students.length>0;
+  const listUrl=location.href;
+  const inBook=()=>fromList&&history.state?.moncStudentBook===true;
+  function addEntry(){
+   if(fromList&&!inBook())history.pushState({...history.state,moncStudentBook:true},'');
+  }
+  const close=()=>leave(()=>{
+   window.removeEventListener('beforeunload',unload);
+   window.removeEventListener('popstate',onBack);
+   dialog.close();dialog.remove();
+   if(inBook())history.back();
+  });
+  async function onBack(){
+   if(inBook()||!dialog.open)return;
+   const zoom=$('.bk-enlarged[open]');
+   if(zoom)zoom.close();
+   else await close();
+   // 확대 자료만 닫았거나 미전송 피드백을 계속 작성하면 다음 뒤로가기도 보호한다.
+   if(dialog.open&&location.href===listUrl)addEntry();
+  }
   const nav=()=>chapterNames().map((c,i)=>`<button data-bk-to="${i}" ${i===unit?'aria-current="page"':''}><b>${i?String(i).padStart(2,'0'):'준비'}</b>${esc(c)}</button>`).join('');
   const show=(u,t,i,label)=>`<div class="bk-read"><b>${esc(label)}</b><p>${esc(pageText(u,t,i))}</p></div>`;
   const prior=(u,t,title)=>written(u,t)?`<details class="bk-prior" ${unit===8&&t?'open':''}><summary>${title}</summary>${labels(u,t).map((l,i)=>pageText(u,t,i).trim()?show(u,t,i,l):'').join('')}</details>`:'';
@@ -233,8 +254,10 @@
   async function load(id,u){
    try{
     const data=await api('log_read',{enrollment:id});
+    if(!dialog.open)return;
     book=data;enrollment=id;unit=u??current();draw();
    }catch{
+    if(!dialog.open)return;
     dialog.innerHTML='<div class="bk-fail" role="alert"><strong>로그북을 열지 못했어요.</strong><p>수강 기간과 담당 반, 연결 상태를 확인해 주세요.</p><button>돌아가기</button></div>';
     $('.bk-fail button').onclick=close;
    }
@@ -242,6 +265,7 @@
   dialog.oncancel=e=>{e.preventDefault();close();};
   window.addEventListener('beforeunload',unload);
   dialog.textContent='승준로그북을 불러오는 중입니다.';dialog.showModal();
+  if(fromList){addEntry();window.addEventListener('popstate',onBack);}
   if(preview){
    book={voiceImages,plates,student:'',course:'',today:'',visible:true,editable:false,teacher:false,units:preview,pages:[]};
    unit=start;draw();
