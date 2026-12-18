@@ -4,19 +4,41 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
  const action=(text,key,primary=false)=>btn(text,key,'',primary);
  const head=(t,title)=>`<header class="ct-head"><div><small class="rs-sub">${esc(t.title)} · ${day(t.starts)} 개강</small><h2>${title}</h2></div>${action('반으로','back')}</header>`;
  const line=(n,title,hint,control,done)=>`<div class="rs-step"><span class="${done?'done':''}">${done?'✓':n}</span><div><b>${title}</b><small>${hint}</small></div>${control}</div>`;
+ function canOpen(t,s){
+  return t.track==='regular'&&t.teach&&window.MONC_BOOK&&!!s.id;
+ }
+ // 동명이인 번호는 화면에서 구분하는 용도다. 조회는 항상 수강 번호로 한다.
+ function duplicateNumber(rows,s){
+  const same=rows.filter(r=>r.name===s.name);
+  return same.length>1?same.indexOf(s)+1:0;
+ }
+ function connectBooks(t){
+  const students=(t.roster||[]).filter(s=>canOpen(t,s)).map(s=>({id:s.id,number:duplicateNumber(t.roster,s)}));
+  box.querySelectorAll('[data-open-book]').forEach(b=>{
+   const student=t.roster[Number(b.dataset.openBook)];
+   if(canOpen(t,student))b.onclick=()=>window.MONC_BOOK({api,esc,students,enrollment:student.id});
+  });
+ }
  function panel(t,reg){
   const closed=t.lessons.at(-1).day<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
-  const names=t.roster_names,n=t.enrolled??names?.length;
+  const rows=t.roster||t.roster_names?.map(name=>({name})),n=t.enrolled??rows?.length;
+  const hasBooks=rows?.some(s=>canOpen(t,s));
   const students=t.track==='regular'&&reg?action(closed?'명단 보기':'＋ 학생 추가','roster'):'';
-  const list=names?.length?'<ul aria-label="수강생 명단">'+names.map(name=>'<li>'+esc(name)+'</li>').join('')+'</ul>':'';
-  const hint=!n?'아직 등록된 학생이 없습니다.':!names?'명단은 등록 담당자와 담당 강사만 볼 수 있습니다.':
-   names.length<n?'현재 열람할 수 있는 학생만 표시됩니다.':'';
-  const roster=`<section class="rs-roster"><div><b>수강생 ${n}명</b>${students}</div>${list}${hint?'<small>'+hint+'</small>':''}</section>`;
+  const list=rows?.length?'<ul aria-label="수강생 명단">'+rows.map((s,i)=>{
+   const number=duplicateNumber(rows,s),label=esc(s.name)+(number?' '+number:'');
+   if(!canOpen(t,s))return '<li><span>'+label+'</span></li>';
+   const dates=s.starts&&s.ends?esc(s.starts)+' ~ '+esc(s.ends):'';
+   const period=number&&dates?'<small>'+dates+'</small>':'';
+   return `<li><button type="button" data-open-book="${i}" aria-haspopup="dialog" aria-label="${label} 승준로그북 열기${dates?' · '+dates:''}" title="${dates?'수강 기간 '+dates:'승준로그북 열기'}"><span>${label}${period}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6 3.5 10.5 8 6 12.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>`;
+  }).join('')+'</ul>':'';
+  const hint=!n?'아직 등록된 학생이 없습니다.':!rows?'명단은 등록 담당자와 담당 강사만 볼 수 있습니다.':
+   rows.length<n?'현재 열람할 수 있는 학생만 표시됩니다.':'';
+  const prompt=hasBooks?'<small>이름을 누르면 승준로그북이 열립니다.</small>':'';
+  const roster=`<section class="rs-roster"><div><b>수강생 ${n}명</b>${students}</div>${prompt}${list}${hint?'<small>'+hint+'</small>':''}</section>`;
   if(t.track!=='regular')return roster;
   const tasks=t.teach?(t.tasks?action('피드백 보기','feedback'):closed||t.book_linked?'':action('직접 설정','tasks')):'';
-  const books=t.book_count&&t.teach&&window.MONC_BOOK?'<div class="rs-book">'+action('승준로그북 열기 · '+t.book_count+'명','books',true)+'</div>':'';
   return `<div class="rs-steps">
-   ${roster}${books}
+   ${roster}
    ${line(1,'반 편성','8회 수업과 담당 강사가 일정에 연결됐습니다.','',true)}
    ${line(2,'매일 과제',t.tasks?(t.book_linked?'자동 배정 ':'배정 완료 ')+t.tasks+'건':closed?'수업 종료':t.book_linked?'로그북에만 표시 · 제출 과제 없음':'저장된 로그북 과제 없음',tasks,t.tasks||t.book_linked)}
   </div>`;
@@ -134,13 +156,6 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
   });
  }
  async function open(k,t){
-  if(k==='books'){
-   const {book_students:students=[]}=await api('learn_class',{course_id:t.course_id});
-   const openBook=i=>window.MONC_BOOK({api,esc,students,enrollment:students[i].id});
-   box.innerHTML=head(t,'승준로그북')+(students.length?'<p>학생을 선택하면 해당 학생의 8주 로그북이 열립니다.</p><div class="rs-book-list">'+students.map((s,i)=>`<button type="button" data-open-book="${i}"><span>${esc(s.name)}${s.ends?'<small>수강 기간 '+esc(s.starts)+' ~ '+esc(s.ends)+'</small>':''}</span> <span aria-hidden="true">›</span></button>`).join('')+'</div>':'<p>현재 열 수 있는 로그북이 없습니다.</p>');
-   box.querySelectorAll('[data-open-book]').forEach(b=>b.onclick=()=>openBook(+b.dataset.openBook));
-   box.scrollIntoView({block:'start'});return;
-  }
   if(k==='feedback'){
    if(!Array.from($('acCourse').options).some(x=>x.value===t.course_id))throw Error('forbidden');
    await change('',t.course_id);return;
@@ -148,5 +163,5 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
   if(k==='roster')await roster(t);else await tasks(t);
   box.scrollIntoView({block:'start'});
  }
- return {panel,open};
+ return {panel,open,connectBooks};
 };

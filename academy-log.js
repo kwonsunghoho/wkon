@@ -198,9 +198,9 @@
   }
   function draw(){
    const t=book.teacher,lesson=book.lessons?.[unit-1],edit=book.editable&&(t?unit>0:unit<8);
-   const mobileName=preview?'미리보기 · 입력 내용은 저장되지 않습니다':esc(book.student)+' · '+esc(book.course);
+   const idx=students.findIndex(x=>x.id===enrollment),number=students[idx]?.number;
+   const mobileName=preview?'미리보기 · 입력 내용은 저장되지 않습니다':esc(book.student)+(number?' '+esc(number):'')+' · '+esc(book.course);
    const w=book.units?.[unit];
-   const idx=students.findIndex(x=>x.id===enrollment);
    dialog.innerHTML=`<div class="bk-top"><div class="bk-line">
      <button class="bk-back" aria-label="로그북 닫기" id="bkExit">‹</button>${icon}<strong>승준로그북</strong>
      <button id="bkStatus" aria-live="polite"></button>

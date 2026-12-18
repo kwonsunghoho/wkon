@@ -1,11 +1,11 @@
 // 가상 계정과 메모리 DB만 사용한다. 외부 요청은 모두 차단한다.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 (async()=>{
- const {bookFixture}=await import('./academy-log-db.mjs');
+ const {bookFixture,installClassRoster}=await import('./academy-log-db.mjs');
  const browser=await chromium.launch({channel:'msedge'});
  try{
  for(const width of [375,1280,768]){
-  const f=await bookFixture();
+  const f=await bookFixture();await installClassRoster(f);
   const {ac,op,student,people}=f,base='http://127.0.0.1:5821/',errors=[];
   const p=await browser.newPage({viewport:{width,height:width===375?812:900},timezoneId:'Asia/Seoul'});
   try{
@@ -69,10 +69,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.click('#bkExit');await p.waitForSelector('#acBook',{state:'detached'});
    await entry('entry','.bk-gate');
    role=0;await p.goto(base+'academy-desk.html?course='+f.course_id+'#term');
-   await entry('manager','[data-term=books]');await p.click('[data-term=books]');
-   await entry('list','[data-open-book]');await p.click('[data-open-book="0"]');
+   await entry('manager','.rs-roster [data-open-book]');
+   await p.click('.rs-roster button:has-text("김하늘")');
    await p.waitForSelector('#acBook .bk-banner');
-   if(!(await p.innerText('#acBook')).includes('수업 전 기록'))await p.click('#bkNext');
    await p.getByText('수업 전 기록',{exact:true}).waitFor();
    await p.click('#bkExit');await p.click('#ctTools [data-view=""]');
    await entry('instructor','.bk-gate');await open();await p.click('#bkExit');

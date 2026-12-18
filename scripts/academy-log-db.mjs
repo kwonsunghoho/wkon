@@ -1,5 +1,10 @@
 import {setupFixture} from './regular-setup-db.mjs';
 import {readFile} from 'node:fs/promises';
+export async function installClassRoster(f){
+ for(const file of ['20261218141000_monc_roster_owner','20261218160000_monc_class_names','20261218170000_monc_direct_class_books']){
+  await f.db.exec((await readFile('supabase/migrations/'+file+'.sql','utf8')).replaceAll('now()','public.class_now()'));
+ }
+}
 export async function bookFixture(){
  const f=await setupFixture();
  await f.db.exec((await readFile('supabase/migrations/20261218082711_monc_academy_log.sql','utf8')).replaceAll('now()','public.class_now()'));

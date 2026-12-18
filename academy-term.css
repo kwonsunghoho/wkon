@@ -166,9 +166,15 @@
 #ctBody .rs-roster>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
 #ctBody .rs-roster b{font-size:16px;letter-spacing:-.02em}
 #ctBody .rs-roster small{display:block;color:#435d7e;line-height:1.5;margin-top:4px;font-size:14px;word-break:keep-all}
-#ctBody .rs-roster button{white-space:nowrap;flex:none;min-height:44px;font-size:14px;padding:8px 12px;border:1px solid #c6d6e9;background:white;color:#193b6b}
-#ctBody .rs-roster ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px 0;margin:8px 0 0;padding:12px 0 0;border-top:1px solid #dce4ee}
-#ctBody .rs-roster li{min-width:0;max-width:100%;padding-right:24px;color:#233d5e;font-size:16px;font-weight:600;line-height:1.55}
+#ctBody .rs-roster>div button{white-space:nowrap;flex:none;min-height:44px;font-size:14px;padding:8px 12px;border:1px solid #c6d6e9;background:white;color:#193b6b}
+#ctBody .rs-roster ul{list-style:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 0;padding:0}
+#ctBody .rs-roster li{min-width:0;max-width:100%;font-size:15px;font-weight:650;line-height:1.4}
+#ctBody .rs-roster li>span{display:block;padding:5px 10px;color:#485b73}
+#ctBody .rs-roster li button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:110px;min-height:44px;padding:9px 12px;border:1px solid #d1ddeb;border-radius:10px;box-shadow:0 2px 3px #18385c08;background:#fff;color:#193b6b;font:inherit;text-align:left;white-space:normal;overflow-wrap:anywhere}
+#ctBody .rs-roster li button:hover{border-color:#5274a1;box-shadow:0 2px 6px #193b6b16}
+#ctBody .rs-roster li button:focus-visible{outline:3px solid #487fc0;outline-offset:2px}
+#ctBody .rs-roster li svg{flex:none;color:#57759c}
+#ctBody .rs-roster li small{font-size:12px;font-weight:500}
 @media(max-width:640px){
  #ctPick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  #ctPick button{gap:7px;padding:9px 6px;font-size:14px}
@@ -176,22 +182,18 @@
  .ct-overview{display:grid;margin:14px 0 10px;gap:1px}
  #ctBody:has(#ctPick) .ct-head{margin-bottom:12px}
  #ctBody .rs-roster{padding:10px 14px 14px}
- #ctBody .rs-roster ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px}
- #ctBody .rs-roster li{padding:0;font-size:15px}
+ #ctBody .rs-roster ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #ctBody .rs-roster li button{min-width:0;padding:9px 8px;gap:2px}
+ #ctBody .rs-roster li:has(small){grid-column:1/-1}
 }
-@media(max-width:360px){#ctBody .rs-roster ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:360px){#ctBody .rs-roster ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 #rsFound{max-height:clamp(196px,29vh,322px);overflow-y:auto;scrollbar-gutter:stable}
 #rsFound .rs-person:first-child{margin-top:0}
 #rsFound .rs-person button{min-width:62px}
 #ctBody .rs-all{margin:5px 0}
-#ctBody .rs-book-list button small{display:block;margin-top:5px;font-size:13px;line-height:1.5;font-weight:500;color:#526784}
-#ctBody .rs-book-list button{text-align:left}
-
 #acGoTerm{display:inline-block;color:#193b6b;font-weight:700;margin:12px 0}
 #acListTools{border-top:1px solid #dae3ef;padding-top:14px;margin-top:18px}
 #acListTools #acRemoveClass{color:#ad3838;border:1px solid #e5c9c9;background:#fff}
 #acRemovedList div{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:8px 0}
 #acRemovedList button{flex:none}
-#ctBody .rs-book{margin-top:12px}
-#ctBody .rs-book-list{grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
