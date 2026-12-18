@@ -1,0 +1,80 @@
+@font-face{font-family:BookPretendard;src:url('fonts/classroom/PretendardVariable.woff2') format('woff2');font-display:swap;font-weight:45 920}
+html:has(#acBook[open]){overflow:hidden}
+.learn button.bk-launch{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#edf3fc;color:#193b6b;font-weight:700;width:100%;border:0;padding:12px 15px;border-radius:9px;margin:12px 0}
+.learn button.bk-launch::after{content:'›';font-size:20px;line-height:1}
+#acBook{--ink:#142b4b;--blue:#1c4074;--muted:#596d86;--line:#dce4ed;--wash:#eff5fc;inset:0;width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;color:var(--ink);border:0;background:#f5f7fa;letter-spacing:-.02em;font:400 16px/1.55 BookPretendard,'Malgun Gothic',sans-serif;overscroll-behavior:contain;overflow:auto;word-break:keep-all;overflow-wrap:anywhere;text-align:left;color-scheme:light}
+#acBook *{box-sizing:border-box}
+#acBook :is(h2,h3,p){margin:0;line-height:1.5;letter-spacing:-.025em;color:inherit}
+#acBook button{color:var(--blue);border:0;padding:6px 10px;background:none;font:600 14px/1.45 BookPretendard,sans-serif;cursor:pointer;letter-spacing:-.015em;min-height:38px;border-radius:8px}
+#acBook button:hover:not(:disabled):not([aria-current]){background:var(--wash)}
+#acBook button:disabled{cursor:default}
+#acBook :focus-visible{outline:2px solid #4380c5;outline-offset:2px}
+.bk-top{background:white;position:sticky;z-index:5;top:0;border-bottom:1px solid var(--line)}
+.bk-line,.bk-sub,.bk-sheet{width:min(100%,1056px);padding:0 32px;margin:auto}
+.bk-line,.bk-sub,.bk-controls,.bk-footer{display:flex;align-items:center;gap:8px}
+.bk-line{height:58px;font-size:20px}
+.bk-sub{padding-bottom:12px;font-size:14px;color:var(--muted);justify-content:space-between}
+.bk-sub span{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#acBook #bkMenu,.bk-controls{display:none}
+#acBook .bk-back{margin-left:-8px;font-size:30px;line-height:1}
+#acBook #bkStatus{margin-left:auto;font-size:13px;padding:5px 8px;min-height:30px;background:#ecf6f2;color:#22614e}
+#acBook #bkStatus.bk-error,#bkAlert{background:#fff0ec;color:#9c3216}
+#bkAlert{padding:8px 16px;text-align:center;font-size:14px}
+.bk-sheet{display:grid;grid-template-columns:218px minmax(0,1fr);gap:36px;padding-block:30px 80px;align-items:start}
+#bkNav{position:sticky;top:124px;max-height:calc(100dvh - 145px);overflow:auto}
+#bkNav strong{display:block;padding:10px 12px;margin-bottom:8px;font-size:15px}
+#acBook #bkNav button{width:100%;display:flex;align-items:center;gap:12px;min-height:46px;color:var(--muted);text-align:left;font-size:15px}
+#bkNav b{font-size:12px;width:24px;text-align:center}
+#acBook #bkNav [aria-current],#acBook .bk-controls [aria-current]{background:#1b3a6b;color:white}
+#bkNav button.bk-has:after{content:'';margin-left:auto;width:6px;height:6px;border-radius:50%;background:#efbb36}
+.bk-paper,.bk-fail{padding:34px 40px 20px;border-radius:18px;background:white;border:1px solid var(--line);box-shadow:0 4px 16px #0b285805}
+.bk-banner{position:relative;display:flex;align-items:center;justify-content:space-between;padding:24px 28px;background:var(--wash);border-radius:14px;gap:8px}
+.bk-banner span,.bk-banner small{font-size:14px;font-weight:550;color:#465e7e}
+.bk-banner span{display:flex;align-items:center;gap:8px;color:var(--blue);font-weight:700}
+.bk-banner span:before{content:'';width:13px;height:5px;border-radius:3px;background:#f8c33f}
+#acBook .bk-banner h2{font-size:28px;line-height:1.28;margin:7px 0 4px}
+.bk-art{width:116px;flex:none}
+#acBook .bk-intro{margin:16px 0 22px;color:var(--muted);font-size:15px}
+#acBook h3{font-size:20px}
+.bk-field,.bk-read{display:block;margin-top:18px;font-weight:620;font-size:16px}
+.bk-field textarea{display:block;padding:14px 16px;border-radius:10px;width:100%;border:1px solid #ccd7e6;margin-top:8px;color:var(--ink);background:white;resize:vertical;font:400 16px/1.65 BookPretendard,sans-serif;letter-spacing:-.015em;min-height:90px;max-height:58vh}
+.bk-field textarea::placeholder{color:#728096}
+#acBook .bk-read p,.bk-empty{white-space:pre-wrap;margin-top:6px;font-size:16px;font-weight:400}
+#acBook .bk-empty{color:var(--muted);font-size:15px;margin-top:10px}
+.bk-teacher,.bk-prior{border-radius:12px;background:#f3f6fa;padding:20px;margin-top:22px}
+.bk-teacher small{display:block;font-size:14px;color:var(--muted);margin-top:4px}
+.bk-prior{border:1px solid var(--line);background:white;margin:10px 0}
+.bk-prior summary{font-weight:650;cursor:pointer}
+#acBook #bkSend{color:white;background:var(--blue);margin-top:16px;width:100%;height:46px;font-size:16px}
+#acBook #bkSend:disabled,.bk-footer button:disabled{opacity:.5}
+.bk-footer{justify-content:space-between;margin-top:24px;padding-top:14px;border-top:1px solid var(--line)}
+#acBook #bkRefresh{color:var(--muted)}
+@media(max-width:900px){
+.bk-sheet{grid-template-columns:182px minmax(0,1fr);gap:12px;padding:20px 16px 40px}
+.bk-paper{padding:22px}
+.bk-art{width:88px}
+}
+@media(max-width:700px){
+#acBook{background:white}
+.bk-top{padding:0 16px}
+.bk-sub,.bk-line{padding:0;gap:5px}
+.bk-line{height:50px;font-size:18px}
+.bk-sub{font-size:13px;height:36px;margin-bottom:4px}
+#acBook #bkMenu{display:block;flex:none;min-height:32px;font-size:13px}
+#acBook #bkNext{padding:5px;font-size:13px}
+.bk-sheet{display:block;padding:0}
+#bkNav{display:none}
+#bkNav.bk-open{display:block;position:fixed;top:91px;left:0;right:0;z-index:4;max-height:calc(100dvh - 96px);background:white;padding:10px 18px 22px;box-shadow:0 16px 24px #0a254021}
+.bk-paper{border:0;box-shadow:none;padding:0 16px 30px}
+.bk-controls{display:flex;gap:2px;justify-content:space-between;padding:12px 0}
+#acBook .bk-controls button{padding:3px;flex:1;min-height:36px;font-size:14px}
+#acBook .bk-controls button:first-child{flex:1.45;font-size:13px}
+.bk-banner{padding:18px}
+.bk-banner span,.bk-banner small{font-size:13px}
+#acBook .bk-banner h2{font-size:24px}
+.bk-art{width:24%}
+#acBook .bk-intro{font-size:15px;margin:14px 2px 22px}
+#acBook h3{font-size:19px}
+.bk-teacher,.bk-prior{padding:16px}
+.bk-field{margin-top:15px}
+}

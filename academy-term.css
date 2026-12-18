@@ -76,3 +76,52 @@
  #ctTools button{font-size:14px}
  .ct-panel button{width:auto}
 }
+
+/* 정규반 편성 후 공통 작업 */
+.rs-steps{margin:10px 0 4px}
+.rs-step,.rs-person,.rs-week{display:grid;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid #e0e7f0}
+.rs-step{grid-template-columns:30px minmax(0,1fr) auto}
+.rs-step>span{display:grid;place-items:center;background:#ebf2fc;color:#18436e;width:30px;height:30px;border-radius:50%;font-size:15px;font-weight:800}
+.rs-step>span.done{background:#e4f5ee;color:#146848}
+.rs-step b,.rs-person b{color:#162f50;font-size:16px;font-weight:750}
+.rs-step small,.rs-person small,.rs-sub{display:block;font-size:14px;line-height:1.48;color:#51647d;overflow-wrap:anywhere}
+.rs-step small{margin-top:4px;word-break:keep-all}
+.rs-sub{font-weight:600;margin-bottom:5px}
+.ct-panel :is(.rs-step,.rs-person,.ct-head) button{white-space:nowrap}
+#ctBody .rs-info{font-size:15px;line-height:1.6;color:#405678;background:#f1f6fe;border-radius:10px;padding:14px 16px;margin:14px 0;word-break:keep-all}
+.rs-info a{color:#194f90;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+.rs-enrolled summary{border-bottom:1px solid #dce4ef}
+.rs-person{grid-template-columns:minmax(0,1fr) auto}
+#rsList .rs-person{grid-template-columns:minmax(0,1fr) 110px auto}
+#rsList .rs-person button{border:0;color:#56687b;padding:8px}
+#rsFound:not(:empty){padding:8px 0;color:#425b76}
+#rsFound .rs-person{background:#f6f9fe;border-radius:10px;padding:10px 12px;margin:6px 0;border:0}
+#ctBody .rs-check{cursor:pointer;display:flex;align-items:center;gap:9px;font-size:15px;line-height:1.55;min-height:44px;margin:16px 0 12px;word-break:keep-all}
+#ctBody .rs-check input{appearance:auto;display:block;flex:none;width:19px;height:19px;min-height:0;margin:0;accent-color:#19385f}
+#ctBody .rs-submit{display:block;min-width:190px;margin:14px 0 5px auto}
+.rs-week{grid-template-columns:minmax(0,1fr) 100px;gap:8px}
+#ctBody .rs-week label{margin:0;color:#182e4a;font-size:16px;overflow-wrap:anywhere}
+#ctBody .rs-week textarea{min-height:84px;grid-column:1/-1;resize:vertical;font-size:16px}
+.lr-day .rs-open{display:inline-flex;align-items:center;margin-top:10px;padding:10px 14px;background:white;border-radius:8px;color:#19385f;font-size:15px;font-weight:700;text-decoration:none}
+@media(min-width:920px){.rs-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}#rsPractice .rs-week{align-content:start}}
+@media(max-width:640px){
+ .rs-step{grid-template-columns:25px minmax(0,1fr) auto;gap:8px;padding:14px 0}
+ .rs-step>span{width:25px;height:25px;font-size:14px}
+ .rs-step small,.rs-person small,.rs-sub{font-size:13px}
+ #ctBody .rs-step button{font-size:14px;padding:8px 10px}
+ #ctBody .rs-submit{width:100%}
+ .rs-person{gap:6px}
+ #rsList .rs-person{grid-template-columns:minmax(0,1fr) 100px auto}
+ #rsList .rs-person button{padding:6px}
+ #rsList .rs-person small{font-size:12px}
+ #ctBody .rs-info{padding:12px;font-size:14px}
+ .rs-week{grid-template-columns:minmax(0,1fr) 86px}
+}
+
+.rs-reuse{margin:12px 0 16px;border-block:1px solid #e1e7ef}
+#ctBody .rs-reuse summary{font-size:16px;color:#193960}
+.ac-desk:has(#ctTools [data-view=term][aria-pressed=true]) .ac-intro{display:none}
+.ac-desk:has(#ctTools [data-view=term][aria-pressed=true]) #hubNotices{order:2}
+#ctBody .ct-hero{padding-block:14px;gap:3px}
+#ctBody .rs-steps{margin-top:0}
+#ctBody .rs-step{padding-block:12px}

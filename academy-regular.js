@@ -1,0 +1,123 @@
+// 기존 반 시간표에서 학생 등록과 과제 배정을 마친다.
+window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
+ const $=id=>document.getElementById(id);
+ const action=(text,key,primary=false)=>btn(text,key,'',primary);
+ const head=(t,title)=>`<header class="ct-head"><div><small class="rs-sub">${esc(t.title)} · ${day(t.starts)} 개강</small><h2>${title}</h2></div>${action('반으로','back')}</header>`;
+ const line=(n,title,hint,control,done)=>`<div class="rs-step"><span class="${done?'done':''}">${done?'✓':n}</span><div><b>${title}</b><small>${hint}</small></div>${control}</div>`;
+ function panel(t,reg){
+  const closed=t.lessons.at(-1).day<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+  const students=reg?action(closed?'명단 보기':'학생 추가','roster',!t.enrolled&&!closed):'';
+  const tasks=t.teach?(t.tasks?action('피드백 보기','feedback'):closed?'':action('과제 적용','tasks',!!t.enrolled||!reg)):'';
+  return `<div class="rs-steps">
+   ${line(1,'반 편성','8회 수업과 담당 강사가 일정에 연결됐습니다.','',true)}
+   ${line(2,'수강생 '+t.enrolled+'명',closed?'수업 종료':reg?'이미 결제한 학생은 바로 추가하세요.':'등록 담당자가 학생을 추가합니다.',students,t.enrolled)}
+   ${line(3,'매일 과제',t.tasks?'총 '+t.tasks+'건 적용 완료':closed?'수업 종료':t.teach?'1~7회차 과제를 한 번에 배정합니다.':'담당 강사가 과제를 적용합니다.',tasks,t.tasks)}
+  </div>`;
+ }
+ async function roster(t){
+  const {items,reserved}=await api('term_roster',{course_id:t.course_id});
+  const picked=new Map(),blocked=new Set(items.map(x=>x.id));
+  const closed=t.lessons.at(-1).day<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+  const enrolled=`<details class="rs-enrolled" ${closed?'open':''}><summary>등록된 학생 ${items.length}명</summary>${items.map(s=>`<div class="rs-person"><b>${esc(s.name)}</b><small>${s.direct?'기존 결제':'수강 등록'} · ${esc(s.ends)}까지</small></div>`).join('')}</details>`;
+  box.innerHTML=head(t,closed?'수강생 명단':'학생 추가')+enrolled;
+  if(closed)return;
+  box.insertAdjacentHTML('beforeend',`
+   <p class="rs-info">기존 결제자는 매출·점수 없이 등록됩니다. <a href="#intake">신규 상담·결제 →</a></p>
+   <form id="rsSearch"><label for="rsQuery">몬크 회원 찾기</label><div class="ct-find">
+    <input id="rsQuery" type="search" autocomplete="off" required minlength="2" placeholder="이름 두 글자 이상 또는 이메일"><button>검색</button></div></form>
+   <div id="rsFound" aria-live="polite"></div>
+   <form id="rsBatch" hidden><h3 id="rsCount"></h3><div id="rsList"></div>
+   <label class="rs-check"><input id="rsConfirmed" type="checkbox" required>선택한 학생의 결제 완료와 수강 기간을 확인했습니다.</label>
+   <button class="ac-primary rs-submit" id="rsAdd"></button></form>`);
+  const results=$('rsFound'),input=$('rsQuery'),batch=$('rsBatch');
+  let matches=[];
+  const label=m=>`<div><b>${esc(m.name)}</b><small>${esc(m.email)}</small></div>`;
+  function showResults(){
+   results.innerHTML=matches.map((m,i)=>{
+    const why=blocked.has(m.id)?'등록 완료':reserved.includes(m.id)?'상담 진행 중':picked.has(m.id)?'선택됨':'';
+    return `<div class="rs-person">${label(m)}${why?'<small>'+why+'</small>':'<button type="button" data-pick-student="'+i+'">선택</button>'}</div>`;
+   }).join('');
+  }
+  function resetCheck(){ $('rsConfirmed').checked=false; }
+  function redraw(){
+   resetCheck();batch.hidden=!picked.size;
+   $('rsCount').textContent='추가할 학생 '+picked.size+'명';
+   $('rsAdd').textContent=picked.size+'명 등록';
+   $('rsList').innerHTML=Array.from(picked.values(),(m,i)=>`<div class="rs-person">${label(m)}
+    <select data-period="${i}" aria-label="${esc(m.name)} 수강 기간" required><option value="">기간 선택</option><option value="6" ${m.months===6?'selected':''}>6개월</option><option value="12" ${m.months===12?'selected':''}>1년</option></select>
+    <button type="button" data-drop="${i}">제외</button></div>`).join('');
+   showResults();
+  }
+  results.onclick=e=>{
+   const b=e.target.closest('[data-pick-student]');if(!b)return;
+   const m=matches[+b.dataset.pickStudent];
+   picked.set(m.id,{...m,months:null});matches=[];input.value='';redraw();input.focus();
+  };
+  input.oninput=()=>{matches=[];showResults();};
+  $('rsSearch').onsubmit=wrap(async()=>{
+   const query=input.value.trim();if(query.length<2)return;
+   const res=await api('members',{query});
+   if(input.value.trim()!==query)return;
+   matches=res.items;showResults();
+   if(!matches.length)results.textContent='일치하는 계정이 없습니다. 몬크 가입 여부와 이메일을 확인하세요.';
+  });
+  batch.onchange=e=>{
+   if(e.target.matches('[data-period]')){
+    [...picked.values()][+e.target.dataset.period].months=Number(e.target.value);resetCheck();
+   }
+  };
+  batch.onclick=e=>{
+   const b=e.target.closest('[data-drop]');if(b){picked.delete([...picked.keys()][+b.dataset.drop]);redraw();}
+  };
+  batch.onsubmit=wrap(async()=>{
+   if(!picked.size||!$('rsConfirmed').checked)return;
+   const students=Array.from(picked.values(),m=>({member_id:m.id,months:m.months}));
+   await save('prepaid',{course_id:t.course_id,students,confirmed:true},picked.size+'명을 등록했습니다. 매출과 점수는 그대로입니다.');
+  });
+ }
+ async function tasks(t){
+  const tpl=await api('term_template',{course_id:t.course_id}),reuse=tpl.weeks.length===7;
+  const kinds=[['text','글'],['audio','음성'],['video','영상']];
+  box.innerHTML=head(t,'과제 적용')+`
+   <p class="rs-info">${reuse?'공통 과제 7개를 불러왔습니다. 그대로 적용하거나 이 반만 수정할 수 있습니다.':'처음 한 번만 7회차 과제를 입력하세요. 다음 정규반에서 그대로 불러옵니다.'}</p>
+   <form id="rsPractice">
+   ${reuse?'<details class="rs-reuse"><summary>7회차 내용 확인·수정</summary>':''}
+   <div class="rs-fields">
+   ${t.lessons.slice(0,7).map(({seq,subject},i)=>{
+    const w=tpl.weeks[i];
+    return `<div class="rs-week"><label for="rsText${i}">${seq}회 · ${esc(subject)}</label>
+     <select aria-label="${seq}회 제출 형식" id="rsKind${i}">${kinds.map(([key,v])=>`<option value="${key}" ${w?.kind===key?'selected':''}>${v}</option>`).join('')}</select>
+     <textarea id="rsText${i}" required maxlength="12000" rows="2" placeholder="매일 연습할 내용을 적어 주세요.">${esc(w?.prompt)}</textarea></div>`;
+   }).join('')}
+   </div>
+   <label class="rs-check"><input type="checkbox" id="rsDefault" ${reuse?'':'checked'}>${reuse?'수정한 내용을 다음 반에도 사용할 공통 과제로 저장':'다음 반에도 사용할 공통 과제로 저장'}</label>
+   ${reuse?'</details>':''}
+   <p class="ac-meta">각 수업 다음 날부터 6일 중 평일 23:59 마감입니다. 지난 날짜는 제외됩니다. 이 반에는 한 번만 배정할 수 있습니다.</p>
+   <button class="ac-primary rs-submit">이 반에 과제 적용</button></form>`;
+  const editor=box.querySelector('.rs-reuse');
+  if(editor){
+   const update=()=>{editor.querySelector('summary').textContent='7회차 내용 확인·수정'+(editor.querySelector('input:checked')?' · 공통 저장':'');};
+   editor.addEventListener('input',update);
+   editor.addEventListener('invalid',()=>{editor.open=true;},true);
+  }
+  $('rsPractice').onsubmit=wrap(async()=>{
+   const weeks=t.lessons.slice(0,7).map((_,i)=>({kind:$('rsKind'+i).value,prompt:$('rsText'+i).value.trim()}));
+   const missing=weeks.findIndex(w=>!w.prompt);
+   if(missing!==-1){if(editor)editor.open=true;status((missing+1)+'회 과제 안내를 입력해 주세요.',true);$('rsText'+missing).focus();return;}
+   const share=$('rsDefault').checked;
+   if(!confirm(t.title+'에 과제를 배정합니다. 배정 후에는 다시 적용할 수 없습니다.'+(reuse&&share?' 다음 반의 공통 과제도 변경됩니다.':'')))return;
+   const result=await api('learn_start',{course_id:t.course_id,weeks,save_template:share,revision:tpl.revision});
+   await load();status('평일 과제 '+result.count+'건을 배정했습니다.'+(share?' 다음 반의 공통 과제도 저장했습니다.':''));
+   $('ctNotice').scrollIntoView({block:'nearest'});
+  });
+ }
+ async function open(k,t){
+  if(k==='feedback'){
+   if(!Array.from($('acCourse').options).some(x=>x.value===t.course_id))throw Error('forbidden');
+   $('acCourse').value=t.course_id;mode('');$('acCourse').dispatchEvent(new Event('change'));return;
+  }
+  if(k==='roster')await roster(t);else await tasks(t);
+  box.scrollIntoView({block:'start'});
+ }
+ return {panel,open};
+};

@@ -1,0 +1,36 @@
+import {bookFixture} from './academy-log-db.mjs';
+import assert from 'node:assert/strict';
+const {db,ac,run,at,student,twin,eid,second}=await bookFixture();
+const read=(who,id=eid)=>ac(who,'log_read',{enrollment:id});
+const write=(who,unit,content,revision=0)=>ac(who,'log_write',{enrollment:eid,unit,revision,content});
+try{
+ assert.equal((await read(student)).lessons.length,8);
+ assert.equal((await read(0)).teacher,true);
+ await assert.rejects(read(twin),/forbidden/);
+ await assert.rejects(read(3),/forbidden/);
+ await assert.rejects(write(3,1,{}),/forbidden/);
+ await assert.rejects(write(student,8,{}),/read_only/);
+ await assert.rejects(write(0,0,{}),/read_only/);
+ await assert.rejects(write(student,1,{f0:'가'.repeat(4001)}),/invalid_page/);
+ await assert.rejects(write(student,1,{f0:23}),/invalid_page/);
+ assert.equal((await write(student,1,{f0:'연습'})).revision,1);
+ await assert.rejects(write(student,1,{f0:'동시 쓰기'}),/conflict/);
+ assert.equal((await write(student,1,{f0:'새 기록'},1)).revision,2);
+ assert.equal((await write(0,1,{f0:'강사 확인'})).revision,1);
+ assert.equal((await read(twin,second)).pages.length,0);
+ assert.equal((await read(student)).pages.length,2);
+ assert.equal((await read(0)).pages[0].content.f0,'새 기록');
+ await at('2027-08-10 15:00');
+ await assert.rejects(write(student,5,{}),/read_only/);
+ await write(0,8,{f0:'최종'});
+ assert.equal((await read(student)).pages.length,3);
+ await at('2028-02-10 15:00');
+ const own=await read(student);
+ assert.equal(own.editable,false);assert.equal(own.lessons,null);
+ assert.deepEqual(own.pages.map(p=>p.content.f0),['새 기록']);
+ assert.ok((await ac(student,'learn_archive')).books.some(b=>b.id===eid));
+ await assert.rejects(read(0),/forbidden/);
+ await run("update academy_private.enrollments set status='revoked' where id=$1",eid);
+ await assert.rejects(read(student),/forbidden/);
+ console.log('학생 본인·담당 강사 구분, 8주, 동시 편집, 종강과 만료, 아카이브, 회수 검증 통과');
+}finally{await db.close()}

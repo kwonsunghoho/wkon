@@ -57,7 +57,7 @@ globalThis.MONC_CENTER=function({S,U,$,E,name,stamp,api,write,show,run,refresh,b
    <label>확인 항목 · 한 줄에 하나씩<textarea name="steps" required>${E(g.steps?.join('\n'))}</textarea></label>
    <label>자료 링크<input type="url" placeholder="https://" name="resource" value="${E(g.resource)}"></label>
    <label>영상 링크<input type="url" placeholder="https://" name="video" value="${E(g.video)}"></label>
-   ${lib.personnel?`<div class="ops-fields">${skip.includes(g.audience)?meta('필수 교육 · '+roles[g.audience]):select('자동 배정 대상','ocRole',Object.entries(roles).filter(([k])=>!skip.includes(k)),g.audience)}${select('기본 점수','ocWeight',['1','3','5'].map(v=>[v,v+'점']),String(g.weight))}</div>`:''}`,'매뉴얼 저장','guide',d=>({...d,guide_id:g.id,version:g.version,steps:d.steps.split('\n').map(t=>t.trim()).filter(Boolean),audience:$('#ocRole')?.value,weight:$('#ocWeight')?.value}));
+   ${lib.personnel?`<div class="ops-fields">${skip.includes(g.audience)?meta('직무 교육 · '+roles[g.audience]):select('자동 배정 대상','ocRole',Object.entries(roles).filter(([k])=>!skip.includes(k)),g.audience)}${select('기본 점수','ocWeight',['1','3','5'].map(v=>[v,v+'점']),String(g.weight))}</div>`:''}`,'매뉴얼 저장','guide',d=>({...d,guide_id:g.id,version:g.version,steps:d.steps.split('\n').map(t=>t.trim()).filter(Boolean),audience:$('#ocRole')?.value,weight:$('#ocWeight')?.value}));
  }
  const waiting=l=>!l.completed&&l.submitted_at&&l.version===guide(l.guide_id).version;
  function learn(idx){
@@ -80,7 +80,7 @@ globalThis.MONC_CENTER=function({S,U,$,E,name,stamp,api,write,show,run,refresh,b
  function library(){
   const mine=lib.learning.filter(l=>l.staff_id===S.me),others=staff().filter(s=>s.id!==S.me&&lib.learning.some(l=>l.staff_id===s.id));
   $('#opsTools').innerHTML=tabs([['mine','교육 현황'],['guide','매뉴얼'],['repeat','반복 배정']],tab,'tab');
-  if(tab==='mine')return `<div class="oc-grid">${card('내 필수 교육',progress(mine))}${others.length?card('직원별 이수 현황',others.map(s=>{
+  if(tab==='mine')return `<div class="oc-grid">${card('내 교육 자료',progress(mine))}${others.length?card('직원별 이수 현황',others.map(s=>{
    const list=lib.learning.filter(l=>l.staff_id===s.id),pending=list.filter(waiting).length;
    return `<details ${pending?'open':''}><summary>${E(s.name)}<span>${pending?'승인 대기 '+pending+'건':list.filter(l=>l.completed).length+' / '+list.length+' 이수'}</span></summary>${progress(list)}</details>`;
   }).join('')):''}</div>`;

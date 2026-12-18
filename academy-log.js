@@ -1,0 +1,159 @@
+// 정규반 수업 기록. 수강 번호별로 학생 작성과 선생님 평가를 구분한다.
+(()=>{
+ 'use strict';
+ const chapters=['자기탐색','스피치와 보이스','면접 이미지','답변 다듬기','중간 모의면접','항공사 분석','지원 답변','상황 롤플레이','최종 모의면접'];
+ const tips=['경험에서 반복해서 드러나는 내 모습을 찾아보세요.','읽을 문장과 말할 때 신경 쓸 부분을 함께 적어 보세요.','첫인상과 말하는 모습을 나눠 살펴보세요.','초안에서 전하고 싶은 한 가지를 골라 다시 써 보세요.','지금의 모습과 최종 면접에서 달라질 점을 기록하세요.','관심 있는 항공사와 내 경험 사이의 연결점을 찾아보세요.','지난주에 찾은 연결점을 내 말로 풀어 보세요.','상황과 대응 순서를 정리한 뒤 직접 말해 보세요.','중간 평가를 돌아보고 달라진 부분을 확인하세요.'];
+ const reflection=['이번 주에 배운 점','다음 수업 전까지의 목표'];
+ const evaluation=['이미지와 태도','답변 완성도','다음 연습 방향'];
+ const questions=Array.from({length:4},(_,i)=>['질문 '+(i+1),'답변 메모 '+(i+1)]).flat();
+ const fields=[
+  ['스스로 보는 나','관계 속에서의 나','주변이 보는 나','일할 때의 나','어려움에 대처하는 방식','중요하게 여기는 가치','삶의 기준이 되는 말','주변에 물어본 이야기','나를 표현하는 세 단어'],
+  ['연습 스크립트','발음과 호흡','목소리와 말의 속도',...reflection],
+  ['현재 이미지','표정과 시선','자세와 동작','바꿔 보고 싶은 점',...reflection],
+  ['면접 질문','첫 답변','핵심 경험','다듬은 답변',...reflection],
+  ['이미지와 태도 돌아보기','내 답변 돌아보기','다음 면접 목표'],
+  ['항공사','주요 특징','최근 소식과 출처','내 경험과의 연결점',...reflection],
+  ['면접 질문','답변 초안','수정한 답변',...reflection],
+  ['상황과 역할','우선 확인할 점','응대 순서','실제로 할 말',...reflection],[]];
+ const teacherFields=u=>u===8?[...questions,...evaluation]:u===4?evaluation:u===1?['스피치 피드백','보이스 피드백']:['선생님 피드백'];
+ const labels=(u,t)=>t?teacherFields(u):fields[u];
+ const tag=u=>u?u+'주차':'시작 전';
+ const icon='<svg width="25" height="25" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="3" y="2" width="21" height="24" rx="4" fill="#193b6b"/><path d="M8 3v22M12 13h8M12 17h6" stroke="white" stroke-width="1.5"/><path d="M16 2h5v8l-2.5-2L16 10z" fill="#ffce54"/></svg>';
+ const art=u=>{
+  const mic='<rect x="44" y="9" width="25" height="45" rx="12.5" fill="#fff"/><path d="M36 38a20.5 20.5 0 0 0 41 0M56.5 59v13M45 72h23M44 24h7m-7 7h7m-7 7h7M62 24h7m-7 7h7m-7 7h7M24 34v8m6-13v18m53-18v18m6-13v8"/>';
+  const note='<path d="M34 17h45v53H34z" fill="white"/><rect x="45" y="10" width="23" height="13" rx="4" fill="#fff"/><path d="M42 33l3 3 6-7m-9 16 3 3 6-7m-9 16 3 3 6-7M57 33h13M57 45h13M57 57h8"/>';
+  const plane='<path d="M24 40l20-3 23-23q8-7 13-2t-3 13L55 48l-3 20-6 4-6-21-21-6zM46 35 27 19l5-4 26 8M58 46l15 18 4-4-8-26" fill="white"/>';
+  return '<svg class="bk-art" viewBox="0 0 107 84" aria-hidden="true"><circle cx="53" cy="42" r="35" fill="#dfeaf9"/><g fill="none" stroke="#244974" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">'+([1,7].includes(u)?mic:[5,6].includes(u)?plane:note)+'</g><path d="m84 5 2.6 7 7 2.6-7 2.6-2.6 7-2.6-7-7-2.6 7-2.6z" fill="#ffbf30"/></svg>';
+ };
+ window.MONC_BOOK=async({api,esc,enrollment,students=[]})=>{
+  if(document.querySelector('#acBook'))return;
+  const dialog=document.createElement('dialog');
+  dialog.id='acBook';dialog.setAttribute('aria-label','승준로그북');
+  document.body.append(dialog);
+  const $=s=>dialog.querySelector(s);
+  let book,unit=0,dirty=false,saving=null,timer,locked=false,conflict=false;
+  const get=(u,t)=>book.pages.find(x=>x.unit===u&&x.teacher===t);
+  const pageText=(u,t,i)=>get(u,t)?.content['f'+i]||'';
+  const written=(u,t)=>Object.values(get(u,t)?.content||{}).some(v=>v.trim());
+  const current=()=>book.lessons?.filter(l=>l.day<=book.today).at(-1)?.seq||0;
+  const notice=(s,error=false)=>{
+   const status=$('#bkStatus');status.textContent=s;status.classList.toggle('bk-error',error);
+  };
+  const value=()=>Object.fromEntries([...dialog.querySelectorAll('textarea')].map(el=>[el.name,el.value]));
+  const refresh=()=>{
+   for(const item of dialog.querySelectorAll('[data-bk-to]')){
+    const u=+item.dataset.bkTo;
+    item.classList.toggle('bk-has',written(u,false)||written(u,true));
+   }
+  };
+  async function save(){
+   clearTimeout(timer);
+   if(saving)return saving;
+   if(!dirty||conflict)return !dirty;
+   const data=value(),prev=get(unit,book.teacher),target=unit;
+   notice('저장 중');
+   saving=(async()=>{
+    try{
+     const result=await api('log_write',{enrollment,unit:target,revision:prev?.revision||0,content:data});
+     const saved={...result,unit:target,teacher:book.teacher,content:data};
+     if(prev)Object.assign(prev,saved);else book.pages.push(saved);
+     dirty=JSON.stringify(data)!==JSON.stringify(value());
+     notice(dirty?'편집 중':book.teacher?'전달 완료':'저장됨');
+     if($('#bkSend'))$('#bkSend').disabled=!dirty;
+     $('#bkAlert').hidden=true;refresh();return true;
+    }catch(err){
+     conflict=/conflict/.test(err.message);
+     notice('미저장',true);
+     const alert=$('#bkAlert');
+     alert.hidden=false;alert.innerHTML=conflict?'다른 화면에서 먼저 저장했어요. 입력한 글을 복사하고 다시 열어 주세요.':'저장하지 못했어요. 입력한 글은 이 화면에 남아 있어요. <button type="button" id="bkRetry">다시 저장</button>';
+     if($('#bkRetry'))$('#bkRetry').onclick=save;
+     return false;
+    }finally{saving=null;if(dirty&&!book.teacher&&!conflict&&$('#bkAlert').hidden)timer=setTimeout(save,550);}
+   })();
+   return saving;
+  }
+  async function leave(fn){
+   if(locked)return;
+   locked=true;
+   try{
+    if(saving)await saving;
+    if(dirty&&(!book.teacher&&!conflict))await save();
+    if(dirty&&!confirm('저장하지 않은 글이 있습니다. 이 글을 버리고 이동할까요?'))return;
+    clearTimeout(timer);dirty=false;conflict=false;await fn();
+   }finally{locked=false;}
+  }
+  const unload=e=>{if(dirty){e.preventDefault();e.returnValue='';}};
+  const close=()=>leave(()=>{window.removeEventListener('beforeunload',unload);dialog.close();dialog.remove();});
+  const nav=()=>chapters.map((c,i)=>`<button data-bk-to="${i}" ${i===unit?'aria-current="page"':''}><b>${i?String(i).padStart(2,'0'):'준비'}</b>${c}</button>`).join('');
+  const show=(u,t,i,label)=>`<div class="bk-read"><b>${label}</b><p>${esc(pageText(u,t,i))}</p></div>`;
+  const prior=(u,t,title)=>written(u,t)?`<details class="bk-prior" ${unit===8&&t?'open':''}><summary>${title}</summary>${labels(u,t).map((l,i)=>pageText(u,t,i).trim()?show(u,t,i,l):'').join('')}</details>`:'';
+  function fieldsFor(t){
+   const editable=book.teacher===t&&book.editable;
+   if(!editable&&!written(unit,t))return `<p class="bk-empty">${t?'아직 선생님이 남긴 기록이 없어요.':'아직 작성한 내용이 없어요.'}</p>`;
+   return labels(unit,t).map((label,i)=>{
+    const text=pageText(unit,t,i);
+    if(!editable)return text.trim()?show(unit,t,i,label):'';
+    const hint=unit===1&&i===0?'소리 내어 읽을 문장을 적어 보세요.':t?'학생에게 전달할 내용을 적어 주세요.':'여기에 기록하세요.';
+    return `<label class="bk-field"><span>${label}</span><textarea name="f${i}" rows="${unit===1&&i===0?5:2}" maxlength="4000" placeholder="${hint}">${esc(text)}</textarea></label>`;
+   }).join('');
+  }
+  function draw(){
+   const t=book.teacher,lesson=book.lessons?.[unit-1],edit=book.editable&&(t?unit>0:unit<8);
+   const mobileName=esc(book.student)+' · '+esc(book.course);
+   const idx=students.findIndex(x=>x.id===enrollment);
+   dialog.innerHTML=`<div class="bk-top"><div class="bk-line">
+     <button class="bk-back" aria-label="로그북 닫기" id="bkExit">‹</button>${icon}<strong>승준로그북</strong>
+     <button id="bkStatus" aria-live="polite"></button>
+     ${idx>=0&&students.length>1?'<button id="bkNext">다음 학생 ›</button>':''}
+    </div><div class="bk-sub"><span>${mobileName}</span><button id="bkMenu" aria-expanded="false" aria-controls="bkNav">목차 ﹀</button></div>
+    <div id="bkAlert" role="alert" hidden></div></div>
+    <div class="bk-sheet"><aside id="bkNav"><strong>8주 수업 기록</strong>${nav()}</aside>
+    <article class="bk-paper">
+    <div class="bk-controls" aria-label="주차 선택">${chapters.map((c,i)=>`<button data-bk-to="${i}" aria-label="${tag(i)} ${c}" ${unit===i?'aria-current="page"':''}>${i||'준비'}</button>`).join('')}</div>
+    <header class="bk-banner"><div><span>${tag(unit)}${lesson?'　'+Number(lesson.day.slice(5,7))+'월 '+Number(lesson.day.slice(8))+'일':''}</span>
+    <h2>${chapters[unit]}</h2><small>${lesson?esc(lesson.name)+' 선생님':unit?'나의 수업 기록':'나를 알아가는 시간'}</small></div>${art(unit)}</header>
+    <p class="bk-intro">${!book.visible?'수강 기간이 끝나 내가 쓴 글만 볼 수 있어요.':unit===8&&!t?'마지막 수업은 선생님이 기록해요.':tips[unit]}</p>
+    ${unit===8?prior(4,true,'4주차 중간 평가 다시 보기')+prior(4,false,'4주차 나의 기록'):unit===6?prior(5,false,'5주차 항공사 분석 다시 보기'):''}
+    ${unit<8?`<section class="bk-student"><h3>${t?'학생 기록':'나의 기록'}</h3>${fieldsFor(false)}</section>`:''}
+    ${unit&&book.visible?`<section class="bk-teacher"><h3>${unit===8?'8주차 최종 평가':unit===4?'선생님 평가':'선생님 피드백'}</h3>${t&&edit?'<small>전달하면 학생도 바로 볼 수 있습니다.</small>':''}${fieldsFor(true)}
+     ${t&&edit?'<button id="bkSend" disabled>학생에게 전달</button>':''}</section>`:''}
+    <div class="bk-footer"><button data-bk-step="-1" ${!unit?'disabled':''}>‹ 이전</button><button id="bkRefresh">새로고침</button>${unit<8?'<button data-bk-step="1">다음 주차 ›</button>':'<button id="bkFinish">닫기</button>'}</div>
+    </article></div>`;
+   refresh();notice(!edit?'열람 중':t?'선생님':written(unit,false)?'저장됨':'자동 저장');
+   $('#bkStatus').disabled=t||!edit;
+   $('#bkStatus').onclick=save;
+   $('#bkExit').onclick=close;
+   if($('#bkFinish'))$('#bkFinish').onclick=close;
+   if($('#bkNext'))$('#bkNext').onclick=()=>leave(()=>load(students[(idx+1)%students.length].id,unit));
+   $('#bkRefresh').onclick=()=>leave(()=>load(enrollment,unit));
+   if($('#bkSend'))$('#bkSend').onclick=save;
+   $('#bkMenu').onclick=()=>$('#bkMenu').setAttribute('aria-expanded',String($('#bkNav').classList.toggle('bk-open')));
+   dialog.querySelectorAll('[data-bk-to],[data-bk-step]').forEach(b=>b.onclick=()=>leave(()=>{
+    unit=b.dataset.bkTo!==undefined?+b.dataset.bkTo:unit+Number(b.dataset.bkStep);draw();
+   }));
+   const grow=el=>{el.style.height='auto';el.style.height=(el.scrollHeight+3)+'px';};
+   dialog.querySelectorAll('textarea').forEach(el=>{
+    grow(el);
+    el.oninput=()=>{
+     dirty=true;grow(el);notice('편집 중');clearTimeout(timer);
+     if(t)$('#bkSend').disabled=false;
+     else timer=setTimeout(save,650);
+    };
+   });
+   dialog.scrollTop=0;$('#bkExit').focus({preventScroll:true});
+  }
+  async function load(id,u){
+   try{
+    const data=await api('log_read',{enrollment:id});
+    book=data;enrollment=id;unit=u??current();draw();
+   }catch{
+    dialog.innerHTML='<div class="bk-fail" role="alert"><strong>로그북을 열지 못했어요.</strong><p>수강 기간과 담당 반, 연결 상태를 확인해 주세요.</p><button>돌아가기</button></div>';
+    $('.bk-fail button').onclick=close;
+   }
+  }
+  dialog.oncancel=e=>{e.preventDefault();close();};
+  window.addEventListener('beforeunload',unload);
+  dialog.textContent='승준로그북을 불러오는 중입니다.';dialog.showModal();
+  await load(enrollment);
+ };
+})();

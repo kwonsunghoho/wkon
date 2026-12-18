@@ -9,7 +9,7 @@ window.StaffNav=(()=>{
   const entries=[
    [d.allowed||d.work||d.schedule,'today','오늘',ops+'today'],
    [d.schedule,'schedule','통합 일정',ops+'schedule'],
-   [canClass,'class','수업·과제',school],
+   [canClass,'class','수업·과제',school+(d.plan_class||d.register?'#term':'')],
    [canClass&&d.stage3!==false,'intake','상담·등록',school+'#intake'],
    [d.work,'work','직원 업무',ops+'work'],
    [d.staff_admin||d.work,'settings','설정',ops+(d.staff_admin?'staff':'learn')]
