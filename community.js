@@ -567,7 +567,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     </article>${commentsHTML(p)}`;
   }
   function condition(s) { return [s.min_level?`몬크 Lv.${s.min_level} 이상`:'레벨 조건 없음',s.require_experience?'면접 진출 경험 인증':'',...s.required_skills.map(v=>skills[v])].filter(Boolean).join(' · '); }
-  function conditionTags(s) { return `<div class="cm-study-tags" aria-label="참여 조건">${s.min_level?tag('몬크 Lv.'+s.min_level+' 이상'):''}${s.require_experience?tag('면접 경험 인증'):''}${(s.required_skills||[]).map(v=>tag(skills[v],true)).join('')}</div>${(s.tags||[]).length?`<div class="cm-study-tags" aria-label="스터디 태그">${s.tags.map(v=>btn('study-tag-search','#'+v,v,true)).join('')}</div>`:''}`; }
+  function conditionTags(s) { return `<div class="cm-study-tags" aria-label="참여 조건">${s.min_level?tag('몬크 Lv.'+s.min_level+' 이상'):''}${s.require_experience?tag('면접 경험 인증'):''}${(s.required_skills||[]).map(v=>tag(skills[v],true)).join('')}</div>${!s.monstudy_kind&&(s.tags||[]).length?`<div class="cm-study-tags" aria-label="스터디 태그">${s.tags.map(v=>btn('study-tag-search','#'+v,v,true)).join('')}</div>`:''}`; }
   function studySchedule(value) { return /^(\d{2}:\d{2})(\s*[~～–-]\s*\d{2}:\d{2})?$/.test(value||'')?'요일 미정 · '+value:value; }
   async function loadRoomEntries(rows) {
     if(!session || !consent || !rows.length)return;
@@ -587,10 +587,60 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     return s.status==='open'&&s.members<s.capacity;
   }
   const monstudyPrograms={
-    self:['자기이해 답변반','마인드맵으로 나를 알아보고 성격과 경험, 가치관을 면접 답변으로 다듬어요. 첫날 A4 용지 한 장과 펜을 준비해 주세요.'],
-    mock:['실전모의면접반','직장인의 덕목과 팀워크부터 기내 상황 대처, 이력서 꼬리질문까지 모의면접으로 연습해요.'],
-    past:['기출문제풀이반','대한항공과 국내 LCC 기출을 풀고 롤플레이와 토론면접을 연습해요. 첫날에는 1주차 기출 3개에 대한 답변을 준비해 주세요.']
+    self:{
+      name:'자기이해 답변반',
+      description:'내 성격과 경험에서 승무원에게 필요한 역량을 찾아 면접 답변으로 다듬어요.',
+      weeks:[
+        ['마인드맵으로 나 알아가기','종이 가운데에 나를 쓰고 성격, 경험, 가치관을 가지처럼 그려요. 조장을 정하고 서로의 답변에 피드백하는 법도 연습해요.'],
+        ['내 장점을 승무원 역량으로 연결하기','마인드맵에서 내 장점이 드러난 순간을 골라 승무원 업무와 연결해요. 모의면접에서 받은 피드백을 반영해 30초 안에 다시 답해요.'],
+        ['경험을 바탕으로 꼬리질문에 답하기','내가 직접 행동한 장면을 골라 세 질문에 답해요. 짝과 꼬리질문을 주고받으며 당시 상황과 내 강점이 잘 드러나는지 확인해요.'],
+        ['가치관을 담아 나만의 기준 말하기','인간관계와 서비스에 관한 질문에 내 기준과 그 이유를 말해요. 마지막 모의면접 답변을 첫 주 마인드맵과 비교해요.']
+      ],
+      prep:'첫날 A4 용지 한 장과 펜을 가져오세요.'
+    },
+    mock:{
+      name:'실전모의면접반',
+      description:'처음 듣는 질문에도 결론부터 말하고, 이어지는 질문에 내 판단의 근거를 설명해요.',
+      weeks:[
+        ['직장인의 덕목과 팀워크','함께 일할 때 중요하게 생각하는 덕목을 세 가지로 정리해요. 동료와 의견이 다를 때 어떻게 조율할지 결론부터 말해요.'],
+        ['기내 상황별 승객 응대','말이 통하지 않는 승객의 요청을 확인하고, 안전 안내를 따르지 않는 승객에게 건넬 말을 연습해요.'],
+        ['정답 없는 질문에 내 기준으로 답하기','여러 가치 중 하나를 고르고 선택한 이유를 설명해요. 같은 기준으로 자기소개를 하고, 내가 생각하는 좋은 회사의 조건을 말해요.'],
+        ['이력서로 꼬리질문 연습하기','서로의 이력서를 읽고 서비스 경력, 봉사활동, 전공에서 예상 질문을 뽑아요. 면접관과 지원자 역할을 바꿔 가며 묻고 답해요.']
+      ],
+      prep:'4주차에는 항공사 지원용 이력서를 준비하세요.'
+    },
+    past:{
+      name:'기출문제풀이반',
+      description:'항공사별 기출로 지원동기와 강점을 다듬고 롤플레이와 토론면접을 연습해요.',
+      weeks:[
+        ['대한항공 기출 모의면접','준비한 기출 3문항으로 모의면접을 봐요. 통합 대한항공에서 승무원에게 필요한 역량을 내 강점과 연결해 말해요.'],
+        ['국내 LCC 지원동기 준비하기','희망하는 국내 저비용항공사 한 곳을 정해 홈페이지와 최근 기사를 읽어요. 그 회사에 지원한 이유와 준비한 과정을 정리해요.'],
+        ['기내 판매와 승객 응대 롤플레이','지원 항공사의 주력 상품을 골라 승객에게 직접 소개해요. 안전과 친절을 승객이 느낄 수 있도록 말과 행동으로 표현해요.'],
+        ['토론면접과 상황 대처','주제마다 찬성과 반대 근거를 하나씩 준비해요. 당일 뽑은 주제로 토론하고, 상대 의견을 듣고 정리하는 태도까지 서로 짚어 줘요.']
+      ],
+      prep:'첫날 대한항공 기출 3문항의 답변을 준비하세요.'
+    }
   };
+  function curriculumHTML(kind,scope) {
+    const course=monstudyPrograms[kind];
+    return `<div class="cm-curriculum">
+      <ol aria-label="4주 커리큘럼">${course.weeks.map(([topic,activity],i)=>`
+        <li><details name="cm-week-${scope}-${kind}">
+          <summary><span>${i+1}주차</span>${esc(topic)}</summary>
+          <p>${esc(activity)}</p>
+        </details></li>`).join('')}</ol>
+      <p class="cm-prep">${esc(course.prep)}</p>
+    </div>`;
+  }
+  function programPickerHTML(){
+    return `<button type="button" class="cm-choice-back" data-action="study-create">‹ 유형 다시 선택</button>
+      <div class="cm-course-heading"><h3>4주 커리큘럼</h3><span>주 1회 · 120분</span></div>
+      <div class="cm-monstudy-picker">${Object.entries(monstudyPrograms).map(([key,course])=>
+        `<details name="monstudy-course"><summary><strong>${esc(course.name)}</strong><small>${monstudyRequirement(key)}</small></summary>
+          ${curriculumHTML(key,'picker')}
+          ${btn('monstudy-program','일정·장소 설정하기',key)}
+        </details>`).join('')}</div>`;
+  }
   function monstudyRequirement(kind) {
     return kind==='mock'?'재학생 인증 및 8주 정규수업 수료 기록 필수':'재학생 인증 필수';
   }
@@ -661,7 +711,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
 
   function studyDetailHTML(s) {
     const st=ownState, members=st.members||[];
-    const restrictions=[s.monstudy_kind?monstudyRequirement(s.monstudy_kind):'',s.min_level?`몬크 Lv.${s.min_level} 이상`:'',s.require_experience?'면접 진출 경험 인증 필수':'',...(s.required_skills||[]).map(v=>skills[v])].filter(Boolean);
+    const restrictions=[s.min_level?`몬크 Lv.${s.min_level} 이상`:'',s.require_experience?'면접 진출 경험 인증 필수':'',...(s.required_skills||[]).map(v=>skills[v])].filter(Boolean);
     const pending=st.application?.status==='pending';
     const canApply=hasOpenSeat(s)&&!st.owner&&!st.joined&&!pending;
     const observer=st.administrator&&!st.owner&&!st.joined;
@@ -680,7 +730,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
         <h2 tabindex="-1">${esc(s.title)}</h2>
         ${studyOrganizer(s)}${roomHeading}
         ${detailStatus?`<p class="cm-detail-state">${detailStatus}</p>`:''}
-        ${(s.tags||[]).length?`<div class="cm-detail-tags" aria-label="스터디 태그">${s.tags.map(v=>btn('study-tag-search','#'+v,v,true)).join('')}</div>`:''}
+        ${!s.monstudy_kind&&(s.tags||[]).length?`<div class="cm-detail-tags" aria-label="스터디 태그">${s.tags.map(v=>btn('study-tag-search','#'+v,v,true)).join('')}</div>`:''}
         <dl class="cm-detail-facts${s.monstudy_kind?' cm-monstudy-facts':''}">
           <div><dt>진행 방식</dt><dd>${s.mode==='online'?'온라인':'오프라인'}</dd></div>
           <div><dt>모임 시간</dt><dd>${esc(studySchedule(s.schedule))}</dd></div>
@@ -694,8 +744,14 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       ${s.study_category==='volunteer'&&(s.meetup_time||s.meetup_place)?`<section class="cm-detail-block"><h3>우리 모임 집결 안내</h3><p>${esc((s.meetup_time||'').slice(0,5))} ${esc(s.meetup_place||'')}</p></section>`:''}
       <div class="cm-detail-layout">
         <div class="cm-detail-main">
-          <section class="cm-detail-block"><h3>스터디 소개</h3><p class="cm-detail-copy">${esc(s.description)}</p></section>
-          ${(s.recruitment_conditions||[]).length||restrictions.length?`<section class="cm-detail-block"><h3>모집 조건</h3>
+          ${s.monstudy_kind?`<section class="cm-detail-block cm-course-detail">
+            <div class="cm-course-heading"><h3>4주 커리큘럼</h3><span>주 1회 · 120분</span></div>
+            <p class="cm-detail-copy">${esc(s.description.replace(/^4주 · 매주 1회 · 120분\r?\n/,''))}</p>
+            ${curriculumHTML(s.monstudy_kind,'detail')}
+            <p class="cm-monstudy-rule">${monstudyRequirement(s.monstudy_kind)}</p>
+            ${restrictions.length?`<p class="cm-monstudy-rule">${esc(restrictions.join(' · '))}</p>`:''}
+          </section>`:`<section class="cm-detail-block"><h3>스터디 소개</h3><p class="cm-detail-copy">${esc(s.description)}</p></section>`}
+          ${!s.monstudy_kind&&((s.recruitment_conditions||[]).length||restrictions.length)?`<section class="cm-detail-block"><h3>모집 조건</h3>
             ${(s.recruitment_conditions||[]).length?`<ul class="cm-detail-conditions">${s.recruitment_conditions.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`:''}
             ${restrictions.length?`<div class="cm-detail-restrictions"><h4>지원에 필요한 인증·준비 조건</h4><ul>${restrictions.map(v=>`<li>${esc(v)}</li>`).join('')}</ul></div>`:''}
           </section>`:''}
@@ -766,8 +822,8 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       `<div class="cm-field"><fieldset class="cm-weekdays"><legend class="cm-label">모임 요일 <span>(여러 개 선택 가능)</span></legend><div class="cm-weekday-options">${[...'월화수목금토일'].map((day,i)=>`<label><input id="f-weekday-${i}" name="weekdays" type="checkbox" value="${day}" ${selectedDays.includes(day)?'checked':''}><span>${day}</span></label>`).join('')}</div></fieldset></div><div class="cm-time-range"><div class="cm-field"><label class="cm-label" for="f-schedule">시작 시간</label><input id="f-schedule" name="schedule" type="time" step="60" value="${esc(timeRange?timeRange[1]:isTime?s.schedule:'')}" data-existing-schedule="${esc(legacySchedule)}" aria-describedby="cm-time-help"></div><div class="cm-field"><label class="cm-label" for="f-schedule-end">종료 시간</label><input id="f-schedule-end" name="schedule_end" type="time" step="60" value="${esc(timeRange?timeRange[2]:'')}" aria-describedby="cm-time-help"></div></div><p id="cm-time-help" class="cm-help">${legacySchedule?`기존 일정: ${esc(legacySchedule)}. 시간을 변경하려면 시작·종료 시간을 모두 선택해 주세요. `:''}종료는 시작보다 늦은 시간으로 선택해 주세요. 선택한 요일은 매주 반복되는 일정으로 표시돼요.</p>`+
       `</section><section class="cm-form-section" aria-labelledby="cm-recruit-title"><h3 id="cm-recruit-title">모집 소개</h3>`+select('capacity','전체 인원 (모집자 포함)',Object.fromEntries(Array.from({length:11},(_,i)=>[i+2,(i+2)+'명'])),s.capacity||'4')+
       field('description','진행 방식·모집 소개',s.description,'textarea',5000,true)+`</section>`+
-      `<section class="cm-study-options" aria-labelledby="cm-conditions-label"><h3 id="cm-conditions-label">모집 조건 <span>(선택)</span></h3><p class="cm-help">함께할 분에게 바라는 점을 직접 적어 주세요. 조건 없이도 모집할 수 있어요.</p><div data-study-conditions>${(s.recruitment_conditions||[]).map(conditionRow).join('')}</div>${btn('condition-add','+ 조건 추가','',true)}</section>`+
-      `<section class="cm-study-options" aria-labelledby="cm-tags-label"><h3 id="cm-tags-label">태그 <span>(선택)</span></h3><p class="cm-help">스터디를 찾기 위한 표시예요. 참여 자격을 제한하지 않아요.</p><div class="cm-wrap" data-study-tags>${(s.tags||[]).map(studyTagChip).join('')}</div><div class="cm-field"><label class="cm-label" for="f-study-tag">태그 직접 입력</label><div class="cm-tag-entry"><input id="f-study-tag" maxlength="20" placeholder="예: 경험답변" autocomplete="off">${btn('tag-add','추가','',true)}</div></div><div class="cm-wrap" aria-label="추천 태그">${studyTagSuggestions.map(v=>btn('tag-suggest','#'+v,v,true)).join('')}</div><p class="cm-help">추천 태그를 누르거나 직접 추가하세요. 최대 5개.</p></section>`+
+      (s.monstudy_kind?'':`<section class="cm-study-options" aria-labelledby="cm-conditions-label"><h3 id="cm-conditions-label">모집 조건 <span>(선택)</span></h3><p class="cm-help">함께할 분에게 바라는 점을 직접 적어 주세요. 조건 없이도 모집할 수 있어요.</p><div data-study-conditions>${(s.recruitment_conditions||[]).map(conditionRow).join('')}</div>${btn('condition-add','+ 조건 추가','',true)}</section>`+
+      `<section class="cm-study-options" aria-labelledby="cm-tags-label"><h3 id="cm-tags-label">태그 <span>(선택)</span></h3><p class="cm-help">스터디를 찾기 위한 표시예요. 참여 자격을 제한하지 않아요.</p><div class="cm-wrap" data-study-tags>${(s.tags||[]).map(studyTagChip).join('')}</div><div class="cm-field"><label class="cm-label" for="f-study-tag">태그 직접 입력</label><div class="cm-tag-entry"><input id="f-study-tag" maxlength="20" placeholder="예: 경험답변" autocomplete="off">${btn('tag-add','추가','',true)}</div></div><div class="cm-wrap" aria-label="추천 태그">${studyTagSuggestions.map(v=>btn('tag-suggest','#'+v,v,true)).join('')}</div><p class="cm-help">추천 태그를 누르거나 직접 추가하세요. 최대 5개.</p></section>`)+
       `<details class="cm-study-advanced" ${s.min_level||s.require_experience||(s.required_skills||[]).length?'open':''}><summary>인증 조건 설정 (선택)</summary><p class="cm-help">설정하면 모집자와 지원자 모두 해당 조건을 충족해야 해요.</p>`+
       select('min_level','몬크 실력 레벨 조건',{0:'조건 없음',1:'몬크 Lv.1 이상',2:'몬크 Lv.2 이상',3:'몬크 Lv.3'},s.min_level||'0')+
       `<label class="cm-check"><input type="checkbox" name="require_experience" ${s.require_experience?'checked':''}>면접 진출 경험 인증 필수</label>${(s.required_skills||[]).length?`<fieldset><legend class="cm-label">기존 모집에 설정된 준비 조건</legend><p class="cm-help">기존 조건은 유지돼요. 필요하지 않은 항목은 해제할 수 있어요.</p><div class="cm-radio-list">${s.required_skills.map(v=>`<label class="cm-check"><input type="checkbox" name="required_skills" value="${esc(v)}" checked>${esc(skills[v])}</label>`).join('')}</div></fieldset>`:''}</details><p class="cm-help">지원 내용을 보고 모집자가 참여를 승인해 주세요. 연락처는 공개 모집글 대신 참여자 안내에 적어 주세요.</p>`,s.id?'수정하기':'모집 시작하기');
@@ -776,10 +832,11 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     if(s.monstudy_kind){
       title.textContent=s.id?'몬스터디 수정':'몬스터디 개설하기';
       studyNode.dataset.monstudy=s.monstudy_kind;
-      studyNode.querySelector('.cm-study-advanced summary').textContent='추가 인증 조건 (선택)';
-      studyNode.querySelector('.cm-study-options .cm-help').textContent='재학생 인증 등 필수 조건은 자동 적용됩니다. 추가로 안내할 내용만 적어 주세요.';
+      studyNode.querySelector('.cm-study-advanced').hidden=true;
       studyNode.querySelector('.ca-category').hidden=true;
-      studyNode.insertAdjacentHTML('afterbegin','<p class="cm-monstudy-note">'+esc(monstudyPrograms[s.monstudy_kind][0])+' · '+monstudyRequirement(s.monstudy_kind)+'</p>');
+      studyNode.insertAdjacentHTML('afterbegin',`<details class="cm-course-review"><summary>${esc(monstudyPrograms[s.monstudy_kind].name)} · 4주 커리큘럼</summary>${curriculumHTML(s.monstudy_kind,'review')}</details>
+        <p class="cm-monstudy-rule">${monstudyRequirement(s.monstudy_kind)}</p>`);
+      studyNode.querySelector('.cm-course-review > summary').focus({preventScroll:true});
       for(const option of [...studyNode.elements.capacity.options])if(Number(option.value)>10)option.remove();
     }
   }
@@ -830,6 +887,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     if(!['online','offline'].includes(value('mode')))errors.push(['mode','온라인 또는 오프라인을 선택해 주세요.']);
     const capacity=Number(value('capacity')), minCapacity=Number(f.dataset.minCapacity||2);
     if(!Number.isInteger(capacity)||capacity<minCapacity||capacity>12)errors.push(['capacity',`전체 인원은 모집자를 포함해 ${minCapacity}~12명으로 선택해 주세요.`]);
+    if(f.dataset.monstudy)return errors;
     const conditions=Array.from(f.querySelectorAll('[name=recruitment_conditions]'));
     conditions.forEach(el=>{if(Array.from(el.value.trim()).length>200)errors.push([el,'모집 조건은 항목당 200자 이하로 입력해 주세요.']);});
     if(conditions.length>10)errors.push([conditions[0],'모집 조건은 최대 10개까지 추가할 수 있어요.']);
@@ -978,16 +1036,15 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       await showExperienceForm({kind:'note',airline,stage,recruit_year,half,request_id:currentExperience.id});return;
     }
     if(action==='monstudy-create'&&operator) {
-      open('몬스터디 개설하기','<button type="button" class="cm-choice-back" data-action="study-create">‹ 유형 다시 선택</button><p class="cm-help">4주간 매주 1회, 120분씩 진행합니다. 반을 고른 뒤 일정과 장소를 정해 주세요.</p><div class="cm-monstudy-picker">'+
-        Object.entries(monstudyPrograms).map(([key,[label]])=>'<button type="button" class="cm-btn-ghost" data-action="monstudy-program" data-id="'+key+'">'+esc(label)+'<small>'+monstudyRequirement(key)+'</small></button>').join('')+'</div>');
+      open('몬스터디 개설하기',programPickerHTML());
       dialog.scrollTop=0;
-      body.querySelector('[data-action=monstudy-program]').focus({preventScroll:true});
+      body.querySelector('.cm-monstudy-picker > details > summary').focus({preventScroll:true});
       return;
     }
     if(action==='monstudy-program'&&operator&&Object.hasOwn(monstudyPrograms,id)) {
-      const [name,description]=monstudyPrograms[id];
+      const {name,description}=monstudyPrograms[id];
       studyForm({study_category:'interview',monstudy_kind:id,title:name,capacity:10,
-        description:'4주 · 매주 1회 · 120분\n'+description,tags:['몬스터디']});
+        description});
       return;
     }
     if(action==='self-study-create') { studyForm({study_category:filters.study_category||'interview'});return; }
@@ -1108,7 +1165,23 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
           await rpc('member','study-reopen',{id:d.id});
           break;
         case 'admin-operation': if(!pendingOperation||pendingOperation.studyId!==current?.id)throw new Error('community:already_processed');await rpc('member',pendingOperation.action,pendingOperation.data);pendingOperation=null;break;
-        case 'study': if(!d.id)delete d.id;d.required_skills=d.study_category==='interview'?fd.getAll('required_skills'):[];d.require_experience=d.study_category==='interview'&&fd.has('require_experience');d.capacity=Number(d.capacity);d.min_level=d.study_category==='interview'?Number(d.min_level):0;d.recruitment_conditions=fd.getAll('recruitment_conditions').map(v=>v.trim()).filter(Boolean);d.tags=fd.getAll('tags');{const pending=f.querySelector('#f-study-tag').value.trim().replace(/^#+/,'').trim();if(pending&&!d.tags.some(v=>v.toLocaleLowerCase()===pending.toLocaleLowerCase()))d.tags.push(pending);if(d.tags.length>5||d.tags.some(v=>v.length>20))throw new Error('bad_study_texts');const r=f.dataset.monstudy&&!d.id?await createMonstudy({...d,monstudy_kind:f.dataset.monstudy}):await rpc('member','study-save-companion',d);after=()=>navigate('study',r.id);}break;
+        case 'study': {
+          if(!d.id)delete d.id;
+          d.required_skills=d.study_category==='interview'?fd.getAll('required_skills'):[];
+          d.require_experience=d.study_category==='interview'&&fd.has('require_experience');
+          d.capacity=Number(d.capacity);
+          d.min_level=d.study_category==='interview'?Number(d.min_level):0;
+          if(!f.dataset.monstudy){
+            d.recruitment_conditions=fd.getAll('recruitment_conditions').map(v=>v.trim()).filter(Boolean);
+            d.tags=fd.getAll('tags');
+            const pending=f.querySelector('#f-study-tag').value.trim().replace(/^#+/,'').trim();
+            if(pending&&!d.tags.some(v=>v.toLocaleLowerCase()===pending.toLocaleLowerCase()))d.tags.push(pending);
+            if(d.tags.length>5||d.tags.some(v=>v.length>20))throw new Error('bad_study_texts');
+          }
+          const r=f.dataset.monstudy&&!d.id?await createMonstudy({...d,monstudy_kind:f.dataset.monstudy}):await rpc('member','study-save-companion',d);
+          after=()=>navigate('study',r.id);
+          break;
+        }
         case 'apply': case 'contact': await rpc('member',f.dataset.form==='apply'?'apply':'study-contact-consent',{id:current.id,message:(d.message||'').trim(),contact_consent:fd.has('contact_consent'),contact_owner:d.contact_owner});break;
         case 'report': await rpc('member','report',d);break;
         case 'scope': await rpc('member','asset-scope',d);break;
