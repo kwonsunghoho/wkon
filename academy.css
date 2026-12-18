@@ -14,6 +14,7 @@ body{margin:0;background:var(--bg);font-family:'SUIT Variable',SUIT,'Apple SD Go
 .ac-main input,.ac-main select{min-height:48px;font-size:16px}.ac-main textarea{font-family:inherit;font-size:16px;line-height:1.85;min-height:180px;resize:vertical}
 .ac-main textarea.ac-source{background:var(--bg2);min-height:300px}.ac-main button{font-family:inherit;font-size:14px;font-weight:700;line-height:1.4;min-height:44px;padding:12px 18px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);color:var(--accent-ink);cursor:pointer}
 .ac-main .ac-primary{background:var(--action);color:var(--action-ink);border-color:var(--action)}
+#acEditor a.ac-primary{display:block;width:fit-content;margin-top:12px;padding:12px 18px;min-height:44px;box-sizing:border-box;border-radius:8px;font-size:14px;font-weight:700;text-decoration:none;line-height:1.5}
 .ac-main button:disabled{opacity:.55;cursor:default}.ac-main :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .ac-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}.ac-actions>*{flex:1 1 140px}
 .ac-list{list-style:none;margin:20px 0;padding:0}.ac-list li{border-top:1px solid var(--border);padding:16px 0}.ac-list li:last-child{border-bottom:1px solid var(--border)}

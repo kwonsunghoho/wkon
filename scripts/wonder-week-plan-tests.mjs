@@ -93,5 +93,13 @@ export async function checkWeekPlan({ db, json, as, ids, deny, yes }) {
   const protectedRows=[{...voice[0],single:true},{...voice[1],locked:'작업 시작'},{...voice[2],cancelled:true}];
   assert.equal(combine(protectedRows,voice.slice(0,3).map(t=>({...t,time:'16:00'})),saved.today,'repeat').skipped,3);
   assert.equal(combine(protectedRows,patch.slice(1,3),saved.today,'edit').skipped,2);
+  const links=dates.slice(0,20).map((day,i)=>newItem(day,{
+    title:i<10?'발성 연습':'면접 연습',kind:'audio',prompt:'['+(i<10?'보신각':'영합각')+' DAY '+(i%10+1)+'] 연습'
+  }));
+  const weekly=dates.filter((_,i)=>i%5===4).map(day=>newItem(day,{title:'주간 미션',kind:'text'}));
+  const connected=await call(blank,{revision:final.revision,changes:links.concat(weekly)});
+  yes(connected.items.length===146&&weekly.every(t=>new Date(t.day).getUTCDay()===1&&t.time==='23:59'),'화요일 개강 DAY 1~10 두 과정과 주간 월요일 23:59 저장');
+  await deny(()=>call(blank,{revision:connected.revision,changes:[newItem(dates[0],{title:'중복',prompt:links[0].prompt})]}),'같은 DAY 이중 등록 차단');
+  await deny(()=>call(blank,{revision:connected.revision,changes:[newItem(dates[0],{title:'잘못된 날',prompt:links[1].prompt})]}),'요일과 다른 DAY 저장 차단');
   await db.exec('reset role');
 }

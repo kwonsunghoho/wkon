@@ -807,10 +807,13 @@ try {
   await checkDailyFeed({ db, json, q, as, ids, yes, deny });
   await db.exec('reset role');
   await db.exec(await fs.readFile('supabase/migrations/20261216113729_wonder_week_plan.sql', 'utf8'));
+  const { installCredit, checkCredit } = await import('./wonder-credit-tests.mjs');
+  await installCredit(db);
   const { checkWeekPlan } = await import('./wonder-week-plan-tests.mjs');
   await checkWeekPlan({ db, json, as, ids, yes, deny });
   const { checkWeekRelease } = await import('./wonder-week-release-tests.mjs');
   await checkWeekRelease({ db, json, as, api, ids, yes, deny });
+  await checkCredit({ db, json, as, api, ids, yes, deny });
   console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
   if (process.argv.includes('--preview')) {
     const { servePreview } = await import('./wonder-preview.mjs');
