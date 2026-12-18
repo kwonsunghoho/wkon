@@ -109,3 +109,15 @@ html:has(#acBook[open]){overflow:hidden}
 #gdRoot .bk-original textarea{font:inherit;margin:3px 0}
 #gdRoot .bk-original .bk-grid textarea{font-size:14px;padding:3px}
 #gdRoot .bk-grid>div{min-height:36px}
+
+#acBook .bk-scan{display:block;width:100%;height:auto;min-height:0;margin:12px auto;padding:0;border:none;border-radius:0;background:white;overflow:hidden;cursor:zoom-in}
+#acBook .bk-scan img{display:block;width:100%;height:auto;max-width:none}
+#acBook .bk-topcut{aspect-ratio:4641227/2946974}
+#acBook .bk-lowcut{aspect-ratio:4640610/2283475}
+#acBook .bk-lowcut img{transform:translateY(-52.862%)}
+#acBook .bk-enlarged{position:fixed;margin:auto;inset:0;width:96vw;max-width:96vw;max-height:94dvh;overflow:auto;border:0;border-radius:12px;padding:10px}
+.bk-enlarged::backdrop{background:#09172bcc}
+#acBook .bk-enlarged>button:first-child{position:sticky;top:0;left:0;z-index:1;padding:8px 18px;border:0;border-radius:12px;background:#193b6b;color:white}
+#acBook .bk-enlarged .bk-scan{width:max(900px,100%);max-width:none;cursor:zoom-out}
+#acBook .bk-voice .bk-read p{min-height:68px}
+#acBook .bk-voice .bk-read b{white-space:pre-wrap}

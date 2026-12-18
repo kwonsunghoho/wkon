@@ -1,7 +1,7 @@
 // 공통 교재만 편집한다. 이 화면과 미리보기에서는 수강생을 조회하지 않는다.
 window.MONC_GUIDE=({api,box,esc,status})=>{
  const $=id=>document.getElementById(id);
- let units,revision=0,current=0,baseline='',saving=false;
+ let units,voiceImages=[],revision=0,current=0,baseline='',saving=false;
  const title=i=>i?i+'주차':'개강 전 준비';
  const dirty=()=>!!units&&JSON.stringify(units)!==baseline;
  const trim=v=>typeof v==='string'?v.trim():v;
@@ -28,6 +28,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
  function rows(key){
   const arr=units[current][key],what=key==='questions'?'질문':'평가 항목';
   if(!arr.length)return '';
+  if(units[current].voice)return '<section class="gd-group"><h3>'+what+'</h3>'+arr.map((s,i)=>`<textarea aria-label="${what} ${i+1}" data-col="${key}" data-index="${i}" rows="1" maxlength="400">${esc(s)}</textarea>`).join('')+'</section>';
   return `<section class="gd-group"><div class="gd-row"><h3>${key==='questions'?'학생 질문':'선생님 기록란'}</h3>
    <button type="button" data-add="${key}" ${arr.length>=16?'disabled':''}>＋ ${what} 추가</button></div>
    ${arr.map((s,i)=>`<div class="gd-item"><b>${String(i+1).padStart(2,'0')}</b>
@@ -49,7 +50,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
   const w=units[current];
   $('gdEdit').innerHTML=(!current&&w.sheet?worksheet(w):`<div class="gd-week"><span>${title(current)} <small>· 제목과 안내를 눌러 수정하세요</small></span>
     <input id="gdTitle" aria-label="주차 제목" data-col="title" value="${esc(w.title)}" maxlength="40" placeholder="주차 제목">
-    <textarea id="gdTip" aria-label="수업 안내" data-col="tip" rows="1" maxlength="1000" placeholder="수업 안내를 입력하세요">${esc(w.tip)}</textarea></div>
+    <textarea id="gdTip" aria-label="${w.voice?'피드백 제목':'수업 안내'}" data-col="tip" rows="1" maxlength="1000" placeholder="수업 안내를 입력하세요">${esc(w.tip)}</textarea></div>
     <div class="gd-task"><label for="gdTask">${current?'이번 주 과제':'준비 과제'}</label>
     <textarea id="gdTask" data-col="task" rows="2" maxlength="4000" placeholder="학생에게 보여 줄 과제를 적으세요. 비워 두면 표시되지 않습니다.">${esc(w.task)}</textarea>
     ${current>0&&current<8?`<label class="gd-kind">제출 방식<select data-col="kind" id="gdKind">
@@ -107,7 +108,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
   const d=b.dataset;
   if(b.id==='gdSave'||b.id==='gdBottomSave')return publish();
   if(b.id==='gdPreview'){
-   if(validate())window.MONC_BOOK({esc,preview:structuredClone(units),start:current});
+   if(validate())window.MONC_BOOK({esc,preview:structuredClone(units),start:current,voiceImages});
    return;
   }
   if(d.week!=null)return change(+d.week);
@@ -133,7 +134,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
  }
  async function open(){
   const r=await api('book_guide');
-  revision=r.revision;units=r.units||window.MONC_BOOK_DEFAULT();baseline=JSON.stringify(units);
+  voiceImages=r.voiceImages||[];revision=r.revision;units=r.units||window.MONC_BOOK_DEFAULT();baseline=JSON.stringify(units);
   box.innerHTML=`<div id="gdRoot"><div class="gd-toolbar"><div class="gd-row"><h2>승준로그북 관리</h2><button type="button" id="gdPreview">미리보기</button></div>
     <p>‘매일 제출’로 정한 과제는 새 반을 만들 때 자동 배정됩니다. 기존 반은 그대로 유지됩니다.</p>
     <div class="gd-row"><span role="status" id="gdInfo"></span><button class="ac-primary" id="gdSave" type="button">다음 정규반에 적용</button></div></div>

@@ -36,7 +36,7 @@
    Array.from({length:9},(_,j)=>field(27+j,true)).join('')+'</div>'+
    head(12)+p(13)+head(14)+pair(36,37)+head(15)+pair(38,39)+p(16)+head(17)+pair(40,41)+head(18)+field(42)+p(19)+'</div>';
  };
- window.MONC_BOOK=async({api,esc,enrollment,students=[],preview=null,start=0})=>{
+ window.MONC_BOOK=async({api,esc,enrollment,students=[],preview=null,start=0,voiceImages=[]})=>{
   if(document.querySelector('#acBook'))return;
   const dialog=document.createElement('dialog');
   dialog.id='acBook';dialog.setAttribute('aria-label','승준로그북');
@@ -120,6 +120,23 @@
     return `<label class="bk-field">${cell?'':'<span>'+esc(label)+'</span>'}<textarea aria-label="${esc(label)}" ${canWrite?'':'readonly'} name="f${i}" rows="${i<2?1:2}" maxlength="4000">${esc(text)}</textarea></label>`;
    },(key,i,tag)=>'<'+tag+'>'+esc(i==null?w[key]:w[key][i])+'</'+tag+'>');
   }
+  function voicePage(w){
+   const media=book.voiceImages||[];
+   const img=(i,label,cls='')=>media[i]?`<button class="bk-scan ${cls}" type="button" aria-label="${label} 확대"><img src="data:image/png;base64,${esc(media[i])}" alt="${label}"></button>`:'';
+   const field=(teacher,i)=>{
+    const label=(teacher?w.teacher:w.questions)[i],text=pageText(1,teacher,i);
+    if(!preview&&book.editable&&book.teacher===teacher)return `<label class="bk-field"><span>${esc(label)}</span><textarea name="f${i}" rows="3" maxlength="4000">${esc(text)}</textarea></label>`;
+    return show(1,teacher,i,label);
+   };
+   return `<section class="bk-original bk-voice"><h2>${esc(w.title)}</h2>
+    ${media.length!==4?'<p role="alert">스크립트 이미지를 불러오지 못했습니다. 새로고침해 주세요.</p>':''}
+    ${img(0,'보이스 스크립트 1','bk-topcut')}${img(0,'보이스 스크립트 2','bk-lowcut')}
+    ${img(1,'스피치 스크립트 1')}${img(2,'스피치 스크립트 7')}
+    <section class="bk-teacher"><h3>${esc(w.tip)}</h3>${field(true,0)}${field(true,1)}
+    ${book.teacher&&book.editable?'<button id="bkSend" disabled>학생에게 전달</button>':''}</section>
+    ${w.questions.map((_,i)=>field(false,i)).join('')}${img(3,'영상 촬영 체크리스트')}
+    ${w.task?'<section class="bk-week-task"><p>'+esc(w.task)+'</p></section>':''}</section>`;
+  }
   function draw(){
    const t=book.teacher,lesson=book.lessons?.[unit-1],edit=book.editable&&(t?unit>0:unit<8);
    const mobileName=preview?'미리보기 · 입력 내용은 저장되지 않습니다':esc(book.student)+' · '+esc(book.course);
@@ -134,7 +151,7 @@
     <div class="bk-sheet"><aside id="bkNav"><strong>8주 수업 기록</strong>${nav()}</aside>
     <article class="bk-paper">
     <div class="bk-controls" aria-label="주차 선택">${chapterNames().map((c,i)=>`<button data-bk-to="${i}" aria-label="${tag(i)} ${esc(c)}" ${unit===i?'aria-current="page"':''}>${i||'준비'}</button>`).join('')}</div>
-    ${!unit&&book.visible&&w?.sheet?worksheet(w):`<header class="bk-banner"><div><span>${tag(unit)}${lesson?'　'+Number(lesson.day.slice(5,7))+'월 '+Number(lesson.day.slice(8))+'일':''}</span>
+    ${!unit&&book.visible&&w?.sheet?worksheet(w):unit===1&&book.visible&&w?.voice?voicePage(w):`<header class="bk-banner"><div><span>${tag(unit)}${lesson?'　'+Number(lesson.day.slice(5,7))+'월 '+Number(lesson.day.slice(8))+'일':''}</span>
     <h2>${esc(chapterNames()[unit])}</h2><small>${lesson?esc(lesson.name)+' 선생님':unit?'나의 수업 기록':'나를 알아가는 시간'}</small></div>${art(unit)}</header>
     <p class="bk-intro">${!book.visible?'수강 기간이 끝나 내가 쓴 글만 볼 수 있어요.':w?esc(w.tip):unit===8&&!t?'마지막 수업은 선생님이 기록해요.':tips[unit]}</p>
     ${w?.task&&book.visible?`<section class="bk-week-task"><h3>${unit===0?'준비 과제':'이번 주 과제'}</h3><p>${esc(w.task)}</p></section>`:''}
@@ -149,6 +166,12 @@
    $('#bkStatus').disabled=t||!edit;
    $('#bkStatus').onclick=save;
    $('#bkExit').onclick=close;
+   for(const btn of dialog.querySelectorAll('.bk-scan'))btn.onclick=()=>{
+    const panel=document.createElement('dialog');panel.className='bk-enlarged';
+    const back=document.createElement('button');back.textContent='닫기';back.onclick=()=>panel.close();
+    const copy=btn.cloneNode(true);copy.onclick=()=>panel.close();
+    panel.append(back,copy);dialog.append(panel);panel.onclose=()=>panel.remove();panel.showModal();
+   };
    if($('#bkFinish'))$('#bkFinish').onclick=close;
    if($('#bkNext'))$('#bkNext').onclick=()=>leave(()=>load(students[(idx+1)%students.length].id,unit));
    if(preview)$('#bkRefresh').hidden=true;
@@ -182,7 +205,7 @@
   window.addEventListener('beforeunload',unload);
   dialog.textContent='승준로그북을 불러오는 중입니다.';dialog.showModal();
   if(preview){
-   book={student:'',course:'',today:'',visible:true,editable:false,teacher:false,units:preview,pages:[]};
+   book={voiceImages,student:'',course:'',today:'',visible:true,editable:false,teacher:false,units:preview,pages:[]};
    unit=start;draw();
   }else await load(enrollment);
  };
