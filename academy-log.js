@@ -77,7 +77,7 @@
   const notice=(s,error=false)=>{
    const status=$('#bkStatus');status.textContent=s;status.classList.toggle('bk-error',error);
   };
-  const value=()=>Object.fromEntries([...dialog.querySelectorAll('.bk-sheet textarea')].map(el=>[el.name,el.value]));
+  const value=()=>Object.fromEntries([...dialog.querySelectorAll('.bk-week textarea')].map(el=>[el.name,el.value]));
   const refresh=()=>{
    for(const item of dialog.querySelectorAll('[data-bk-to]')){
     const u=+item.dataset.bkTo;
@@ -123,6 +123,7 @@
    const fields=()=>({title:title.value,body:body.value});
    const render=items=>{
     tabs=items;
+    row.hidden=!items.length;
     list.replaceChildren(...items.map(item=>{
      const b=document.createElement('button');
      b.type='button';b.textContent=item.title;b.title=item.title;
@@ -131,7 +132,13 @@
      return b;
     }));
     const selected=list.querySelector('[aria-current]');
-    if(selected)list.scrollLeft=selected.offsetLeft-(list.clientWidth-selected.offsetWidth)/2;
+    if(selected){
+     const index=$('.bk-index');
+     if(index.scrollHeight>index.clientHeight){
+      const bottom=selected.getBoundingClientRect().bottom-index.getBoundingClientRect().bottom;
+      if(bottom>0)index.scrollTop+=bottom+6;
+     }
+    }
    };
    const report=(text,label,fn)=>{
     alert.hidden=false;alert.textContent=text+' ';
@@ -141,11 +148,13 @@
     if(!current)scroll=dialog.scrollTop;
     current=data.memo;
     const active=!!current;
-    $('.bk-sheet').hidden=$('#bkMenu').hidden=$('#bkStatus').hidden=active;
+    $('.bk-week').hidden=$('#bkStatus').hidden=active;
     $('#bkAlert').classList.toggle('bk-away',active);
     $('#bkNav').classList.remove('bk-open');$('#bkMenu').setAttribute('aria-expanded','false');
     panel.hidden=status.hidden=!active;
-    $('#bkLessons').setAttribute('aria-current',active?'false':'page');
+    for(const btn of dialog.querySelectorAll('[data-bk-to="'+unit+'"]')){
+     if(active)btn.removeAttribute('aria-current');else btn.setAttribute('aria-current','page');
+    }
     if(active){
      title.value=current.title;body.value=current.body;body.scrollTop=0;
      mark('저장됨');
@@ -203,7 +212,7 @@
     try{
      const result=await call('read',{id:current?.id});
      if(!live()||ticket!==version||changed||locked)return;
-     row.hidden=false;
+     $('#bkAdd').hidden=false;
      if(current&&result.memo.revision!==current.revision){
       display(result);mark('업데이트됨');
      }else if(JSON.stringify(tabs)!==JSON.stringify(result.tabs))render(result.tabs);
@@ -211,7 +220,7 @@
     }catch(e){
      if(!live()||ticket!==version||changed||locked)return;
      if(/forbidden/.test(e.message)){
-      display({memo:null,tabs:[]});title.value=body.value='';row.hidden=true;stop();
+      display({memo:null,tabs:[]});title.value=body.value='';$('#bkAdd').hidden=true;stop();
      }else report('공유 메모를 불러오지 못했어요.','다시 시도',sync);
     }
    }
@@ -221,13 +230,12 @@
    };
    title.onblur=()=>{if(!title.value.trim())title.value='새 메모';};
    title.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();body.focus();}};
-   $('#bkLessons').onclick=()=>switchTo('lessons');
    $('#bkAdd').onclick=()=>switchTo('new');
    status.onclick=()=>changed?persist():sync();
    const interval=setInterval(sync,15000);
    const stop=()=>{clearInterval(interval);window.removeEventListener('focus',sync);};
    window.addEventListener('focus',sync);setTimeout(sync,0);
-   return {stop,flush,dirty:()=>changed};
+   return {stop,flush,dirty:()=>changed,backToWeek:()=>switchTo('lessons')};
   }
   async function leave(fn){
    if(locked)return;
@@ -326,21 +334,24 @@
      <button class="bk-back" aria-label="로그북 닫기" id="bkExit">‹</button>${icon}<strong>승준로그북</strong>
      <button id="bkStatus" aria-live="polite"></button><button id="bkMemoStatus" aria-live="polite" hidden></button>
      ${idx>=0&&students.length>1?'<button id="bkNext">다음 학생 ›</button>':''}
-    </div><div class="bk-sub"><span>${mobileName}</span><button id="bkMenu" aria-expanded="false" aria-controls="bkNav">목차 ﹀</button></div>
-    ${notes?`<nav id="bkTabs" aria-label="로그북 탭" hidden>
-     <button id="bkLessons" aria-current="page">8주 수업</button>
-     <div id="bkTabList"></div>
-     <button id="bkAdd" aria-label="새 메모 탭 추가"><span aria-hidden="true">＋</span> 메모</button>
-    </nav><div id="bkMemoAlert" role="alert" hidden></div>`:''}
+    </div><div class="bk-sub"><span>${mobileName}</span><button id="bkMenu" aria-expanded="false" aria-controls="bkNav">목차 ﹀</button>
+     ${notes?'<button id="bkAdd" aria-label="새 메모 탭 추가" hidden><span aria-hidden="true">＋</span> 메모</button>':''}</div>
+    <div id="bkMemoAlert" role="alert" hidden></div>
     <div id="bkAlert" role="alert" hidden></div></div>
+    <div class="bk-sheet"><div class="bk-index">
+    <aside id="bkNav"><strong>8주 수업 기록</strong>${nav()}</aside>
+    <div class="bk-controls" aria-label="주차 선택">${chapterNames().map((c,i)=>`<button data-bk-to="${i}" aria-label="${tag(i)} ${esc(c)}" ${unit===i?'aria-current="page"':''}>${i||'준비'}</button>`).join('')}</div>
+    ${notes?`<nav id="bkTabs" aria-label="메모 탭" hidden>
+     <strong>${enrollment==='admin-practice'?'연습 메모':'공유 메모'}</strong>
+     <div id="bkTabList"></div>
+    </nav>`:''}
+    </div>
     ${notes?`<article id="bkMemo" class="bk-paper" hidden>
      <div class="bk-scope"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${enrollment==='admin-practice'?'관리자 연습용 · 나만 볼 수 있어요':t?'이 학생과 담당 선생님만 함께 편집해요':'나와 담당 선생님만 함께 편집해요'}</div>
      <input id="bkTitle" aria-label="메모 제목" maxlength="60" placeholder="메모 제목">
      <textarea id="bkBody" aria-label="메모 내용" maxlength="30000" placeholder="여기에 자유롭게 적어 보세요."></textarea>
     </article>`:''}
-    <div class="bk-sheet"><aside id="bkNav"><strong>8주 수업 기록</strong>${nav()}</aside>
-    <article class="bk-paper">
-    <div class="bk-controls" aria-label="주차 선택">${chapterNames().map((c,i)=>`<button data-bk-to="${i}" aria-label="${tag(i)} ${esc(c)}" ${unit===i?'aria-current="page"':''}>${i||'준비'}</button>`).join('')}</div>
+    <article class="bk-paper bk-week">
     ${!unit&&book.visible&&w?.sheet?worksheet(w):unit===1&&book.visible&&w?.voice?voicePage(w):book.visible&&w?.print?printed(w):`<header class="bk-banner"><div><span>${tag(unit)}${lesson?'　'+Number(lesson.day.slice(5,7))+'월 '+Number(lesson.day.slice(8))+'일':''}</span>
     <h2>${esc(chapterNames()[unit])}</h2><small>${lesson?esc(lesson.name)+' 선생님':unit?'나의 수업 기록':'나를 알아가는 시간'}</small></div>${art(unit)}</header>
     <p class="bk-intro">${!book.visible?'수강 기간이 끝나 내가 쓴 글만 볼 수 있어요.':w?esc(w.tip):unit===8&&!t?'마지막 수업은 선생님이 기록해요.':tips[unit]}</p>
@@ -368,11 +379,13 @@
    $('#bkRefresh').onclick=()=>leave(()=>load(enrollment,unit));
    if($('#bkSend'))$('#bkSend').onclick=save;
    $('#bkMenu').onclick=()=>$('#bkMenu').setAttribute('aria-expanded',String($('#bkNav').classList.toggle('bk-open')));
-   dialog.querySelectorAll('[data-bk-to],[data-bk-step]').forEach(b=>b.onclick=()=>leave(()=>{
-    unit=b.dataset.bkTo!==undefined?+b.dataset.bkTo:unit+Number(b.dataset.bkStep);draw();
-   }));
+   dialog.querySelectorAll('[data-bk-to],[data-bk-step]').forEach(b=>b.onclick=()=>{
+    const target=b.dataset.bkTo!==undefined?+b.dataset.bkTo:unit+Number(b.dataset.bkStep);
+    if(target===unit&&$('.bk-week').hidden)return memos.backToWeek();
+    return leave(()=>{unit=target;draw();});
+   });
    const grow=el=>{el.style.height='auto';el.style.height=(el.scrollHeight+3)+'px';};
-   dialog.querySelectorAll('.bk-sheet textarea').forEach(el=>{
+   dialog.querySelectorAll('.bk-week textarea').forEach(el=>{
     grow(el);
     el.oninput=()=>{
      dirty=true;grow(el);notice('편집 중');clearTimeout(timer);

@@ -21,7 +21,7 @@ html:has(#acBook[open]){overflow:hidden}
 #acBook #bkStatus.bk-error,#bkAlert{background:#fff0ec;color:#9c3216}
 #bkAlert{padding:8px 16px;text-align:center;font-size:14px}
 .bk-sheet{display:grid;grid-template-columns:218px minmax(0,1fr);gap:36px;padding-block:30px 80px;align-items:start}
-#bkNav{position:sticky;top:124px;max-height:calc(100dvh - 145px);overflow:auto}
+.bk-index{position:sticky;top:124px;max-height:calc(100dvh - 145px);overflow:auto}
 #bkNav strong{display:block;padding:10px 12px;margin-bottom:8px;font-size:15px}
 #acBook #bkNav button{width:100%;display:flex;align-items:center;gap:12px;min-height:46px;color:var(--muted);text-align:left;font-size:15px}
 #bkNav b{font-size:12px;width:24px;text-align:center}
@@ -137,17 +137,20 @@ html:has(#acBook[open]){overflow:hidden}
 
 /* 수업을 닫지 않고 메모장을 오가는 문서 탭 */
 #acBook [hidden],#acBook .bk-away{display:none!important}
-#acBook #bkTabs{display:flex;align-items:center;gap:12px;width:min(100%,1056px);margin:auto;padding:0 32px}
-#acBook #bkTabs button{flex:none;border-radius:0;min-height:44px;border-bottom:3px solid transparent;color:var(--muted);padding:7px 12px 8px;white-space:nowrap}
-#acBook #bkTabs [aria-current=page]{color:var(--blue);border-color:var(--blue);font-weight:750}
-#bkTabList{position:relative;display:flex;min-width:0;overflow-x:auto;scrollbar-width:thin;gap:6px}
-#acBook #bkTabList button{max-width:min(180px,100%);overflow:hidden;text-overflow:ellipsis}
-#acBook #bkTabs #bkAdd{display:flex;align-items:center;gap:3px;margin-left:auto;background:#edf3fc;border-radius:8px;color:var(--blue);min-height:36px;padding:5px 12px;border:none}
+#bkTabs{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:14px}
+#acBook .bk-sub>span{margin-right:auto}
+#bkTabs strong{display:block;padding:0 12px 10px;font-size:15px}
+#bkTabList{min-width:0;display:flex;flex-direction:column;gap:3px}
+#bkTabList:empty{display:none}
+#acBook #bkTabList button{min-height:44px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 12px;font-size:15px;color:var(--muted)}
+#acBook #bkTabList button:before{content:'';display:inline-block;width:13px;height:16px;vertical-align:-2px;margin:0 16px 0 5px;border:1.5px solid;border-radius:3px;background:linear-gradient(currentColor,currentColor) center 4px/7px 1px no-repeat,linear-gradient(currentColor,currentColor) center 8px/7px 1px no-repeat}
+#acBook #bkTabList [aria-current=page]{color:white;background:#1b3a6b}
+#acBook #bkAdd{display:flex;align-items:center;flex:none;gap:3px;background:#e9f1fc;color:var(--blue);min-height:36px;padding:5px 11px;font-size:14px}
 #acBook #bkAdd span{font-size:18px;line-height:1}
 #acBook #bkMemoStatus{margin-left:auto;font-size:13px;padding:5px 8px;min-height:30px;background:#ecf6f2;color:#22614e}
 #acBook #bkMemoStatus.bk-error,#bkMemoAlert{background:#fff0ec;color:#9c3216}
 #bkMemoAlert{padding:8px 16px;text-align:center;font-size:14px}
-#bkMemo{max-width:792px;width:calc(100% - 48px);margin:30px auto 60px;padding:36px 46px}
+#bkMemo{min-width:0;padding-bottom:36px}
 .bk-scope{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;font-weight:500}
 #acBook :is(#bkTitle,#bkBody){display:block;width:100%;color:var(--ink);background:white;font:inherit;letter-spacing:-.02em;box-shadow:none;border:none;border-radius:0;padding:0}
 #acBook #bkTitle{font-weight:750;font-size:28px;letter-spacing:-.04em;margin:14px 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
@@ -155,14 +158,16 @@ html:has(#acBook[open]){overflow:hidden}
 #acBook :is(#bkTitle,#bkBody):focus-visible{outline:none}
 #acBook #bkTitle:focus-visible{border-color:var(--blue)}
 #acBook #bkBody:focus-visible{outline:1px solid var(--line);outline-offset:8px;border-radius:4px}
-#acBook:has(#bkTabs:not([hidden])) #bkNav{top:168px;max-height:calc(100dvh - 186px)}
 @media(max-width:700px){
- #acBook #bkTabs{padding:0;gap:6px}
- #acBook #bkTabs button{padding-inline:8px}
- #acBook #bkTabs #bkAdd{padding-inline:9px}
- #bkTabList{scrollbar-width:none;gap:0}
- #acBook:has(#bkTabs:not([hidden])) #bkNav.bk-open{top:135px;max-height:calc(100dvh - 140px)}
- #bkMemo{width:100%;margin:0;padding:25px 21px}
+ .bk-index{position:static;max-height:none;overflow:visible;padding:0 16px}
+ #bkTabs{margin:0 0 14px;padding:10px 0 0}
+ #bkTabs strong{display:none}
+ #bkTabList{flex-flow:row wrap;gap:7px}
+ #acBook #bkTabList button{flex:none;max-width:100%;font-size:14px;min-height:38px;padding:7px 14px;background:#f1f5fa;border-radius:22px}
+ #acBook #bkTabList button:before{margin:0 7px 0 0}
+ #acBook #bkTabList [aria-current=page]{background:#1b3a6b}
+ #acBook #bkAdd{min-height:34px;font-size:13px;padding:4px 9px}
+ #bkMemo{padding:12px 20px 24px;border-top:1px solid var(--line);border-radius:0}
  #acBook #bkTitle{font-size:24px;margin-top:10px}
  #acBook #bkBody{font-size:16px;min-height:calc(100dvh - 300px)}
  .bk-scope{font-size:13px}

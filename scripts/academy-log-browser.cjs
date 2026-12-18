@@ -87,8 +87,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.click('#bkTabList button:first-child');
    await p.waitForFunction(()=>document.querySelector('#bkBody').value.includes('팀워크'));
    assert.match(await p.inputValue('#bkBody'),/팀워크/);
-   await p.locator('#bkBody').blur();await shot('memo');
-   await p.click('#bkLessons');await shot('memo-tabs');
+   await p.locator('#bkBody').blur();
+   const lastWeek=await p.locator((width===375?'.bk-controls':'#bkNav')+' [data-bk-to="8"]').boundingBox();
+   const memoRow=await p.locator('#bkTabs').boundingBox();
+   const add=await p.locator('#bkAdd').boundingBox();
+   assert.ok(add.y<lastWeek.y&&memoRow.y>=lastWeek.y+lastWeek.height-1&&memoRow.y-lastWeek.y-lastWeek.height<32);
+   assert.equal(await p.locator('[data-bk-to][aria-current]').count(),0);
+   await shot('memo');
+   await go(1);await shot('memo-tabs');
    await p.click('#bkTabList button:first-child');await p.waitForSelector('#bkMemo');
    const other=async body=>{
     const {tabs}=await ac(0,'memo_read',{enrollment:f.eid});
@@ -107,7 +113,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await p.inputValue('#bkBody'),'학생이 동시에 입력한 글');
    await p.click('#bkTabList button:first-child');
    await p.waitForFunction(()=>document.querySelector('#bkBody').value==='팀워크 · 선생님의 수정');
-   await p.click('#bkLessons');
+   await go(1);
    failOnce=true;await p.fill('textarea[name=f0]','첫 연습 기록');
    await p.waitForSelector('#bkRetry');assert.equal(await p.inputValue('textarea[name=f0]'),'첫 연습 기록');await p.click('#bkRetry');
    await p.waitForFunction(()=>document.querySelector('#bkStatus').textContent==='저장됨');
@@ -115,7 +121,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    else await go(0);
    await shot('before');
    for(let i=1;i<=8;i++){await go(i);await shot('week'+i);}
-   assert.equal(await p.locator(root+'.bk-sheet textarea').count(),0);
+   assert.equal(await p.locator(root+'.bk-week textarea').count(),0);
    await go(4);await p.fill('textarea[name=f2]','다음 수업의 연습 목표');
    await p.click('#bkExit');await p.waitForSelector('#acBook',{state:'detached'});
    role=0;await p.goto(base+'academy-desk.html?course='+f.course_id);
@@ -126,9 +132,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.waitForSelector('#bkMemo');
    assert.match(await p.inputValue('#bkBody'),/팀워크/);
    await p.fill('#bkBody','선생님과 함께 바꾼 문장');
-   await p.click('#bkLessons');
+   await go(1);
    await go(4);await p.fill('textarea[name=f0]','시선을 안정적으로 유지했습니다.');
    await p.fill('textarea[name=f1]','경험과 역할을 구분해 보세요.');
+   await p.click('#bkTabList button:first-child');await p.waitForSelector('#bkMemo');
+   await go(4);
+   assert.equal(await p.inputValue('textarea[name=f1]'),'경험과 역할을 구분해 보세요.');
    await p.click('#bkSend');await p.waitForFunction(()=>document.querySelector('#bkStatus').textContent==='전달 완료');
    await go(8);await shot('teacher');
    await p.fill('textarea[name=f8]','시선과 표정을 자연스럽게 유지했습니다.');
@@ -138,14 +147,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.fill('#bkBody','휴지와 호흡 확인');
    await p.click('#bkNext');await p.waitForFunction(()=>!document.querySelector('.bk-prior'));
    assert.equal(await p.inputValue('textarea[name=f8]'),'');
-   await p.waitForSelector('#bkTabs');
+   await p.waitForSelector('#bkAdd');
+   assert.equal(await p.isVisible('#bkTabs'),false);
    assert.equal(await p.locator('#bkTabList button').count(),0);
    await p.click('#bkExit');role=4;await p.goto(base+'academy.html');await open();
    assert.equal(await p.inputValue('textarea[name=f0]'),'첫 연습 기록');
    await p.click('#bkTabList button:first-child');await p.waitForSelector('#bkMemo');
    assert.equal(await p.inputValue('#bkBody'),'선생님과 함께 바꾼 문장');
    await p.click('#bkTabList button:last-child');await p.waitForFunction(()=>document.querySelector('#bkBody').value==='휴지와 호흡 확인');
-   await p.click('#bkLessons');
    await go(8);assert.ok(await p.locator(root+'[data-bk-to][aria-current]:visible').first().evaluate(b=>getComputedStyle(b).backgroundColor==='rgb(27, 58, 107)'));assert.match(await p.innerText('#acBook'),/시선과 표정/);await shot('final');
    await p.click('#bkExit');await p.click('#lrArchive');await open();
    await p.click('#bkExit');
