@@ -469,8 +469,8 @@
         </div>
         <div class="v2-card" id="operationsEntry" hidden>
           <div class="v2-cs-h"><span class="v2-cs-t">학원 운영</span></div>
-          <p class="v2-cs-hint">함께 확인할 일정과 맡은 업무를 확인하세요.</p>
-          <a class="v2-outline" href="operations.html">일정 · 업무 열기</a>
+          <p class="v2-cs-hint">일정과 담당 수업, 상담, 직원 업무를 함께 확인하세요.</p>
+          <a class="v2-outline" href="operations.html">학원 운영 열기</a>
         </div>
         <details class="v2-fold" id="sec-answers" style="display:none;">
           <summary>
@@ -1619,7 +1619,7 @@
       MONC.sb.rpc('academy_api', { p_action: 'bootstrap', p: {} }).then(({ data, error }) => {
         if (!error && data && (data.enrollments.length || data.teacher)) {
           document.getElementById('academyEntry').hidden = false;
-          document.getElementById('academyDeskEntry').hidden = !data.teacher;
+          document.getElementById('academyDeskEntry').hidden = !data.teacher || !document.getElementById('operationsEntry').hidden;
           if(data.learning && data.enrollments.length){
             document.getElementById('learningArchive').hidden=false;
             if(Object.keys(data.timetables||{}).length)MONC.sb.rpc('academy_api',{p_action:'learn_home',p:{}}).then(({data:h})=>{
@@ -1634,6 +1634,7 @@
       // 직원 입구만 확인한다. 일반 회원과 DB 미적용 환경에는 숨긴다.
       MONC.sb.rpc('operations_api', { p_action: 'access', p: {} }).then(({ data, error }) => {
         document.getElementById('operationsEntry').hidden = !!error || !data?.allowed;
+        if(!error && data?.allowed)document.getElementById('academyDeskEntry').hidden=true;
       }).catch(() => {});
       // 승자각 제출 카드가 답변 제목을 재사용하므로 promise 를 들고 있는다(추가 요청 없이 한 번만 조회)
       const ansLoad = loadAnswerNotes(me);

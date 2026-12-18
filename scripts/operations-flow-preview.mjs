@@ -10,6 +10,8 @@ const {db,op,staff,people:ids,student}=await staffFixture({names});
 const user=role=>legacy&&role===3?student:ids[role]||ids[0];
 await db.exec(await fs.readFile('supabase/migrations/20261217155212_monc_work_flow.sql','utf8'));
 const {deadlines}=await import('./operations-clock.mjs');
+// 가상 시간보다 먼저 부여된 합성 직무를 사용한다. 실제 시각이 16시 20분을 지나도 동일하게 검수한다.
+if(process.env.MONC_SAMPLE_TIMES==='1')await db.exec("update monc_access.grants set granted_at=now()-interval '7 days'");
 const at=await deadlines(db,process.env.MONC_SAMPLE_TIMES==='1');
 const [owner,teacher]=staff;
 const write=(a,p,i=0)=>op(i,a,{request_id:randomUUID(),...p});
@@ -18,6 +20,13 @@ if(at)await at(date+' 13:30');
 await write('schedule_save',{dates:[date],category:'수업',title:'정규과정 · 면접 실습',body:'수업 자료와 진행 순서를 함께 확인합니다.',start_time:'14:00',end_time:'16:00',staff_ids:[teacher],expected:[]});
 await write('schedule_save',{dates:[date],category:'상담',title:'신규 수강 상담',body:'상담 전 준비 내용을 확인합니다.',start_time:'17:00',end_time:'18:00',staff_ids:[owner],expected:[]});
 const day=n=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
+if(process.env.MONC_WEEK_SAMPLE==='1'){
+ const tue=-((new Date(date).getUTCDay()+5)%7);
+ for(const [d,who,time,title,category='수업'] of [
+ [0,0,13,'객실 A반 · 스피치'],[0,1,17,'정규반 상담','상담'],[0,2,16,'객실 B반 · 답변'],[1,1,14,'객실 C반 · 영상 면접'],[1,2,13,'1:1 수강 상담','상담'],[1,3,18,'운항반 · 영어 면접'],
+ [2,0,15,'객실 D반 · 보이스'],[2,1,18,'면접 실습'],[2,3,13,'신규 상담','상담'],[3,2,19,'객실 E반 · 롤플레이'],[3,0,13,'객실 F반 · 기업 분석'],[3,3,15,'운항반 · 모의 면접'],[4,1,14,'객실 G반 · 답변'],[4,2,16,'과정 상담','상담'],[4,0,17,'객실 H반 · 영상 면접']
+ ])await write('schedule_save',{dates:[day(tue+d)],category,title,start_time:time+':00',end_time:(time+(category==='상담'?1:2))+':00',staff_ids:[staff[who]],expected:[]});
+}
 async function sample(title,body,who,reviewer_id,d,time,steps){
  await write('work_save',{type:'task',title,body,assignees:[staff[who]],reviewer_id:staff[reviewer_id],due_date:day(d),due_time:time},1);
  const {id}=(await op(0,'work_list',{})).items.find(w=>w.title===title);
@@ -82,7 +91,7 @@ const server=http.createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':'text/javascript'});res.end(`window.MONC={requireSession:async()=>true,requireConsent:async()=>true,getSession:async()=>({user:{id:${JSON.stringify(user(role))}}}),getMyProfile:async()=>({name:${JSON.stringify(legacy&&role===3?'학생':names[role])},role:${JSON.stringify(legacy&&role!==0?'member':'admin')}}),sb:{rpc:async(name,args)=>{if(name!=='operations_api')return {data:null,error:null};return (await fetch('/__rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...args,role:${role}})})).json();}}};`);return;
  }
  const relative=decodeURIComponent(url.pathname).replace(/^\//,'')||'operations.html';
- if(!/^(monc-hub\.(js|css)|operations(?:-utils|-slots|-team|-center)?\.(html|js|css)|admin-ui\.(css|js)|nav\.(js|css)|tokens\.css|inapp\.js|images\/[\w/.-]+|fonts\/[\w/.-]+)$/.test(relative)||relative.includes('..'))return json(res,{},404);
+ if(!/^(monc-hub\.(js|css)|operations(?:-nav|-utils|-slots|-team|-center)?\.(html|js|css)|admin-ui\.(css|js)|nav\.(js|css)|tokens\.css|inapp\.js|images\/[\w/.-]+|fonts\/[\w/.-]+)$/.test(relative)||relative.includes('..'))return json(res,{},404);
  let content=await fs.readFile(path.join(root,relative));
  if(relative==='operations.html')content=content.toString().replace(/<script src="https:\/\/cdn[^>]+><\/script>/g,'').replace('src="supabase-config.js"',`src="supabase-config.js?role=${Number(url.searchParams.get('role')||0)}"`);
  if(legacy&&relative==='operations.html')content=content.replace('</main>','<p>로컬 합성 자료 · <a href="?role=0">원장</a> / <a href="?role=1">가람 선생님</a> / <a href="?role=2">다온 선생님</a> / <a href="?role=3">학생</a></p></main>');

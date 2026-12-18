@@ -58,7 +58,7 @@
     if(desk&&!boot.teacher){msg('담당 수업이 등록된 선생님만 이용할 수 있어요.',true);return false;}
     if(!desk)$('acDeskLink').hidden=!boot.teacher;
     if(desk){
-      const prev=$('acCourse').value;
+      const prev=$('acCourse').value||new URLSearchParams(location.search).get('course');
       $('acCourse').innerHTML=boot.courses.filter(x=>x.can_teach).map(c=>`<option value="${esc(c.id)}">${esc(c.title)}</option>`).join('');
       if(boot.courses.some(x=>x.id===prev&&x.can_teach))$('acCourse').value=prev;
       else if(boot.regular_courses?.length){
@@ -303,7 +303,7 @@
   async function init(){
     const session=await MONC.requireSession();if(!session||!(await MONC.requireConsent()))return;user=session.user.id;
     if(!await fillBoot())return;
-    if(desk){setupDesk();if(boot.stage3)MONC_TERM.desk({api,reload:async()=>{await fillBoot();await list();}});if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
+    if(desk){window.StaffNav?.academy(boot);setupDesk();if(boot.stage3)MONC_TERM.desk({api,reload:async()=>{await fillBoot();await list();}});if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
     else $('acEnrollment').onchange=()=>guarded(async()=>{offset=0;await list();});
     $('acPrevious').onclick=()=>guarded(async()=>{offset=Math.max(0,offset-30);await list();});$('acNext').onclick=()=>guarded(async()=>{offset+=30;await list();});
     if(!desk){

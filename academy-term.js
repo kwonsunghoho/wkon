@@ -36,7 +36,9 @@
  const messages={common_curriculum:'정규반 공통 과목이 변경되었습니다. 다시 불러와 주세요.',expiry_short:'마지막 수업일까지 포함하는 수강 만료일이 필요합니다. 휴강 시에도 기존 만료일은 유지됩니다.',private_full:'이미 다른 학생과 연결된 1대1 수업입니다.',invalid_timetable:'화~토요일, 12~20시 시작으로 과정과 회차을 확인해 주세요.',future_class:'지금 이후의 첫 수업 시간을 선택해 주세요.',invalid_skip:'개강 후 2회부터 중 아직 시작하지 않은 수업을 선택해 주세요.',teacher_busy:'같은 시간에 강사 일정이 있습니다. 요일·시각 또는 강사를 바꿔 주세요.',rooms_full:'해당 시간에 두 수업이 이미 편성돼 있습니다.',teacher_away:'담당 강사의 휴무·외근·근무 시간과 겹칩니다.',teacher_required:'모든 주차의 과목과 활성 강사를 지정해 주세요.',calendar_missing:'2027년 말까지 공휴일 검수가 끝났습니다. 이후 수업은 달력 갱신이 필요합니다.',preview_changed:'편성이 바뀌었습니다. 미리보기를 다시 확인해 주세요.',duplicate_code:'이미 등록된 상담번호입니다.',stale_case:'다른 직원이 처리했습니다. 목록을 새로고침해 주세요.',duplicate_sale:'이미 연결된 거래번호입니다. 기존 실적을 확인해 주세요.',already_assigned:'같은 반의 등록 내역이 있습니다.',invalid_sale:'원거래 번호와 결제일, 금액을 확인해 주세요.',refund_invalid:'환불 가능 잔액을 다시 확인해 주세요.',invalid_term:'수업이 종료되었거나 선택할 수 없는 반입니다.',member_unavailable:'회원 상태를 다시 확인해 주세요.',forbidden:'직무 권한과 필수 교육 승인을 확인해 주세요.'};
  function desk({api,reload}){
   const box=$('ctBody'),tools=$('ctTools'),notice=$('ctNotice');
-  let state,tab='',selected='',draft=null,filters={offset:0,query:'',filter:'open'},version=0,busy=false,retry;
+  const query=new URLSearchParams(location.search);
+  let startNew=query.get('new')==='1',requested=query.get('course');
+  let state,tab='',selected=requested||'',draft=null,filters={offset:0,query:'',filter:'open'},version=0,busy=false,retry;
   const apiCall=(a,p={})=>api('term_'+a,p);
   const selectedTerm=()=>state.terms.find(t=>t.course_id===selected)||state.terms[0];
   const channels={naver:'네이버',kakao:'카카오톡',visit:'방문',etc:'기타'};
@@ -54,7 +56,7 @@
    };
   }
   function mode(k){
-   tab=k;version++;
+   tab=k;version++;window.StaffNav?.change(k);
    document.querySelector('.ac-intro h1').textContent='수업 운영';
    document.querySelector('.ac-intro p').textContent=k==='term'?'주차별 과목과 담당 강사, 휴강일을 확인하세요.':k==='intake'?'최종 상담부터 반 배정과 결제 확인까지 관리합니다.':'담당 반의 제출물을 확인하고 피드백을 남겨 주세요.';
    for(const b of tools.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===k));
@@ -72,6 +74,8 @@
    if(v!==version)return;
    state=result;
    state.teachers??=[];
+   if(tab==='term'&&startNew){startNew=false;history.replaceState(null,'',location.pathname+'#term');if(state.plan){create();return;}}
+   if(tab==='term'&&requested){const found=state.terms.some(t=>t.course_id===requested);requested=null;if(!found){box.innerHTML=caption('이 일정에 연결된 반이 없거나 열람 권한이 없습니다.')+btn('전체 시간표','back');return;}}
    paint();
   }
   async function save(a,p,ok){

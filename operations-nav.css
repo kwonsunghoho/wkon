@@ -1,0 +1,161 @@
+/* 업무와 수업은 같은 순서로 이동한다. */
+#staffNav[hidden],#main[data-section] #opsSchool,#main[data-section] #opsApp .ops-tabs button,
+#main[data-section]:not([data-section=work],[data-section=settings]) .ops-tabs,
+.ac-desk[data-section] #ctTools [data-view=intake],.ac-desk[data-section=intake] #ctTools,
+.ac-desk[data-section=intake] #hubNotices,.ac-desk[data-section]:has(#acEditor:not([hidden])) #staffNav{display:none}
+#staffNav nav{display:flex;align-items:center;gap:26px;border-bottom:1px solid #d9e1eb;margin:0 0 16px;padding:0}
+#staffNav a{display:flex;align-items:center;justify-content:center;font:650 16px/1.4 Pretendard,system-ui,sans-serif;letter-spacing:-.025em;min-height:46px;text-decoration:none;border-bottom:3px solid transparent;color:#516174;white-space:nowrap;padding:0 2px}
+#staffNav a:hover,#staffNav a[aria-current=page]{border-color:#1c467b;color:#143966;font-weight:800}
+#main[data-section=work] #opsApp .ops-tabs :is([data-tab=work],[data-tab=report]):not([hidden]),
+#main[data-section=settings] #opsApp .ops-tabs :is([data-tab=staff],[data-tab=learn]):not([hidden]){display:inline-flex;align-items:center;justify-content:center}
+#main[data-section] .ops-tabs{display:flex;gap:15px}
+#main[data-section] #hubAlerts:not(:empty){margin:0 0 10px}
+#main.team-mode #hubAlerts{display:none}
+.ac-desk[data-section] #acList:not([hidden]){display:flex;flex-direction:column}
+.ac-desk[data-section] #ctTools{order:-1}
+.ac-desk[data-section] #ctTools:not([hidden]){grid-template-columns:1fr 1fr}
+.ac-desk[data-section=intake] #ctTools:not([hidden]){display:none}
+.ac-desk[data-section] .ac-intro{margin-block:12px}
+.ac-desk[data-section] #staffNav{max-width:100%}
+#main.team-mode{max-width:1750px;padding-inline:clamp(18px,2.2vw,42px)}
+#main.team-mode .ops-heading:not(.ops-subhead){margin:0 0 8px}
+#main.team-mode .tm-head>div:first-child{display:none}
+#main.team-mode .tm-head{margin:0;justify-content:flex-end}
+#main.team-mode .tm-links{flex-wrap:wrap;gap:8px}
+#main .school-jump,#opsDialog .school-jump{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#19385f;color:white;text-decoration:none;padding:8px 14px;font-size:14px;font-weight:700;border-radius:8px;box-sizing:border-box}
+#main .tm-links:has(.school-jump) #tmShare{background:white;color:#19385f}
+#opsDialog .new-hint{font-size:14px;color:#485e77;line-height:1.6}
+#main .tm-toolbar{margin:10px 0 8px}
+#main .tm-near{margin:12px 0}
+#main .wk-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px;font-weight:600;color:#53657a;font-size:14px}
+#main .wk-top select{margin:0;font-size:14px;min-height:38px;padding:6px 24px 6px 10px;border-color:#c7d2df}
+.wk-board{width:100%;table-layout:fixed;background:white;border:1px solid #d9e2ed;border-radius:14px;border-spacing:0;overflow:hidden;box-shadow:0 5px 18px #15335608;text-align:center}
+.wk-board td,.wk-board th{border:0;border-right:1px solid #e1e7ef;border-bottom:1px solid #e1e7ef;overflow-wrap:anywhere}
+.wk-board tr:last-child td,.wk-board tbody tr:last-child th{border-bottom:0}
+.wk-board tr>*:last-child{border-right:0}
+.wk-board th{font-size:16px;color:#223d5e;background:#f7f9fc;line-height:1.4;vertical-align:middle;padding:0}
+.wk-board th:first-child{width:95px}
+.wk-board th small{display:block;color:#66778a;font-size:13px;font-weight:500}
+.wk-board th small:not(:empty){margin-top:3px}
+#main .wk-board th button{width:100%;padding:7px 2px;min-height:54px;background:transparent;border:0;border-radius:0}
+#main .wk-board th button:hover{background:#e3ecfb}
+.wk-board th span{font-size:19px}
+.wk-board th em{font-style:normal;color:white;background:#225797;border-radius:5px;font-size:12px;display:inline-block;margin-left:6px;padding:2px 5px;vertical-align:2px}
+.wk-board td{vertical-align:top;padding:7px;height:96px}
+.wk-board td:has(>.wk-nil){vertical-align:middle}
+.wk-board .wk-now{background:#f5f9ff}
+.wk-board th.wk-now{background:#eaf2ff}
+.wk-nil{color:#c3cedc}
+#main :is(.wk-event,.wk-status,.wk-more){display:block;width:100%;min-width:0;padding:8px 10px;border:0;text-align:left;border-radius:7px;overflow-wrap:anywhere;font-size:14px;line-height:1.4;background:#f0f3f7;color:#405166}
+#main :is(.wk-event,.wk-status,.wk-more):not(:first-child){margin-top:5px}
+#main .wk-event[data-kind=수업]{background:#e9f2ff;color:#1a4e8c}
+#main .wk-event[data-kind=상담]{background:#e0f5ee;color:#09654e}
+#main .wk-event[data-kind=면접]{background:#f2ebff;color:#67409c}
+#main .wk-status{background:#fff2d7;color:#835014;text-align:center}
+#main .wk-status[data-shift=early]{background:#f3f5f8;color:#536579}
+#main .wk-more{background:white;text-align:center;color:#215990}
+#main :is(.wk-event,.wk-status,.wk-more):hover{filter:brightness(.95)}
+.wk-event span{font-size:13px;font-weight:600;display:block}
+.wk-event time{font-weight:750;font-variant-numeric:tabular-nums;margin-right:3px}
+.wk-event strong{display:block;font-size:15px;line-height:1.36;font-weight:680;letter-spacing:-.02em;margin-top:4px;word-break:keep-all;overflow-wrap:anywhere}
+.wk-small{display:none}
+
+@media(max-width:1020px){
+ #staffNav nav{gap:15px}
+ #main.team-mode .wk-board th:first-child{width:75px}
+ #main.team-mode .wk-board td{padding:4px}
+ #main .wk-event{padding:7px}
+}
+@media(max-width:760px){
+ #staffNav nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-bottom:12px}
+ #staffNav a{font-size:15px;min-height:43px;padding:0}
+ #main.team-mode{padding-inline:16px}
+ #main.team-mode .tm-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
+ #main.team-mode .tm-links>*{padding:5px;min-height:42px;font-size:14px}
+ #main.team-mode .tm-views{width:100%;gap:2px}
+ #main.team-mode .tm-views button{padding:5px;flex:1}
+ #main.team-mode .tm-month{width:100%;gap:2px}
+ #main.team-mode .tm-month strong{font-size:17px}
+ #main.team-mode .tm-month #opToday{margin-left:auto}
+ .wk-board{display:none}.wk-small{display:block}
+ .wk-dates{display:flex;gap:4px;margin-bottom:12px}
+ #main .wk-dates button{flex:1;min-width:0;padding:6px 0;line-height:1.3;font-size:13px;border-color:#d5dfeb}
+ .wk-dates span{display:block;font-size:18px;font-weight:760}
+ .wk-dates small{display:block;font-weight:500;font-size:12px;margin-top:3px}
+ #main .wk-small .tm-agenda{padding:16px}
+ #main .wk-small h3{margin:0 0 6px}
+ .wk-person{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;border-top:1px solid #e2e9f1;padding:12px 0}
+ .wk-person:last-child{padding-bottom:0}
+ .wk-person h4{font-size:15px;margin:8px 0 0;font-weight:700;overflow-wrap:anywhere}
+ #main .wk-person button{padding:8px 10px}
+ .wk-empty{display:block;color:#657587;padding:8px 0}
+}
+
+/* 일정 확인을 등록 및 인계보다 앞에 둔다. */
+#main.team-mode .ops-eyebrow{display:none}
+#main.team-mode .ops-heading:not(.ops-subhead){margin-bottom:4px}
+#main.team-mode .ops-heading h1{margin:0;font-size:24px}
+#main.team-mode #staffNav nav{margin-bottom:14px}
+#main.team-mode .tm-toolbar{margin:0 0 14px;gap:5px}
+#main.team-mode .tm-month{gap:0}
+.wk-actions{position:relative;float:right;margin-left:14px;z-index:5}
+.wk-actions summary{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 15px;min-height:44px;background:#19385f;color:#fff;border-radius:9px;font-weight:700;font-size:15px;cursor:pointer;list-style:none}
+.wk-actions summary::-webkit-details-marker{display:none}
+.wk-actions summary:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin-top:-4px}
+.wk-actions[open] summary:after{transform:rotate(225deg);margin-top:3px}
+#main.team-mode .wk-actions .tm-links{display:grid;grid-template-columns:1fr;position:absolute;right:0;top:calc(100% + 6px);padding:10px;background:#fff;border:1px solid #dde5ef;box-shadow:0 10px 30px #142c5026;border-radius:12px;width:176px}
+#main.team-mode .wk-actions .tm-links>*{min-height:44px}
+#main.team-mode #opsContent{clear:both}
+#main.team-mode .wk-board td{height:81px}
+#main.team-mode .wk-board .wk-status{min-height:32px;padding:5px}
+#main.team-mode .wk-top{justify-content:flex-end;margin:8px 0 0}
+#main.team-mode .tm-near button{padding-block:9px}
+#main.team-mode .wk-board .wk-event{padding-block:7px}
+@media(max-width:1090px){
+ #main.team-mode .tm-views{justify-content:flex-start;width:100%;gap:6px}
+ #main.team-mode .tm-month{width:calc(100% - 122px)}
+ #main.team-mode .tm-month #opToday{margin-left:auto}
+ #main.team-mode .tm-views button{flex:1}
+}
+@media(max-width:760px){
+ #main.team-mode .ops-heading h1{font-size:20px}
+ #main.team-mode .tm-month{width:100%}
+ #main.team-mode .wk-actions{float:none;position:absolute;right:0;top:0;margin:0}
+ #main.team-mode #opsTools{position:relative}
+ #main.team-mode .wk-actions summary{min-height:42px;padding:0 12px;font-size:14px}
+ #main.team-mode .tm-month strong{font-size:15px}
+ #main.team-mode .tm-month :is(#opPrev,#opNext){min-width:30px}
+ #main.team-mode .tm-month #opToday{min-width:40px;padding:4px;margin:0 0 0 3px}
+ #main.team-mode .tm-toolbar{margin-bottom:10px}
+ #main.team-mode .tm-views{gap:3px}
+ #main.team-mode .tm-views button{min-height:38px;font-size:14px}
+ #main.team-mode .wk-dates button{font-size:14px}
+ #main.team-mode .wk-dates span{display:inline;font-size:16px}
+ #main.team-mode .wk-person{padding:9px 0}
+ #main.team-mode .wk-status{min-height:34px;padding:5px 8px}
+ #main.team-mode .wk-person .wk-event{display:flex;align-items:baseline;gap:8px}
+ .wk-person .wk-event span{font-size:0;flex-shrink:0}
+ .wk-person .wk-event time{font-size:14px;margin:0}
+ .wk-person .wk-event strong{margin:0;font-size:15px}
+ #main.team-mode .wk-small .tm-agenda{padding:12px}
+}
+@media(max-width:365px){
+ #main.team-mode .tm-month strong{font-size:14px}
+ #main.team-mode .wk-actions summary{font-size:13px;padding:0 8px}
+ #main.team-mode .tm-month #opToday{display:none}
+}
+
+.ac-desk[data-section]{max-width:1750px;padding-inline:clamp(18px,2.2vw,42px)}
+.ac-desk[data-section] .ac-top{display:none}
+.ac-desk[data-section] #staffNav:before{content:'학원 운영';display:block;font-size:24px;font-weight:800;line-height:1.6;margin-bottom:4px;letter-spacing:-.03em;color:#18283d}
+.ac-desk[data-section] .ac-intro{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:0;padding:0}
+.ac-desk[data-section] .ac-intro h1{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+.ac-desk[data-section] .ac-intro p{margin:0}
+.ac-desk[data-section] #ctTools{margin:2px 0 15px}
+.ac-desk[data-section=intake] .ac-intro #acScope{display:none}
+.ac-desk[data-section] #acList,.ac-desk[data-section] .ac-intro{max-width:1100px}
+@media(max-width:760px){
+ .ac-desk[data-section]{padding-inline:16px}
+ .ac-desk[data-section] #staffNav:before{font-size:20px}
+ .ac-desk[data-section] .ac-intro{gap:6px}
+}

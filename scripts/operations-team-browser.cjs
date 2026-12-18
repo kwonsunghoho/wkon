@@ -21,7 +21,7 @@ const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new D
 const day=n=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
 await p.clock.setFixedTime(new Date(date+'T16:20:00+09:00'));
 const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
-const visit=async(role,tab)=>{await p.goto(url+'operations.html?role='+role+'#'+tab);await p.waitForSelector(tab==='work'?'.job-sheet':'.tm-days')};
+const visit=async(role,tab)=>{await p.goto(url+'operations.html?role='+role+'#'+tab);await p.waitForSelector(tab==='work'?'.job-sheet':'.wk-top')};
 await p.route('**/supabase-config.js*',async r=>{
  const res=await r.fetch();
  const src=await res.text();
@@ -29,7 +29,21 @@ await p.route('**/supabase-config.js*',async r=>{
  await r.fulfill({response:res,body:src.replace("if(name!=='operations_api')","if(name==='monc_hub_api'&&args.action==='calendar')return {data:"+meeting+"};if(name!=='operations_api')")});
 });
 await visit(0,'schedule');
-await p.waitForSelector('.tm-agenda :text("김하늘")');
+await p.waitForSelector('#staffNav a[aria-current=page]');
+assert.equal(await p.locator('.wk-board .wk-event:has-text("김하늘")').count(),1);
+assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+if(process.env.MONC_WEEK_SAMPLE==='1'){
+ for(const size of (width===1280?[1280,768]:[375])){
+  await p.setViewportSize({width:size,height:size===375?812:900});
+  await p.evaluate(()=>document.fonts.ready);await p.mouse.move(0,0);
+  await p.screenshot({path:require('node:path').join(process.env.MONC_WEEK_DIR,'MONC_통합일정_'+size+'.png'),fullPage:false});
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ }
+ await p.setViewportSize({width,height:width===375?812:900});
+}
+await p.click('#tmFilter');await p.selectOption('#tmWho',{label:'한지우'});await p.waitForSelector('.wk-board tbody tr:only-child',{state:'attached'});
+await p.selectOption('#tmWho','');
+await p.click('[data-unit=month]');await p.waitForSelector('.tm-agenda :text("김하늘")');
 assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 if(process.env.MONC_TERM_SHOTS){
  const original=p.viewportSize();await p.setViewportSize({width,height:1800});
@@ -37,7 +51,7 @@ if(process.env.MONC_TERM_SHOTS){
  await p.setViewportSize(original);
 }
 const share=async kind=>{
- await p.click('#tmShare');await p.click('.tm-types input[value='+kind+']');
+ await p.click('.wk-actions summary');await p.click('#tmShare');await p.click('.tm-types input[value='+kind+']');
  await p.fill('#tmForm [name=start]',day(1));await p.fill('#tmForm [name=end]',day(1));await p.click('#tmForm button.primary');
  await p.waitForSelector('#opsDialog',{state:'hidden'});await p.waitForSelector('[data-day="'+day(1)+'"][aria-pressed=true]');
 };
@@ -63,7 +77,7 @@ await p.evaluate(()=>{const d=document.querySelector('dialog');d.scrollTop=0;});
 if(process.env.MONC_QA_OUTPUT)await p.screenshot({path:require('node:path').join(process.env.MONC_QA_OUTPUT,'sreceived'+width+'.png')});
 await p.click('#jobConfirm');await p.waitForSelector('[data-transition=doing]');await p.click('#opsClose');
 await visit(2,'work');assert.equal(await p.locator('.job-row:has-text("주간 면접 자료")').count(),0);
-await visit(2,'schedule');await p.click('#tmTransfer');await p.waitForSelector('#tmPick');assert.equal(await p.locator('#tmNext').count(),0);
+await visit(2,'schedule');await p.click('.wk-actions summary');await p.click('#tmTransfer');await p.waitForSelector('#tmPick');assert.equal(await p.locator('#tmNext').count(),0);
 assert.deepEqual(errors,[]);console.log(width,'휴무 등록·취소, 3건 인계·확인, 권한 및 일정 화면 전환 통과');
 await p.close();
 }finally{child.kill()}

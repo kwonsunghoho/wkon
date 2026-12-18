@@ -1,7 +1,7 @@
 (function(){
  'use strict';
  const U=MONC_OPS_UTIL,$=s=>document.querySelector(s),E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const S={tab:'today',date:U.today(),view:'month',category:'전체',scope:'mine',status:'open',query:'',archived:false,assignee:'',filters:false,weeks:8,events:[],items:[],staff:[],selected:new Set(),loading:false};
+ const S={tab:'today',date:U.today(),view:'week',category:'전체',scope:'mine',status:'open',query:'',archived:false,assignee:'',filters:false,weeks:8,events:[],items:[],staff:[],selected:new Set(),loading:false};
  const labels={todo:'대기',doing:'진행 중',review:'검수 대기',rejected:'반려',done:'완료'};
  const dialog=$('#opsDialog');let pending=null,focusBefore=null;
  const name=id=>S.staff.find(x=>x.id===id)?.name||'이전 직원';
@@ -37,6 +37,7 @@
  }
  function render(){
   document.querySelectorAll('[data-tab]').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');b.hidden=b.dataset.tab==='staff'?!(S.staff_admin??S.admin):b.dataset.tab==='schedule'?!S.schedule:['work','learn','report'].includes(b.dataset.tab)?!S.work:false;});
+  window.StaffNav?.paint(S,S.tab);
   $('#opsTitle').textContent={today:'오늘의 운영',schedule:'학원 일정',work:'업무·공지',learn:'매뉴얼·교육',report:'성과·보고',staff:'직원 권한'}[S.tab];
   $('#opsSubtitle').textContent=S.tab==='today'?dateLabel(U.today()):S.tab==='schedule'?'수업과 상담, 함께 확인할 일정':S.tab==='learn'?'직무별 교육과 반복 업무':S.tab==='report'?'기간별 업무 현황과 월간 MVP':S.tab==='work'?'내가 맡은 일과 확인할 공지':'홈페이지 회원에게 필요한 메뉴만 연결합니다.';
   updateBell();$('#main').classList.toggle('team-mode',S.tab==='schedule');$('#main').classList.toggle('work-mode',S.tab==='work');$('#opsTools').innerHTML='';
@@ -54,9 +55,9 @@
   $('#opsContent').innerHTML=`<div class="ops-grid">${S.schedule?panel('오늘 일정',events.length?`<ul class="ops-list">${events.map(e=>eventCard(e)).join('')}</ul>`:empty('오늘 등록된 일정이 없습니다.')):''}<div>${S.work?panel(`내 업무·공지 ${mine.length}건`,mine.length?`<ul class="ops-list">${mine.slice(0,8).map(card).join('')}</ul>`:empty('지금 처리할 업무가 없습니다.')):''}${S.work&&review.length?panel(`내가 검수할 것 ${review.length}건`,`<ul class="ops-list">${review.map(card).join('')}</ul>`):''}</div></div>`;
  }
  function renderSchedule(){
-  $('#opsTools').innerHTML=team.tools();
   let events=S.events.filter(e=>(S.archived||!e.archived_at)&&(S.category==='전체'||e.category===S.category));
   if(!S.archived&&S.category==='전체')events=events.concat(S.meetings||[]);
+  $('#opsTools').innerHTML=team.tools(events);
   let html='';
   if(S.view==='slots'){
    const unknown=S.events.filter(e=>!e.archived_at&&e.category==='수업'&&!e.start_time);
@@ -64,16 +65,19 @@
    for(let d=S.date;d<=U.shift(S.date,90);d=U.shift(d,1))if(U.restDay(d))source.push({date:d,category:'행사',time:'13:00~22:00'});
    const plans=MONC_OPS_SLOTS.buildDayPlans(source,S.date,Number(S.weeks));
    html=`${select('확인할 기간','opWeeks',[['4','4주'],['8','8주'],['12','12주']],String(S.weeks))}<p class="ops-caption">기준일부터 ${S.weeks}주 · 화~토 13:00–22:00 · 동시 2개 반 기준. 상담은 강의실을 차지하지 않습니다.</p>${unknown.length?`<p class="ops-error">시간 미정 수업 ${unknown.length}건이 계산에서 빠져 있습니다. 해당 일정을 먼저 확인해 주세요.</p>`:''}<div class="ops-grid">${plans.map(p=>panel('일월화수목금토'[p.weekday]+'요일',p.openings.length?p.openings.map(o=>`<div class="ops-slot"><strong>${MONC_OPS_SLOTS.rangeLabel(o.start,o.end)}</strong><span>${E(MONC_OPS_SLOTS.fitsLabel(o.fits))}</span><p class="ops-caption">${o.status==='partial'?'일부 주차만 가능 · 실제 날짜 확인 필요':o.status==='free2'?S.weeks+'주 내내 2개 반 여유':S.weeks+'주 내내 1개 반 이상 여유'}</p></div>`).join(''):empty('연속으로 넣을 수 있는 자리가 없습니다.'))).join('')}</div>`;
+  }else if(S.view==='week'&&!S.bulk){
+   html=team.week(events);
   }else if(S.view==='month'){
    html=team.calendar(events,...monthBounds());
   }else{
-   const start=S.view==='day'?S.date:U.shift(S.date,-U.parseYmd(S.date).getDay()),days=Array.from({length:S.view==='day'?1:7},(_,i)=>U.shift(start,i));
+   const start=S.view==='day'?S.date:U.shift(S.date,-((U.parseYmd(S.date).getDay()+5)%7)),days=Array.from({length:S.view==='day'?1:7},(_,i)=>U.shift(start,i));
    html=`<div class="${S.view==='week'?'ops-week':''}">${days.map(d=>team.dayList(d,events)).join('')}</div>`;
   }
   if(S.view==='month'&&!S.archived&&S.category==='전체'){
    const upcoming=events.filter(x=>x.interview&&x.day.startsWith(S.date.slice(0,7)));
    if(upcoming.length)html+=panel('이달의 면접 일정',`<ul class="ops-list">${upcoming.map(x=>`<li><button class="ops-card" data-day="${x.day}"><span class="ops-tag">${E(dateLabel(x.day))} · ${E(x.clock||'시간 미정')}</span><strong>${x.mine?'내 담당 · ':''}${E(x.name)} · ${E(x.airline)} · ${E(x.stage)}</strong><span class="ops-meta">${E([x.place,x.team].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>`);
   }
+  html+=team.headsUp();
   if(S.view!=='slots')html+=button(S.bulk?'일괄 편집 닫기':'일정 일괄 편집','id="tmBulk"');
   if(S.view!=='slots'&&S.bulk)html+=`<div class="ops-batch"><p><strong id="opSelected">${S.selected.size}건 선택</strong></p><div class="ops-actions">${button('제목 일괄 수정','data-batch="title"')}${button('선택 보관','data-batch="archive"')}${S.archived?button('선택 복원','data-batch="restore"'):''}</div></div>`;
   $('#opsContent').innerHTML=html;
@@ -140,7 +144,7 @@
  function checks(staff,selected,key){return `<div class="ops-checks">${staff.map(s=>`<label class="ops-checkrow"><input type="checkbox" name="${key}" value="${s.id}" ${selected.includes(s.id)?'checked':''}>${E(s.name)}</label>`).join('')}</div>`;}
  async function editEvent(event){
   const series=event?(await api('schedule_series',{id:event.id})).items:[];
-  show(event?'일정 수정':'일정 등록',`<form class="ops-form" id="opEventForm">${event?select('변경 범위','efScope',[['single','이 일정만'],['series',`반복 일정 전체 ${series.length}건`]],'single'):''}<label>제목<input name="title" required maxlength="160" value="${E(event?.title||'')}"></label><div class="ops-fields">${select('분류','efCategory',U.categories.map(x=>[x,x]),event?.category||'수업')}${select('등록 방식','efMode',[['single','하루'],['range','기간 중 매일'],['weekly','매주 요일'],['custom','날짜 직접 지정']],'single')}</div><div class="ops-fields"><label>시작 날짜<input name="start" type="date" required value="${event?.date||S.date}"></label><label>종료 날짜<input name="end" type="date" value="${event?.date||S.date}"></label></div><fieldset><legend>매주 요일</legend><div class="ops-checks">${['일','월','화','수','목','금','토'].map((d,i)=>`<label class="ops-checkrow"><input name="weekday" type="checkbox" value="${i}">${d}</label>`).join('')}</div></fieldset><label>직접 지정 날짜 · 한 줄에 하나<textarea name="dates">${event?.date||S.date}</textarea></label><div class="ops-fields"><label>시작 시간<input type="time" name="start_time" value="${event?.start_time?.slice(0,5)||''}"></label><label>종료 시간<input type="time" name="end_time" value="${event?.end_time?.slice(0,5)||''}"></label></div><fieldset><legend>담당 선생님</legend>${checks(S.staff.filter(s=>s.active),event?.staff_ids||[],'staff')}</fieldset>${event?.legacy_staff?`<p class="ops-caption">이전 담당 표기: ${E(event.legacy_staff)}</p>`:''}<label>내용<textarea name="body" maxlength="12000">${E(event?.body||'')}</textarea></label><p id="efPreview" class="ops-caption"></p><button class="primary">적용 날짜 확인</button></form>`);
+  show(event?'일정 수정':'일정 등록',`<form class="ops-form" id="opEventForm">${!event&&S.plan_class?'<p class="new-hint">일정 등록은 시간과 담당자만 공유합니다. 과제와 연결할 수업은 <a href="academy-desk.html?new=1#term">새 반 편성</a>을 이용하세요.</p>':''}${event?select('변경 범위','efScope',[['single','이 일정만'],['series',`반복 일정 전체 ${series.length}건`]],'single'):''}<label>제목<input name="title" required maxlength="160" value="${E(event?.title||'')}"></label><div class="ops-fields">${select('분류','efCategory',U.categories.map(x=>[x,x]),event?.category||'수업')}${select('등록 방식','efMode',[['single','하루'],['range','기간 중 매일'],['weekly','매주 요일'],['custom','날짜 직접 지정']],'single')}</div><div class="ops-fields"><label>시작 날짜<input name="start" type="date" required value="${event?.date||S.date}"></label><label>종료 날짜<input name="end" type="date" value="${event?.date||S.date}"></label></div><fieldset><legend>매주 요일</legend><div class="ops-checks">${['일','월','화','수','목','금','토'].map((d,i)=>`<label class="ops-checkrow"><input name="weekday" type="checkbox" value="${i}">${d}</label>`).join('')}</div></fieldset><label>직접 지정 날짜 · 한 줄에 하나<textarea name="dates">${event?.date||S.date}</textarea></label><div class="ops-fields"><label>시작 시간<input type="time" name="start_time" value="${event?.start_time?.slice(0,5)||''}"></label><label>종료 시간<input type="time" name="end_time" value="${event?.end_time?.slice(0,5)||''}"></label></div><fieldset><legend>담당 선생님</legend>${checks(S.staff.filter(s=>s.active),event?.staff_ids||[],'staff')}</fieldset>${event?.legacy_staff?`<p class="ops-caption">이전 담당 표기: ${E(event.legacy_staff)}</p>`:''}<label>내용<textarea name="body" maxlength="12000">${E(event?.body||'')}</textarea></label><p id="efPreview" class="ops-caption"></p><button class="primary">적용 날짜 확인</button></form>`);
   const f=$('#opEventForm');let ready=null;const modeFields=()=>{const mode=$('#efMode').value;f.elements.start.parentElement.hidden=mode==='custom';f.elements.start.required=mode!=='custom';f.elements.end.parentElement.hidden=!['range','weekly'].includes(mode);f.elements.end.required=['range','weekly'].includes(mode);f.querySelector('fieldset').hidden=mode!=='weekly';f.elements.dates.parentElement.hidden=mode!=='custom';};$('#efMode').onchange=modeFields;modeFields();
   if(event)$('#efScope').onchange=()=>{if($('#efScope').value==='series'){$('#efMode').value='custom';f.elements.dates.value=series.map(e=>e.date).join('\n');}else{$('#efMode').value='single';f.elements.start.value=event.date;}modeFields();ready=null;};
   f.oninput=()=>{ready=null;f.querySelector('button.primary').textContent='적용 날짜 확인';};
@@ -156,9 +160,15 @@
  }
  async function eventDetail(e){
   const log=await api('schedule_log',{id:e.id});
+  let linked=false,canTeach=false;
+  if(e.category==='수업'&&e.series_id&&(S.teacher||S.plan_class||S.register)){
+   const boot=await MONC.sb.rpc('academy_api',{p_action:'bootstrap',p:{scope:'desk'}}).then(r=>r.data).catch(()=>null);
+   canTeach=!!boot?.courses?.some(c=>c.id===e.series_id&&c.can_teach);
+   linked=canTeach||!!boot?.management_courses?.some(c=>c.id===e.series_id);
+  }
   const trail=log.items.map(h=>`<div class="ops-history"><strong>${E(h.before.map(name).join(', '))} → ${E(h.after.map(name).join(', '))}</strong>
     <p>${E(stamp(h.at))} · ${E(name(h.actor))} 인계</p><p>${E(h.note)}</p></div>`).join('');
-  show(e.title,`<span class="ops-tag">${E(e.category)}</span><p>${E(dateLabel(e.date))} · ${E(e.start_time?.slice(0,5)||'시간 미정')}${e.end_time?'–'+E(e.end_time.slice(0,5)):''}</p><p>${E((e.staff_ids||[]).map(name).join(' · '))} ${E(e.legacy_staff)}</p><div class="ops-detail-body">${E(e.body)}</div>${trail}<div class="ops-actions">${!e.archived_at?button('일정 수정','id="opEditEvent"'):''}${button(e.archived_at?'일정 복원':'일정 보관','id="opArchiveEvent"')}</div>`);if(!e.archived_at)$('#opEditEvent').onclick=()=>editEvent(e).catch(err=>message(errorText(err),true));$('#opArchiveEvent').onclick=()=>run(()=>write('schedule_batch',{expected:[{id:e.id,revision:e.revision}],operation:e.archived_at?'restore':'archive'}));}
+  show(e.title,`<span class="ops-tag">${E(e.category)}</span><p>${E(dateLabel(e.date))} · ${E(e.start_time?.slice(0,5)||'시간 미정')}${e.end_time?'–'+E(e.end_time.slice(0,5)):''}</p><p>${E((e.staff_ids||[]).map(name).join(' · '))} ${E(e.legacy_staff)}</p><div class="ops-detail-body">${E(e.body)}</div>${trail}<div class="ops-actions">${canTeach?'<a class="school-jump" href="academy-desk.html?course='+encodeURIComponent(e.series_id)+'">반 과제·피드백</a>':''}${linked?'<a class="school-jump" href="academy-desk.html?course='+encodeURIComponent(e.series_id)+'#term">반 시간표 확인</a>':''}${!linked?(!e.archived_at?button('일정 수정','id="opEditEvent"'):'')+button(e.archived_at?'일정 복원':'일정 보관','id="opArchiveEvent"'):''}</div>`);if(linked)return;if(!e.archived_at)$('#opEditEvent').onclick=()=>editEvent(e).catch(err=>message(errorText(err),true));$('#opArchiveEvent').onclick=()=>run(()=>write('schedule_batch',{expected:[{id:e.id,revision:e.revision}],operation:e.archived_at?'restore':'archive'}));}
  function batch(op){const selected=S.events.filter(e=>S.selected.has(e.id));if(!selected.length){message('변경할 일정을 먼저 선택해 주세요.',true);return;}show('선택 일정 '+({title:'제목 수정',archive:'보관',restore:'복원'}[op]),`<form id="opBatchForm" class="ops-form"><p>${selected.length}건에 적용합니다.</p><ul>${selected.map(e=>`<li>${E(e.date)} · ${E(e.title)}</li>`).join('')}</ul>${op==='title'?'<label>새 제목<input name="title" required maxlength="160"></label>':''}<button class="primary">${selected.length}건 ${op==='title'?'수정':op==='archive'?'보관':'복원'}</button></form>`);$('#opBatchForm').onsubmit=ev=>{ev.preventDefault();run(()=>write('schedule_batch',{operation:op,title:new FormData(ev.target).get('title'),expected:selected.map(({id,revision})=>({id,revision}))}));};}
  function editWork(detail){
   const w=detail?.item,assigned=w?(w.type==='notice'?detail.group.map(x=>x.assignee_id):[w.assignee_id]):[],staff=S.staff.filter(s=>s.active&&s.work&&s.member_id||s.id===w?.reviewer_id),targets=staff.filter(s=>s.assignable!==false);
@@ -351,17 +361,21 @@
   }
   if(b.dataset.work)safe(()=>workDetail(b.dataset.work));
   if(b.dataset.event)safe(()=>eventDetail(S.events.find(e=>e.id===b.dataset.event)));
+  if(b.dataset.jump){S.person='';S.date=b.dataset.jump;S.view='day';refresh();return;}
   if(b.dataset.day){
    S.date=b.dataset.day;render();
-   if(matchMedia('(max-width:900px)').matches) $('.tm-agenda')?.scrollIntoView({block:'nearest'});
+   if(S.view!=='week'&&matchMedia('(max-width:900px)').matches) $('.tm-agenda')?.scrollIntoView({block:'nearest'});
   }
   if(b.dataset.batch)batch(b.dataset.batch);
   if(b.dataset.staff){const s=S.staff.find(x=>x.id===b.dataset.staff);editStaff({},s);}
   if(b.id==='opAddEvent')safe(()=>editEvent());if(b.id==='opAddWork')editWork();
   if(['opPrev','opNext','opToday'].includes(b.id)){if(b.id==='opToday')S.date=U.today();else{const dir=b.id==='opPrev'?-1:1;if(S.view==='month'){const d=U.parseYmd(S.date);S.date=U.ymd(new Date(d.getFullYear(),d.getMonth()+dir,1));}else S.date=U.shift(S.date,dir*(S.view==='week'?7:1));}refresh();}
  });
+ document.addEventListener('click',ev=>{const m=$('.wk-actions[open]');if(m&&!m.contains(ev.target))m.open=false;});
+ document.addEventListener('keydown',ev=>{const m=$('.wk-actions[open]');if(m&&ev.key==='Escape'){m.open=false;m.querySelector('summary').focus();}});
  document.addEventListener('change',ev=>{
   const t=ev.target;if(t.dataset.pick){if(t.checked)S.selected.add(t.dataset.pick);else S.selected.delete(t.dataset.pick);$('#opSelected').textContent=S.selected.size+'건 선택';return;}
+  if(t.id==='tmWho'){S.person=t.value;render();return;}
   const keys={opView:'view',opDate:'date',opCategory:'category',opScope:'scope',opStatus:'status',opAssignee:'assignee',opWeeks:'weeks'};
   if(t.id==='opDate'&&!t.value)return;
   if(keys[t.id]){S[keys[t.id]]=t.value;if(['opDate','opView'].includes(t.id))refresh();else render();}

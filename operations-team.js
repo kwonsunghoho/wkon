@@ -27,16 +27,22 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
     <b>${cnt&&allowed(r.owner_id)?'인계하기':'상세'} <span aria-hidden="true">›</span></b></button>`;
   }).join('')}</aside>`;
  }
- function tools(){
+ function weekDates(events){
+  const start=U.shift(S.date,-((U.parseYmd(S.date).getDay()+5)%7));
+  return Array.from({length:7},(_,i)=>U.shift(start,i)).filter((d,i)=>i<5||d===S.date||forDay(d).length||events.some(e=>e.date===d));
+ }
+ function tools(events){
   const month=U.parseYmd(S.date);
-  return `<div class="tm-head"><div><h2>팀 일정</h2><p>화–토 13:00–22:00 · 일·월·공휴일 휴무</p></div>
-   <div class="tm-links">${button('내 일정 공유','id="tmShare" class="primary"')}${button('일정 등록','id="opAddEvent"')}
-   ${S.work?button('업무 인계','id="tmTransfer"'):''}</div></div>
-   ${headsUp()}
-   <div class="tm-toolbar"><div class="tm-month">${button('‹','id="opPrev" aria-label="이전 기간"')}<strong>${month.getFullYear()}년 ${month.getMonth()+1}월</strong>${button('›','id="opNext" aria-label="다음 기간"')}${button('오늘','id="opToday"')}</div>
-   <div class="tm-views">${[['month','월'],['week','주'],['day','일'],['slots','빈자리']].map(([key,label])=>button(label,`data-unit="${key}" aria-pressed="${S.view===key}"`)).join('')}
-   ${button('필터',`id="tmFilter" aria-expanded="${!!S.eventFilter}"`)}</div></div>
-   <div class="ops-filter" ${S.eventFilter?'':'hidden'}><label>기준 날짜<input id="opDate" type="date" value="${S.date}" required></label>
+  const first=U.shift(S.date,-((month.getDay()+5)%7));
+  const last=S.view==='week'&&!S.bulk?weekDates(events).at(-1):U.shift(first,6);
+  const md=d=>Number(d.slice(5,7))+'월 '+Number(d.slice(-2))+'일';
+  const label=S.view==='week'?md(first)+' – '+(first.slice(0,7)===last.slice(0,7)?Number(last.slice(-2))+'일':md(last)):S.view==='day'?dateLabel(S.date):month.getFullYear()+'년 '+(month.getMonth()+1)+'월';
+  return `<details class="wk-actions"><summary>일정 관리</summary><div class="tm-links">${S.plan_class?'<a class="school-jump" href="academy-desk.html?new=1#term">＋ 새 반 편성</a>':''}${button('내 일정 공유','id="tmShare" class="primary"')}${button('일정 등록','id="opAddEvent"')}
+   ${S.work?button('업무 인계','id="tmTransfer"'):''}</div></details>
+   <div class="tm-toolbar"><div class="tm-month">${button('‹','id="opPrev" aria-label="이전 기간"')}<strong>${E(label)}</strong>${button('›','id="opNext" aria-label="다음 기간"')}${button('오늘','id="opToday"')}</div>
+   <div class="tm-views">${[['week','주간'],['month','월간'],['day','하루'],['slots','빈자리']].map(([key,label])=>button(label,`data-unit="${key}" aria-pressed="${S.view===key}"`)).join('')}
+   ${button(S.person||S.category!=='전체'||S.archived?'필터 •':'필터',`id="tmFilter" aria-expanded="${!!S.eventFilter}"`)}</div></div>
+   <div class="ops-filter" ${S.eventFilter?'':'hidden'}>${S.view==='week'?`<label>직원<select id="tmWho">${optionsForTeam(S.staff.filter(p=>p.active&&p.schedule&&p.id))}</select></label>`:''}<label>기준 날짜<input id="opDate" type="date" value="${S.date}" required></label>
    ${select('분류','opCategory',['전체',...U.categories].map(x=>[x,x]),S.category)}
    <label class="ops-checkrow"><input id="opArchived" type="checkbox" ${S.archived?'checked':''}>보관 일정 포함</label></div>`;
  }
@@ -46,6 +52,49 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
    ${personal.map(x=>`<button data-cover="${x.id}" class="tm-person"><strong>${E(name(x.owner_id))}</strong> ${labels[x.kind]}${x.kind==='early'?' · '+E(x.shift_from.slice(0,5))+'–'+E(x.shift_to.slice(0,5)):''} <span>›</span></button>`).join('')}
    ${rows.length?`<ul class="ops-list">${rows.map(e=>eventCard(e,!!S.bulk)).join('')}</ul>`:personal.length?'':empty('공유한 일정이 없습니다.')}
    </section>`;
+ }
+ // 팀을 행으로, 날짜를 열로 둔다. 비근무일도 일정이 있거나 선택한 날이면 유지한다.
+ function week(events){
+  const days=weekDates(events);
+  const people=S.staff.filter(p=>p.active&&p.schedule);
+  if(!people.some(p=>p.id===S.person))S.person='';
+  const ids=new Set(people.map(p=>p.id));
+  const owners=e=>(e.staff_ids||[]).filter(id=>ids.has(id));
+  const rows=events.filter(e=>days.includes(e.date)&&(!S.person||owners(e).includes(S.person)))
+   .sort((a,b)=>(a.start_time||a.clock||'99').localeCompare(b.start_time||b.clock||'99'));
+  const roster=people.filter(x=>!S.person||x.id===S.person);
+  if(rows.some(e=>!owners(e).length))roster.push({name:'공용',id:''});
+  const mine=(x,p)=>p.id?owners(x).includes(p.id):!owners(x).length;
+  const personal=(d,p)=>forDay(d).filter(x=>x.owner_id===p.id);
+  const heading=d=>'<span>'+Number(d.slice(-2))+'</span> '+('일월화수목금토'[U.parseYmd(d).getDay()]);
+  function item(x){
+   const title=x.interview?[x.name,x.airline,x.stage].filter(Boolean).join(' · '):x.title;
+   const cat=x.interview?'면접':x.category;
+   const clock=x.interview?x.clock||'미정':x.start_time?brief(x.start_time):'미정';
+   const attr=x.interview?'data-jump="'+x.date+'"':'data-event="'+x.id+'"';
+   return `<button ${attr} class="wk-event" data-kind="${E(cat)}" title="${E([cat,duration(x),title].join(' · '))}"><span><time>${E(clock)}</time> ${E(cat)}${x.archived_at?' · 보관':''}</span><strong>${E(title)}</strong></button>`;
+  }
+  function cell(p,d){
+   const ev=rows.filter(e=>e.date===d&&mine(e,p));
+   const shifts=personal(d,p).map(x=>`<button class="wk-status" data-shift="${x.kind}" data-cover="${x.id}">${labels[x.kind]}${x.kind==='early'?' '+E(brief(x.shift_from)):''}</button>`).join('');
+   const more=ev.length>3?`<button class="wk-more" data-jump="${d}">+${ev.length-2}건 더 보기</button>`:'';
+   const body=shifts+ev.slice(0,more?2:3).map(item).join('')+more;
+   return '<td class="'+(d===S.team.today?'wk-now':'')+'">'+(body||'<span class="wk-nil">–</span>')+'</td>';
+  }
+  const grid=`<table class="wk-board" aria-label="직원별 주간 일정"><thead><tr><th scope="col">담당자</th>${days.map(d=>`<th scope="col" class="${d===S.team.today?'wk-now':''}"><button data-jump="${d}">${heading(d)}${d===S.team.today?'<em>오늘</em>':''}<small>${E(U.restDay(d)||'')}</small></button></th>`).join('')}</tr></thead><tbody>
+    ${roster.map(p=>`<tr><th scope="row">${E(p.name)}<small>${rows.filter(x=>mine(x,p)).length}건</small></th>${days.map(d=>cell(p,d)).join('')}</tr>`).join('')}
+    </tbody></table>`;
+  const mobile=`<div class="wk-small"><div class="wk-dates">${days.map(d=>`<button data-day="${d}" aria-pressed="${S.date===d}" aria-label="${E(dateLabel(d))}">${heading(d)}<small>${rows.filter(x=>x.date===d).length}건</small></button>`).join('')}</div>
+    <section class="tm-agenda"><h3>${E(dateLabel(S.date))} ${E(U.restDay(S.date)||'')}</h3>${roster.map(p=>{
+     const list=rows.filter(x=>x.date===S.date&&mine(x,p));
+     const shifts=personal(S.date,p);
+     return '<div class="wk-person"><h4>'+E(p.name)+'</h4><div>'+shifts.map(x=>`<button class="wk-status" data-cover="${x.id}">${labels[x.kind]}${x.kind==='early'?' '+E(brief(x.shift_from)):''}</button>`).join('')+list.map(item).join('')+(!list.length&&!shifts.length?'<span class="wk-empty">일정 없음</span>':'')+'</div></div>';
+    }).join('')}</section></div>`;
+  const filters=`<div class="wk-top">${E(S.person?name(S.person)+' · ':'')}이번 주 ${rows.length}건</div>`;
+  return grid+mobile+filters;
+ }
+ function optionsForTeam(people){
+  return '<option value="">직원 전체</option>'+people.map(p=>`<option value="${p.id}" ${p.id===S.person?'selected':''}>${E(p.name)}</option>`).join('');
  }
  function calendar(events,first,last){
   let html=`<div class="tm-grid"><div class="tm-calendar"><div class="tm-days">${[...'일월화수목금토'].map(x=>`<span>${x}</span>`).join('')}${'<i></i>'.repeat(U.parseYmd(first).getDay())}`;
@@ -185,16 +234,17 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
   pick();
  }
  function click(b,safe,render){
+  if(b.closest('.tm-links'))b.closest('details').open=false;
   if(b.id==='tmShare')share();
   if(b.id==='tmTransfer')safe(()=>handover());
   if(b.id==='tmFilter'){S.eventFilter=!S.eventFilter;render();}
-  if(b.id==='tmBulk'){S.bulk=!S.bulk;S.selected.clear();render();}
-  if(b.dataset.unit){S.view=b.dataset.unit;refresh();}
+  if(b.id==='tmBulk'){S.person='';S.bulk=!S.bulk;S.selected.clear();render();}
+  if(b.dataset.unit){S.person='';S.view=b.dataset.unit;refresh();}
   if(b.dataset.cover){
    const r=S.team.days.find(x=>x.id===b.dataset.cover);
    if(r&&allowed(r.owner_id)&&b.closest('.tm-near')&&parts(r.owner_id,r.day).length)safe(()=>handover(r));
    else if(r)availability(r);
   }
  }
- return {headsUp,tools,dayList,calendar,click,loadLabel};
+ return {headsUp,tools,dayList,calendar,week,click,loadLabel};
 };

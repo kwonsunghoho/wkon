@@ -36,7 +36,6 @@ const groups = [
  ['자료실','folder',[['labfiles','연구실 자료'],['reccal','채용·전형 관리']]],
  ['신청·결제','inbox',[['apps','신청자 현황','결제 환불 입금 확인'],['waitlist','오픈 알림'],['creditpay','크레딧 충전']]],
  ['회원 관리','users',[['members','회원 목록'],['credits','회원별 크레딧','지급 회수 잔액 원장']]],
- ['수업·과제','book',[['academy-desk.html','수업·과제 피드백']]],
  ['교육 과정','screen',[['rounds','챌린지'],['onlinecourses','온라인 강의'],['lectures','특강'],['questions','소재 문제']]],
  ['홈 편집','layout',[['homebanners','메인 배너 관리'],['homevideos','홈 유튜브'],['reviews','수강 후기 관리']]],
  ['학원 운영','cal',[['ops','학원 운영']]],
@@ -61,7 +60,7 @@ const wonderSections = [
   ['sojae.html?category=wonder&view=staff','소재 피드백','학생별 소재 확인']
  ]]
 ];
-const ops = [['operations.html','학원 일정·업무','직원 일정과 업무 관리'],['talent-admin.html','인재 채용','채용 지원서 확인']];
+const ops = [['operations.html','학원 운영 열기','오늘 · 통합 일정 · 수업·과제 · 상담·등록 · 직원 업무'],['talent-admin.html','인재 채용','채용 지원서 확인']];
 const extra = [['members/students','재학생 승인','회원 관리'],['community/studies','스터디·활동','커뮤니티','지원자 참여자 관리'],['community/proofs','면접 경험 인증','커뮤니티 · 회원·인증'],['community/profiles','몬크 실력검증','커뮤니티 · 회원·인증'],['reviews/pending','후기 승인 대기','홈 편집'],['community/history','처리 이력','커뮤니티'],
  ['labfiles/form','자료 등록','자료실'],['labfiles/log','열람 기록','자료실'],['rounds/upload','영상 업로드','챌린지']];
 const arr='<span class="arr">'+icon('next')+'</span>';
@@ -91,7 +90,7 @@ const manuals=[
  ["원더몬크 출석과 미션 확인","원더몬크 › 수업·학생 관리 / 미션","wonder","원더몬크 열기",["‘수업·학생 관리 › 출석 체크’에서 해당 기수와 반을 확인하세요.","과제 제출과 피드백은 ‘미션 › 미션 현황’에서 확인하세요.","일정이나 마감을 조정할 때만 ‘미션 관리’를 여세요."]],
  ["챌린지 영상 올리기","운영 홈 › 빠른 작업 › 영상 업로드","rounds/upload","영상 업로드 열기",["‘영상 업로드’에서 대상 챌린지와 기수를 먼저 확인하세요.","해당 주차와 원본 영상 파일을 선택해 업로드하세요.","완료 후 미리보기에서 선택한 주차의 영상이 맞는지 확인하세요."]],
  ["재학생 과제 피드백","수업·과제","academy-desk.html","수업·과제 열기",["학생과 수업을 선택한 뒤 최신 ‘제출’을 확인하세요.","‘피드백’에 구체적인 개선점과 다음 연습 방법을 적으세요.","저장한 뒤 같은 제출 건에 내용이 남아 있는지 확인하세요."]],
- ["직원 일정과 채용 지원서 찾기","학원 운영","ops","학원 운영 열기",["직원 일정과 업무를 확인할 때는 ‘학원 일정·업무’를 여세요.","채용 지원서를 확인할 때는 ‘인재 채용’을 여세요."]]
+ ["직원 일정과 채용 지원서 찾기","학원 운영","ops","학원 운영 열기",["직원 일정과 업무를 확인할 때는 ‘학원 운영 열기’를 여세요.","채용 지원서를 확인할 때는 ‘인재 채용’을 여세요."]]
 ];
 const guideButton='<button type="button" class="ops-guide-btn" aria-haspopup="dialog">'+icon('book')+'사용법</button>';
 function openGuide(){
@@ -124,7 +123,7 @@ function openGuide(){
 
 const searchBtn='<button data-find aria-label="메뉴 찾기">'+icon('search')+'</button>';
 let popup,staffLinks=[],schoolVisible=true;
-const menuHTML='<aside>'+brand+'<button data-find class="searchbtn">'+icon('search')+'메뉴 찾기<kbd>/</kbd></button><nav aria-label="관리자 메뉴">'+nav(0,4)+'<div class="hr"></div>'+nav(4,9)+'<div class="hr"></div>'+nav(9,11)+'</nav>'+guideButton+'<div class="end"><small id="snWho"></small><button id="logoutBtn">로그아웃</button></div></aside><header class="phone">'+brand+'<div class="phone-tools">'+guideButton+searchBtn+'</div></header><nav class="dock" aria-label="주요 업무">'+nav(0,4,true)+go('menu',icon('grid')+'전체')+'</nav>';
+const menuHTML='<aside>'+brand+'<button data-find class="searchbtn">'+icon('search')+'메뉴 찾기<kbd>/</kbd></button><nav aria-label="관리자 메뉴">'+nav(0,4)+'<div class="hr"></div>'+nav(4,8)+'<div class="hr"></div>'+nav(8,10)+'</nav>'+guideButton+'<div class="end"><small id="snWho"></small><button id="logoutBtn">로그아웃</button></div></aside><header class="phone">'+brand+'<div class="phone-tools">'+guideButton+searchBtn+'</div></header><nav class="dock" aria-label="주요 업무">'+nav(0,4,true)+go('menu',icon('grid')+'전체')+'</nav>';
 // 전용 업무 페이지에서 강사와 직원의 기존 권한은 그대로 둔다.
 if(desk){
  mountDesk().catch(()=>{}); // 프로필 확인 실패 시에는 본래 업무 화면만 유지한다.
@@ -133,7 +132,7 @@ if(desk){
 popup=el('#opsSearch');
 el('#tabs').innerHTML=menuHTML;
 const tiles=(name,a,b)=>sub(name)+'<div class="tiles">'+nav(a,b)+'</div>';
-el('#all').innerHTML=head('전체 메뉴')+tiles('주요 업무',0,4)+tiles('회원·수업·콘텐츠',4,9)+tiles('운영 관리',9,11)+'<button id="opsLogout">로그아웃</button>';
+el('#all').innerHTML=head('전체 메뉴')+tiles('주요 업무',0,4)+tiles('회원·콘텐츠',4,8)+tiles('운영 관리',8,10)+'<button id="opsLogout">로그아웃</button>';
 const entryLinks=items=>items.map(([url,title,note])=>go(url,'<span><b>'+title+'</b><small>'+note+'</small></span>'+arr,'entry')).join('');
 const hub=(name,items)=>head(name)+entryLinks(items);
 const wonderRoot=el('#opsWonder');
@@ -365,13 +364,21 @@ async function staffHome(profile){
  if(d.work)links.push(['operations.html#work','업무·공지','cal',d.targets>1?'배정 가능 '+d.targets+'명':'본인 업무 등록']);
  if(d.schedule)links.push(['operations.html#schedule','학원 일정','cal','일정 확인·등록']);
  if(d.teacher)links.push(['academy-desk.html','수업 피드백','book','담당 일반반 '+d.courses.length+'개']);
- if(d.plan_class)links.push(['academy-desk.html#plan','수업 편성','layout','반·선생님 관리']);
- if(d.register)links.push(['academy-desk.html#register','학생 등록','users','몬크 회원 연결']);
+ if(d.plan_class)links.push(['academy-desk.html#term','시간표','layout','새 반 편성·강사 배정']);
+ if(d.register)links.push(['academy-desk.html#intake','상담·등록','users','접수·반 배정']);
  if(d.staff_admin)links.push(['operations.html#staff','직원 권한','approve','계정·업무 설정']);
  staffLinks=links.map(([url,label,,desc])=>[url,label,'내 업무',desc]);
  if(!d.allowed){
   ops.splice(0,ops.length,...ops.filter(([id])=>id!=='operations.html'));
   document.querySelectorAll('a[href="operations.html"]').forEach(a=>a.hidden=true);
+ }
+ if(d.allowed){
+  document.querySelectorAll('a[data-route="ops"]').forEach(a=>{
+   a.href='operations.html';a.removeAttribute('data-route');
+   if(desk==='ops')a.setAttribute('aria-current','page');
+  });
+  const all=el('#all .tiles:last-of-type');
+  if(all&&!all.querySelector('[href="talent-admin.html"]'))all.insertAdjacentHTML('beforeend',go('talent-admin.html',icon('users')+'인재 채용'));
  }
  schoolVisible=school;
  if(!school){

@@ -24,8 +24,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const url=new URL(route.request().url()),file=url.pathname.slice(1);
     if(!url.href.startsWith(base)||file.includes('..'))return route.abort();
     if(file==='supabase-config.js')return route.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};
-    window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'김하늘',role:'${role<4?'admin':'member'}'}),sb:{rpc:async(name,args)=>name==='academy_api'?window.localAcademy(args):{data:null,error:null}}}`});
-    if(!/^(academy(-desk|-term)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return route.abort();
+    window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'김하늘',role:'${role<4?'admin':'member'}'}),sb:{rpc:async(name,args)=>name==='academy_api'?window.localAcademy(args):name==='operations_api'?{data:{allowed:true,work:true,schedule:true,teacher:true}}:{data:null,error:null}}}`});
+    if(!/^(operations-nav\.(js|css)|academy(-desk|-term)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return route.abort();
     await route.fulfill({path:path.resolve(file)});
   });
   await p.exposeFunction('localAcademy',async a=>{try{return {data:await ac(role===4?student:people[role],a.p_action,a.p),error:null};}catch(e){console.log(a.p_action,e.message);return {error:{message:e.message}};}});
@@ -43,6 +43,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
   };
   const click=async k=>p.locator('[data-term="'+k+'"]').first().click();
+  await p.goto(base+'academy-desk.html?new=1#term');await p.waitForSelector('#ctPlan');await p.waitForSelector('#staffNav');assert.equal(await p.locator('#ctTools [data-view=intake]').isVisible(),false);await shot('start');
   await visit(2,'term');await shot('plan');
   await click('new');if(expanded){
    await p.selectOption('#ctPlan [name=track]','one3');
@@ -56,7 +57,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await click('confirm');await p.waitForSelector('#ctPick');assert.equal(await p.locator('#ctPick option').count(),expanded?3:2);
    await click('pause');await click('skip');await p.waitForSelector('#ctBody .ct-pause');await click('confirm');await p.waitForSelector('#ctPick');
   }
-  await p.click('[data-view=intake]');await p.waitForSelector('#ctSearch');await shot('cases');
+  await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('#ctSearch');assert.equal(await p.locator('#ctTools').isVisible(),false);await shot('cases');
   if(expanded){
    await p.locator('.ct-cases li:has-text("K-1032") [data-term=final]').click();
    await p.selectOption('#ctForm [name=months]','one3');
