@@ -11,13 +11,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await f.run("insert into public.academy_students(phone_norm,member_id,status,valid_until) values($1,$2,'approved',current_date+360)",'0000000110'+i,uid);
   }
   await f.db.exec(fs.readFileSync('supabase/migrations/20261218141000_monc_roster_owner.sql','utf8').replaceAll('now()','public.class_now()'));
+  await f.db.exec(fs.readFileSync('supabase/migrations/20261218160000_monc_class_names.sql','utf8'));
   const {ac,op,student,people}=f,base='http://127.0.0.1:5821/',errors=[];
   const p=await browser.newPage({viewport:{width,height:width===375?812:900},timezoneId:'Asia/Seoul'});
   try{
    // 연속 뒤로·앞으로 이동 중 문서 전환 애니메이션이 중첩되지 않도록 한다.
    await p.emulateMedia({reducedMotion:'reduce'});
    p.setDefaultTimeout(5200);
-   let role=2;
+   let role=2,sample=false;
    await p.clock.setFixedTime(new Date('2027-01-02T15:00:00+09:00'));
    p.on('pageerror',e=>errors.push(e.message));
    let keepFeedback=false;
@@ -25,6 +26,28 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.exposeFunction('localCall',async (name,a)=>{
     try{
      if(name==='monc_hub_api')return {data:{plan:false,items:[]}};
+     if(sample&&name==='academy_api'&&a.p_action==='term_board'){
+      // 반이 여러 개인 화면에서 줄바꿈과 선택 상태를 확인하기 위한 합성 명단이다.
+      const data=await ac(people[0],'term_board',a.p);
+      const source=data.terms.find(t=>t.track==='regular');
+      const groups=[
+       ['261223반','2026-12-23','16:00',['강하윤','송지유','유하람']],
+       ['261211반','2026-12-11','14:00',['김하늘','박서진','오수민','윤다현','이가온','최지우']],
+       ['261126반','2026-11-26','15:00',['김연두','박나리','서지민','이도윤']],
+       ['261114반','2026-11-14','17:00',['김서우','한이슬']]
+      ];
+      data.terms=groups.map(([title,starts,time,roster_names],index)=>{
+       const date=new Date(starts),lessons=[];
+       for(const lesson of source.lessons.filter(l=>!l.pause)){
+        const day=()=>date.toISOString().slice(0,10),week=()=>date.setUTCDate(date.getUTCDate()+7);
+        while(['2026-12-25','2027-01-01'].includes(day())){lessons.push({day:day(),pause:'공휴일'});week();}
+        lessons.push({...lesson,day:day(),end:null});week();
+       }
+       return {...source,title,starts,time,lessons,pauses:[],course_id:'demo'+index,roster_names,
+        enrolled:roster_names.length,teach:true,book_count:roster_names.length,book_linked:true,tasks:0};
+      });
+      return {data};
+     }
      if(!['academy_api','operations_api'].includes(name))return {data:[]};
      return {data:await (name==='academy_api'?ac:op)(role===4?student:people[role],a.p_action,a.p)};
     }catch(e){errors.push(a.p_action+' '+e.message);return {error:{message:e.message}}}
@@ -66,10 +89,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await returnTo('#ctPick');await forwardTo('#ctPlan');
    assert.equal(await p.inputValue('[name=title]'),'화요일 오후 정규반');
    await forwardTo('#ctPreview .ct-days');await click('confirm');await ready();await shot('start');
-   const created=await p.inputValue('#ctPick');
+   const selectedClass=()=>p.getAttribute('#ctPick [aria-pressed=true]','data-course-id');
+   const choose=id=>p.click('#ctPick [data-course-id="'+id+'"]');
+   const created=await selectedClass();
    await returnTo('h1:has-text("통합 일정")');await forwardTo('#ctPick');
-   await p.selectOption('#ctPick',created);
-   const sameClass=async()=>{await returnTo('#ctPick');assert.equal(await p.inputValue('#ctPick'),created);};
+   await choose(created);
+   const sameClass=async()=>{await returnTo('#ctPick');assert.equal(await selectedClass(),created);};
    await click('new');await p.waitForSelector('#ctPlan');await sameClass();
    await p.click('[data-view=""]');await p.waitForSelector('#acTools');await sameClass();
    await click('pause');await p.waitForSelector('#ctPause');await click('skip');await p.waitForSelector('[data-term=confirm]');
@@ -86,6 +111,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    }
    await p.check('#rsConfirmed');await shot('add');await p.click('#rsAdd');await ready();
    assert.match(await p.innerText('.rs-steps'),/수강생 2명/);
+   assert.deepEqual((await p.locator('.rs-roster li').allTextContents()).sort(),['김하늘','이가온']);
+   assert.match(await p.innerText('#ctPick [aria-pressed=true]'),/2명/);
+   await shot('names');
+   await choose(f.course_id);assert.equal(await p.locator('#ctPick [aria-pressed=true]').count(),1);
+   await choose(created);assert.equal(await p.locator('.rs-roster li').count(),2);
+   const named=async i=>(await f.post(i,'board',{show_names:true})).terms.find(t=>t.course_id===created);
+   assert.equal((await f.post(0,'board')).terms.find(t=>t.course_id===created).roster_names,undefined);
+   assert.equal((await named(0)).roster_names.length,2);
+   assert.equal((await named(1)).roster_names.length,2);
+   assert.equal((await named(3))?.roster_names,undefined);
    await click('books');await p.waitForSelector('[data-open-book]');assert.equal(await p.locator('[data-open-book]').count(),2);
    const listUrl=p.url();
    const openStudent=async()=>{await p.click('[data-open-book="0"]');await p.waitForSelector('#acBook .bk-banner');};
@@ -117,7 +152,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.click('#acPlan');await p.waitForSelector('#acPlanning');await p.goBack();
    await p.waitForSelector('#acAdmin',{state:'hidden'});
    await sameClass();
-   await visit('#term');await ready();await p.selectOption('#ctPick',f.course_id);
+   await visit('#term');await ready();await choose(f.course_id);
    await click('tasks');await p.waitForSelector('#rsPractice');
    assert.equal(await p.inputValue('#rsText0'),f.weeks[0].prompt);
    assert.equal(await p.inputValue('#rsKind1'),'audio');assert.equal(await p.isChecked('#rsDefault'),false);
@@ -164,6 +199,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(d.book_students.length,1);
    assert.equal((await f.ac(1,'log_read',{enrollment:d.book_students[0].id})).teacher,true);
    await assert.rejects(f.ac(3,'log_read',{enrollment:d.book_students[0].id}),/forbidden/);
+   sample=true;role=0;
+   await p.clock.setFixedTime(new Date('2026-12-18T15:00:00+09:00'));
+   await visit('?sample=1#term');await ready();await choose('demo1');
+   assert.equal(await p.locator('.rs-roster li').count(),6);
+   assert.match(await p.innerText('.ct-overview'),/8회/);
+   assert.equal(await p.locator('.ct-days .ct-pause').count(),2);
+   assert.match(await p.innerText('.rs-roster'),/학생 추가/);
+   assert.equal(await p.locator('#ctPick button').count(),4);
+   const coords=await p.locator('#ctPick button').evaluateAll(els=>els.map(e=>[e.offsetTop,e.offsetHeight]));
+   assert.ok(coords.every(([,height])=>height>=44));
+   assert.equal(new Set(coords.map(([top])=>top)).size,width===375?2:1);
+   await shot('pills');
+   if(process.env.MONC_CLASS_SHOTS)await p.screenshot({path:path.join(process.env.MONC_CLASS_SHOTS,'classes-'+width+'.png')});
+   await p.keyboard.press('Tab');await p.keyboard.press('Enter');
+   assert.equal(await selectedClass(),'demo2');
+   assert.equal(await p.locator('.rs-roster li').count(),4);
+   assert.doesNotMatch(await p.innerText('.rs-roster'),/김하늘/);
    assert.deepEqual(errors,[]);
    console.log(width,'뒤로·앞으로, 편성 → 2명 추가 → 과제 적용·피드백 → 다음 반 재사용, 담당자별 메뉴 통과');
   }catch(e){console.log(errors,await p.locator('#ctNotice').textContent({timeout:500}).catch(()=>''),await p.locator('#acMessage').textContent({timeout:500}).catch(()=>''));throw e}

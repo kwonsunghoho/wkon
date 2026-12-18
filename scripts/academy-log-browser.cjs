@@ -181,7 +181,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.equal(await p.locator('[data-term=tasks]').count(),0);
    assert.match(await p.innerText('.rs-steps'),/자동 배정 4건/);
    await entry('auto','.rs-steps');
-   const cid=await p.inputValue('#ctPick');
+   const cid=await p.getAttribute('#ctPick [aria-pressed=true]','data-course-id');
    const fresh=await f.enroll(student,'연습',cid,f.term.starts,'2027-08-01');
    await p.click('[data-term=feedback]');await p.waitForSelector('#learnHub .lr-day');
    await p.waitForFunction(()=>document.querySelector('#learnHub .lr-day')?.innerText.includes('자동 배정 4건'));

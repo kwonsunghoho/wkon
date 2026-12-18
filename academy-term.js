@@ -112,7 +112,7 @@
   async function load(){
    const v=++version;
    if(tab==='guide'&&guide){await guide.open();return;}
-   const result=await apiCall('board',filters);
+   const result=await apiCall('board',tab==='term'?{...filters,show_names:true}:filters);
    if(v!==version)return;
    state=result;
    state.teachers??=[];
@@ -131,17 +131,32 @@
    if(a==='paid')filters={offset:0,query:p.code,filter:'all'};
    await finish();status(ok);notice.scrollIntoView({block:'nearest'});
   }
+  const shortDay=d=>Number(d.slice(5,7))+'월 '+Number(d.slice(8,10))+'일';
+  function picker(t){
+   return '<div id="ctPick" role="group" aria-label="반 선택">'+state.terms.map(x=>{
+    const n=x.enrolled??x.roster_names?.length;
+    return `<button type="button" data-course-id="${esc(x.course_id)}" aria-pressed="${x.course_id===t.course_id}"><span>${esc(x.title)}</span>${n==null?'':'<small>'+n+'명</small>'}</button>`;
+   }).join('')+'</div>';
+  }
   function schedule(){
    const t=selectedTerm();
    box.innerHTML=`<header class="ct-head"><h2>반 관리</h2>${state.plan?btn('새 반 편성','new','',true):''}</header>
-    ${t?`<select id="ctPick" aria-label="과정 선택">${choices(state.terms.map(x=>[x.course_id,x.title]),t.course_id)}</select>
-     <div class="ct-hero"><small>${tracks[t.track]||tracks.regular}${minutes(t.track)===90?'':' · '+t.lessons.length+'회'}</small><strong>${day(t.starts)} – ${day(t.lessons.at(-1).day)}</strong><span>매주 ${'일월화수목금토'[new Date(t.starts+'T12:00:00Z').getUTCDay()]}요일 · ${period(t)} · ${minutes(t.track)}분${t.valid_until?' · 만료 '+esc(t.valid_until):''}</span></div>
-     ${regular&&state.simple&&t.track==='regular'?regular.panel(t,state.manage_roster??state.register):''}
+    ${t?`${picker(t)}
+     <div class="ct-overview">
+      <strong>매주 ${'일월화수목금토'[new Date(t.starts+'T12:00:00Z').getUTCDay()]}요일 · ${period(t)} <span>(${minutes(t.track)}분)</span></strong>
+      <span>${tracks[t.track]||tracks.regular} · ${t.lessons.filter(l=>!l.pause).length}회 · ${shortDay(t.starts)} – ${shortDay(t.lessons.at(-1).day)}${t.valid_until?' · 만료 '+esc(t.valid_until):''}</span>
+     </div>
+     ${regular&&state.simple&&(t.track==='regular'||Array.isArray(t.roster_names))?regular.panel(t,state.manage_roster??state.register):''}
      ${state.plan&&t.lessons.some(x=>x.seq>1&&x.day>=today())?'<div class="ct-manage">'+btn('휴강 일정 변경','pause')+'</div>':''}${agenda(t)}${caption('공휴일과 휴강은 이후 수업을 한 주씩 미룹니다. '+(t.valid_until?'지정한 수강 만료일은 유지됩니다.':'수강 만료일은 실제 개강일 기준입니다.'))}`:
      `<div class="ct-empty"><h3>아직 편성된 수업이 없습니다.</h3>${caption(state.plan?'정규반은 주차별 선생님만 배정하면 됩니다.':'담당하는 수업이 이곳에 표시됩니다.')}</div>`}`;
    if(t){
     page.selected=selected=t.course_id;
-    $('ctPick').onchange=e=>{page.selected=selected=e.target.value;schedule();};
+    $('ctPick').onclick=e=>{
+     const b=e.target.closest('[data-course-id]');
+     if(!b||b.dataset.courseId===selected||busy)return;
+     selected=b.dataset.courseId;schedule();
+     $('ctPick').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    };
    }
   }
   function create(){

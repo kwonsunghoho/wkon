@@ -54,7 +54,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await p.fill('#ctPlan [name=starts]','2027-04-02');
   await p.click('#ctPlan button');await p.waitForSelector('#ctPreview .ct-days');await shot('form');
   {
-   await click('confirm');await p.waitForSelector('#ctPick');assert.equal(await p.locator('#ctPick option').count(),expanded?3:2);
+   await click('confirm');await p.waitForSelector('#ctPick');assert.equal(await p.locator('#ctPick button').count(),expanded?3:2);
    await click('pause');await click('skip');await p.waitForSelector('#ctBody .ct-pause');await click('confirm');await p.waitForSelector('#ctPick');
   }
   await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('#ctSearch');assert.equal(await p.locator('#ctTools').isVisible(),false);await shot('cases');

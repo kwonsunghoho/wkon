@@ -6,11 +6,17 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
  const line=(n,title,hint,control,done)=>`<div class="rs-step"><span class="${done?'done':''}">${done?'✓':n}</span><div><b>${title}</b><small>${hint}</small></div>${control}</div>`;
  function panel(t,reg){
   const closed=t.lessons.at(-1).day<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
-  const students=reg?action(closed?'명단 보기':'＋ 학생 추가','roster',!closed):'';
+  const names=t.roster_names,n=t.enrolled??names?.length;
+  const students=t.track==='regular'&&reg?action(closed?'명단 보기':'＋ 학생 추가','roster'):'';
+  const list=names?.length?'<ul aria-label="수강생 명단">'+names.map(name=>'<li>'+esc(name)+'</li>').join('')+'</ul>':'';
+  const hint=!n?'아직 등록된 학생이 없습니다.':!names?'명단은 등록 담당자와 담당 강사만 볼 수 있습니다.':
+   names.length<n?'현재 열람할 수 있는 학생만 표시됩니다.':'';
+  const roster=`<section class="rs-roster"><div><b>수강생 ${n}명</b>${students}</div>${list}${hint?'<small>'+hint+'</small>':''}</section>`;
+  if(t.track!=='regular')return roster;
   const tasks=t.teach?(t.tasks?action('피드백 보기','feedback'):closed||t.book_linked?'':action('직접 설정','tasks')):'';
   const books=t.book_count&&t.teach&&window.MONC_BOOK?'<div class="rs-book">'+action('승준로그북 열기 · '+t.book_count+'명','books',true)+'</div>':'';
   return `<div class="rs-steps">
-   <div class="rs-roster"><div><b>수강생 ${t.enrolled}명</b><small>${closed?'수업 종료':reg?'결제 완료 학생을 이 반에 추가하세요.':'학생 등록은 마스터 또는 등록 담당자에게 요청하세요.'}</small></div>${students}</div>${books}
+   ${roster}${books}
    ${line(1,'반 편성','8회 수업과 담당 강사가 일정에 연결됐습니다.','',true)}
    ${line(2,'매일 과제',t.tasks?(t.book_linked?'자동 배정 ':'배정 완료 ')+t.tasks+'건':closed?'수업 종료':t.book_linked?'로그북에만 표시 · 제출 과제 없음':'저장된 로그북 과제 없음',tasks,t.tasks||t.book_linked)}
   </div>`;

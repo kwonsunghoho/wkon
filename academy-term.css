@@ -149,11 +149,37 @@
  #ctSlots.ct-fixed b{font-size:13px}
 }
 
-#ctBody .rs-roster{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #c8d9f3;background:#f5f9ff;padding:16px;border-radius:14px;color:#162f50}
-#ctBody .rs-roster b{font-size:18px;letter-spacing:-.035em}
+/* 모든 반과 인원을 접지 않고, 선택한 반의 시간과 명단을 함께 표시한다. */
+#ctPick{display:flex;flex-wrap:wrap;gap:8px}
+#ctPick button{display:inline-flex;align-items:center;justify-content:center;gap:10px;max-width:100%;min-height:44px;padding:9px 16px;border-radius:999px;border:1px solid #ccd8e6;color:#263f5d;background:white;font-size:15px;font-weight:700;letter-spacing:-.02em;line-height:1.35}
+#ctPick button span{min-width:0;overflow-wrap:anywhere}
+#ctPick small{flex:none;font-weight:600;font-size:13px;color:#566c86;white-space:nowrap}
+#ctPick button:hover{border-color:#355c8d;background:#f4f8fd}
+#ctPick button[aria-pressed=true]{color:white;background:#193b6b;border-color:#193b6b;box-shadow:0 3px 7px #1b3a6b26}
+#ctPick button[aria-pressed=true] small{color:#ffdf8b}
+#ctPick button:focus-visible{outline:3px solid #487fc0;outline-offset:2px}
+.ct-overview{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 16px;margin:20px 0 12px;line-height:1.55;letter-spacing:-.02em}
+.ct-overview strong{font-size:18px;font-weight:800;color:#162f50}
+.ct-overview span{color:#50617a;font-size:14px;font-weight:500}
+.ct-overview strong span{font-size:13px;white-space:nowrap}
+#ctBody .rs-roster{background:#f4f7fb;padding:12px 18px 16px;border-radius:14px;color:#162f50}
+#ctBody .rs-roster>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px}
+#ctBody .rs-roster b{font-size:16px;letter-spacing:-.02em}
 #ctBody .rs-roster small{display:block;color:#435d7e;line-height:1.5;margin-top:4px;font-size:14px;word-break:keep-all}
-#ctBody .rs-roster button{white-space:nowrap;flex:none;min-height:44px}
-@media(max-width:520px){#ctBody .rs-roster{padding:14px;gap:8px}#ctBody .rs-roster small{font-size:13px}#ctBody .rs-roster button{font-size:14px;padding-inline:10px}}
+#ctBody .rs-roster button{white-space:nowrap;flex:none;min-height:44px;font-size:14px;padding:8px 12px;border:1px solid #c6d6e9;background:white;color:#193b6b}
+#ctBody .rs-roster ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px 0;margin:8px 0 0;padding:12px 0 0;border-top:1px solid #dce4ee}
+#ctBody .rs-roster li{min-width:0;max-width:100%;padding-right:24px;color:#233d5e;font-size:16px;font-weight:600;line-height:1.55}
+@media(max-width:640px){
+ #ctPick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ctPick button{gap:7px;padding:9px 6px;font-size:14px}
+ #ctPick button:only-child{grid-column:1/-1}
+ .ct-overview{display:grid;margin:14px 0 10px;gap:1px}
+ #ctBody:has(#ctPick) .ct-head{margin-bottom:12px}
+ #ctBody .rs-roster{padding:10px 14px 14px}
+ #ctBody .rs-roster ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px}
+ #ctBody .rs-roster li{padding:0;font-size:15px}
+}
+@media(max-width:360px){#ctBody .rs-roster ul{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 #rsFound{max-height:clamp(196px,29vh,322px);overflow-y:auto;scrollbar-gutter:stable}
 #rsFound .rs-person:first-child{margin-top:0}
