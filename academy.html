@@ -14,14 +14,14 @@
 <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="nav.css?v=20261104-intro-menu"><link rel="stylesheet" href="academy.css?v=20261218-a"><link rel="stylesheet" href="academy-term.css?v=20261218-a"><link rel="stylesheet" href="academy-learning.css?v=20261218-4">
 <script src="nav.js?v=20261204-back-history" defer></script><script src="inapp.js?v=10" defer></script>
 <!-- 입력 화면이므로 bfcache 복귀 시 자동 새로고침하지 않는다. -->
-<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=5" defer></script></head><body>
+<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=7" defer></script><link rel="stylesheet" href="monc-hub.css?v=1"><script src="monc-hub.js?v=1"></script><link rel="manifest" href="academy.webmanifest"></head><body>
 <main class="ac-main" id="academy" data-mode="student">
 <div class="ac-top"><a href="mypage.html">← 마이페이지</a><a href="academy-desk.html" id="acDeskLink" hidden>선생님 피드백 →</a></div>
 <header class="ac-intro"><span class="ac-status">MONC CLASSROOM</span><h1>내 수업</h1><p class="ac-muted">과제를 제출하고 선생님의 피드백을 확인하세요.</p></header>
 <p id="acMessage" class="ac-notice" role="status" aria-live="polite">수업을 불러오고 있어요.</p>
-<div id="acList" hidden><section id="learnHub" class="learn" hidden></section><label for="acEnrollment">수강 중인 수업 · 지난 수업</label><select id="acEnrollment"></select><section id="acMyTerm" class="ct-panel" hidden></section><ul id="acTasks" class="ac-list"></ul><div class="ac-actions"><button id="acPrevious" type="button">이전 목록</button><button id="acNext" type="button">다음 목록</button></div></div>
+<div id="acList" hidden><section id="hubNotices" hidden></section><section id="learnHub" class="learn" hidden></section><label for="acEnrollment">수강 중인 수업 · 지난 수업</label><select id="acEnrollment"></select><section id="acMyTerm" class="ct-panel" hidden></section><ul id="acTasks" class="ac-list"></ul><div class="ac-actions"><button id="acPrevious" type="button">이전 목록</button><button id="acNext" type="button">다음 목록</button></div></div>
 <section id="acEditor" hidden></section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script><script src="supabase-config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script><script src="media-storage.js?v=2"></script><script src="academy-term.js?v=20261218-6"></script><script src="academy-learning.js?v=20261218-6"></script><script src="academy.js?v=20261218-6"></script>
+<script src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script><script src="media-storage.js?v=2"></script><script src="academy-term.js?v=20261218-6"></script><script src="academy-learning.js?v=20261218-6"></script><script src="academy.js?v=20261218-7"></script>
 </body></html>

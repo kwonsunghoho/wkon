@@ -17,8 +17,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const url=new URL(route.request().url()),file=url.pathname.slice(1);
     if(!url.href.startsWith(base)||file.includes('..'))return route.abort();
     if(file==='supabase-config.js')return route.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};
-    window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'김하늘',role:'${role<4?'admin':'member'}'}),sb:{rpc:async(name,args)=>name==='academy_api'?window.localAcademy(args):name==='my_study_today'?{data:[{room_id:1,task_id:1,room_title:'면접 연습',task_title:'1분 자기소개 녹음'}]}:{data:[],error:null}}}`});
-    if(!/^(academy(-desk|-term|-learning)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return route.abort();
+    window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'김하늘',role:'${role<4?'admin':'member'}'}),sb:{functions:{invoke:async()=>({data:{text:'강점 · 연습 예시입니다. 보완점 · 상황을 덧붙여 주세요.'}})},rpc:async(name,args)=>name==='monc_hub_api'?{data:{plan:false,items:[]}}:name==='academy_api'?window.localAcademy(args):name==='my_study_today'?{data:[{room_id:1,task_id:1,room_title:'면접 연습',task_title:'1분 자기소개 녹음'}]}:{data:[],error:null}}}`});
+    if(!/^(monc-hub\.(js|css)|academy(-desk|-term|-learning)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return route.abort();
     await route.fulfill({path:path.resolve(file)});
   });
   await p.exposeFunction('localAcademy',async a=>{try{return {data:await ac(role===4?student:people[role],a.p_action,a.p),error:null};}catch(e){console.log(a.p_action,e.message);return {error:{message:e.message}};}});
@@ -54,6 +54,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await visit(0);await p.selectOption('#owner0',people[0]);await p.click('[data-assign="0"]');await p.fill('#call0','다음 수업 전까지 보완하기로 했어요.');
   await p.click('[data-log] button');await p.waitForSelector('text=최근 연락',{state:'attached'});
   await shot('desk');
+  await p.click('#acTasks [data-task]');await p.click('#startDraft');await p.waitForSelector('.mh-ai small:has-text("사실관계")');
+  assert.ok((await p.inputValue('#acFeedback')).includes('연습 예시'));
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.evaluate(()=>window.scrollTo(0,0));await p.waitForSelector('text=저장됨',{state:'attached',timeout:2600}).catch(()=>{});
+  if(process.env.MONC_TERM_SHOTS)await p.screenshot({path:path.join(process.env.MONC_TERM_SHOTS,'hub-draft'+width+'.png'),fullPage:true});
+  await p.click('#acBack');await p.waitForSelector('#follow');
   await p.click('[data-student="0"]');await p.fill('#lrNote','강점과 근거를 연결하는 연습');await p.click('#lrNotes button');
   await p.waitForSelector('[data-edit]');await p.click('#lrBack');await p.waitForSelector('#follow');
   await visit(4);await p.waitForSelector('#acTasks li');await shot('student');

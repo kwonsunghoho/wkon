@@ -22,7 +22,20 @@ const day=n=>new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10);
 await p.clock.setFixedTime(new Date(date+'T16:20:00+09:00'));
 const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
 const visit=async(role,tab)=>{await p.goto(url+'operations.html?role='+role+'#'+tab);await p.waitForSelector(tab==='work'?'.job-sheet':'.tm-days')};
+await p.route('**/supabase-config.js*',async r=>{
+ const res=await r.fetch();
+ const src=await res.text();
+ const meeting=JSON.stringify([{day:date,name:'김하늘',airline:'kal',stage:'영상 면접',place:'교육장',team:'3조',clock:'15:30',mine:true}]);
+ await r.fulfill({response:res,body:src.replace("if(name!=='operations_api')","if(name==='monc_hub_api'&&args.action==='calendar')return {data:"+meeting+"};if(name!=='operations_api')")});
+});
 await visit(0,'schedule');
+await p.waitForSelector('.tm-agenda :text("김하늘")');
+assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+if(process.env.MONC_TERM_SHOTS){
+ const original=p.viewportSize();await p.setViewportSize({width,height:1800});
+ await p.locator('#opsContent').screenshot({path:require('node:path').join(process.env.MONC_TERM_SHOTS,'hub-calendar'+width+'.png')});
+ await p.setViewportSize(original);
+}
 const share=async kind=>{
  await p.click('#tmShare');await p.click('.tm-types input[value='+kind+']');
  await p.fill('#tmForm [name=start]',day(1));await p.fill('#tmForm [name=end]',day(1));await p.click('#tmForm button.primary');

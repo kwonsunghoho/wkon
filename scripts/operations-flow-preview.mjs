@@ -82,7 +82,7 @@ const server=http.createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':'text/javascript'});res.end(`window.MONC={requireSession:async()=>true,requireConsent:async()=>true,getSession:async()=>({user:{id:${JSON.stringify(user(role))}}}),getMyProfile:async()=>({name:${JSON.stringify(legacy&&role===3?'학생':names[role])},role:${JSON.stringify(legacy&&role!==0?'member':'admin')}}),sb:{rpc:async(name,args)=>{if(name!=='operations_api')return {data:null,error:null};return (await fetch('/__rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...args,role:${role}})})).json();}}};`);return;
  }
  const relative=decodeURIComponent(url.pathname).replace(/^\//,'')||'operations.html';
- if(!/^(operations(?:-utils|-slots|-team|-center)?\.(html|js|css)|admin-ui\.(css|js)|nav\.(js|css)|tokens\.css|inapp\.js|images\/[\w/.-]+|fonts\/[\w/.-]+)$/.test(relative)||relative.includes('..'))return json(res,{},404);
+ if(!/^(monc-hub\.(js|css)|operations(?:-utils|-slots|-team|-center)?\.(html|js|css)|admin-ui\.(css|js)|nav\.(js|css)|tokens\.css|inapp\.js|images\/[\w/.-]+|fonts\/[\w/.-]+)$/.test(relative)||relative.includes('..'))return json(res,{},404);
  let content=await fs.readFile(path.join(root,relative));
  if(relative==='operations.html')content=content.toString().replace(/<script src="https:\/\/cdn[^>]+><\/script>/g,'').replace('src="supabase-config.js"',`src="supabase-config.js?role=${Number(url.searchParams.get('role')||0)}"`);
  if(legacy&&relative==='operations.html')content=content.replace('</main>','<p>로컬 합성 자료 · <a href="?role=0">원장</a> / <a href="?role=1">가람 선생님</a> / <a href="?role=2">다온 선생님</a> / <a href="?role=3">학생</a></p></main>');

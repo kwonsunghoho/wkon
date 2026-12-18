@@ -17,7 +17,9 @@
  function empty(t){return `<p class="ops-empty">${E(t)}</p>`;}
  function card(w){const late=isLate(w);return `<li><button class="ops-card" data-work="${w.id}">${badge(w)}${late?'<span class="ops-tag late">지연</span>':''}
 <strong>${E(w.title)}</strong><span class="ops-meta"><span>${E(name(w.assignee_id))}</span><span>${E(w.due_date?dueText(w)+' 마감':'직원 공지')}</span>${w.archived_at?'<span>보관됨</span>':''}</span></button></li>`;}
- function eventCard(e,check=false){return `<li>${check?`<label class="ops-checkrow"><input type="checkbox" data-pick="${e.id}" ${S.selected.has(e.id)?'checked':''}>일괄 변경에 선택</label>`:''}<button class="ops-card" data-event="${e.id}"><span class="ops-tag">${E(e.category)}</span><strong>${E(e.title)}</strong><span class="ops-meta"><span>${E(e.start_time?.slice(0,5)||'시간 미정')}${e.end_time?'–'+E(e.end_time.slice(0,5)):''}</span><span>${E((e.staff_ids||[]).map(name).concat(e.legacy_staff||[]).filter(Boolean).join(' · ')||'담당 미지정')}</span>${e.archived_at?'<span>보관됨</span>':''}</span></button></li>`;}
+ function eventCard(e,check=false){
+  if(e.interview)return `<li class="ops-card"><span class="ops-tag">면접${e.mine?' · 담당':''}</span><strong>${E(e.name)} · ${E(e.airline.toUpperCase())} · ${E(e.stage)}</strong><span class="ops-meta">${E([e.clock||'시간 미정',e.place,e.team].filter(Boolean).join(' · '))}</span></li>`;
+  return `<li>${check?`<label class="ops-checkrow"><input type="checkbox" data-pick="${e.id}" ${S.selected.has(e.id)?'checked':''}>일괄 변경에 선택</label>`:''}<button class="ops-card" data-event="${e.id}"><span class="ops-tag">${E(e.category)}</span><strong>${E(e.title)}</strong><span class="ops-meta"><span>${E(e.start_time?.slice(0,5)||'시간 미정')}${e.end_time?'–'+E(e.end_time.slice(0,5)):''}</span><span>${E((e.staff_ids||[]).map(name).concat(e.legacy_staff||[]).filter(Boolean).join(' · ')||'담당 미지정')}</span>${e.archived_at?'<span>보관됨</span>':''}</span></button></li>`;}
  function panel(title,body){return `<section class="ops-panel"><h3>${E(title)}</h3>${body}</section>`;}
  function monthBounds(){const d=U.parseYmd(S.date),y=d.getFullYear(),m=d.getMonth();return [U.ymd(new Date(y,m,1)),U.ymd(new Date(y,m+1,0))];}
  const center=MONC_CENTER({S,U,$,E,name,stamp,api,write,show,run,refresh,button,select,empty});
@@ -27,7 +29,7 @@
   try{
    let [start,end]=monthBounds();start=U.shift(start,-7);end=U.shift(end,7);
    if(S.view==='slots'&&S.tab==='schedule'){start=S.date;end=U.shift(start,90);}
-   const jobs=[];if(S.schedule)jobs.push(api('schedule_team',{start,end}).then(r=>S.team=r));if(S.schedule)jobs.push(api('schedule_list',{start,end,archived:S.archived}).then(r=>{S.events=r.items;}));
+   const jobs=[];if(S.schedule&&window.MoncHub&&['today','schedule'].includes(S.tab))jobs.push(MoncHub.calendar(S,()=>{}));if(S.schedule)jobs.push(api('schedule_team',{start,end}).then(r=>S.team=r));if(S.schedule)jobs.push(api('schedule_list',{start,end,archived:S.archived}).then(r=>{S.events=r.items;}));
    if(S.work){jobs.push(getInbox(),...center.load());const [workStart,workEnd]=monthBounds();jobs.push(api('work_list',{start:workStart,end:workEnd,archived:S.tab==='work'&&!!S.query,query:S.tab==='work'?S.query:'',bucket:S.tab==='work'&&S.scope==='archive'?'archive':'active'}).then(r=>{S.items=r.items;}));}
    await Promise.all(jobs);if(S.again)return;S.selected.clear();render();message('');
   }catch(e){message(errorText(e),true);$('#opsContent').innerHTML=empty('목록을 불러오지 못했습니다. 새로고침을 눌러 다시 확인해 주세요.');}
@@ -48,12 +50,13 @@
    if(mine?.length&&follow?.isConnected)follow.innerHTML='<a href="academy-desk.html#follow">어제 미제출 · 내 담당 '+mine.filter(x=>x.mine).length+'명 · 미배정 '+mine.filter(x=>!x.owner_id).length+'명 →</a>';
   }).catch(()=>{});
   const today=U.today(),mine=S.items.filter(w=>!w.archived_at&&w.assignee_id===S.me&&w.status!=='done'),review=S.items.filter(w=>!w.archived_at&&w.reviewer_id===S.me&&w.status==='review');
-  const events=S.events.filter(e=>!e.archived_at&&e.date===today);
+  const events=S.events.concat(S.meetings||[]).filter(e=>!e.archived_at&&e.date===today);
   $('#opsContent').innerHTML=`<div class="ops-grid">${S.schedule?panel('오늘 일정',events.length?`<ul class="ops-list">${events.map(e=>eventCard(e)).join('')}</ul>`:empty('오늘 등록된 일정이 없습니다.')):''}<div>${S.work?panel(`내 업무·공지 ${mine.length}건`,mine.length?`<ul class="ops-list">${mine.slice(0,8).map(card).join('')}</ul>`:empty('지금 처리할 업무가 없습니다.')):''}${S.work&&review.length?panel(`내가 검수할 것 ${review.length}건`,`<ul class="ops-list">${review.map(card).join('')}</ul>`):''}</div></div>`;
  }
  function renderSchedule(){
   $('#opsTools').innerHTML=team.tools();
   let events=S.events.filter(e=>(S.archived||!e.archived_at)&&(S.category==='전체'||e.category===S.category));
+  if(!S.archived&&S.category==='전체')events=events.concat(S.meetings||[]);
   let html='';
   if(S.view==='slots'){
    const unknown=S.events.filter(e=>!e.archived_at&&e.category==='수업'&&!e.start_time);
@@ -66,6 +69,10 @@
   }else{
    const start=S.view==='day'?S.date:U.shift(S.date,-U.parseYmd(S.date).getDay()),days=Array.from({length:S.view==='day'?1:7},(_,i)=>U.shift(start,i));
    html=`<div class="${S.view==='week'?'ops-week':''}">${days.map(d=>team.dayList(d,events)).join('')}</div>`;
+  }
+  if(S.view==='month'&&!S.archived&&S.category==='전체'){
+   const upcoming=events.filter(x=>x.interview&&x.day.startsWith(S.date.slice(0,7)));
+   if(upcoming.length)html+=panel('이달의 면접 일정',`<ul class="ops-list">${upcoming.map(x=>`<li><button class="ops-card" data-day="${x.day}"><span class="ops-tag">${E(dateLabel(x.day))} · ${E(x.clock||'시간 미정')}</span><strong>${x.mine?'내 담당 · ':''}${E(x.name)} · ${E(x.airline)} · ${E(x.stage)}</strong><span class="ops-meta">${E([x.place,x.team].filter(Boolean).join(' · '))}</span></button></li>`).join('')}</ul>`);
   }
   if(S.view!=='slots')html+=button(S.bulk?'일괄 편집 닫기':'일정 일괄 편집','id="tmBulk"');
   if(S.view!=='slots'&&S.bulk)html+=`<div class="ops-batch"><p><strong id="opSelected">${S.selected.size}건 선택</strong></p><div class="ops-actions">${button('제목 일괄 수정','data-batch="title"')}${button('선택 보관','data-batch="archive"')}${S.archived?button('선택 복원','data-batch="restore"'):''}</div></div>`;
@@ -374,7 +381,7 @@
   $('#opsSchool').hidden=!(S.plan_class||S.register||S.teacher);
   const view=location.hash.slice(1);
   if((view==='staff'&&S.staff_admin)||(['work','learn','report'].includes(view)&&S.work)||(view==='schedule'&&S.schedule))S.tab=view;
-  $('#opsApp').hidden=false;await refresh();}catch(e){message(errorText(e),true);}}
+  $('#opsApp').hidden=false;window.MoncHub?.staff();await refresh();}catch(e){message(errorText(e),true);}}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&S.me)refresh();});
  init();
 })();

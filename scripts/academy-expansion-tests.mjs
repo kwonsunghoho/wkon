@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {flightFixture} from './flight-db.mjs';
 const {db,prepare,post,term,create,ac,student,twin,at,access,home,api,run,staff,course_id,round}=await flightFixture();
 try{
- await db.exec((await readFile('supabase/migrations/20261218055500_monc_course_expansion.sql','utf8')).replaceAll('now()','public.class_now()'));
+ if(process.env.MONC_EXPANSION!=='1')await db.exec((await readFile('supabase/migrations/20261218055500_monc_course_expansion.sql','utf8')).replaceAll('now()','public.class_now()'));
  await prepare();
  await assert.rejects(create({...term,slots:term.slots.map(s=>({...s,subject:'다른 과목'}))}),/common_curriculum/);
  // 기존 합성 반은 시험 시작 전에 끝나도록 하여 신규 수강권만 따로 확인한다.

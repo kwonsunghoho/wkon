@@ -51,7 +51,8 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
   let html=`<div class="tm-grid"><div class="tm-calendar"><div class="tm-days">${[...'일월화수목금토'].map(x=>`<span>${x}</span>`).join('')}${'<i></i>'.repeat(U.parseYmd(first).getDay())}`;
   for(let d=first;d<=last;d=U.shift(d,1)){
    const closed=U.restDay(d),n=events.filter(e=>e.date===d).length,personal=forDay(d),off=personal.filter(p=>p.kind==='off');
-   const mark=off.length?'휴무':personal.length?labels[personal[0].kind]:closed&&closed!=='정기 휴무'?closed:'';
+   const meets=events.filter(e=>e.interview&&e.date===d).length;
+   const mark=meets?'면접 '+meets:off.length?'휴무':personal.length?labels[personal[0].kind]:closed&&closed!=='정기 휴무'?closed:'';
    const hint=[dateLabel(d),closed,n?n+'건':'',...personal.map(x=>name(x.owner_id)+' '+labels[x.kind])].filter(Boolean).join(', ');
    html+=`<button data-day="${d}" aria-label="${E(hint)}" title="${E(hint)}" aria-pressed="${d===S.date}" class="${closed?'rest ':''}${d===S.team.today?'now':''}">
    <b>${+d.slice(-2)}</b><span>${mark?`<em class="${off.length?'off':personal.length?'out':'holiday'}">${E(mark)}</em>`:''}${n?`<small>${n}건</small>`:''}</span></button>`;

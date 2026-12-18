@@ -1,0 +1,22 @@
+{
+  "name": "몬크 학원 운영",
+  "short_name": "몬크 학원 운영",
+  "id": "/operations.html",
+  "start_url": "/operations.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#193960",
+  "icons": [
+    {
+      "src": "images/MONC_Logo_Full_Package/assets/favicon/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "images/MONC_Logo_Full_Package/assets/favicon/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

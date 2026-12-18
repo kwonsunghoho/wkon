@@ -81,7 +81,7 @@
       const regular=boot.enrollments.find(e=>boot.timetables?.[e.id]);
       if(regular)$('acEnrollment').value=regular.id;
     }
-    $('acList').hidden=false;msg('');return true;
+    $('acList').hidden=false;if(!wonder)window.MoncHub?.notices(desk);msg('');return true;
   }
   // 원더몬크 목록을 열어 둔 경우에만 한국 날짜가 바뀌면 첫 페이지부터 다시 받는다.
   let releaseTimer,releaseAt=0,listVersion=0;
@@ -160,6 +160,10 @@
     }
     if(canReview){
       $('acFeedback').oninput=changed;
+      if(!wonder&&v.body?.trim()&&window.MoncHub){
+       $('acFeedback').insertAdjacentHTML('beforebegin','<div class="mh-ai"><button id="startDraft" type="button">AI 초안 작성</button><small role="status">학생이 제출한 글만 사용합니다. 직접 검토하고 전달해 주세요.</small></div>');
+       $('startDraft').onclick=e=>MoncHub.draft(e.currentTarget,v.id,$('acFeedback'));
+      }
       $('acSave').onclick=()=>guarded(flush,'acSaveStatus');
       $('acRevision').onclick=()=>guarded(()=>publish('revision_requested'),'acSaveStatus');
       $('acApprove').onclick=()=>guarded(()=>publish('approved'),'acSaveStatus');

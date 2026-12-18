@@ -49,7 +49,7 @@
     const app=r.stages.find(x=>x.key==='apply'),entry=entryOf(r),until=app.end||app.start;
     return `<article class="fl-card"><div class="fl-head"><strong>${air(r)}</strong><span>접수 마감 ${fmt(until)} ${esc(app.time)}</span></div><h3>${esc(r.title)}</h3>
      <p class="fl-timing">${r.stages.slice(0,3).map(x=>'<span>'+esc(x.name)+' '+fmt(x.start)+'</span>').join('')}</p>
-     <div class="fl-actions">${site(r)}<button class="fl-primary" data-season="${i}">${mine.eligible?summary(entry):'일정·지원 관리'} ›</button></div></article>`;
+     <div class="fl-actions">${site(r)}<button class="fl-primary" data-season="${i}">${(mine.eligible||entry?.applied)?summary(entry):'일정·지원 관리'} ›</button></div></article>`;
    }).join('')}</div>`+(!home?historyView(mine.entries):'');
   bind(board,'[data-season]',b=>show(rounds[+b.dataset.season]));
  }
@@ -77,8 +77,8 @@
   box.innerHTML=`<div class="fl-head"><h2>${air(r)}</h2><button data-close>닫기 ×</button></div><h3>${esc(r.title)}</h3>
    <ol class="fl-path">${r.stages.map(x=>`<li><b>${esc(x.name)}</b><span>${fmt(x.start)}${x.end&&x.end!==x.start?' – '+fmt(x.end):''} ${esc(x.time)}</span>${x.note?'<small>'+esc(x.note)+'</small>':''}</li>`).join('')}</ol>
    ${r.note?'<p>'+esc(r.note)+'</p>':''}
-   <div class="fl-actions">${site(r)}${!signed?'<a href="login.html?returnTo=mypage.html">로그인 후 기록 →</a>':!mine.eligible?'현재 재학생만 등록할 수 있어요.':`${e?.applied?'<strong>지원 완료</strong>':'<button data-entry="applied" class="fl-primary">지원 완료</button>'}${!e?.applied&&e?'미지원':!e?.outcomes.length?'<button data-entry="skip">미지원</button>':''}`}</div>
-   ${e?.applied&&mine.eligible?`<hr><label>결과를 남길 전형<select id="flStage">${stages.map((x,i)=>`<option value="${i}" ${x===s?'selected':''}>${esc(x.name)} · ${status[e.outcomes.find(o=>o.stage===x.name)?.status]||'미입력'}</option>`).join('')}</select></label>
+   <div class="fl-actions">${site(r)}${!signed?'<a href="login.html?returnTo=mypage.html">로그인 후 기록 →</a>':!mine.eligible?(e?.applied?'수강 중 지원한 공고의 결과를 등록할 수 있어요.':'현재 재학생만 새로 지원할 수 있어요.'):`${e?.applied?'<strong>지원 완료</strong>':'<button data-entry="applied" class="fl-primary">지원 완료</button>'}${!e?.applied&&e?'미지원':!e?.outcomes.length?'<button data-entry="skip">미지원</button>':''}`}</div>
+   ${e?.applied?`<hr><label>결과를 남길 전형<select id="flStage">${stages.map((x,i)=>`<option value="${i}" ${x===s?'selected':''}>${esc(x.name)} · ${status[e.outcomes.find(o=>o.stage===x.name)?.status]||'미입력'}</option>`).join('')}</select></label>
     ${o?.reason?'<p class="fl-note">'+esc(o.reason)+'</p>':''}
     ${locked?`<p class="fl-note">${status[o.status]} ${schedule(o.interview)}</p>`:`<div class="fl-actions"><button data-out="waiting">결과 대기</button><button data-out="failed">불합격</button><button data-proof class="fl-primary">합격 인증</button></div>
      <form id="flProof" hidden><p>합격 안내 화면을 올려 주세요. 이름·연락처 등 불필요한 정보는 가려 주세요. 기기에서 문자를 읽고, 제출하면 수업 운영 담당자가 확인합니다. 캡처는 인증 대기 중 최대 30일, 검토 후 30일간 비공개 보관합니다. 홍보에 사용하지 않습니다.</p>
@@ -146,10 +146,11 @@
    <p>인증 합격 ${d.passed}　불합격 ${d.failed}　인증 대기 ${d.pending}　결과 대기 ${d.waiting}　미지원 ${d.skipped}</p>
    <small>합격률은 선택한 전형의 인증 합격과 불합격만 집계합니다. 이전 전형에서 불합격한 사람은 다음 전형에서 제외합니다. 결과 대기와 인증 대기는 입력한 것으로 봅니다.</small>
    <details class="fl-fold"><summary>미입력 ${d.missing+d.no_result}명 · 재제출 ${d.retry}명</summary>${d.people.map(x=>`<p>${esc(x.name)} · ${x.groups.map(esc).join(', ')}</p>`).join('')||'<p>미입력이 없습니다.</p>'}</details>
-   <details class="fl-fold" id="flQueue"><summary>이 공고의 합격 인증 대기 · ${d.pending_rows.length}건</summary>${d.pending_rows.map((x,i)=>`<article><b>${esc(x.name)} · ${esc(x.stage)}</b><p>${esc(x.at.slice(0,10))}</p><button data-check="${i}">캡처 확인</button></article>`).join('')||'<p>확인할 캡처가 없습니다.</p>'}</details>
+   <details class="fl-fold" id="flQueue"><summary>이 공고의 합격 인증 대기 · ${d.pending_rows.length}건</summary>${d.pending_rows.map((x,i)=>`<article><b>${esc(x.name)} · ${esc(x.stage)}</b><p>${esc(x.at.slice(0,10))} · ${x.detected?.airline===airlines[r.airline]&&x.detected?.stage===x.stage&&x.detected?.result==='합격'&&x.interview?.time&&x.interview?.day?'판독 일치 · 최종 확인':'원문 대조 필요'}</p><button data-check="${i}">캡처 확인</button></article>`).join('')||'<p>확인할 캡처가 없습니다.</p>'}</details>
    ${d.editor?`<details class="fl-fold"><summary>기출 검수 · ${d.questions.length}건</summary><p>이름·소속이나 특정할 수 있는 사례를 빼고 정확성, 중복을 확인하세요. 공개하면 자료실에서 회원이 볼 수 있습니다.</p>
    ${d.questions.map((q,i)=>`<article><label>${esc(q.stage)} · ${{published:'공개 중',excluded:'제외',pending:'검토 대기'}[q.decision]}<textarea id="fq${i}" maxlength="350">${esc(q.edited||q.body)}</textarea></label>
     <div class="fl-actions"><button data-q="${i}" data-to="excluded">제외</button><button data-q="${i}" data-to="published" class="fl-primary">자료실에 공개</button></div></article>`).join('')}</details>`:''}`;
+   window.MoncPromo?.mount(body,r,airlines[r.airline],phases(r),stage);
    $('flFilter').onchange=$('flGroup').onchange=work(root,load);
    bind(root,'[data-q]',async b=>{
     const q=d.questions[b.dataset.q];
@@ -197,7 +198,7 @@
     <div class="fl-metrics"><div>정상 제출률<b>${t.rate==null?'—':t.rate+'%'}</b></div><div>제출<b>${a.submissions}건</b></div><div>피드백<b>${a.feedback}건</b></div><div>스터디<b>${a.study}건</b></div></div>
     ${t.total?`<p>정상 ${t.normal} · 지각 ${t.late} · 미제출 ${t.missing}${delta===null?'':' · 전월 대비 '+(delta>0?'+':'')+delta+'%p'}</p>`:''}
     <p>면접 답변 ${a.answers} · 소재 ${a.stories} · 첨삭 ${a.edits} · 스터디 피드백 ${a.study_notes}</p>
-    <article><b>선생님이 남긴 말</b>
+    ${r.data.summary?`<article><b>이달의 AI 종합</b><p>${esc(r.data.summary)}</p></article>`:''}<article><b>선생님이 남긴 말</b>
     ${plus?'<p>강점 · '+plus+'</p>':''}${improve?'<p>보완할 점 · '+improve+'</p>':''}
     ${!plus&&!improve?'<p>강점이나 보완점을 따로 확인할 기록이 없어요.</p>':''}
     <b>영상 변화 · 제출 ${a.videos}건</b>${summaryVideo}

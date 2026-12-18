@@ -85,20 +85,32 @@ globalThis.MONC_CENTER=function({S,U,$,E,name,stamp,api,write,show,run,refresh,b
    return `<details ${pending?'open':''}><summary>${E(s.name)}<span>${pending?'승인 대기 '+pending+'건':list.filter(l=>l.completed).length+' / '+list.length+' 이수'}</span></summary>${progress(list)}</details>`;
   }).join('')):''}</div>`;
   if(tab==='guide')return card('업무 매뉴얼',`<div class="oc-catalog">${lib.guides.map(g=>row(g.title,roles[g.audience]+' · '+g.weight+'점 · v'+g.version,action('열기','guide',g.id))).join('')}</div>`,action('새 매뉴얼','edit','',true));
-  return card('정기 배정',meta('이전 업무가 끝나지 않아도 지정한 날에 새로 배정합니다. 일시 정지해도 기존 업무는 유지됩니다.')+(lib.routines.map(r=>row(r.title,`${name(r.assignee_id)} · ${r.month_day?'매월 '+r.month_day+'일':r.weekdays.map(i=>days[i]).join('·')} ${r.due_time.slice(0,5)} · ${r.starts} ~ ${r.ends||''} · ${!r.active?'정지':r.ends&&r.ends<U.today()?'종료':'활성'}`,lib.personnel||r.author_id===S.me?action(r.active?'정지':'재개','toggle',r.id):'')).join('')||empty('정기 배정된 업무가 없습니다.')),action('새 반복 업무','routine','',true));
+  queueMicrotask(()=>window.MoncHub?.posts());
+  return '<section id="hubPosts" hidden></section>'+card('정기 배정',meta('이전 업무가 끝나지 않아도 지정한 날에 새로 배정합니다. 일시 정지해도 기존 업무는 유지됩니다.')+(lib.routines.map(r=>row(r.title,`${name(r.assignee_id)} · ${r.month_day?'매월 '+r.month_day+'일':r.weekdays.map(i=>days[i]).join('·')} ${r.due_time.slice(0,5)} · ${r.starts} ~ ${r.ends||''} · ${!r.active?'정지':r.ends&&r.ends<U.today()?'종료':'활성'}`,lib.personnel||r.author_id===S.me?action(r.active?'정지':'재개','toggle',r.id):'')).join('')||empty('정기 배정된 업무가 없습니다.')),action('새 반복 업무','routine','',true));
  }
  function routine(){
   const team=staff();
   form('반복 업무 등록',`${meta('전 직원 공개 · 지정한 날에 자동 생성합니다.')}
    ${select('업무 유형','ocGuide',types())}
+   <label>게시 확인<select name="channel" id="ocChannel"><option value="">일반 업무</option><option value="youtube">유튜브 · @monc_lab</option><option value="instagram">인스타그램 · monc.point</option></select></label>
+   <label id="ocMatch" hidden>게시물 식별 문구<input name="keyword" minlength="2" maxlength="60" placeholder="예시 · 오늘의 면접 질문"><small>해당 요일에 올라온 영상 제목 또는 게시글에서 확인합니다. 계정 연결이 안 된 경우 별도로 표시합니다.</small></label>
    <label>업무명<input name="title" required maxlength="160"></label><label>상세 내용<textarea name="body" maxlength="4000"></textarea></label>
    <div class="ops-fields">${select('담당자','ocTarget',names(team.filter(s=>s.assignable!==false)),S.me)}${select('검수자','ocReview',[['','없음'],...names(team)])}</div>
    <div class="job-dates"><label>시작일<input name="starts" type="date" min="${U.today()}" value="${U.shift(U.today(),1)}" required></label><label>종료일 · 선택<input name="ends" type="date"></label></div>
    <div class="job-dates">${select('반복 주기','ocEvery',[['week','매주'],['month','매월']])}<label>마감 시각<input name="due_time" type="time" value="21:00" required></label></div>
    <fieldset id="ocDays"><legend>반복 요일</legend><div class="ops-checks">${Array.from(days,(d,i)=>`<label class="ops-checkrow"><input type="checkbox" value="${i}" name="days">${d}</label>`).join('')}</div></fieldset>
    <label hidden id="ocMonthly">매월 날짜 · 없는 날짜는 말일로 적용<input type="number" min="1" max="31" name="md" value="1" disabled></label>`,
-   '반복 업무 저장','routine',({title,body,starts,ends,due_time,md},f)=>({title,body,starts,ends,due_time,guide_id:$('#ocGuide').value,target:$('#ocTarget').value,reviewer:$('#ocReview').value,month_day:md,weekdays:md?[]:f.getAll('days').map(Number)}));
+   '반복 업무 저장','routine',({title,body,starts,ends,due_time,md,channel,keyword},f)=>({title,body,starts,ends,due_time,channel,keyword,guide_id:$('#ocGuide').value,target:$('#ocTarget').value,reviewer:$('#ocReview').value,month_day:md,weekdays:md?[]:f.getAll('days').map(Number)}));
   $('#ocEvery').onchange=()=>{const m=$('#ocEvery').value==='month';$('#ocMonthly').hidden=!m;$('#ocDays').hidden=m;$('#ocMonthly input').disabled=!m;$('#ocMonthly input').required=m;};
+  $('#ocChannel').onchange=()=>{
+   const enabled=!!$('#ocChannel').value;
+   $('#ocMatch').hidden=!enabled;$('#ocMatch input').required=enabled;
+   if(enabled){
+    const guide=lib.guides.find(g=>g.title==='콘텐츠 업로드');
+    if(guide)$('#ocGuide').value=guide.id;
+    $('#ocEvery').value='week';$('#ocEvery').onchange();}
+   $('#ocEvery').disabled=enabled;
+  };
   $('#ocTarget').onchange=()=>{for(const o of $('#ocReview').options)o.disabled=o.value===$('#ocTarget').value;if($('#ocReview').selectedOptions[0]?.disabled)$('#ocReview').value='';};
   $('#ocTarget').onchange();
  }

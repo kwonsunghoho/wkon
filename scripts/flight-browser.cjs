@@ -16,7 +16,7 @@ function fixture({user,rounds}){
   auth:{getSession:async()=>({data:{session}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),getUser:async()=>({data:{user}})},
   functions:{invoke:async()=>({data:null})},
   rpc:async(name,args)=>{
-   if(['flight_api','academy_api'].includes(name))return window.localFlight(name,args);
+   if(['flight_api','academy_api','monc_hub_api'].includes(name))return window.localFlight(name,args);
    if(name==='operations_api')return {data:{allowed:false}};
    return {data:[],error:null};
   }
@@ -24,7 +24,7 @@ function fixture({user,rounds}){
  window.MONC={sb,requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,requireVerified:async()=>true,getMyProfile:async()=>profile,requireAdmin:async()=>profile,studentStatus:async()=>({student:false}),isVerified:()=>true};
 }
 (async()=>{
- const {flightFixture}=await import('./flight-db.mjs');
+ const {fixture:flightFixture}=await import('./hub-db.mjs');
  const b=await chromium.launch({channel:'msedge'});
  try{
  for(const width of [375,1280,768]){
@@ -48,7 +48,7 @@ function fixture({user,rounds}){
     return route.fulfill({path:path.resolve(file)});
    });
    await p.exposeFunction('localFlight',async (name,args)=>{try{
-    const data=name==='academy_api'?await ac(role,args.p_action,args.p):await api(role,args.action,args.p);return {data,error:null};
+    const data=name==='monc_hub_api'?await f.hub(role,args.action,args.p):name==='academy_api'?await ac(role,args.p_action,args.p):await api(role,args.action,args.p);return {data,error:null};
    }catch(e){console.log('rpc',args.action||args.p_action,e.message);return {error:{message:e.message}};}});
    const shot=async (key,q)=>{
     await p.waitForSelector(q);
@@ -69,6 +69,18 @@ function fixture({user,rounds}){
      }
     }
    };
+   role=0;
+   await p.goto(base+'academy-desk.html');await p.click('#hubNotices summary');
+   await p.selectOption('#hubNotices select',{label:'전체 수강생 · 2명'});
+   await p.fill('#hubNotices input','면접 연습 안내');
+   await p.fill('#hubNotices textarea','이번 주에는 지원 동기를 한 문장으로 정리해 주세요.');
+   await shot('compose','#hubNotices');
+   await p.click('#hubNotices .mh-main');await p.waitForSelector('.mh-row');
+   role=student;await p.goto(base+'academy.html');await p.click('.mh-row summary');
+   await p.waitForSelector('.mh-row b:has-text("읽음")');await shot('notice','#hubNotices');
+   role=0;await p.goto(base+'academy-desk.html');await p.click('#hubNotices summary');await p.click('.mh-row summary');
+   await p.waitForSelector('.mh-row strong:has-text("미확인 1명")');await shot('seen','#hubNotices');
+   role=student;
    await p.goto(base+'index.html');
    await p.waitForSelector('[data-season="0"]:has-text("지원 여부")');
    await shot('home','#flightBoard');
@@ -97,6 +109,12 @@ function fixture({user,rounds}){
    await shot('admin','#flightAdmin');
    await p.click('[data-check]');await p.waitForSelector('#flConfirm');
    await p.fill('#flConfirm [name=team]','3조');await p.click('#flConfirm button[value=verified]');await p.waitForSelector('#flQueue summary:has-text("0건")');
+   await p.selectOption('#flFilter',{label:'영상 면접'});
+   await p.click('button:has-text("합격 소식 이미지 만들기")');
+   await p.waitForSelector('#flightAdmin canvas');
+   assert.equal(await p.locator('#flightAdmin canvas').evaluate(c=>c.width),1080);
+   assert.equal(await p.locator('button:has-text("검토한 PNG")').isDisabled(),true);
+   await shot('poster','#flightAdmin');
    await p.click('summary:has-text("기출 검수")');await p.click('[data-to=published]');await p.waitForSelector('label:has-text("공개 중")');
    role=student;
    await p.goto(base+'mypage.html');await p.waitForSelector('#flightBoard summary');await p.click('#flightBoard summary');
