@@ -105,7 +105,7 @@
     return result.data;
   }
   function toast(text) { const n=document.getElementById('community-toast'); n.textContent=text;n.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>n.hidden=true,3500); }
-  function open(label,html) { previousFocus=document.activeElement;title.textContent=label;body.innerHTML=html;if(!dialog.open) dialog.showModal();document.body.classList.add('cm-sheet-open'); }
+  function open(label,html) { if(!dialog.open)previousFocus=document.activeElement;title.textContent=label;body.innerHTML=html;if(!dialog.open) dialog.showModal();document.body.classList.add('cm-sheet-open'); }
   function close() { dialog.close(); }
   function loginHref() { return `login.html?returnTo=${encodeURIComponent('community.html'+location.search)}`; }
   dialog.addEventListener('close',()=>{document.body.classList.remove('cm-sheet-open');previousFocus?.focus();});
@@ -354,7 +354,7 @@
     }
     if(turn!==sequence)return;
     items=data.items.slice(0,data.limit);next=data.items.length>data.limit?items.at(-1):null;
-    main.innerHTML=(studies&&operator?'<div class="cm-wrap cm-monstudy-tools">'+btn('study-admin','전체 스터디 관리','',true)+btn('monstudy-create','몬스터디 개설')+'</div>':'')+(studies?`<div class="cm-recruitment-tabs" aria-label="모집 상태">${[['all','전체'],['open','모집 중'],['closed','모집 마감'],['ended','스터디 종료']].map(([v,t])=>btn('recruitment',t,v,true,`aria-pressed="${filters.recruitment===v}"`)).join('')}</div>`+studyHelpHTML()+'<section class="cm-study-search-panel" aria-label="스터디 검색과 필터">':'')+searchHTML(studies)+(studies?`<div class="cm-study-filters">${[['','전체'],['online','온라인'],['offline','오프라인']].map(([v,t])=>btn('mode',t,v,true,`aria-pressed="${filters.mode===v}"`)).join('')}${!filters.study_category||filters.study_category==='interview'?btn('verified','인증 필수','',true,`aria-pressed="${filters.verified}"`):''}</div>${filters.verified?'<p class="cm-help">면접 경험 인증이나 몬크 실력 레벨을 참여 조건으로 둔 스터디만 보여요.</p>':''}</section>`:'')+`<div class="cm-toolbar"><span class="cm-caption">최신순</span>${btn(studies?'study-create':'post-create',studies?'모임 모집하기':'글쓰기')}</div><div id="community-list" class="${studies?'cm-studies-list':'cm-thread-list'}">${items.length?items.map(studies?(s,i)=>studyHTML(s,i+1):postHTML).join(''):empty(filters.q||filters.topic||filters.mode||filters.verified?'조건에 맞는 결과가 없어요.':studies?'해당 상태의 스터디가 없어요.':'아직 올라온 글이 없어요.',filters.q||filters.topic||filters.mode||filters.verified?'검색어나 선택한 조건을 바꿔 보세요.':studies?'함께 준비하고 싶은 스터디를 직접 모집할 수 있어요.':'궁금한 점이나 함께 나눌 정보를 첫 글로 남겨 주세요.')}</div>${next?btn('more','더 보기','',true):''}`;
+    main.innerHTML=(studies&&operator?'<div class="cm-wrap cm-monstudy-tools">'+btn('study-admin','전체 스터디 관리','',true)+'</div>':'')+(studies?`<div class="cm-recruitment-tabs" aria-label="모집 상태">${[['all','전체'],['open','모집 중'],['closed','모집 마감'],['ended','스터디 종료']].map(([v,t])=>btn('recruitment',t,v,true,`aria-pressed="${filters.recruitment===v}"`)).join('')}</div>`+studyHelpHTML()+'<section class="cm-study-search-panel" aria-label="스터디 검색과 필터">':'')+searchHTML(studies)+(studies?`<div class="cm-study-filters">${[['','전체'],['online','온라인'],['offline','오프라인']].map(([v,t])=>btn('mode',t,v,true,`aria-pressed="${filters.mode===v}"`)).join('')}${!filters.study_category||filters.study_category==='interview'?btn('verified','인증 필수','',true,`aria-pressed="${filters.verified}"`):''}</div>${filters.verified?'<p class="cm-help">면접 경험 인증이나 몬크 실력 레벨을 참여 조건으로 둔 스터디만 보여요.</p>':''}</section>`:'')+`<div class="cm-toolbar"><span class="cm-caption">최신순</span>${btn(studies?'study-create':'post-create',studies?'스터디 개설하기':'글쓰기')}</div><div id="community-list" class="${studies?'cm-studies-list':'cm-thread-list'}">${items.length?items.map(studies?(s,i)=>studyHTML(s,i+1):postHTML).join(''):empty(filters.q||filters.topic||filters.mode||filters.verified?'조건에 맞는 결과가 없어요.':studies?'해당 상태의 스터디가 없어요.':'아직 올라온 글이 없어요.',filters.q||filters.topic||filters.mode||filters.verified?'검색어나 선택한 조건을 바꿔 보세요.':studies?'함께 준비하고 싶은 스터디를 직접 모집할 수 있어요.':'궁금한 점이나 함께 나눌 정보를 첫 글로 남겨 주세요.')}</div>${next?btn('more','더 보기','',true):''}`;
   }
   function nicknameHTML(value) {
     return value?`<strong class="cm-nickname">${esc(value)}</strong>`:'';
@@ -738,13 +738,28 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     body.querySelector('[data-study-tags]').insertAdjacentHTML('beforeend',studyTagChip(text));
     input.value='';input.focus();
   }
+  function chooseStudyType() {
+    const choice=(action,label,description,icon,locked=false)=>`
+      <button type="button" class="cm-study-choice" data-action="${action}" ${locked?'disabled':''}>
+        <span class="cm-choice-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon}</svg></span>
+        <span><strong>${label}</strong><small>${description}</small></span>
+        ${locked?'':'<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m7 4 6 6-6 6"/></svg>'}
+      </button>`;
+    const book='<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>';
+    const team='<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 7M18 14q4 1 4 6"/>';
+    open('스터디 개설하기','<div class="cm-study-choices">'+
+      choice('monstudy-create','몬스터디',operator?'몬크의 4주 과정 중 한 반을 선택해요.':'몬크 운영진만 개설할 수 있어요.',book,!operator)+
+      choice('self-study-create','자율스터디','주제와 일정을 직접 정해요.',team)+'</div>');
+    dialog.scrollTop=0;
+    body.querySelector('button:not(:disabled)').focus({preventScroll:true});
+  }
   function studyForm(s={}) {
     const dayRange=/^매주 ([월화수목금토일](?:·[월화수목금토일])*) · (\d{2}:\d{2}) ~ (\d{2}:\d{2})$/.exec(s.schedule||'');
     const selectedDays=dayRange?dayRange[1].split('·'):[];
     const timeRange=/^(\d{2}:\d{2})\s*[~～–-]\s*(\d{2}:\d{2})$/.exec(dayRange?dayRange[2]+' ~ '+dayRange[3]:s.schedule||'');
     const isTime=/^\d{2}:\d{2}$/.test(s.schedule||'');
     const legacySchedule=!timeRange&&!isTime?s.schedule||'':'';
-    form(s.id?'모집글 수정':'모임 모집하기','study',
+    form(s.id?'모집글 수정':s.study_category==='volunteer'?'봉사활동 모집하기':'자율스터디 개설하기','study',
       `<input type="hidden" name="id" value="${esc(s.id||'')}">`+
       `<section class="cm-form-section" aria-labelledby="cm-basic-title"><h3 id="cm-basic-title">기본 정보</h3>`+field('title','스터디 이름',s.title,'text',100,true)+field('goals','목표 항공사·면접',s.goals)+`</section><section class="cm-form-section" aria-labelledby="cm-meeting-title"><h3 id="cm-meeting-title">시간·장소</h3>`+
       select('mode','진행 방식',{online:'온라인',offline:'오프라인'},s.mode||'online')+field('location','지역·장소 (오프라인 필수)',s.location)+
@@ -759,7 +774,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     const studyNode=body.querySelector('[data-form=study]');
     activity.mount(studyNode,s);
     if(s.monstudy_kind){
-      title.textContent=s.id?'몬스터디 수정':'몬스터디 개설';
+      title.textContent=s.id?'몬스터디 수정':'몬스터디 개설하기';
       studyNode.dataset.monstudy=s.monstudy_kind;
       studyNode.querySelector('.cm-study-advanced summary').textContent='추가 인증 조건 (선택)';
       studyNode.querySelector('.cm-study-options .cm-help').textContent='재학생 인증 등 필수 조건은 자동 적용됩니다. 추가로 안내할 내용만 적어 주세요.';
@@ -931,6 +946,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       node.hidden=!next;
       return;
     }
+    if(action==='study-create'){if(await member())chooseStudyType();return;}
     if(!(await member(!['notices','asset-read','proof-withdraw','application-withdraw'].includes(action))))return;
     if(action==='profile-edit') { editProfile(me);return; }
     if(action==='post-edit'&&currentExperience) {
@@ -962,8 +978,10 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       await showExperienceForm({kind:'note',airline,stage,recruit_year,half,request_id:currentExperience.id});return;
     }
     if(action==='monstudy-create'&&operator) {
-      open('몬스터디 개설','<p class="cm-help">4주간 매주 1회, 120분씩 진행합니다. 반을 고른 뒤 일정과 장소를 정해 주세요.</p><div class="cm-monstudy-picker">'+
+      open('몬스터디 개설하기','<button type="button" class="cm-choice-back" data-action="study-create">‹ 유형 다시 선택</button><p class="cm-help">4주간 매주 1회, 120분씩 진행합니다. 반을 고른 뒤 일정과 장소를 정해 주세요.</p><div class="cm-monstudy-picker">'+
         Object.entries(monstudyPrograms).map(([key,[label]])=>'<button type="button" class="cm-btn-ghost" data-action="monstudy-program" data-id="'+key+'">'+esc(label)+'<small>'+monstudyRequirement(key)+'</small></button>').join('')+'</div>');
+      dialog.scrollTop=0;
+      body.querySelector('[data-action=monstudy-program]').focus({preventScroll:true});
       return;
     }
     if(action==='monstudy-program'&&operator&&Object.hasOwn(monstudyPrograms,id)) {
@@ -972,7 +990,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
         description:'4주 · 매주 1회 · 120분\n'+description,tags:['몬스터디']});
       return;
     }
-    if(action==='study-create') { studyForm({study_category:filters.study_category||'interview'});return; }
+    if(action==='self-study-create') { studyForm({study_category:filters.study_category||'interview'});return; }
     if(action==='study-edit') { studyEdit(current);return; }
     if(action==='study-reopen') { if(ownState.can_manage&&current?.id===id&&current.status==='closed')studyReopenForm(current);return; }
     if(action==='study-guide') { form('참여자 안내','guide',field('guide','승인된 참여자에게만 보이는 시간·장소·연락 방법',ownState.member_guide,'textarea',1500));return; }
