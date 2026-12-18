@@ -628,9 +628,42 @@ input, textarea { caret-color: var(--action); }
 @media(max-width:360px) { .cex-applicant-form .cex-pair, .cex-video-form .cex-pair { grid-template-columns:minmax(0,1fr); } }
 
 /* 몬스터디 개설 및 신청 조건 */
-.cm-monstudy-picker{display:grid;gap:10px;margin:20px 0 6px}
-.cm-monstudy-picker .cm-btn-ghost{display:grid;justify-items:start;justify-content:start;gap:5px;height:auto;padding:16px;text-align:left;white-space:normal}
+.cm-dialog:has(.cm-monstudy-picker){max-width:540px}
+.cm-course-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:2px 0 14px}
+.cm-course-heading h3,.cm-course-detail .cm-course-heading h3{margin:0;font-size:18px;line-height:1.4;color:#142b4a;letter-spacing:-.035em}
+.cm-course-heading span{font-size:13px;color:#586a7f;font-weight:500}
+.cm-monstudy-picker{display:grid;gap:10px}
+.cm-monstudy-picker>details,.cm-course-review{border:1px solid #d5dfea;border-radius:14px;color:#142b4a;background:white}
+.cm-monstudy-picker>details[open],.cm-course-review[open]{border-color:#31588e}
+.cm-monstudy-picker>details>summary,.cm-course-review>summary{position:relative;display:grid;gap:3px;cursor:pointer;list-style:none;padding:14px 38px 14px 16px;line-height:1.45;font-size:16px;font-weight:650;letter-spacing:-.025em;border-radius:13px}
+.cm-monstudy-picker>details>summary::-webkit-details-marker,.cm-course-review>summary::-webkit-details-marker{display:none}
+.cm-monstudy-picker>details>summary::after,.cm-course-review>summary::after{content:"";position:absolute;right:19px;top:calc(50% - 6px);height:8px;width:8px;border:solid #567291;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.cm-monstudy-picker>details[open]>summary::after,.cm-course-review[open]>summary::after{transform:rotate(225deg);top:calc(50% - 2px)}
+.cm-monstudy-picker>details[open]>summary,.cm-course-review[open]>summary{background:#f3f7fc;border-radius:13px 13px 0 0}
+.cm-monstudy-picker>details>summary:focus-visible,.cm-course-review>summary:focus-visible{outline:2px solid #3667ae;outline-offset:2px}
 .cm-monstudy-picker small{color:#52627a;font-size:13px;font-weight:500;line-height:1.5;word-break:keep-all}
+.cm-monstudy-picker .cm-btn{width:calc(100% - 32px);margin:0 16px 16px}
+.cm-monstudy-picker .cm-curriculum,.cm-course-review .cm-curriculum{padding:6px 16px 14px}
+.cm-curriculum ol{margin:0;list-style:none;padding:0}
+.cm-curriculum li+li{border-top:1px solid #e6ecf4}
+.cm-curriculum summary{display:grid;grid-template-columns:39px 1fr 16px;align-items:center;gap:8px;min-height:46px;padding:10px 0;cursor:pointer;list-style:none;font-size:15px;line-height:1.5;color:#1c334d;letter-spacing:-.025em;font-weight:500;word-break:keep-all}
+.cm-curriculum summary::-webkit-details-marker{display:none}
+.cm-curriculum summary span{font-size:13px;font-weight:700;color:#2c5788}
+.cm-curriculum summary::after{content:"";width:12px;height:12px;justify-self:center;background:linear-gradient(currentColor,currentColor) center/12px 1.5px no-repeat,linear-gradient(currentColor,currentColor) center/1.5px 12px no-repeat;color:#547599}
+.cm-curriculum details[open] summary::after{background-size:12px 1.5px,0 0}
+.cm-curriculum details[open] summary{font-weight:700;color:#1b4377}
+.cm-curriculum summary:focus-visible{outline:2px solid #3667ae;outline-offset:2px;border-radius:5px}
+.cm-curriculum details p{margin:0 0 12px;padding:11px 13px;background:#f3f7fc;border-radius:9px;font-size:14px;line-height:1.65;letter-spacing:-.02em;color:#38516c;word-break:keep-all;text-wrap:pretty}
+.cm-curriculum .cm-prep{font-size:14px;color:#52627a;line-height:1.55;word-break:keep-all;margin:3px 0 0;letter-spacing:-.02em}
+.cm-course-review+.cm-monstudy-rule{margin:8px 4px 18px}
+.cm-course-detail .cm-detail-copy{font-size:15px;line-height:1.6;margin:0 0 10px;color:#52627a;word-break:keep-all}
+.cm-course-detail .cm-monstudy-rule{border-top:1px solid #e4ebf3;padding-top:14px;margin:14px 0 0}
+@media(max-width:480px){
+  .cm-dialog:has(.cm-monstudy-picker) .cm-sheet-body{padding-top:12px}
+  .cm-monstudy-picker>details>summary{padding:12px 34px 12px 14px}
+  .cm-monstudy-picker .cm-curriculum{padding:4px 14px 12px}
+  .cm-curriculum summary{font-size:14px;grid-template-columns:36px 1fr 16px;gap:6px;padding:8px 0;min-height:44px}
+}
 .cm-monstudy-rule,.cm-monstudy-note{color:#264e79;font-size:14px;font-weight:600;line-height:1.6;word-break:keep-all;margin:12px 0 0}
 .cm-monstudy-note{padding:14px 16px;border-radius:12px;background:#f0f5fa;margin:0}
 form[data-monstudy] .ca-category[hidden]{display:none}
