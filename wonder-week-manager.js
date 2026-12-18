@@ -207,7 +207,10 @@ export async function weekPlan(host, desk) {
   }
   function sheet() {
     mode='sheet';
-    popup('엑셀 붙여넣기',`<p>아래 순서로 엑셀이나 구글 시트에서 복사해 붙여넣으세요. 첫 줄의 열 이름은 생략해도 됩니다.</p>
+    popup('엑셀 붙여넣기',`<p>미션 복사 파일이나 엑셀에서 아래 순서로 붙여넣으세요. 첫 줄의 열 이름은 생략해도 됩니다.</p>
+      <details><summary>챌린지 자동 인정과 유튜브 과제</summary>
+      <p>안내 맨 앞에 [보신각 DAY 1] 또는 [영합각 DAY 1]처럼 적으세요. 개강 요일부터 평일 순서로 1~10을 붙입니다. 첫 주 월요일에 시작한 해당 챌린지에 참여한 학생만 연결됩니다.</p>
+      <p>심화과제는 안내에 유튜브 주소를 붙이고 결과 제출 방식을 선택하세요. 시청만으로는 제출되지 않습니다.</p></details>
       <div class="wp-sample">${sheetHeader.map(s=>'<span>'+s+'</span>').join('')}<span>1</span><span>${dayName(days[0])}</span><span>보이스</span><span>음성</span><span>23:59</span><span>발음 연습</span></div>
       <button data-template>${weeks.length}주 기본 4종 양식 받기 (.tsv)</button>
       <div class="wp-line"><button data-example>예시 넣기</button><button data-download>현재 표 내려받기</button></div>

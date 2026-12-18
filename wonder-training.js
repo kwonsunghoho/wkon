@@ -1,7 +1,7 @@
 import { byId, field, h, label, notice, options, player, rpc, run, when, won } from './wonder-common.js?v=20261204-video-storage';
 import { careServices } from './wonder-services.js';
 import { missionLabel } from './wonder-class-training.js?v=20261215-feed';
-import { dailyFeed } from './wonder-feed.js?v=20261216-release';
+import { dailyFeed } from './wonder-feed.js?v=20261218-credit';
 import { dayOf } from './wonder-feed-api.js?v=20261215a';
 const app = new URLSearchParams(location.search).get('app'), host = byId('content');
 let week, stopFeed, missionWeek;
@@ -10,7 +10,9 @@ const parts = [['summary', '이번 주 배운 점'], ['review', '이번 주 수�
   '다음 주 훈련 목표',
 ]];
 const koreaDate = (value) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(value));
-const missionUrl = (task) => 'academy.html?' + new URLSearchParams({
+const missionUrl = (task) => task.challenge?.mission && (!task.submitted_at || task.challenge.at)
+  ? 'challenge-mission.html?id=' + encodeURIComponent(task.challenge.mission)
+  : 'academy.html?' + new URLSearchParams({
   course: task.course_id, task: task.id, due: koreaDate(task.due_at), wonder: app,
 });
 async function init() {
@@ -85,14 +87,16 @@ async function refresh() {
           field('예외 인정 사유', 'reason') + '<button>출석 기록 저장</button></div></form>'
         : '')) + '</details>';
   const taskRow = (t, submitted = false, primary = false) => '<li><div><strong>' + h(t.title) + '</strong>' +
-      '<p class="hint">' + (t.required ? '필수' : '선택') + ' · ' + h(when(t.due_at)) + ' 마감</p></div>' +
+      '<p class="hint">' + (t.required ? '필수' : '선택') + ' · ' + h(when(t.due_at)) + ' 마감</p>' +
+      (t.challenge ? '<p class="hint">DAY ' + h(t.challenge.day) + ' · ' +
+        (t.challenge.at ? '챌린지 제출 자동 반영' : t.submitted_at ? '직접 제출' : t.challenge.mission ? '챌린지에서 한 번만 제출하세요.' : '연결 전 · 직접 제출 가능') + '</p>' : '') + '</div>' +
       (!d.own || t.status !== 'upcoming' ? '<span class="wm-mission-state" data-state="' +
         h(t.status) + '">' + h(missionLabel(t)) + '</span>' : '') +
       (t.reason ? '<p class="hint wm-record-reason">' + h(t.reason) + '</p>' : '') +
       (d.own && (t.status !== 'excused' || t.submitted_at) ? '<a class="wm-btn ' + (primary ? 'primary' : 'quiet') +
         ' wm-mission-action" href="' + h(missionUrl(t)) +
         '" aria-label="' + h(t.title + (submitted ? ' 제출·피드백 보기' : ' 미션 열기')) + '">' +
-        (submitted ? '제출본 보기' : '미션 열기') + '</a>' : '') +
+        (submitted ? '제출본 보기' : t.challenge?.mission ? '챌린지 열기' : '미션 열기') + '</a>' : '') +
       (d.admin && !r.refund_state
         ? '<button class="wm-mission-action" data-task="' + h(t.id) + '" data-required="' + t.required + '">' +
           (t.required ? '선택 미션으로 변경' : '필수 미션으로 변경') + '</button>' : '') + '</li>';

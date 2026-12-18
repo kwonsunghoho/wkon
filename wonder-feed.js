@@ -122,11 +122,12 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
           const m = mine.find((x) => x.task === t.id);
           const shared = !!m?.share;
           return `<div class="wf-row">
-            <a href="${h(missionUrl(t))}">${h(t.title)} ${ico('right',14)}<small>${clock(t.due_at)} 마감</small></a>
+            <a href="${h(missionUrl(t))}">${h(t.title)} ${ico('right',14)}<small>${t.challenge ? 'DAY '+h(t.challenge.day)+' · ' : ''}${clock(t.due_at)} 마감</small></a>
             <span data-state="${h(t.status)}">${h(state[t.status])}</span>
             ${m && (shared || m.available)
               ? `<button role="switch" aria-checked="${shared}" aria-label="${h(t.title)} 반 공유" data-toggle="${t.id}"><i></i></button>`
-              : m ? '<small>보관 종료</small>' : t.status === 'excused' ? '' : `<a class="wf-link" href="${h(missionUrl(t))}">미션 열기</a>`}
+              : m ? '<small>보관 종료</small>' : t.status === 'excused' ? '' : t.challenge?.at ? '<small>자동 반영</small>'
+              : `<a class="wf-link" href="${h(missionUrl(t))}">${t.challenge?.mission ? '챌린지' : '미션 열기'}</a>`}
             ${shared && m.shared_version !== m.version ? '<small class="wf-old">이전 제출본 공유 중 · 새 제출본은 공유를 껐다가 다시 켜 주세요.</small>' : ''}
           </div>`;
         }).join('') || '<p>이날 마감하는 과제가 없습니다.</p>'}
