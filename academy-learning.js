@@ -112,10 +112,10 @@
    if(!valid())return;
    const own=d.queue.filter(q=>q.mine);
    const readers=d.term.track==='regular'?(d.book_students||d.students):[];
-   panel(`${gate(readers,true)}${d.term.track&&d.term.track!=='regular'?'<p>이 과정은 필요한 과제만 직접 등록합니다.</p>':`<div class="lr-day"><div class="lr-head"><h2>매일 과제</h2><span>${d.count?'총 '+d.count+'건 배정':'배정 전'}</span></div>
+   panel(`${gate(readers,true)}${d.term.track&&d.term.track!=='regular'?'<p>이 과정은 필요한 과제만 직접 등록합니다.</p>':`<div class="lr-day"><div class="lr-head"><h2>매일 과제</h2><span>${d.count?(d.book_linked?'자동 배정 ':'총 ')+d.count+'건':d.book_linked?'제출 과제 없음':'배정 전'}</span></div>
     ${d.count?`<p>내 과목 피드백 대기 <b>${own.length}건</b> · 담당 반 전체 ${d.queue.length}건</p>
     ${own.slice(0,4).map(q=>`<button class="lr-item" data-task-id="${q.task}" data-enr="${q.id}">${esc(q.name)} · ${esc(q.subject)}<strong>${when(q.day)} ${q.late?'지각':''} ›</strong></button>`).join('')}`:
-    d.simple&&window.MONC_REGULAR?`<a class="rs-open" href="academy-desk.html?course=${encodeURIComponent(id)}&amp;setup=tasks#term">과제 적용 →</a>`:
+    d.book_linked?'<p>이 반은 로그북에만 과제를 표시합니다.</p>':d.simple&&window.MONC_REGULAR?`<a class="rs-open" href="academy-desk.html?course=${encodeURIComponent(id)}&amp;setup=tasks#term">과제 직접 설정 →</a>`:
     `<details><summary>1~7회차 자동 과제 설정</summary><form id="lrStart"><p>수업 다음 날부터 다음 수업 전날까지 평일마다 같은 과제를 냅니다. 휴강 주와 지난 날짜는 제외하고 8회 수업 종료 시 제출을 닫습니다.</p>
     ${d.term.lessons.slice(0,7).map(l=>`<div class="lr-week"><label for="kind${l.seq}">${l.seq}회 · ${esc(l.subject)}<small>${esc(l.teacher)} 선생님</small></label>
      <select id="kind${l.seq}"><option value="text">글</option><option value="audio">음성</option><option value="video">영상</option></select>

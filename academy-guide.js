@@ -44,7 +44,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
     <textarea id="gdTask" data-col="task" rows="2" maxlength="4000" placeholder="학생에게 보여 줄 과제를 적으세요. 비워 두면 표시되지 않습니다.">${esc(w.task)}</textarea>
     ${current>0&&current<8?`<label class="gd-kind">제출 방식<select data-col="kind" id="gdKind">
     ${[['','로그북에만 표시'],['text','매일 제출 · 글'],['audio','매일 제출 · 음성'],['video','매일 제출 · 영상']].map(([id,label])=>`<option value="${id}" ${w.kind===id?'selected':''}>${label}</option>`).join('')}</select></label>
-    <p class="gd-help" id="gdNote" ${w.kind?'':'hidden'}>새 반의 ‘과제 적용’에 이 내용이 채워집니다. 반에서 적용을 눌러야 제출이 시작됩니다.</p>`:''}</div>
+    <p class="gd-help" id="gdNote" ${w.kind?'':'hidden'}>반을 개설하면 자동 배정됩니다. 수업 다음 날부터 6일 중 평일에만 제출합니다.</p>`:''}</div>
     ${rows('questions')}
     ${current===8?rows('teacher'):current?`<details id="gdTeacher"><summary>선생님 기록란 편집</summary>${rows('teacher')}</details>`:''}
     <div class="gd-bottom"><button type="button" data-week-step="-1" ${!current?'disabled':''}>‹ 이전</button><button id="gdBottomSave" type="button" hidden>변경 저장</button><button type="button" data-week-step="1" ${current===8?'disabled':''}>다음 주차 ›</button></div>`;
@@ -78,7 +78,9 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
  }
  async function publish(){
   if(saving||!dirty()||!validate())return;
-  if(!confirm('이 양식을 앞으로 개설할 모든 정규반에 적용할까요? 이미 개설한 반과 학생 기록은 그대로 유지됩니다.'))return;
+  const daily=units.flatMap((w,i)=>w.kind?[i]:[]);
+  const summary=daily.length?daily.join('·')+'주차 과제가 반 개설과 동시에 배정됩니다.':'매일 제출할 과제가 없습니다.';
+  if(!confirm('앞으로 개설할 정규반에 이 양식을 적용할까요?\n'+summary+'\n기존 반과 학생 기록은 그대로 유지됩니다.'))return;
   saving=true;$('gdBody').inert=true;$('gdSave').disabled=true;info('저장 중');
   try{
    const clean=units.map(w=>({...w,title:trim(w.title),tip:trim(w.tip),task:trim(w.task),questions:w.questions.map(trim),teacher:w.teacher.map(trim)}));
@@ -123,7 +125,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
   const r=await api('book_guide');
   revision=r.revision;units=r.units||window.MONC_BOOK_DEFAULT();baseline=JSON.stringify(units);
   box.innerHTML=`<div id="gdRoot"><div class="gd-toolbar"><div class="gd-row"><h2>승준로그북 관리</h2><button type="button" id="gdPreview">미리보기</button></div>
-    <p>저장 후 새로 만드는 정규반에 적용됩니다. 기존 반의 질문과 답변은 유지됩니다.</p>
+    <p>‘매일 제출’로 정한 과제는 새 반을 만들 때 자동 배정됩니다. 기존 반은 그대로 유지됩니다.</p>
     <div class="gd-row"><span role="status" id="gdInfo"></span><button class="ac-primary" id="gdSave" type="button">다음 정규반에 적용</button></div></div>
     <div id="gdBody"><nav aria-label="편집할 주차">${units.map((w,i)=>`<button type="button" data-week="${i}" aria-label="${title(i)}"><b>${i||'준비'}</b><span></span></button>`).join('')}</nav>
     <div id="gdEdit"></div></div></div>`;

@@ -7,12 +7,12 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
  function panel(t,reg){
   const closed=t.lessons.at(-1).day<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
   const students=reg?action(closed?'명단 보기':'학생 추가','roster',!t.enrolled&&!closed):'';
-  const tasks=t.teach?(t.tasks?action('피드백 보기','feedback'):closed?'':action('과제 적용','tasks',!t.book_count&&(!!t.enrolled||!reg))):'';
+  const tasks=t.teach?(t.tasks?action('피드백 보기','feedback'):closed||t.book_linked?'':action('직접 설정','tasks')):'';
   const books=t.book_count&&t.teach&&window.MONC_BOOK?'<div class="rs-book">'+action('승준로그북 열기 · '+t.book_count+'명','books',true)+'</div>':'';
   return `${books}<div class="rs-steps">
    ${line(1,'반 편성','8회 수업과 담당 강사가 일정에 연결됐습니다.','',true)}
    ${line(2,'수강생 '+t.enrolled+'명',closed?'수업 종료':reg?'이미 결제한 학생은 바로 추가하세요.':'등록 담당자가 학생을 추가합니다.',students,t.enrolled)}
-   ${line(3,'매일 과제',t.tasks?'총 '+t.tasks+'건 적용 완료':closed?'수업 종료':t.teach?'1~7회차 과제를 한 번에 배정합니다.':'담당 강사가 과제를 적용합니다.',tasks,t.tasks)}
+   ${line(3,'매일 과제',t.tasks?(t.book_linked?'자동 배정 ':'배정 완료 ')+t.tasks+'건':closed?'수업 종료':t.book_linked?'로그북에만 표시 · 제출 과제 없음':'저장된 로그북 과제 없음',tasks,t.tasks||t.book_linked)}
   </div>`;
  }
  async function roster(t){
@@ -77,6 +77,7 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,mode})=>{
   });
  }
  async function tasks(t){
+  if(t.book_linked){await load();return;}
   const tpl=await api('term_template',{course_id:t.course_id}),linked=Object.keys(tpl.guide_tasks||{}).length;
   const weeks=Array.from({length:7},(_,i)=>tpl.guide_tasks?.[i]||tpl.weeks[i]);
   const reuse=weeks.every(w=>w?.prompt);

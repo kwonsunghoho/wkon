@@ -133,10 +133,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.click('#gdSave');await p.waitForFunction(()=>document.querySelector('#gdInfo').textContent.includes('저장 완료'));
    await p.reload();await p.waitForSelector('#gdTask');
    assert.match(await p.inputValue('#gdTask'),/스크립트/);
-   const cid=(await f.create()).course_id;
+   await p.goto(base+'academy-desk.html?new=1#term');await p.waitForSelector('#ctPlan');
+   await p.fill('[name=title]','화요일 정규반');await p.fill('[name=starts]',f.term.starts);
+   await p.click('#ctPlan button');await p.waitForSelector('#ctPractice');
+   assert.match(await p.innerText('#ctPractice'),/1주차 매일 과제 4건/);
+   await p.click('[data-term=confirm]');await p.waitForSelector('#ctBody:not([aria-busy]) .rs-steps');
+   assert.equal(await p.locator('[data-term=tasks]').count(),0);
+   assert.match(await p.innerText('.rs-steps'),/자동 배정 4건/);
+   await entry('auto','.rs-steps');
+   const cid=await p.inputValue('#ctPick');
    const fresh=await f.enroll(student,'연습',cid,f.term.starts,'2027-08-01');
-   await p.goto(base+'academy-desk.html?course='+cid+'#term');await p.click('[data-term=tasks]');await p.waitForSelector('#rsText0');
-   assert.equal(await p.inputValue('#rsKind0'),'audio');assert.match(await p.inputValue('#rsText0'),/스크립트/);
+   await p.click('[data-term=feedback]');await p.waitForSelector('#learnHub .lr-day');
+   await p.waitForFunction(()=>document.querySelector('#learnHub .lr-day')?.innerText.includes('자동 배정 4건'));
+   assert.equal(await p.locator('.rs-open').count(),0);
    role=4;await p.goto(base+'academy.html#logbook');await p.click('[data-book="'+fresh+'"]');
    await p.waitForSelector('.bk-student');assert.match(await p.innerText('.bk-student'),/나를 설명하는 한 단어/);
    await go(1);assert.match(await p.innerText('#acBook'),/스크립트를 읽고/);
@@ -144,7 +153,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.click('#bkExit');
    role=2;await p.goto(base+'academy-desk.html#term');await p.waitForSelector('#ctPick');
    assert.equal(await p.isVisible('[data-view=guide]'),false);
-   assert.deepEqual(errors,[]);console.log(width,'학생 9개 항목, 자동 저장·재접속, 담당 강사 평가·다음 학생, 중간·최종 비교, 아카이브, 편집·미리보기·저장과 반별 적용 통과');
+   assert.deepEqual(errors,[]);console.log(width,'학생 9개 항목, 자동 저장·재접속, 담당 강사 평가·다음 학생, 중간·최종 비교, 아카이브, 편집·미리보기·반 개설 즉시 과제 자동 배정 통과');
   }catch(e){console.log(errors,(await p.locator('body').innerText()).slice(0,350));throw e}
   finally{await p.close();await f.db.close()}
  }
