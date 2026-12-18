@@ -1,7 +1,7 @@
 // 공통 교재만 편집한다. 이 화면과 미리보기에서는 수강생을 조회하지 않는다.
 window.MONC_GUIDE=({api,box,esc,status})=>{
  const $=id=>document.getElementById(id);
- let units,voiceImages=[],revision=0,current=0,baseline='',saving=false;
+ let units,plates=[],voiceImages=[],revision=0,current=0,baseline='',saving=false;
  const title=i=>i?i+'주차':'개강 전 준비';
  const dirty=()=>!!units&&JSON.stringify(units)!==baseline;
  const trim=v=>typeof v==='string'?v.trim():v;
@@ -46,18 +46,26 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
   };
   return window.MONC_SHEET(w,(i,cell)=>cell?'<div></div>':input('questions',i,'div'),input);
  }
+ function printed(w){
+  const input=(key,i,tag)=>{
+   const v=i==null?w[key]:w[key][i];
+   return `<${tag}><textarea rows="1" aria-label="${esc(v)}" data-col="${key}" ${i==null?'id="gdTip"':'data-index="'+i+'"'} maxlength="${key==='teacher'||key==='questions'?400:1000}">${esc(v)}</textarea></${tag}>`;
+  };
+  const image=(i,label)=>plates[i]?`<img src="data:image/png;base64,${esc(plates[i])}" alt="${label}">`:'';
+  return window.MONC_PRINT(current,w,(key,i,n)=>'<div class="bk-print-row">'+input(key,i,'strong')+n+'</div>',input,image);
+ }
  function render(){
   const w=units[current];
   $('gdEdit').innerHTML=(!current&&w.sheet?worksheet(w):`<div class="gd-week"><span>${title(current)} <small>· 제목과 안내를 눌러 수정하세요</small></span>
     <input id="gdTitle" aria-label="주차 제목" data-col="title" value="${esc(w.title)}" maxlength="40" placeholder="주차 제목">
-    <textarea id="gdTip" aria-label="${w.voice?'피드백 제목':'수업 안내'}" data-col="tip" rows="1" maxlength="1000" placeholder="수업 안내를 입력하세요">${esc(w.tip)}</textarea></div>
+    ${w.print?'':`<textarea id="gdTip" aria-label="${w.voice?'피드백 제목':'수업 안내'}" data-col="tip" rows="1" maxlength="1000" placeholder="수업 안내를 입력하세요">${esc(w.tip)}</textarea>`}</div>
     <div class="gd-task"><label for="gdTask">${current?'이번 주 과제':'준비 과제'}</label>
     <textarea id="gdTask" data-col="task" rows="2" maxlength="4000" placeholder="학생에게 보여 줄 과제를 적으세요. 비워 두면 표시되지 않습니다.">${esc(w.task)}</textarea>
     ${current>0&&current<8?`<label class="gd-kind">제출 방식<select data-col="kind" id="gdKind">
     ${[['','로그북에만 표시'],['text','매일 제출 · 글'],['audio','매일 제출 · 음성'],['video','매일 제출 · 영상']].map(([id,label])=>`<option value="${id}" ${w.kind===id?'selected':''}>${label}</option>`).join('')}</select></label>
     <p class="gd-help" id="gdNote" ${w.kind?'':'hidden'}>반을 개설하면 자동 배정됩니다. 수업 다음 날부터 6일 중 평일에만 제출합니다.</p>`:''}</div>
-    ${rows('questions')}
-    ${current===8?rows('teacher'):current?`<details id="gdTeacher"><summary>선생님 기록란 편집</summary>${rows('teacher')}</details>`:''}
+    ${w.print?printed(w):rows('questions')}
+    ${current===8?(w.print?'':rows('teacher')):current?`<details id="gdTeacher"><summary>선생님 기록란 편집</summary>${rows('teacher')}</details>`:''}
     `)+`<div class="gd-bottom"><button type="button" data-week-step="-1" ${!current?'disabled':''}>‹ 이전</button><button id="gdBottomSave" type="button" hidden>변경 저장</button><button type="button" data-week-step="1" ${current===8?'disabled':''}>다음 주차 ›</button></div>`;
   if($('gdTeacher'))$('gdTeacher').ontoggle=()=>{if($('gdTeacher').open)$('gdTeacher').querySelectorAll('textarea').forEach(grow);};
   box.querySelectorAll('textarea').forEach(grow);
@@ -75,7 +83,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
  function validate(){
   for(const [i,w] of units.entries()){
    let key=!w.title.trim()?'title':w.kind&&!w.task.trim()?'task':null,idx;
-   for(const col of (w.sheet?['questions','teacher','sheet']:['questions','teacher']))if(!key){
+   for(const col of (w.sheet?['questions','teacher','sheet']:w.print?['questions','teacher','print']:['questions','teacher']))if(!key){
     const j=w[col].findIndex(s=>!s.trim());
     if(j!==-1){key=col;idx=j;}
    }
@@ -108,7 +116,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
   const d=b.dataset;
   if(b.id==='gdSave'||b.id==='gdBottomSave')return publish();
   if(b.id==='gdPreview'){
-   if(validate())window.MONC_BOOK({esc,preview:structuredClone(units),start:current,voiceImages});
+   if(validate())window.MONC_BOOK({esc,preview:structuredClone(units),start:current,voiceImages,plates});
    return;
   }
   if(d.week!=null)return change(+d.week);
@@ -134,7 +142,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
  }
  async function open(){
   const r=await api('book_guide');
-  voiceImages=r.voiceImages||[];revision=r.revision;units=r.units||window.MONC_BOOK_DEFAULT();baseline=JSON.stringify(units);
+  plates=r.plates||[];voiceImages=r.voiceImages||[];revision=r.revision;units=r.units||window.MONC_BOOK_DEFAULT();baseline=JSON.stringify(units);
   box.innerHTML=`<div id="gdRoot"><div class="gd-toolbar"><div class="gd-row"><h2>승준로그북 관리</h2><button type="button" id="gdPreview">미리보기</button></div>
     <p>‘매일 제출’로 정한 과제는 새 반을 만들 때 자동 배정됩니다. 기존 반은 그대로 유지됩니다.</p>
     <div class="gd-row"><span role="status" id="gdInfo"></span><button class="ac-primary" id="gdSave" type="button">다음 정규반에 적용</button></div></div>

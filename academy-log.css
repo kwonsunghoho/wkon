@@ -121,3 +121,17 @@ html:has(#acBook[open]){overflow:hidden}
 #acBook .bk-enlarged .bk-scan{width:max(900px,100%);max-width:none;cursor:zoom-out}
 #acBook .bk-voice .bk-read p{min-height:68px}
 #acBook .bk-voice .bk-read b{white-space:pre-wrap}
+
+/* 원본 과제북의 안내, 질문, 기록 칸 */
+:is(#acBook,#gdRoot) .bk-print{color:#17263c;word-break:keep-all;overflow-wrap:anywhere;font:400 16px/1.65 BookPretendard,sans-serif}
+:is(#acBook,#gdRoot) .bk-print :is(h2,h3,p,b,strong){white-space:pre-wrap;line-height:1.52;letter-spacing:-.02em}
+:is(#acBook,#gdRoot) .bk-print h2{font-size:21px;margin:0 0 24px;line-height:1.4}
+:is(#acBook,#gdRoot) .bk-print h3{font-size:17px;margin:26px 0 10px}
+:is(#acBook,#gdRoot) .bk-print p{font-size:15px;color:#445571;margin:6px 0 12px}
+:is(#acBook,#gdRoot) .bk-print-row{margin:0 0 24px}
+:is(#acBook,#gdRoot) .bk-print-row strong{display:block;font-weight:650}
+#acBook .bk-print-row textarea,#acBook .bk-print-row .bk-answer{display:block;width:100%;box-sizing:border-box;background:white;color:#182a40;margin-top:9px;resize:vertical;padding:12px 14px;font:inherit;border:1px solid #cad5e3;border-radius:10px;white-space:pre-wrap}
+#acBook .bk-print-row .bk-answer{background:#f6f8fb;min-height:52px}
+:is(#acBook,#gdRoot) .bk-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#edf3fb;color:#2a4d78;border-radius:8px;padding:10px 14px;margin:16px 0;font-size:14px}
+#gdRoot .bk-print img{width:100%;height:auto;display:block}
+#gdRoot .bk-print textarea{width:100%;font:inherit;box-sizing:border-box;field-sizing:content;resize:vertical;min-height:3em}
