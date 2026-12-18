@@ -1,0 +1,147 @@
+// 기존 수업의 제출·피드백 편집기와 같은 권한 / 같은 원문을 사용한다.
+(()=>{
+ 'use strict';
+ const $=id=>document.getElementById(id);
+ const when=d=>d?.slice(5,10).replace('-','/')||'';
+ const study=async name=>{try{const {data,error}=await MONC.sb.rpc(name);return error?null:data||[];}catch{return null;}};
+ const link=(row,log)=>'study-room.html?'+new URLSearchParams({id:row.room_id,...(log?{tab:'log'}:{task:row.task_id})});
+ let selected='',lastId='';
+ window.MONC_LEARN=async({api,boot,desk,id,open,esc,date,guarded,labels,valid})=>{
+  const hub=$('learnHub');
+  if(!hub)return;
+  hub.hidden=true;hub.classList.remove('lr-regular');
+  if(desk&&boot.usage_admin)usage();
+  if(desk&&!boot.regular_courses.includes(id))return;
+  let pending=false;
+  const action=async fn=>{
+   if(pending||!valid())return;
+   pending=true;
+   try{await fn();}catch(e){
+    const msg={conflict:'다른 직원이 먼저 처리했습니다. 새로고침 후 확인해 주세요.',not_owner:'현재 연락 담당자만 기록할 수 있습니다.',follow_closed:'학생의 제출 여부 또는 담당자가 바뀌었습니다.',already_started:'이미 과제가 배정된 반입니다.',no_days:'배정 가능한 수업일이 없습니다.',incomplete_weeks:'1~7회차 안내와 제출 형식을 모두 확인해 주세요.'};
+    if(valid()){
+     const notice=hub.querySelector('[role=status]')||$('acMessage');
+     notice.textContent=msg[e.message]||'저장하거나 불러오지 못했습니다. 권한과 연결을 확인해 주세요.';
+     notice.scrollIntoView({block:'center'});
+    }
+   }finally{pending=false;}
+  };
+  const progress=p=>`<div class="lr-rate"><b>정상 제출률 ${p.rate==null?'집계 전':p.rate+'%'}</b><span>정상 ${p.normal} · 지각 ${p.late} · 미제출 ${p.missing}</span></div><progress value="${p.normal}" max="${p.total||1}" aria-label="정상 제출률"></progress>`;
+  const bind=(q,fn)=>hub.querySelectorAll(q).forEach(b=>b.onclick=()=>action(()=>fn(b)));
+  const openWork=b=>guarded(()=>open(b.dataset.taskId,b.dataset.enr));
+  const panel=(body)=>{
+   hub.hidden=false;
+   hub.innerHTML=body+'<p role="status" class="ac-error"></p>';
+   bind('[data-task-id]',openWork);
+  };
+  const archive=async(eid,name)=>{
+   const [a,rooms]=await Promise.all([api('learn_archive',eid?{enrollment:eid}:{}),eid?[]:study('my_study_feedback')]);
+   if(!valid())return;
+   const group=(title,rows)=>`<details class="lr-fold"><summary>${title} · ${rows.length}</summary>${rows.map(r=>`<article><small>${esc(r.course)} ${esc(date(r.at||r.submitted))}</small><h3>${esc(r.title)}</h3><p>${esc(r.body||r.draft||'파일 제출')}</p>${r.body&&r.draft&&r.draft!==r.body?'<p>작성 중 · '+esc(r.draft)+'</p>':''}${(r.feedback||[]).map(s=>'<blockquote>강사 피드백<br>'+esc(s)+'</blockquote>').join('')}</article>`).join('')||'<p>아직 기록이 없습니다.</p>'}</details>`;
+   panel(`<div class="lr-head"><h2>${eid?esc(name)+' · ':''}승준 아카이브</h2><button id="lrBack">돌아가기</button></div>
+    ${group('수업 답변과 첨삭',a.classwork)}${group('개인 면접 답변',a.answers)}${group('경험 소재',a.stories)}
+    ${eid?`<div class="lr-slab"><h3>강사 메모 · 학생 비공개</h3><form id="lrNotes"><label for="lrNote">강점, 보완점, 다음 지도 방향</label><textarea required maxlength="3000" id="lrNote"></textarea><button class="ac-primary">메모 저장</button></form>
+    ${a.notes.map((n,i)=>`<article><small>${esc(n.author)} · ${date(n.at)} ${n.previous?' · 이전 기록':n.parent?' · 수정됨':''}</small><p>${esc(n.body)}</p>${n.mine&&!n.previous?`<button data-edit="${i}">수정</button>`:''}</article>`).join('')}</div>`:
+    `<div class="lr-links"><a href="answers.html">승준노트 ↗</a><a href="sojae.html">소재 발굴 ↗</a></div><h3>스터디 피드백</h3>${rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,true))}">${esc(r.room_title||'스터디 기록')} · ${Number(r.note_count)}건 →</a>`).join('')||(rooms?'받은 피드백이 없습니다.':'스터디 기록을 로드하지 못했습니다.') }<p>내가 쓴 글은 만료 후에도 남아요. 강사 피드백은 수강 기간에만 보이고 스터디 기록은 방별 열람 권한을 따라요.</p>`}`);
+   hub.scrollIntoView({block:'start'});
+   bind('#lrBack',()=>{if(location.hash==='#archive')history.replaceState(null,'',location.pathname+location.search);return desk?teacher():student();});
+   if(!eid)return;
+   let parent=null;
+   bind('[data-edit]',b=>{const n=a.notes[b.dataset.edit];parent=n.id;$('lrNote').value=n.body;$('lrNotes').querySelector('button').textContent='수정 이력 남기기';$('lrNote').focus();});
+   $('lrNotes').onsubmit=e=>{e.preventDefault();action(async()=>{const body=$('lrNote').value.trim();if(!body)return;await api('learn_note',{enrollment:eid,parent,body});await archive(eid,name);});};
+  };
+  async function student(){
+   if(lastId&&lastId!==id)selected=id;
+   lastId=id;
+   const [h,rooms]=await Promise.all([api('learn_home'),study('my_study_today')]);
+   if(!valid())return;
+   if(!h.courses.length&&!boot.enrollments.length)return;
+   if(!h.courses.some(c=>c.id===selected))selected='';
+   const draw=()=>{
+    const shown=h.courses.filter(c=>!selected||selected===c.id);
+    hub.classList.toggle('lr-regular',shown.some(c=>c.id===id));
+    const tasks=shown.flatMap(c=>c.tasks.map(t=>({...t,eid:c.id,course:c.title})));
+    const today=tasks.filter(t=>t.day===h.today);
+    const feedback=tasks.filter(t=>t.published_at).sort((a,b)=>b.published_at.localeCompare(a.published_at)).slice(0,3);
+    const item=(t,meta)=>`<button class="lr-item" data-task-id="${t.task_id}" data-enr="${t.eid}"><span><small>${esc(t.course)}</small>${esc(t.title)}</span><strong>${esc(meta)} ›</strong></button>`;
+    panel(`${h.courses.length?`<div class="lr-tabs"><button data-course="" aria-pressed="${!selected}">전체</button>${h.courses.map(c=>`<button data-course="${c.id}" aria-pressed="${selected===c.id}">${esc(c.title)}</button>`).join('')}</div>
+    <div class="lr-day"><div class="lr-head"><h2>오늘 할 일</h2><span>${when(h.today)} · 한국 시간</span></div>
+    ${today.map(t=>item(t,t.submitted_at?labels[t.state]:t.deadline+' · '+labels[t.kind])).join('')||'<p>오늘 마감인 정규반 과제가 없어요.</p>'}
+    ${!selected?(rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,false))}"><span><small>스터디 · ${esc(r.room_title)}</small>${esc(r.task_title)}</span><strong>참여 ›</strong></a>`).join('')??'<p>스터디를 불러오지 못했어요.</p>'):''}</div>
+    ${shown.map(c=>`<section class="lr-slab"><div class="lr-head"><h3>${esc(c.title)}</h3><span>${c.starts>h.today?'개강 전':'만료까지 '+Math.round((Date.parse(c.ends)-Date.parse(h.today))/86400000)+'일'}</span></div>
+     <p>${c.next?`다음 수업 · ${when(c.next.day)} ${esc(c.time.slice(0,5))} · ${esc(c.next.subject)}<br>${c.next.seq}회차 / 8회 · ${esc(c.next.teacher)} 선생님`:'8회 수업 종료 · 기록 열람 가능'}</p>
+     ${progress(c.progress)}
+     <details><summary>회차별 제출 현황</summary>${Array.from({length:7},(_,i)=>{const rows=c.tasks.filter(t=>t.seq===i+1);return rows.length?`<div class="lr-head"><b>${i+1}회</b><span>정상 ${rows.filter(t=>t.submitted_at&&!t.late).length} · 지각 ${rows.filter(t=>t.late).length} · 미제출 ${rows.filter(t=>!t.submitted_at&&t.day<h.today).length}</span></div>`:'';}).join('')||'<p>배정된 연습이 없어요.</p>'}<small>정상 제출률은 마감이 지난 자동 과제로 계산해요.</small></details></section>`).join('')}
+     ${feedback.length?'<h3>최근 피드백</h3>'+feedback.map(t=>item(t,(Date.parse(h.today)-Date.parse(t.published_at)<604800000?'NEW · ':'')+when(t.day))).join(''):''}`:''}
+     <div class="lr-links"><button id="lrArchive">승준 아카이브 →</button><a href="lab-shelf.html?shelf=airline">자료실 ↗</a></div>`);
+    bind('#lrArchive',()=>archive());
+    bind('[data-course]',b=>{selected=b.dataset.course;if(selected&&$('acEnrollment').value!==selected){$('acEnrollment').value=selected;$('acEnrollment').dispatchEvent(new Event('change'));}else draw();});
+   };
+   draw();
+  }
+  function contact(row,i){
+   const teachers=row.teachers||[],last=row.last_contact;
+   return `<article class="lr-contact"><h3>${esc(row.student)} · ${row.tasks.length}건</h3>
+    <small>${row.tasks.map(esc).join(' / ')}</small>
+    ${last?`<p>최근 연락 · ${date(last.at)} ${esc(last.author)}<br>${esc(last.body)}</p>`:'<p>아직 연락 기록이 없습니다.</p>'}
+    <label for="owner${i}">연락 담당</label><div class="lr-choose"><select id="owner${i}"><option value="">미배정</option>
+     ${teachers.map(t=>`<option value="${t.id}" ${t.id===row.owner_id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
+     <button data-assign="${i}">배정</button></div>
+     ${row.mine?`<form data-log="${i}"><label for="call${i}">실제로 연락한 내용</label><textarea id="call${i}" maxlength="1000" required></textarea><button>연락 기록 남기기</button></form>`:''}</article>`;
+  }
+  async function teacher(){
+   const d=await api('learn_class',{course_id:id});
+   if(!valid())return;
+   const own=d.queue.filter(q=>q.mine);
+   panel(`<div class="lr-day"><div class="lr-head"><h2>매일 과제</h2><span>${d.count?'총 '+d.count+'건 배정':'배정 전'}</span></div>
+    ${d.count?`<p>내 과목 피드백 대기 <b>${own.length}건</b> · 담당 반 전체 ${d.queue.length}건</p>
+    ${own.slice(0,4).map(q=>`<button class="lr-item" data-task-id="${q.task}" data-enr="${q.id}">${esc(q.name)} · ${esc(q.subject)}<strong>${when(q.day)} ${q.late?'지각':''} ›</strong></button>`).join('')}`:
+    `<details><summary>1~7회차 자동 과제 설정</summary><form id="lrStart"><p>수업 다음 날부터 다음 수업 전날까지 평일마다 같은 과제를 냅니다. 휴강 주와 지난 날짜는 제외하고 8회 수업 종료 시 제출을 닫습니다.</p>
+    ${d.term.lessons.slice(0,7).map(l=>`<div class="lr-week"><label for="kind${l.seq}">${l.seq}회 · ${esc(l.subject)}<small>${esc(l.teacher)} 선생님</small></label>
+     <select id="kind${l.seq}"><option value="text">글</option><option value="audio">음성</option><option value="video">영상</option></select>
+     <textarea id="prompt${l.seq}" required maxlength="12000" aria-label="${l.seq}회 과제 안내" placeholder="매일 연습할 내용을 적어 주세요."></textarea></div>`).join('')}
+     <button class="ac-primary">이 반에 과제 배정</button></form></details>`}</div>
+    <div class="lr-columns"><section><div class="lr-head"><h3>학생별 제출 현황</h3><span>${d.students.length}명</span></div>
+    ${d.students.map((s,i)=>`<div class="lr-slab"><button class="lr-item" data-student="${i}">${esc(s.name)}<strong>아카이브 ›</strong></button>${progress(s.progress)}</div>`).join('')||'<p>개강 후 수강생이 표시됩니다.</p>'}</section>
+    <section id="follow"><div class="lr-head"><h3>어제 미제출</h3><span>모든 담당 반 · ${d.missing.length}명</span></div>
+    <small>학생별로 한 명만 연락해 주세요. 자동 발송은 없습니다.</small>
+    ${d.missing.map(contact).join('')||'<p>연락할 학생이 없습니다.</p>'}</section></div><h3>피드백 목록</h3>`);
+   if(location.hash==='#follow')$('follow').scrollIntoView({block:'start'});
+   bind('[data-student]',b=>{const s=d.students[b.dataset.student];return archive(s.id,s.name);});
+   if($('lrStart'))$('lrStart').onsubmit=e=>{e.preventDefault();action(async()=>{
+    const weeks=Array.from({length:7},(_,i)=>({prompt:$('prompt'+(i+1)).value.trim(),kind:$('kind'+(i+1)).value}));
+    if(!confirm(d.term.title+'에 평일 과제를 일괄 배정합니다. 시작 후에는 다시 배정할 수 없습니다.'))return;
+    await api('learn_start',{course_id:id,weeks});await teacher();
+   });};
+   const follow=async(i,body)=>{
+    const row=d.missing[i],owner=body?d.me:$('owner'+i).value;
+    if(!owner||(!body&&owner===row.owner_id))return;
+    await api('learn_follow',{owner,member:row.member_id,body,revision:row.revision});
+    await teacher();
+   };
+   bind('[data-assign]',b=>follow(b.dataset.assign));
+   hub.querySelectorAll('[data-log]').forEach(form=>form.onsubmit=e=>{
+    e.preventDefault();const i=form.dataset.log,body=$('call'+i).value.trim();
+    if(body)action(()=>follow(i,body));
+   });
+  }
+  function usage(){
+   const box=$('learnUsage');
+   box.hidden=!$('ctPanel').hidden;
+   box.innerHTML='<details class="lr-fold"><summary>정규반 자료 이용 현황 · 최근 30일</summary><div></div></details>';
+   const body=box.querySelector('div');
+   box.querySelector('details').ontoggle=async e=>{
+    if(!e.target.open)return;
+    body.textContent='집계 중…';
+    await guarded(async()=>{
+     const u=await api('learn_usage');
+     body.innerHTML=`<p>기간 내 수강생 ${u.total}명 기준 · 이용자 수 순</p>`+u.items.map(r=>`<details><summary>${esc(r.title)} · ${r.readers}명 (${r.rate??0}%) · ${r.hits}회</summary><div></div></details>`).join('');
+     body.querySelectorAll('details').forEach((el,i)=>el.ontoggle=()=>{if(el.open)guarded(async()=>{
+      const r=await api('learn_usage',{resource:u.items[i].id});
+      el.querySelector('div').innerHTML=r.detail.map(x=>`<p>${date(x.at)} · ${esc(x.name)} · ${x.kind==='view'?'열람':'다운로드'}</p>`).join('')||'이용 기록이 없습니다.';
+     });});
+    });
+   };
+  }
+  await action(()=>desk?teacher():location.hash==='#archive'?archive():student());
+ };
+})();

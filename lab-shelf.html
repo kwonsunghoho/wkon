@@ -1260,7 +1260,7 @@
         priceHtml = r.owned
           ? '<span class="doc-price owned">구매함</span>'
           // 재학생(isStudent)에게는 값 대신 '무료' — 판정은 서버이고 화면은 그 답만 그린다(2026-09-09)
-          : isStudent
+          : regularAccess ? '<span class="doc-price owned">수강 혜택</span>' : isStudent
           ? '<span class="doc-price owned">무료</span>'
           : '<span class="doc-price num">' + fmtWon(r.price) + '</span>';
       }
@@ -1375,6 +1375,24 @@
      ⚠️ 비동기(Edge Function) 응답 뒤라 사용자 제스처가 끊겨 차단이 더 잘 걸린다.
      - 받기: 같은 탭 이동. 서명 URL 이 Content-Disposition: attachment 라 화면은 그대로 있고 받기만 시작된다.
      - 열람·영상: 새 창을 시도하되 막히면(null) 같은 탭으로 넘어간다. */
+  async function libraryFile(options) {
+    const result = await window.MONC.sb.functions.invoke('lab-file', options);
+    const d = result.data;
+    if (d?.ok && d.url && d.memberMark && !d.external) {
+      const { stampedFile } = await import('./lab-member-mark.mjs?v=20261218-4');
+      d.url = await stampedFile(d.url, d.memberMark, options.signal);
+    }
+    return result;
+  }
+  function downloadDoc(d) {
+    if (!d.url.startsWith('blob:')) { location.href = d.url; return; }
+    const a = document.createElement('a');
+    a.href = d.url;
+    a.download = [d.title || 'MONC',d.fileLabel].filter(Boolean).join(' - ') + '.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
   function openUrl(url, isView) {
     if (!isView) { location.href = url; return; }
     var w = null;
@@ -1422,13 +1440,13 @@
     if (saveBusy) return;
     saveBusy = true;
     toast('파일을 준비하는 중…', 8000);
-    window.MONC.sb.functions.invoke('lab-file', {
+    libraryFile( {
       body: { resourceId: request.row.id, mode: 'download', password: request.password || '', fileId: request.fileId || '' }
     }).then(function (res) {
       saveBusy = false;
       var d = (res && res.data) || {};
       if (!d.ok || !d.url) { toast(d.error || '파일을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.'); return; }
-      location.href = d.url;
+      downloadDoc(d);
       toast('파일 받기를 시작했어요.', 3200);
     }).catch(function () {
       saveBusy = false;
@@ -1572,7 +1590,7 @@
     var useViewer = isPdf && mode === 'view' && !request.nativeView && viewerSupported();
 
     busy = true;
-    window.MONC.sb.functions.invoke('lab-file', {
+    libraryFile( {
       body: {
         resourceId: row.id,
         mode: mode,
@@ -1676,7 +1694,7 @@
             renew: async function (signal) {
               window.reportOperation?.('pdf', fileId || row.id, 'open');
               if (!await window.MONC.requireVerified() || signal.aborted) return;
-              const renewed=await window.MONC.sb.functions.invoke('lab-file',{
+              const renewed=await libraryFile({
                 body:{resourceId:row.id,mode:'view',password:password,fileId:fileId},signal:signal
               });
               const next=renewed.data;
@@ -1698,6 +1716,7 @@
         return;
       }
 
+      if (d.mode === 'download' && !d.external) { downloadDoc(d); return; }
       openUrl(d.url, d.mode === 'view' || d.external === true);
       if (d.mode !== 'view') toast('파일 받기를 시작했어요.', 2600);
     }).catch(function () {
@@ -1715,7 +1734,7 @@
   /* 재학생 무료(2026-09-09 오너 확정) — 판정은 서버 한 곳(MONC.studentStatus → my_student_status).
      ⚠️ 조회 실패는 false(유료) 로 둔다. 자료가 장애로 공짜가 되면 안 된다.
      ⚠️ 화면만 바뀐다 — 실제 지급은 claim_free_resource 가 다시 판정하고 0원 기록을 넣는다. */
-  var isStudent = false;
+  var isStudent = false, regularAccess = false;
   var buyTarget = null;
   var payRestore = null;
   var paidReturn = null;   // 결제 복귀 시 같은 자료와 선택한 방식으로 이어 간다.
@@ -2130,7 +2149,13 @@
      실패·지연이어도 목록은 그린다 — 판정 조회가 자료실을 막아선 안 된다. */
   if (window.MONC && window.MONC.studentStatus) {
     window.MONC.studentStatus()
-      .then(function (s) { isStudent = !!(s && s.student); })
+      .then(async function (s) {
+        isStudent = !!(s && s.student);
+        if (await window.MONC.getSession()) {
+          const r = await window.MONC.sb.rpc('regular_shelf_access');
+          regularAccess = !!r.data?.active && !r.error;
+        }
+      })
       .catch(function () {})
       .then(function () { load(); });
   } else { load(); }

@@ -59,7 +59,7 @@ function serve(req, res) {
   const name = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
   const file = path.resolve(root, '.' + name);
   const asset = '/' + path.relative(root, file).split(path.sep).join('/');
-  const allowed = asset==='/operation-alerts.js'||pageAssets.has(asset) || ['/vendor/pdfjs/', '/fonts/', '/images/'].some(prefix => asset.startsWith(prefix));
+  const allowed = asset==='/lab-member-mark.mjs'||asset==='/vendor/pdf-lib/pdf-lib.esm.min.js'||asset==='/operation-alerts.js'||pageAssets.has(asset) || ['/vendor/pdfjs/', '/fonts/', '/images/'].some(prefix => asset.startsWith(prefix));
   if (!allowed || !file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
     res.writeHead(404).end();
     return;
@@ -84,6 +84,7 @@ function fixtures({ test, row, filesOrigin, firstViewFile }) {
     claimFreeResource: async () => { granted = true; return { ok: true }; },
     sb: {
       rpc: async (fn, args) => {
+        if(fn==='regular_shelf_access')return {data:{active:test==='regular'}};
         if(fn==='report_operation')window.alertStages.push(args.p_stage);
         return { data: args?.p_shelf === 'question' ? [row] : [] };
       },
@@ -98,7 +99,7 @@ function fixtures({ test, row, filesOrigin, firstViewFile }) {
         if (test==='revoked' && views===2) return { data:{code:'need_purchase'} };
         if (test==='expiredTwice' && views===2) return {data:{ok:true,mode:'view',url:filesOrigin+'/expired.pdf'}};
         const file = firstViewFile && body.mode === 'view' && views === 1 ? firstViewFile : '/sample.pdf';
-        return { data: { ok: true, mode: body.mode, title: row.title, url: filesOrigin + file + '?mode=' + body.mode } };
+        return { data: { ok: true, memberMark:test==='regular'?'김** · 0123456789':null, mode: body.mode, title: row.title, url: filesOrigin + file + '?mode=' + body.mode } };
       } },
     },
   };
@@ -135,6 +136,11 @@ async function scenario(browser, origin, filesOrigin, test, width = 375) {
     const chooser = page.locator('#shPdfChoice');
     async function expectDownload(action) {
       const [download] = await Promise.all([page.waitForEvent('download'), action()]);
+      if(test==='regular'){
+        const bytes=fs.readFileSync(await download.path());
+        assert.ok(bytes.includes('/Subtype /Image')&&bytes.length>samplePdf().length);
+        return;
+      }
       assert.equal(download.suggestedFilename(), 'sample.pdf');
       assert.deepEqual(fs.readFileSync(await download.path()), samplePdf());
     }
@@ -251,7 +257,7 @@ async function scenario(browser, origin, filesOrigin, test, width = 375) {
       assert.deepEqual(await selectedFileRequests(), [expected, expected, { ...expected, mode: 'download' }]);
       return;
     }
-    if (test === 'read') {
+    if (test === 'read'||test==='regular') {
       await chooser.getByRole('button', { name: '열람', exact:true }).click();
       await expectRenderedPage();
       await expectDownload(() => page.locator('#lvSave').click());
@@ -296,7 +302,7 @@ async function main() {
     browser = await (engine === 'webkit' ? webkit : chromium).launch({ executablePath: process.argv[4] || undefined });
     for (const width of [375,1280,768,320]) await scenario(browser,origin,filesOrigin,'layout',width);
     console.log(engine, '320·375·768·1280px 선택창과 취소 확인');
-    for (const test of ['deep','read','expired','expiredTwice','revoked','networkRecovery','invalidRecovery','htmlRecovery','recoveryDownload','viewOnlyRecovery','unsupported','viewOnly','password','bundle','inapp','student','purchase','return']) {
+    for (const test of ['regular','deep','read','expired','expiredTwice','revoked','networkRecovery','invalidRecovery','htmlRecovery','recoveryDownload','viewOnlyRecovery','unsupported','viewOnly','password','bundle','inapp','student','purchase','return']) {
       await scenario(browser,origin,filesOrigin,test);
       console.log(engine,test,'확인');
     }

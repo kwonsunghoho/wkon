@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 const path = 'question/fixture.pdf';
-let serve, user, row, attached, signed, audit;
+let benefit={}, serve, user, row, attached, signed, audit;
 globalThis.Deno = { serve: f => { serve=f; }, env: { get: k=>k } };
-globalThis.testLabClient = (_url,_key,options) => options ? {auth:{getUser:async()=>({data:{user}})}} : {
+globalThis.testLabClient = (_url,_key,options) => options ? {rpc:async name=>{assert.equal(name,'regular_shelf_access');return benefit;},auth:{getUser:async()=>({data:{user}})}} : {
   from(table) {
     if(table==='lab_downloads')return {insert:async entry=>audit.push(entry.kind)};
     const query = {
@@ -41,5 +41,15 @@ try {
   attached=[{id:'file',storage_path:'question/notes.txt',file_ext:'txt'}];
   assert.equal((await call('download')).watermarked,false);
   assert.equal(signed.at(-1)[0],'question/notes.txt');
+  row.shelf='question';row.price=1000;attached=[];
+  benefit={data:{active:false}};
+  assert.equal((await call('view')).code,'need_purchase');
+  benefit={data:{active:true,label:'김** · 0123456789'}};
+  assert.equal((await call('view')).memberMark,benefit.data.label);
+  assert.equal((await call('download')).memberMark,benefit.data.label);
+  row.delivery='view';
+  assert.equal((await call('download')).code,'view_only');
+  benefit={error:{}};
+  assert.equal((await call('view')).code,'need_purchase');
   console.log('회원·방식 무관 동일한 A안 제공, 화면 전용·로그인 및 일반 파일 확인');
 } finally { hook.deregister(); delete globalThis.Deno; delete globalThis.testLabClient; }

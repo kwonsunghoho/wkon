@@ -17,8 +17,8 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const FN_VERSION = "2026-12-11d";
-const FN_FEATURES = ["signed_url", "password", "watermark", "view_mode", "audit", "external_url", "paid", "multi_file", "admin_free", "common_watermark", "watermark_a6"];
+const FN_VERSION = "2026-12-18a";
+const FN_FEATURES = ["signed_url", "password", "watermark", "view_mode", "audit", "external_url", "paid", "multi_file", "admin_free", "common_watermark", "watermark_a6", "regular_shelf"];
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -107,7 +107,12 @@ Deno.serve(async (req) => {
     // 돈을 안 낸 사람에게 비밀번호부터 묻는 건 순서가 뒤집힌 것이다.
     // ⚠️ 조회 자체가 실패하면(테이블 미생성 등) 열어 주지 말고 멈춘다 —
     //    여기서 통과시키면 유료 자료가 영구 무료가 된다(프로젝트 공통 규칙).
-    if (Number(res.price) > 0) {
+    // 인증한 본인의 정규반만 확인한다. 자료별 비밀번호, 열람 전용, 이용 이력은 그대로 적용한다.
+    const library = ["airline", "question"].includes(res.shelf);
+    const { data: benefit, error: benefitError } = library
+      ? await supa.rpc("regular_shelf_access") : { data: null, error: null };
+    const regular = !benefitError && benefit?.active === true && !!benefit.label;
+    if (Number(res.price) > 0 && !regular) {
       // 관리자는 값을 묻지 않는다(2026-08-10 오너 "관리자는 자료 그냥 무료로 받게").
       // ⚠️ 조회 실패는 관리자 아님으로 본다 — 잠그는 쪽이 안전하다(영구 무료 결함 규칙).
       const { data: me } = await admin
@@ -275,6 +280,7 @@ Deno.serve(async (req) => {
       title: res.title,
       fileLabel: list.length > 1 ? (picked.label || null) : null,
       mode: wantDownload ? "download" : "view",
+      memberMark: regular && isPdf ? benefit.label : null,
       watermarked: useCommon,
     });
   } catch (e) {

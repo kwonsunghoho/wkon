@@ -51,7 +51,7 @@
    document.querySelector('.ac-intro p').textContent=k==='term'?'주차별 과목과 담당 강사, 휴강일을 확인하세요.':k==='intake'?'최종 상담부터 반 배정과 결제 확인까지 관리합니다.':'담당 반의 제출물을 확인하고 피드백을 남겨 주세요.';
    for(const b of tools.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===k));
    $('ctPanel').hidden=!tab;$('acTools').hidden=!!tab||($('acPlan').hidden&&$('acRegister').hidden);
-   $('acAdmin').hidden=true;$('acFeedbackList').hidden=!!tab||!$('acCourse').value;$('acUsage').hidden=!!tab;
+   $('acAdmin').hidden=true;$('acFeedbackList').hidden=!!tab||!$('acCourse').value;$('acUsage').hidden=!!tab;if($('learnUsage'))$('learnUsage').hidden=!!tab||!$('learnUsage').firstChild;
    $('acPlan').setAttribute('aria-expanded','false');$('acRegister').setAttribute('aria-expanded','false');
    history.replaceState(null,'',location.pathname+location.search+(k?'#'+k:''));
   }

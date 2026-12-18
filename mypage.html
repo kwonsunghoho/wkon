@@ -463,6 +463,7 @@
           <div class="v2-cs-h"><span class="v2-cs-t">내 수업</span></div>
           <p class="v2-cs-hint">과제를 제출하고 선생님의 피드백을 확인하세요.</p>
           <a class="v2-outline" href="academy.html">과제 · 피드백 열기</a>
+          <a class="v2-outline" id="learningArchive" hidden href="academy.html#archive">승준 아카이브</a>
           <a class="v2-outline" href="academy-desk.html" id="academyDeskEntry" hidden>선생님 피드백</a>
         </div>
         <div class="v2-card" id="operationsEntry" hidden>
@@ -1618,6 +1619,15 @@
         if (!error && data && (data.enrollments.length || data.teacher)) {
           document.getElementById('academyEntry').hidden = false;
           document.getElementById('academyDeskEntry').hidden = !data.teacher;
+          if(data.learning && data.enrollments.length){
+            document.getElementById('learningArchive').hidden=false;
+            if(Object.keys(data.timetables||{}).length)MONC.sb.rpc('academy_api',{p_action:'learn_home',p:{}}).then(({data:h})=>{
+              if(!h?.courses.length)return;
+              const tasks=h.courses.flatMap(c=>c.tasks);
+              const next=h.courses.filter(c=>c.next).sort((a,b)=>(a.next.day+a.time).localeCompare(b.next.day+b.time))[0];
+              document.querySelector('#academyEntry .v2-cs-hint').textContent='오늘 남은 과제 '+tasks.filter(t=>t.day===h.today&&!t.submitted_at).length+'개 · 피드백 '+tasks.filter(t=>t.published_at).length+'개'+(next?' · 다음 수업 '+next.next.day.slice(5).replace('-','/')+' '+next.time.slice(0,5)+' '+next.next.subject:'');
+            }).catch(()=>{});
+          }
         }
       }).catch(() => {});
       // 직원 입구만 확인한다. 일반 회원과 DB 미적용 환경에는 숨긴다.
