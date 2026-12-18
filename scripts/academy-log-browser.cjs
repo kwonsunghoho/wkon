@@ -30,9 +30,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      const html=fs.readFileSync(file,'utf8');
      const styles=html.match(/<style[^>]*>[\s\S]*?<\/style>/g).join('');
      const top=html.slice(html.indexOf('<main class="v2">'),html.indexOf('<section id="study-today"')).replace('style="display:none;"','');
-     const card=html.slice(html.indexOf('<div class="v2-card" id="academyEntry"'),html.indexOf('<div class="v2-card" id="operationsEntry"'));
-     const rpc=html.slice(html.indexOf("MONC.sb.rpc('academy_api', { p_action: 'bootstrap'"),html.indexOf('// 직원 입구만 확인'));
-     return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="tokens.css">'+styles+top+card+'<div id="operationsEntry" hidden></div><script src="supabase-config.js"></script><script>'+rpc+'</script></div></main></html>'});
+     const card=html.slice(html.indexOf('<div class="v2-card" id="academyEntry"'),html.indexOf('<details class="v2-fold" id="sec-answers"'));
+     const rpc=html.slice(html.indexOf("MONC.sb.rpc('academy_api', { p_action: 'bootstrap'"),html.indexOf('// 승자각 제출 카드가 답변 제목'));
+     return r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="tokens.css">'+styles+top+card+'<script src="supabase-config.js"></script><script>'+rpc+'</script></div></main></html>'});
     }
     if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 담당자',role:'admin'}),sb:{rpc:window.localCall,auth:{onAuthStateChange(){}}}};`});
     if(!/^(monc-hub\.(js|css)|operations-nav\.(js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
@@ -148,6 +148,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.reload();await p.waitForSelector('#gdTask');await week(1);
    assert.match(await p.inputValue('#gdTask'),/스크립트/);
    await p.goto(base+'academy-desk.html?new=1#term');await p.waitForSelector('#ctPlan');
+   await p.fill('[name=title]','수요일 정규반');await p.fill('[name=starts]','2026-12-16');
+   await p.click('#ctPlan button');await p.waitForSelector('#ctRunning');
+   assert.match(await p.innerText('#ctRunning'),/4회차/);
+   assert.match(await p.innerText('#ctPractice'),/자동 배정할 과제는 없습니다/);
+   await p.evaluate(()=>{document.querySelector('#ctPreview').scrollIntoView({block:'start',behavior:'instant'})});
+   if(process.env.MONC_CLASS_SHOTS)await p.screenshot({path:path.join(process.env.MONC_CLASS_SHOTS,'running'+width+'.png')});
    await p.fill('[name=title]','화요일 정규반');await p.fill('[name=starts]',f.term.starts);
    await p.click('#ctPlan button');await p.waitForSelector('#ctPractice');
    assert.match(await p.innerText('#ctPractice'),/1주차 매일 과제 4건/);
