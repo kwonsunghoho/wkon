@@ -22,5 +22,31 @@ try{
  const e=b.enrollments.find(x=>x.course_id===course_id);
  assert.equal(e.starts_on,ongoing.starts);assert.equal(e.ends_on,'2027-06-29');
  assert.equal((await ac(student,'log_read',{enrollment:e.id})).units.length,9);
+ // 12월 11일에 개강한 금요반의 두 연속 공휴일은 수업·과제 회차에 포함되지 않는다.
+ await at('2026-12-21 16:00');
+ const friday={...term,title:'기존 금요반',starts:'2026-12-11',time:'14:00'};
+ const days=['2026-12-11','2026-12-18','2027-01-08','2027-01-15','2027-01-22','2027-01-29','2027-02-05','2027-02-12'];
+ const preview=await post(0,'preview',friday);
+ assert.deepEqual(preview.lessons.filter(l=>l.pause).map(l=>l.day),['2026-12-25','2027-01-01']);
+ assert.deepEqual(preview.lessons.filter(l=>!l.pause).map(l=>l.day),days);
+ assert.deepEqual(preview.practice.weeks,[2,3,4,5,6,7]);
+ assert.equal(preview.practice.count,24);
+ const created=await post(0,'create',{...friday,preview:preview.lessons,book_revision:preview.practice.revision});
+ assert.deepEqual(created.practice,preview.practice);
+ const actual=(await post(0,'board')).terms.find(t=>t.course_id===created.course_id);
+ assert.deepEqual(actual.lessons.map(l=>l.day),days);
+ assert.equal(actual.tasks,24);
+ assert.equal(actual.book_linked,true);
+ await ac(0,'book_publish',{revision:1,units:units.map(w=>({...w,kind:'',task:''}))});
+ const other={...friday,title:'로그북 전용 금요반',time:'18:00'};
+ const plan=await post(0,'preview',other);
+ assert.deepEqual(plan.practice,{count:0,weeks:[],revision:2});
+ const plain=await post(0,'create',{...other,preview:plan.lessons,book_revision:plan.practice.revision});
+ assert.deepEqual(plain.practice,plan.practice);
+ const last=(await post(0,'board')).terms.find(t=>t.course_id===plain.course_id);
+ assert.deepEqual(last.lessons.map(l=>l.day),days);
+ assert.equal(last.tasks,0);
+ assert.equal(last.book_linked,true);
+ console.log('연속 공휴일 2회, 실제 수업 8회, 일반 과제 24건·로그북 전용 0건 확인 완료');
  console.log('지난 개강일, 종강 차단, 마감 과제 제외, 학생 추가, 수강 만료일과 로그북 확인 완료');
 }finally{await db.close()}
