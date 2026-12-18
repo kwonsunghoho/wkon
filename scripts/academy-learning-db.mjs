@@ -13,6 +13,7 @@ export async function learningFixture(){
  begin if not public.monc_is_student() then return '{"ok":false}';end if;return '{"ok":true}';end $$;
  grant usage on schema academy_private to authenticated;`);
  for(const file of ['supabase/migrations/20261218040705_monc_academy_learning.sql','supabase/migrations/20261218040751_monc_regular_library.sql'])await db.exec(await readFile(file,'utf8'));
+ if(process.env.MONC_EXPANSION==='1')await db.exec(await readFile('supabase/migrations/20261218055500_monc_course_expansion.sql','utf8'));
  await db.exec(`create table public.learning_clock(t timestamptz);
  insert into public.learning_clock values ('2026-12-20 13:00+09');
  create function public.class_now() returns timestamptz language sql stable security definer as $$select t from public.learning_clock$$;

@@ -3,14 +3,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 (async()=>{
  const {termFixture}=await import('./academy-term-db.mjs');
  for(const width of [375,1280,768]){
- const f=await termFixture();
+ const expanded=process.argv.includes('--expanded');
+ const f=expanded?await (await import('./flight-db.mjs')).flightFixture():await termFixture();
+ if(expanded)await f.db.exec(fs.readFileSync('supabase/migrations/20261218055500_monc_course_expansion.sql','utf8'));
  const {ac,post,term,prepare,create,student,people}=f;
  const browser=await chromium.launch({channel:'msedge'});
  try{
  await prepare();
- const course=await create({...term,starts:'2027-05-06',title:'객실 정규반 · 목요일 오후'});
+ const title=expanded?'면접 집중 · 화요일':'객실 정규반 · 목요일 오후';
+ const course=expanded?await create({...term,title,track:'one3',slots:term.slots.slice(0,3),starts:'2027-03-02',valid_until:'2027-04-30'}):await create({...term,starts:'2027-05-06',title});
  const {id}=await post(3,'inquiry',{code:'K-1032',channel:'kakao'});
- await post(0,'final',{id,revision:0,months:6,method:'card'});
+ if(!expanded)await post(0,'final',{id,revision:0,months:6,method:'card'});
  await post(3,'inquiry',{code:'N-1033',channel:'naver'});
  const base='http://127.0.0.1:5559/',errors=[];
   const p=await browser.newPage({viewport:{width,height:width===375?812:900},timezoneId:'Asia/Seoul'});
@@ -26,7 +29,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await route.fulfill({path:path.resolve(file)});
   });
   await p.exposeFunction('localAcademy',async a=>{try{return {data:await ac(role===4?student:people[role],a.p_action,a.p),error:null};}catch(e){console.log(a.p_action,e.message);return {error:{message:e.message}};}});
-  const visit=async(i,k)=>{role=i;await p.goto(base+(i===4?'academy.html':'academy-desk.html?staff='+i+'#'+k));if(i===4){await p.waitForSelector('#acEnrollment option',{state:'attached'});await p.selectOption('#acEnrollment',{label:'객실 정규반 · 목요일 오후'});await p.click('#acMyTerm summary');}
+  const visit=async(i,k)=>{role=i;await p.goto(base+(i===4?'academy.html':'academy-desk.html?staff='+i+'#'+k));if(i===4){await p.waitForSelector('#acEnrollment option',{state:'attached'});await p.selectOption('#acEnrollment',{label:title});await p.click('#acMyTerm summary');}
   await p.waitForSelector(i===4?'#acMyTerm .ct-days':k==='term'?'#ctPick':'#ctSearch');};
   const shot=async key=>{
    await p.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0);});
@@ -35,31 +38,44 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    if(process.env.MONC_TERM_SHOTS){
     const size=p.viewportSize();
     await p.setViewportSize({width,height:Math.max(size.height,await p.evaluate(()=>document.documentElement.scrollHeight))});
-    await p.screenshot({path:path.join(process.env.MONC_TERM_SHOTS,'class-'+key+width+'.png'),fullPage:true});
+    await p.screenshot({path:path.join(process.env.MONC_TERM_SHOTS,(expanded?'expand-':'class-')+key+width+'.png'),fullPage:true});
     await p.setViewportSize(size);
    }
   };
   const click=async k=>p.locator('[data-term="'+k+'"]').first().click();
   await visit(2,'term');await shot('plan');
-  await click('new');await p.fill('#ctPlan [name=title]','객실 정규반 · 금요일 오후');
+  await click('new');if(expanded){
+   await p.selectOption('#ctPlan [name=track]','one3');
+   await p.fill('#ctPlan [name=valid_until]','2027-05-31');
+   assert.equal(await p.locator('#ctSlots select').count(),3);
+  }
+  await p.fill('#ctPlan [name=title]',expanded?'면접 집중 · 금요일':'객실 정규반 · 금요일 오후');
   await p.fill('#ctPlan [name=starts]','2027-04-02');
   await p.click('#ctPlan button');await p.waitForSelector('#ctPreview .ct-days');await shot('form');
   {
-   await click('confirm');await p.waitForSelector('#ctPick');assert.equal(await p.locator('#ctPick option').count(),2);
+   await click('confirm');await p.waitForSelector('#ctPick');assert.equal(await p.locator('#ctPick option').count(),expanded?3:2);
    await click('pause');await click('skip');await p.waitForSelector('#ctBody .ct-pause');await click('confirm');await p.waitForSelector('#ctPick');
   }
   await p.click('[data-view=intake]');await p.waitForSelector('#ctSearch');await shot('cases');
+  if(expanded){
+   await p.locator('.ct-cases li:has-text("K-1032") [data-term=final]').click();
+   await p.selectOption('#ctForm [name=months]','one3');
+   await p.selectOption('#ctForm [name=method]','card');
+   await p.click('#ctSubmit');await p.waitForSelector('[data-term=assign]');
+  }
   await p.locator('#ctSearch select').selectOption('all');await p.click('#ctSearch button');
   await p.waitForSelector('#ctBody:not([aria-busy])');
   {
-   await click('assign');await p.selectOption('#ctForm [name=course_id]',course.course_id);
+   await click('assign');
+   if(expanded)assert.equal(await p.locator('#ctForm [name=course_id] option').count(),3);
+   await p.selectOption('#ctForm [name=course_id]',course.course_id);
    await p.fill('#ctFind','김하늘');await click('lookup');await p.waitForSelector('#ctMember option:nth-child(2)',{state:'attached'});
    await p.selectOption('#ctMember',student);await shot('link');await p.click('#ctSubmit');
    await p.waitForSelector('[data-term=paid]');await click('paid');await p.fill('[name=receipt]','TEST-TERM-100');await p.fill('[name=amount]','990000');
    await shot('payment');await p.click('#ctSubmit');await p.waitForSelector('.ct-case:has-text("등록 완료")');
   }
-  await visit(4,'');await shot('student');
-  assert.equal(await p.locator('#acMyTerm .ct-days li:not(.ct-pause)').count(),8);
+  if(expanded)await f.at('2027-03-02 13:59');await visit(4,'');await shot('student');
+  assert.equal(await p.locator('#acMyTerm .ct-days li:not(.ct-pause)').count(),expanded?3:8);
   await visit(3,'intake');assert.equal(await p.locator('[data-term=assign],[data-term=paid]').count(),0);
   await click('inquiry');await p.fill('[name=code]','TEST-'+width);await p.click('#ctSubmit');
   await p.waitForSelector('.ct-case:has-text("TEST-'+width+'")');

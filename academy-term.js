@@ -1,13 +1,21 @@
-// 객실 정규반 8회 편성과 상담부터 결제 확인까지. 실제 결제 수단을 호출하지 않는다.
+// 과정별 편성과 상담부터 결제 확인까지. 실제 결제 수단을 호출하지 않는다.
 (function(){
  'use strict';
  const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
  const day=d=>new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Seoul'}).format(new Date(d+'T00:00:00+09:00'));
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const $=id=>document.getElementById(id);
+ const tracks={regular:'객실 정규반',short:'단기반',one3:'1대1 · 3회',one6:'1대1 · 6회',ke20:'KE20',pilot:'운항승무원',care:'올케어'};
+ const counts={regular:8,one3:3,one6:6,ke20:4,care:8};
+ const courseLabel=x=>x.months?x.months+'개월':tracks[x.track]||'';
  const choices=(rows,v)=>rows.map(([k,t])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(t)}</option>`).join('');
  const btn=(t,key,id='',primary=false)=>`<button type="button" data-term="${key}" data-id="${esc(id)}" class="${primary?'ac-primary':''}">${esc(t)}</button>`;
- const period=t=>t.time.slice(0,5)+'–'+String(+t.time.slice(0,2)+2).padStart(2,'0')+t.time.slice(2,5);
+ const minutes=k=>k==='one3'||k==='one6'?90:120;
+ const period=t=>{
+  const end=t.lessons.find(x=>x.end)?.end;
+  const m=+t.time.slice(0,2)*60 + +t.time.slice(3,5)+minutes(t.track);
+  return t.time.slice(0,5)+'–'+(end?end.slice(0,5):Math.floor(m/60)+':'+String(m%60).padStart(2,'0'));
+ };
  const lessons=t=>[...t.lessons,...(t.pauses||[]).filter(d=>d>=t.starts).map(d=>({day:d,pause:'일정 변경'}))].sort((a,b)=>a.day.localeCompare(b.day));
  const caption=t=>`<p class="ac-meta">${esc(t)}</p>`;
  function agenda(t){
@@ -21,11 +29,11 @@
   el.hidden=!t;if(!t){el.innerHTML='';return;}
   const now=new Intl.DateTimeFormat('sv-SE',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Seoul'}).format(new Date());
   const next=t.lessons.find(x=>x.day>today()||x.day===today()&&x.end.slice(0,5)>now);
-  el.innerHTML=`<div class="ct-hero"><small>${next?'다음 수업 · '+next.seq+'회':'8회 수업 종료'}</small><strong>${next?day(next.day)+' · '+period(t):'수강 기록'}</strong>
+  el.innerHTML=`<div class="ct-hero"><small>${next?'다음 수업 · '+next.seq+'회':t.lessons.length+'회 수업 종료'}</small><strong>${next?day(next.day)+' · '+period(t):'수강 기록'}</strong>
    <span>${next?esc(next.subject)+' · '+esc(next.teacher)+' 선생님':''}</span></div>
    <details><summary>전체 시간표 <span>수강 만료 ${esc(t.ends)}</span></summary>${agenda(t)}</details>`;
  }
- const messages={invalid_timetable:'화~토요일, 12~20시 시작으로 8회 편성을 확인해 주세요.',future_class:'지금 이후의 첫 수업 시간을 선택해 주세요.',invalid_skip:'개강 후 2~8회 중 아직 시작하지 않은 수업을 선택해 주세요.',teacher_busy:'같은 시간에 강사 일정이 있습니다. 요일·시각 또는 강사를 바꿔 주세요.',rooms_full:'해당 시간에 두 수업이 이미 편성돼 있습니다.',teacher_away:'담당 강사의 휴무·외근·근무 시간과 겹칩니다.',teacher_required:'모든 주차의 과목과 활성 강사를 지정해 주세요.',calendar_missing:'2027년 말까지 공휴일 검수가 끝났습니다. 이후 수업은 달력 갱신이 필요합니다.',preview_changed:'편성이 바뀌었습니다. 미리보기를 다시 확인해 주세요.',duplicate_code:'이미 등록된 상담번호입니다.',stale_case:'다른 직원이 처리했습니다. 목록을 새로고침해 주세요.',duplicate_sale:'이미 연결된 거래번호입니다. 기존 실적을 확인해 주세요.',already_assigned:'같은 반의 등록 내역이 있습니다.',invalid_sale:'원거래 번호와 결제일, 금액을 확인해 주세요.',refund_invalid:'환불 가능 잔액을 다시 확인해 주세요.',invalid_term:'수업이 종료되었거나 선택할 수 없는 반입니다.',member_unavailable:'회원 상태를 다시 확인해 주세요.',forbidden:'직무 권한과 필수 교육 승인을 확인해 주세요.'};
+ const messages={common_curriculum:'정규반 공통 과목이 변경되었습니다. 다시 불러와 주세요.',expiry_short:'마지막 수업일까지 포함하는 수강 만료일이 필요합니다. 휴강 시에도 기존 만료일은 유지됩니다.',private_full:'이미 다른 학생과 연결된 1대1 수업입니다.',invalid_timetable:'화~토요일, 12~20시 시작으로 과정과 회차을 확인해 주세요.',future_class:'지금 이후의 첫 수업 시간을 선택해 주세요.',invalid_skip:'개강 후 2회부터 중 아직 시작하지 않은 수업을 선택해 주세요.',teacher_busy:'같은 시간에 강사 일정이 있습니다. 요일·시각 또는 강사를 바꿔 주세요.',rooms_full:'해당 시간에 두 수업이 이미 편성돼 있습니다.',teacher_away:'담당 강사의 휴무·외근·근무 시간과 겹칩니다.',teacher_required:'모든 주차의 과목과 활성 강사를 지정해 주세요.',calendar_missing:'2027년 말까지 공휴일 검수가 끝났습니다. 이후 수업은 달력 갱신이 필요합니다.',preview_changed:'편성이 바뀌었습니다. 미리보기를 다시 확인해 주세요.',duplicate_code:'이미 등록된 상담번호입니다.',stale_case:'다른 직원이 처리했습니다. 목록을 새로고침해 주세요.',duplicate_sale:'이미 연결된 거래번호입니다. 기존 실적을 확인해 주세요.',already_assigned:'같은 반의 등록 내역이 있습니다.',invalid_sale:'원거래 번호와 결제일, 금액을 확인해 주세요.',refund_invalid:'환불 가능 잔액을 다시 확인해 주세요.',invalid_term:'수업이 종료되었거나 선택할 수 없는 반입니다.',member_unavailable:'회원 상태를 다시 확인해 주세요.',forbidden:'직무 권한과 필수 교육 승인을 확인해 주세요.'};
  function desk({api,reload}){
   const box=$('ctBody'),tools=$('ctTools'),notice=$('ctNotice');
   let state,tab='',selected='',draft=null,filters={offset:0,query:'',filter:'open'},version=0,busy=false,retry;
@@ -77,30 +85,53 @@
   }
   function schedule(){
    const t=selectedTerm();
-   box.innerHTML=`<header class="ct-head"><h2>정규반 시간표</h2>${state.plan?btn('새 반 편성','new','',true):''}</header>
-    ${t?`<select id="ctPick" aria-label="8회 정규반">${choices(state.terms.map(x=>[x.course_id,x.title]),t.course_id)}</select>
-     <div class="ct-hero"><small>객실 정규반 · 8회</small><strong>${day(t.starts)} – ${day(t.lessons[7].day)}</strong><span>매주 ${'일월화수목금토'[new Date(t.starts+'T12:00:00Z').getUTCDay()]}요일 · ${period(t)} · 120분</span></div>
-     ${state.plan&&t.lessons.some(x=>x.seq>1&&x.day>=today())?'<div class="ct-manage">'+btn('휴강 일정 변경','pause')+'</div>':''}${agenda(t)}${caption('공휴일과 휴강은 이후 수업을 한 주씩 미룹니다. 수강 만료일은 실제 개강일 기준입니다.')}`:
-     `<div class="ct-empty"><h3>아직 편성된 정규반이 없습니다.</h3>${caption(state.plan?'첫 반의 주차별 과목과 강사를 정하면 다음 반부터 그대로 불러옵니다.':'담당하는 8회 정규반이 이곳에 표시됩니다.')}</div>`}`;
+   box.innerHTML=`<header class="ct-head"><h2>과정 시간표</h2>${state.plan?btn('새 반 편성','new','',true):''}</header>
+    ${t?`<select id="ctPick" aria-label="과정 선택">${choices(state.terms.map(x=>[x.course_id,x.title]),t.course_id)}</select>
+     <div class="ct-hero"><small>${tracks[t.track]||tracks.regular}${minutes(t.track)===90?'':' · '+t.lessons.length+'회'}</small><strong>${day(t.starts)} – ${day(t.lessons.at(-1).day)}</strong><span>매주 ${'일월화수목금토'[new Date(t.starts+'T12:00:00Z').getUTCDay()]}요일 · ${period(t)} · ${minutes(t.track)}분${t.valid_until?' · 만료 '+esc(t.valid_until):''}</span></div>
+     ${state.plan&&t.lessons.some(x=>x.seq>1&&x.day>=today())?'<div class="ct-manage">'+btn('휴강 일정 변경','pause')+'</div>':''}${agenda(t)}${caption('공휴일과 휴강은 이후 수업을 한 주씩 미룹니다. '+(t.valid_until?'지정한 수강 만료일은 유지됩니다.':'수강 만료일은 실제 개강일 기준입니다.'))}`:
+     `<div class="ct-empty"><h3>아직 편성된 수업이 없습니다.</h3>${caption(state.plan?'첫 반의 주차별 과목과 강사를 정하면 다음 반부터 그대로 불러옵니다.':'담당하는 수업이 이곳에 표시됩니다.')}</div>`}`;
    if(t)$('ctPick').onchange=e=>{selected=e.target.value;schedule();};
   }
   function create(){
-   const source=state.terms[0];
+   const recent=k=>state.terms.find(t=>(t.track||'regular')===k);
    box.innerHTML=`<header class="ct-head"><h2>새 반 편성</h2>${btn('목록','back')}</header>
-    <form id="ctPlan"><div class="ct-fields"><label>반 이름<input name="title" placeholder="예시 · 화요일 오후반" required maxlength="96"></label>
-    <label>첫 수업 예정일<input name="starts" type="date" required min="${today()}" max="2027-11-12"></label>
+    <form id="ctPlan"><div class="ct-fields"><label>과정<select name="track">${choices(Object.entries(tracks))}</select></label>
+    <label id="ctCount">수업 횟수<select name="count">${choices(Array.from({length:8},(_,i)=>[i+1,i+1+'회']),8)}</select></label>
+    <label id="ctEnd">수강 만료일<input name="valid_until" type="date"></label></div>
+    <div id="ctRule"></div><div class="ct-fields"><label>반 이름<input name="title" placeholder="예시 · 화요일 오후반" required maxlength="96"></label>
+    <label>첫 수업 예정일<input name="starts" type="date" required min="${today()}" max="2027-12-31"></label>
     <label>시작 시각<input name="time" type="time" min="12:00" max="20:00" required value="14:00"></label></div>
-    ${caption('화~토요일 주 1회 · 120분 수업입니다. 공휴일을 건너뛰고 대체공휴일은 수업합니다.')}
+    <p id="ctLength" class="ac-meta"></p>
     <h3>주차별 과목과 강사</h3>
-    ${source?caption('최근 편성한 '+source.title+' 기준입니다. 이 반에서 바꾼 내용은 기존 반에 영향을 주지 않습니다.') :''}
-    <div class="ct-slots">${Array.from({length:8},(_,i)=>{
-     const x=source?.lessons[i];
-     return `<div><b>${i+1}회</b><input aria-label="${i+1}회 과목" name="subject" placeholder="과목" required maxlength="40" value="${esc(x?.subject)}"><select aria-label="${i+1}회 강사" name="staff" required>${choices([['','강사 선택'],...state.teachers.map(t=>[t.id,t.name])],x?.staff)}</select></div>`;
-    }).join('')}</div><div class="ac-actions"><button class="ac-primary">시간표 미리보기</button></div></form><div id="ctPreview"></div>`;
+    <div id="ctCopy"></div><div class="ct-slots" id="ctSlots"></div>
+    <div class="ac-actions"><button class="ac-primary">시간표 미리보기</button></div></form><div id="ctPreview"></div>`;
+   const inputs=$('ctPlan').elements;
+   function fields(reset){
+    const k=inputs.track.value,regular=k==='regular',source=recent(k);
+    if(reset)inputs.count.value=counts[k]||source?.lessons.length||1;
+    const fixed=!!counts[k];
+    inputs.count.disabled=fixed;
+    $('ctCount').hidden=fixed;
+    inputs.valid_until.required=!regular;
+    inputs.valid_until.disabled=regular;
+    $('ctEnd').hidden=regular;
+    $('ctLength').textContent='화~토요일 주 1회 · '+minutes(k)+'분 수업입니다. 공휴일을 건너뛰고 대체공휴일은 수업합니다.';
+    $('ctRule').innerHTML=caption(regular?'8회 수업 · 등록 시 6개월 또는 1년을 선택합니다.':
+      (fixed?counts[k]+'회 수업 · ':'')+'마지막 수업일까지 포함해 만료일을 지정하세요. 정규반 자동 과제와 무료 자료, 등록 점수는 적용되지 않습니다.');
+    $('ctCopy').innerHTML=source&&regular?caption('첫 정규반의 공통 과목입니다. 이번 반의 담당 강사를 확인하세요.'):source?caption('최근 편성한 '+source.title+' 기준입니다. 변경은 새 반에만 적용됩니다.'):'';
+    const previous=reset?[]:Array.from($('ctSlots').children,row=>({subject:row.querySelector('input').value,staff:row.querySelector('select').value}));
+    $('ctSlots').innerHTML=Array.from({length:+inputs.count.value},(_,i)=>{
+     const x=previous[i]||source?.lessons[i];
+     return `<div><b>${i+1}회</b><input aria-label="${i+1}회 과목" name="subject" ${regular&&source?'readonly':''} placeholder="과목" required maxlength="40" value="${esc(x?.subject)}"><select aria-label="${i+1}회 강사" name="staff" required>${choices([['','강사 선택'],...state.teachers.map(t=>[t.id,t.name])],x?.staff)}</select></div>`;
+    }).join('');
+   }
+   inputs.track.onchange=()=>fields(true);
+   inputs.count.onchange=()=>fields(false);
+   fields(true);
    $('ctPlan').oninput=()=>{$('ctPreview').replaceChildren();draft=null;};
    $('ctPlan').onsubmit=wrap(async e=>{
     const f=new FormData(e.target);
-    await preview({title:f.get('title'),starts:f.get('starts'),time:f.get('time'),slots:f.getAll('subject').map((subject,i)=>({subject,staff:f.getAll('staff')[i]}))});
+    await preview({track:f.get('track'),valid_until:f.get('valid_until'),title:f.get('title'),starts:f.get('starts'),time:f.get('time'),slots:f.getAll('subject').map((subject,i)=>({subject,staff:f.getAll('staff')[i]}))});
    });
   }
   async function preview(p){
@@ -109,9 +140,9 @@
    draft={...p,preview:plan.lessons};
    const target=skip?box:$('ctPreview');
    target.innerHTML=`<header class="ct-head"><h2>${skip?'휴강 후 시간표':'편성 확인'}</h2>${skip?btn('취소','back'):''}</header>
-    <strong>${esc(plan.title)} · ${period(plan)}</strong>${agenda(plan)}
-    ${caption(skip?'휴강일 이후 일정과 종강일만 미룹니다. 수강 만료일과 기존 수동 과제는 유지됩니다.':'확정하면 8회가 팀 일정에 표시되고 주차별 강사가 이 반의 담당자로 연결됩니다.')}
-    ${btn(skip?'휴강 확정':'8회 편성 확정','confirm','',true)}`;
+    <strong>${esc(plan.title)} · ${period(plan)}${plan.valid_until?' · 만료 '+esc(plan.valid_until):''}</strong>${agenda(plan)}
+    ${caption(skip?'휴강일 이후 일정과 종강일만 미룹니다. 수강 만료일과 기존 수동 과제는 유지됩니다.':'확정하면 '+(plan.sessions||8)+'회가 팀 일정에 표시되고 주차별 강사가 이 반의 담당자로 연결됩니다.')}
+    ${btn(skip?'휴강 확정':(plan.sessions||8)+'회 편성 확정','confirm','',true)}`;
    target.scrollIntoView({block:'start'});
   }
   function cases(){
@@ -128,7 +159,7 @@
     if(x.paid&&state.refund&&x.balance>0)actions+=btn('환불 기록','refund',x.id);
     return `<li><div><div class="ct-case"><span>${esc(step)}</span><strong>${esc(x.code)}</strong></div>
       ${caption([channels[x.channel],day(new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(x.created))),'접수 '+x.opened,x.final?'최종 '+x.final:''].filter(Boolean).join(' · '))}
-      ${x.final?caption([x.student,x.course,x.months+'개월',roles[x.method],x.registrar?'배정 '+x.registrar:'',x.verified?'확인 '+x.verified:''].filter(Boolean).join(' · ')):''}
+      ${x.final?caption([x.student,x.course,courseLabel(x),roles[x.method],x.registrar?'배정 '+x.registrar:'',x.verified?'확인 '+x.verified:''].filter(Boolean).join(' · ')):''}
       ${x.receipt?caption(x.receipt+' · 잔액 '+x.balance.toLocaleString('ko-KR')+'원'):''}</div><div class="ct-actions">${actions}</div></li>`;
    };
    box.innerHTML=`<header class="ct-head"><h2>상담·등록</h2>${state.consult?btn('상담 접수','inquiry','',true):''}</header>
@@ -137,7 +168,7 @@
      <input name="query" aria-label="상담번호" maxlength="40" placeholder="상담번호" value="${esc(filters.query)}"><button>조회</button></form>
     <ul class="ct-cases">${state.cases.slice(0,50).map(row).join('')||'<li class="ct-empty">조회된 상담이 없습니다.</li>'}</ul>
     <div class="ct-actions">${filters.offset?btn('이전','prev'):''}${state.cases.length>50?btn('다음','next'):''}</div>
-    ${caption('객실 정규반 전용입니다. 상담 접수 → 최종 상담 → 회원과 반 연결 → 결제 확인 순서로 등록됩니다.')}`;
+    ${caption('상담 접수 → 최종 상담 → 회원과 반 연결 → 결제 확인 순서로 등록됩니다.')}`;
    $('ctSearch').onsubmit=wrap(async e=>{filters={...Object.fromEntries(new FormData(e.target)),offset:0};await load();});
   }
   function form(k,x){
@@ -152,17 +183,17 @@
    }
    if(k==='final'){
     body=`${caption('등록을 성사시킨 본인이 확인해 주세요. 결제가 확인되면 현재 계정에 실적이 연결됩니다.')}
-     <label>과정<select name="months" required><option value="">기간 선택</option><option value="6">6개월 · 7점</option><option value="12">1년 · 9점</option></select></label>
+     <label>과정<select name="months" required><option value="">기간 선택</option><option value="6">6개월 · 7점</option><option value="12">1년 · 9점</option>${choices(Object.entries(tracks).slice(1).map(([k,v])=>[k,v+' · 점수 제외']))}</select></label>
      <label>결제 방식<select name="method" required><option value="">결제 방식 선택</option><option value="card">카드 단말기</option><option value="transfer">계좌이체</option></select></label>`;
     cta='내가 최종 상담한 건으로 확정';done='최종 상담자를 기록했습니다. 학생 등록 담당자가 회원과 반을 연결할 수 있습니다.';
    }
    if(k==='assign'){
-    const terms=state.terms.filter(t=>t.lessons[7].day>=today());
-    if(!terms.length){box.innerHTML=start+caption('먼저 정규반 시간표를 편성해 주세요.');return;}
-    body=`<label>편성된 정규반<select name="course_id" required>${choices([['','반 선택'],...terms.map(t=>[t.course_id,t.title+' · '+t.starts+' '+t.time.slice(0,5)])])}</select></label>
+    const terms=state.terms.filter(t=>(t.track||'regular')===(x.track||'regular')&&t.lessons.at(-1).day>=today());
+    if(!terms.length){box.innerHTML=start+caption('먼저 '+(tracks[x.track]||tracks.regular)+' 시간표를 편성해 주세요.');return;}
+    body=`<label>편성된 반<select name="course_id" required>${choices([['','반 선택'],...terms.map(t=>[t.course_id,t.title+' · '+t.starts+' '+t.time.slice(0,5)+(t.valid_until?' · 만료 '+t.valid_until:'')])])}</select></label>
      <label>회원 이름 또는 이메일</label><div class="ct-find"><input id="ctFind" aria-label="회원 이름 또는 이메일" minlength="2" required>${btn('회원 찾기','lookup')}</div>
      <label>몬크 회원<select name="member_id" required id="ctMember"><option value="">먼저 검색해 주세요</option></select></label>
-     ${caption('이름과 이메일을 대조하세요. 결제 확인 후 실제 개강일부터 '+x.months+'개월간 수강할 수 있습니다.')}`;
+     ${caption(!x.months?'이름과 이메일, 반의 만료일을 대조하세요. 결제 확인 후 수강할 수 있습니다.':'이름과 이메일을 대조하세요. 결제 확인 후 실제 개강일부터 '+x.months+'개월간 수강할 수 있습니다.')}`;
     cta='회원과 반 연결';done='회원과 반을 연결했습니다. '+roles[x.method]+' 담당자의 결제 확인을 기다립니다.';
    }
    if(k==='paid'){
@@ -177,11 +208,12 @@
    }
    if(k==='refund'||k==='paid')body+=`<label>${k==='paid'?'결제':'이번 환불'} 금액 · 원<input name="amount" required type="number" min="1" max="${x.balance||1000000000}"></label>`;
    if(k==='close'){body=caption('등록하지 않은 상담을 종료합니다. 전체 내역에 기록이 남습니다.');cta='상담 종료';done='상담을 종료했습니다.';}
-   box.innerHTML=start+`<form id="ctForm">${x?caption([x.code,x.course,x.months?x.months+'개월':'',x.final?'최종 상담 '+x.final:''].filter(Boolean).join(' · ')):''}${body}
+   box.innerHTML=start+`<form id="ctForm">${x?caption([x.code,x.course,x.final?courseLabel(x):'',x.final?'최종 상담 '+x.final:''].filter(Boolean).join(' · ')):''}${body}
     <div class="ac-actions"><button class="ac-primary" id="ctSubmit">${cta}</button></div></form>`;
    if(k==='assign')$('ctFind').oninput=()=>{$('ctMember').innerHTML='<option value="">다시 검색해 주세요</option>';};
    $('ctForm').onsubmit=wrap(async e=>{
     const data=Object.fromEntries(new FormData(e.target));
+    if(k==='final'&&tracks[data.months]){data.track=data.months;data.months=0;}
     if(x)Object.assign(data,{id:x.id,revision:x.revision,sale_version:x.sale_version,code:x.code});
     await save(k,data,done);
    });
@@ -201,7 +233,7 @@
       '<select aria-label="휴강할 수업" id="ctPause">'+choices(t.lessons.filter(x=>x.seq>1&&x.day>=today()).map(x=>[x.day,x.seq+'회 · '+day(x.day)+' · '+x.subject]))+'</select><div class="ac-actions">'+btn('변경 내용 확인','skip','',true)+'</div>';
    }
    else if(k==='skip'){const t=selectedTerm();await preview({course_id:t.course_id,revision:t.revision,skip:$('ctPause').value});}
-   else if(k==='confirm'&&draft)await save('create',draft,draft.skip?'휴강을 반영했습니다.':'정규반과 팀 일정 8회를 등록했습니다.');
+   else if(k==='confirm'&&draft)await save('create',draft,draft.skip?'휴강을 반영했습니다.':'수업과 팀 일정을 등록했습니다.');
    else if(k==='next'||k==='prev'){filters.offset+=k==='next'?50:-50;await load();}
    else if(k==='lookup'){
     const query=$('ctFind').value.trim();if(query.length<2){status('두 글자 이상 입력해 주세요.',true);return;}

@@ -14,12 +14,12 @@
 <header class="ac-intro"><span class="ac-status" id="acScope">담당 수업</span><h1>수업 피드백</h1><p class="ac-muted">담당 반의 제출물을 확인하고 피드백을 남겨 주세요.</p></header>
 <p id="acMessage" class="ac-notice" role="status" aria-live="polite">권한을 확인하고 있어요.</p>
 <div id="acList" hidden>
-<nav id="ctTools" aria-label="수업 운영" hidden><button type="button" data-view="" aria-pressed="true">수업·피드백</button><button type="button" data-view="term">8회 시간표</button><button type="button" data-view="intake">상담·등록</button></nav>
+<nav id="ctTools" aria-label="수업 운영" hidden><button type="button" data-view="" aria-pressed="true">수업·피드백</button><button type="button" data-view="term">시간표</button><button type="button" data-view="intake">상담·등록</button></nav>
 <section id="ctPanel" class="ct-panel" hidden><p id="ctNotice" role="status"></p><div id="ctBody"></div></section>
 <nav id="acTools" hidden aria-label="수업 관리"><button id="acPlan" type="button">수업 편성</button><button id="acRegister" type="button">학생 등록</button></nav>
 <section class="ac-card" id="acAdmin" hidden>
 <div class="ac-actions"><h2 id="acManageTitle">수업 관리</h2><button type="button" id="acClose">닫기</button></div>
-<p class="ac-meta">새 객실 정규반은 8회 시간표에서 편성하고 상담·등록에서 회원과 연결합니다.</p><label for="acManageCourse">관리할 일반반</label><select id="acManageCourse"></select>
+<p class="ac-meta">새 과정은 시간표에서 편성하고 상담·등록에서 회원과 연결합니다.</p><label for="acManageCourse">관리할 일반반</label><select id="acManageCourse"></select>
 <div id="acPlanning">
 <label for="acTeacher">담당 선생님</label><select id="acTeacher"></select>
 <div class="ac-actions"><button type="button" class="ac-primary" id="acAddTeacher">담당 지정</button><button type="button" id="acRemoveTeacher">담당 해제</button></div>
@@ -36,6 +36,6 @@
 <details class="ac-card"><summary>과제 등록</summary><form id="acTaskForm"><label for="acTaskTitle">과제 제목</label><input id="acTaskTitle" required maxlength="160"><label for="acTaskPrompt">과제 안내</label><textarea id="acTaskPrompt" maxlength="12000"></textarea><div class="ac-row"><div><label for="acTaskKind">제출 종류</label><select id="acTaskKind"><option value="text">글</option><option value="video">영상</option><option value="audio">음성</option></select></div><div><label for="acTaskDue">마감일시 · 한국 시간</label><input id="acTaskDue" type="datetime-local" required></div></div><div class="ac-actions"><button class="ac-primary" type="submit">과제 등록</button></div><p id="acTaskMessage" class="ac-notice" role="status"></p></form></details>
 </div><section id="learnUsage" class="learn" hidden></section><p id="acUsage" class="ac-meta"></p></div><section id="acEditor" hidden></section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script><script src="supabase-config.js"></script><script src="media-storage.js?v=2"></script><script src="academy-term.js?v=20261218-4"></script><script src="academy-learning.js?v=20261218-5"></script><script src="academy.js?v=20261218-5"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script><script src="supabase-config.js"></script><script src="media-storage.js?v=2"></script><script src="academy-term.js?v=20261218-6"></script><script src="academy-learning.js?v=20261218-6"></script><script src="academy.js?v=20261218-6"></script>
   <script src="admin-ui.js?v=20261218-flight" data-admin-section="academy-desk.html" defer></script>
 </body></html>

@@ -66,12 +66,12 @@
     const item=(t,meta)=>`<button class="lr-item" data-task-id="${t.task_id}" data-enr="${t.eid}"><span><small>${esc(t.course)}</small>${esc(t.title)}</span><strong>${esc(meta)} ›</strong></button>`;
     panel(`${h.courses.length?`<div class="lr-tabs"><button data-course="" aria-pressed="${!selected}">전체</button>${h.courses.map(c=>`<button data-course="${c.id}" aria-pressed="${selected===c.id}">${esc(c.title)}</button>`).join('')}</div>
     <div class="lr-day"><div class="lr-head"><h2>오늘 할 일</h2><span>${when(h.today)} · 한국 시간</span></div>
-    ${today.map(t=>item(t,t.submitted_at?labels[t.state]:t.deadline+' · '+labels[t.kind])).join('')||'<p>오늘 마감인 정규반 과제가 없어요.</p>'}
+    ${today.map(t=>item(t,t.submitted_at?labels[t.state]:t.deadline+' · '+labels[t.kind])).join('')||'<p>오늘 마감인 과제가 없어요.</p>'}
     ${!selected?(rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,false))}"><span><small>스터디 · ${esc(r.room_title)}</small>${esc(r.task_title)}</span><strong>참여 ›</strong></a>`).join('')??'<p>스터디를 불러오지 못했어요.</p>'):''}</div>
     ${shown.map(c=>`<section class="lr-slab"><div class="lr-head"><h3>${esc(c.title)}</h3><span>${c.starts>h.today?'개강 전':'만료까지 '+Math.round((Date.parse(c.ends)-Date.parse(h.today))/86400000)+'일'}</span></div>
-     <p>${c.next?`다음 수업 · ${when(c.next.day)} ${esc(c.time.slice(0,5))} · ${esc(c.next.subject)}<br>${c.next.seq}회차 / 8회 · ${esc(c.next.teacher)} 선생님`:'8회 수업 종료 · 기록 열람 가능'}</p>
-     ${progress(c.progress)}
-     <details><summary>회차별 제출 현황</summary>${Array.from({length:7},(_,i)=>{const rows=c.tasks.filter(t=>t.seq===i+1);return rows.length?`<div class="lr-head"><b>${i+1}회</b><span>정상 ${rows.filter(t=>t.submitted_at&&!t.late).length} · 지각 ${rows.filter(t=>t.late).length} · 미제출 ${rows.filter(t=>!t.submitted_at&&t.day<h.today).length}</span></div>`:'';}).join('')||'<p>배정된 연습이 없어요.</p>'}<small>정상 제출률은 마감이 지난 자동 과제로 계산해요.</small></details></section>`).join('')}
+     <p>${c.next?`다음 수업 · ${when(c.next.day)} ${esc(c.time.slice(0,5))} · ${esc(c.next.subject)}<br>${c.next.seq}회차 / ${c.sessions||8}회 · ${esc(c.next.teacher)} 선생님`:(c.sessions||8)+'회 수업 종료 · 기록 열람 가능'}</p>
+     ${c.track&&c.track!=='regular'?`<p>수강 만료일 · ${esc(c.ends)}</p>`:`${progress(c.progress)}
+     <details><summary>회차별 제출 현황</summary>${Array.from({length:7},(_,i)=>{const rows=c.tasks.filter(t=>t.seq===i+1);return rows.length?`<div class="lr-head"><b>${i+1}회</b><span>정상 ${rows.filter(t=>t.submitted_at&&!t.late).length} · 지각 ${rows.filter(t=>t.late).length} · 미제출 ${rows.filter(t=>!t.submitted_at&&t.day<h.today).length}</span></div>`:'';}).join('')||'<p>배정된 연습이 없어요.</p>'}<small>정상 제출률은 마감이 지난 자동 과제로 계산해요.</small></details>`}</section>`).join('')}
      ${feedback.length?'<h3>최근 피드백</h3>'+feedback.map(t=>item(t,(Date.parse(h.today)-Date.parse(t.published_at)<604800000?'NEW · ':'')+when(t.day))).join(''):''}`:''}
      <div class="lr-links"><button id="lrArchive">승준 아카이브 →</button><a href="lab-shelf.html?shelf=airline">자료실 ↗</a></div>`);
     bind('#lrArchive',()=>archive());
@@ -93,16 +93,16 @@
    const d=await api('learn_class',{course_id:id});
    if(!valid())return;
    const own=d.queue.filter(q=>q.mine);
-   panel(`<div class="lr-day"><div class="lr-head"><h2>매일 과제</h2><span>${d.count?'총 '+d.count+'건 배정':'배정 전'}</span></div>
+   panel(`${d.term.track&&d.term.track!=='regular'?'<p>이 과정은 필요한 과제만 직접 등록합니다.</p>':`<div class="lr-day"><div class="lr-head"><h2>매일 과제</h2><span>${d.count?'총 '+d.count+'건 배정':'배정 전'}</span></div>
     ${d.count?`<p>내 과목 피드백 대기 <b>${own.length}건</b> · 담당 반 전체 ${d.queue.length}건</p>
     ${own.slice(0,4).map(q=>`<button class="lr-item" data-task-id="${q.task}" data-enr="${q.id}">${esc(q.name)} · ${esc(q.subject)}<strong>${when(q.day)} ${q.late?'지각':''} ›</strong></button>`).join('')}`:
     `<details><summary>1~7회차 자동 과제 설정</summary><form id="lrStart"><p>수업 다음 날부터 다음 수업 전날까지 평일마다 같은 과제를 냅니다. 휴강 주와 지난 날짜는 제외하고 8회 수업 종료 시 제출을 닫습니다.</p>
     ${d.term.lessons.slice(0,7).map(l=>`<div class="lr-week"><label for="kind${l.seq}">${l.seq}회 · ${esc(l.subject)}<small>${esc(l.teacher)} 선생님</small></label>
      <select id="kind${l.seq}"><option value="text">글</option><option value="audio">음성</option><option value="video">영상</option></select>
      <textarea id="prompt${l.seq}" required maxlength="12000" aria-label="${l.seq}회 과제 안내" placeholder="매일 연습할 내용을 적어 주세요."></textarea></div>`).join('')}
-     <button class="ac-primary">이 반에 과제 배정</button></form></details>`}</div>
+     <button class="ac-primary">이 반에 과제 배정</button></form></details>`}</div>`}
     <div class="lr-columns"><section><div class="lr-head"><h3>학생별 제출 현황</h3><span>${d.students.length}명</span></div>
-    ${d.students.map((s,i)=>`<div class="lr-slab"><button class="lr-item" data-student="${i}">${esc(s.name)}<strong>아카이브 ›</strong></button>${progress(s.progress)}</div>`).join('')||'<p>개강 후 수강생이 표시됩니다.</p>'}</section>
+    ${d.students.map((s,i)=>`<div class="lr-slab"><button class="lr-item" data-student="${i}">${esc(s.name)}<strong>아카이브 ›</strong></button>${d.term.track&&d.term.track!=='regular'?'':progress(s.progress)}</div>`).join('')||'<p>개강 후 수강생이 표시됩니다.</p>'}</section>
     <section id="follow"><div class="lr-head"><h3>어제 미제출</h3><span>모든 담당 반 · ${d.missing.length}명</span></div>
     <small>학생별로 한 명만 연락해 주세요. 자동 발송은 없습니다.</small>
     ${d.missing.map(contact).join('')||'<p>연락할 학생이 없습니다.</p>'}</section></div><h3>피드백 목록</h3>`);
