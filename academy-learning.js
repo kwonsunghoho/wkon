@@ -66,7 +66,9 @@
    lastId=id;
    const [h,rooms]=await Promise.all([api('learn_home'),study('my_study_today')]);
    if(!valid())return;
-   if(!h.courses.length&&!boot.enrollments.length)return;
+   if(!h.courses.length&&!boot.enrollments.length&&!boot.legacy)return;
+   const legacy=boot.legacy?'<section class="bk-gate"><h2>승준로그북</h2><p>'+(boot.legacy===true?'기존 과제북과 선생님 피드백을 확인하고 이어 쓰세요.':'수강 중 이어 쓴 글을 확인하세요.')+'</p><div><button type="button" id="lrLegacy">'+(boot.legacy===true?'기존 과제북 이어쓰기':'내 기록 보기')+' <span>›</span></button></div></section>':'';
+   if(legacy&&!boot.enrollments.length)document.querySelectorAll('#acList > :is(label,select,#acTasks,.ac-actions)').forEach(n=>n.hidden=true);
    if(!h.courses.some(c=>c.id===selected))selected='';
    const draw=()=>{
     const shown=h.courses.filter(c=>!selected||selected===c.id);
@@ -75,7 +77,7 @@
     const today=tasks.filter(t=>t.day===h.today);
     const feedback=tasks.filter(t=>t.published_at).sort((a,b)=>b.published_at.localeCompare(a.published_at)).slice(0,3);
     const item=(t,meta)=>`<button class="lr-item" data-task-id="${t.task_id}" data-enr="${t.eid}"><span><small>${esc(t.course)}</small>${esc(t.title)}</span><strong>${esc(meta)} ›</strong></button>`;
-    panel(`${h.courses.length?`<div class="lr-tabs"><button data-course="" aria-pressed="${!selected}">전체</button>${h.courses.map(c=>`<button data-course="${c.id}" aria-pressed="${selected===c.id}">${esc(c.title)}</button>`).join('')}</div>
+    panel(`${legacy}${h.courses.length?`<div class="lr-tabs"><button data-course="" aria-pressed="${!selected}">전체</button>${h.courses.map(c=>`<button data-course="${c.id}" aria-pressed="${selected===c.id}">${esc(c.title)}</button>`).join('')}</div>
     ${gate(studentBooks(shown))}<div class="lr-day"><div class="lr-head"><h2>오늘 할 일</h2><span>${when(h.today)} · 한국 시간</span></div>
     ${today.map(t=>item(t,t.submitted_at?labels[t.state]:t.deadline+' · '+labels[t.kind])).join('')||'<p>오늘 마감인 과제가 없어요.</p>'}
     ${!selected?(rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,false))}"><span><small>스터디 · ${esc(r.room_title)}</small>${esc(r.task_title)}</span><strong>참여 ›</strong></a>`).join('')??'<p>스터디를 불러오지 못했어요.</p>'):''}</div>
@@ -86,6 +88,7 @@
      ${feedback.length?'<h3>최근 피드백</h3>'+feedback.map(t=>item(t,(Date.parse(h.today)-Date.parse(t.published_at)<604800000?'NEW · ':'')+when(t.day))).join(''):''}`:''}
      <div class="lr-links"><button id="lrArchive">승준 아카이브 →</button><a href="lab-shelf.html?shelf=airline">자료실 ↗</a></div>`);
     connectBook();
+    bind('#lrLegacy',()=>window.MONC_LEGACY({api}));
     bind('#lrArchive',()=>archive());
     bind('[data-course]',b=>{selected=b.dataset.course;if(selected&&$('acEnrollment').value!==selected){$('acEnrollment').value=selected;$('acEnrollment').dispatchEvent(new Event('change'));}else draw();});
    };
@@ -93,7 +96,8 @@
    if(location.hash==='#logbook'&&window.MONC_BOOK){
     const choices=studentBooks(h.courses);
     history.replaceState(null,'',location.pathname+location.search);
-    if(choices.length===1)await window.MONC_BOOK({api,esc,enrollment:choices[0].id});
+    if(legacy&&!choices.length)await window.MONC_LEGACY({api});
+    else if(!legacy&&choices.length===1)await window.MONC_BOOK({api,esc,enrollment:choices[0].id});
     else hub.querySelector('.bk-gate')?.scrollIntoView({block:'center'});
    }
   }

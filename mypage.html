@@ -1619,14 +1619,15 @@
       void MONCStart.mount(document.getElementById('myStartChoice'),true);
       // 수업 기능 미적용 환경에는 새 입구를 표시하지 않는다.
       MONC.sb.rpc('academy_api', { p_action: 'bootstrap', p: {} }).then(({ data, error }) => {
-        if (!error && data && (data.enrollments.length || data.teacher || Object.keys(data.timetables||{}).length)) {
+        if (!error && data && (data.legacy || data.enrollments.length || data.teacher || Object.keys(data.timetables||{}).length)) {
           document.getElementById('academyEntry').hidden = false;
+          if(data.legacy)document.getElementById('myBookLink').hidden=false;
           document.getElementById('academyDeskEntry').hidden = !data.teacher || !document.getElementById('operationsEntry').hidden;
           if(data.learning && (data.enrollments.length||Object.keys(data.timetables||{}).length)){
             document.getElementById('learningArchive').hidden=false;
             MONC.sb.rpc('academy_api',{p_action:'learn_home',p:{}}).then(({data:h})=>{
               if(!h?.courses.length)return;
-              document.getElementById('myBookLink').hidden=!h.courses.some(c=>c.track==='regular');
+              document.getElementById('myBookLink').hidden=!data.legacy&&!h.courses.some(c=>c.track==='regular');
               const tasks=h.courses.flatMap(c=>c.tasks);
               const next=h.courses.filter(c=>c.next).sort((a,b)=>(a.next.day+a.time).localeCompare(b.next.day+b.time))[0];
               document.querySelector('#academyEntry .v2-cs-hint').textContent='오늘 남은 과제 '+tasks.filter(t=>t.day===h.today&&!t.submitted_at).length+'개 · 피드백 '+tasks.filter(t=>t.published_at).length+'개'+(next?' · 다음 수업 '+next.next.day.slice(5).replace('-','/')+' '+next.time.slice(0,5)+' '+next.next.subject:'');
