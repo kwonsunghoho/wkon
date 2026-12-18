@@ -36,7 +36,12 @@
  function renderBoard(){
   if(!board)return;
   const home=board.dataset.page==='home';
-  board.hidden=!rounds.length&&(home||!mine.entries.length);if(board.hidden)return;
+  const focused=location.hash==='#flightBoard'&&!home;
+  board.hidden=!rounds.length&&(home||(!mine.entries.length&&!focused&&!mine.eligible));if(board.hidden)return;
+  if(!rounds.length&&!mine.entries.length){
+   board.innerHTML=title('나의 지원 관리')+'<p>현재 진행 중인 채용 공고가 없습니다. 새 공고가 열리면 이곳에서 지원 여부와 결과를 기록할 수 있어요.</p>';
+   return;
+  }
   const left=mine.eligible?rounds.filter(r=>required(entryOf(r))).length:0;
   board.innerHTML=title(home?'항공사 채용':'나의 지원 관리',left?'입력 필요 '+left+'건':'')+
    (left&&!home?'<p class="fl-note">재학생은 지원 여부와 전형 결과를 남겨 주세요. 지원하지 않았다면 미지원을 선택하세요.</p>':'')+
@@ -227,6 +232,22 @@
   if(board.dataset.page==='home'&&!rounds.length)return;
   renderBoard();
   if(signed)await refresh();
+  if(board.dataset.page==='my'){
+   const focus=()=>{
+    if(location.hash!=='#flightBoard')return;
+    renderBoard();
+    if(board.offsetWidth)board.scrollIntoView({block:'start'});
+    else {
+     const observer=new ResizeObserver(()=>{
+      if(!board.offsetWidth)return;
+      observer.disconnect();
+      if(location.hash==='#flightBoard')board.scrollIntoView({block:'start'});
+     });
+     observer.observe(board);
+    }
+   };
+   window.addEventListener('hashchange',focus);focus();
+  }
  }
  init().catch(()=>{if(board?.dataset.page==='my'){board.hidden=false;board.textContent='지원 기록을 불러오지 못했어요. 잠시 후 다시 확인해 주세요.';}});
 })();

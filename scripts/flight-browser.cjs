@@ -105,6 +105,11 @@ function fixture({user,rounds}){
    await shot('growth','#flightArchive');
    await p.goto(base+'lab-shelf.html?shelf=airline');await p.click('#flightLibrary summary');
    assert.ok((await p.innerText('#flightLibrary')).includes('의견을 어떻게'));
+   rounds.length=0;
+   role=0;await p.goto(base+'mypage.html#flightBoard');
+   await p.waitForSelector('#flightBoard :text("현재 진행 중인 채용 공고가 없습니다")');
+   await p.goto(base+'index.html');
+   assert.equal(await p.isVisible('#flightBoard'),false);
    assert.deepEqual(errors,[]);
    console.log('PASS',width);
   }finally{await p.close();await db.close();}
