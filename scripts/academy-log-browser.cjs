@@ -111,6 +111,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.waitForSelector('#gdTitle');
    const week=i=>p.click('[data-week="'+i+'"]');
    const q=(i)=>p.locator('textarea[data-col=questions]').nth(i);
+   await entry('prepare','#gdEdit');
+   const prep=p.getByRole('button',{name:/개강 전 준비 · 자기탐색/});
+   assert.equal(await prep.getAttribute('aria-current'),'page');
+   assert.equal(await p.inputValue('#gdTitle'),'자기탐색');
+   const tabs=await p.locator('#gdBody nav button').evaluateAll(nodes=>nodes.map(el=>{
+    const {x,y,width,height}=el.getBoundingClientRect();
+    return {x,y,width,height,label:el.querySelector('b').innerText};
+   }));
+   assert.equal(tabs.length,9);
+   assert.ok(tabs.every((b,i)=>b.height>=44&&b.label===(i?i+'주차':'개강 전 준비')&&b.x>=0&&b.x+b.width<=width));
+   if(width===375)assert.ok(tabs[0].width>300&&tabs[4].y===tabs[1].y&&tabs[5].y>tabs[1].y&&tabs[8].y+44<745);
+   await week(1);
+   assert.equal(await prep.getAttribute('aria-current'),'false');
+   await entry('pickweek','#gdEdit');
    await p.fill('#gdTask','스크립트를 읽고 강조할 단어 세 개를 표시해 보세요.');
    await p.selectOption('#gdKind','audio');
    await q(0).fill('첫 문장에서 어떤 인상을 주고 싶나요?');
@@ -131,7 +145,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    assert.match(await p.innerText('#acBook'),/첫 문장에서/);
    await shot('preview');await p.click('#bkExit');
    await p.click('#gdSave');await p.waitForFunction(()=>document.querySelector('#gdInfo').textContent.includes('저장 완료'));
-   await p.reload();await p.waitForSelector('#gdTask');
+   await p.reload();await p.waitForSelector('#gdTask');await week(1);
    assert.match(await p.inputValue('#gdTask'),/스크립트/);
    await p.goto(base+'academy-desk.html?new=1#term');await p.waitForSelector('#ctPlan');
    await p.fill('[name=title]','화요일 정규반');await p.fill('[name=starts]',f.term.starts);

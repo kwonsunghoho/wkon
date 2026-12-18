@@ -1,8 +1,8 @@
 // 공통 교재만 편집한다. 이 화면과 미리보기에서는 수강생을 조회하지 않는다.
 window.MONC_GUIDE=({api,box,esc,status})=>{
  const $=id=>document.getElementById(id);
- let units,revision=0,current=1,baseline='',saving=false;
- const title=i=>i?i+'주차':'준비';
+ let units,revision=0,current=0,baseline='',saving=false;
+ const title=i=>i?i+'주차':'개강 전 준비';
  const dirty=()=>!!units&&JSON.stringify(units)!==baseline;
  const trim=v=>typeof v==='string'?v.trim():v;
  const unload=e=>{if(dirty()){e.preventDefault();e.returnValue='';}};
@@ -17,7 +17,10 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
   info(edited?'저장 전':'공통 양식');
   for(const b of box.querySelectorAll('[data-week]')){
    const i=Number(b.dataset.week);
-   b.lastElementChild.textContent=units[i].title||'제목 입력';
+   const subject=units[i].title||'제목 입력';
+   b.lastElementChild.textContent=subject;
+   b.setAttribute('aria-label',title(i)+' · '+subject);
+   b.title=title(i)+' · '+subject;
    b.setAttribute('aria-current',i===current?'page':'false');
   }
  }
@@ -127,7 +130,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
   box.innerHTML=`<div id="gdRoot"><div class="gd-toolbar"><div class="gd-row"><h2>승준로그북 관리</h2><button type="button" id="gdPreview">미리보기</button></div>
     <p>‘매일 제출’로 정한 과제는 새 반을 만들 때 자동 배정됩니다. 기존 반은 그대로 유지됩니다.</p>
     <div class="gd-row"><span role="status" id="gdInfo"></span><button class="ac-primary" id="gdSave" type="button">다음 정규반에 적용</button></div></div>
-    <div id="gdBody"><nav aria-label="편집할 주차">${units.map((w,i)=>`<button type="button" data-week="${i}" aria-label="${title(i)}"><b>${i||'준비'}</b><span></span></button>`).join('')}</nav>
+    <div id="gdBody"><nav aria-label="편집할 주차">${units.map((w,i)=>`<button type="button" data-week="${i}" aria-label="${title(i)}"><b>${title(i)}</b><span></span></button>`).join('')}</nav>
     <div id="gdEdit"></div></div></div>`;
   $('gdRoot').oninput=e=>{
    const node=e.target,{col,index}=node.dataset;if(!col||saving)return;
