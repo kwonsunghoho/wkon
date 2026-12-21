@@ -39,11 +39,11 @@
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261221-audit-1" defer></script>
+  <script src="nav.js?v=20261221-speed" async></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <!-- 뒤로 왔을 때 보던 자리로 되돌리기 — 위 bfcache 새로고침이 스크롤을 버리는 걸 메운다 -->
-  <script src="scroll-keep.js?v=3"></script>
+  <script src="scroll-keep.js?v=20261221-speed"></script>
   <link rel="stylesheet" href="lectures.css?v=20261103-closed-a">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -72,7 +72,7 @@
     .lx-cta { display: inline-block; margin-top: 18px; padding: 13px 22px; border-radius: 999px; background: var(--action); color: var(--action-ink); font-weight: 800; text-decoration: none; }
   </style>
 </head>
-<body>
+<body data-keep-public>
 
   <header class="lx-hero">
     <div class="container">
@@ -103,12 +103,14 @@
 
     function showState(html) { grid.innerHTML = ''; stateEl.innerHTML = html; }
 
-    async function load() {
+    async function load(restore=false) {
+      if (!restore) {
       historySection.hidden = true;
       pastGrid.replaceChildren();
       intro.textContent = '몬크 승무원 면접 특강';
       stateEl.replaceChildren();
       grid.innerHTML = LEC.skeletonHtml(6);   // 로딩 스켈레톤
+      }
       if (!window.MONC || !window.MONC.sb) {
         showState('<div class="lx-state"><div class="em">특강을 불러오지 못했어요</div>잠시 후 새로고침해 주세요.</div>');
         return;
@@ -128,6 +130,7 @@
         return;
       }
       const lectures = await LEC.attachSlots(window.MONC.sb, data || []);
+      stateEl.replaceChildren();
       const groups = {open:[], upcoming:[], unknown:[], closed:[], ended:[]};
       lectures.forEach(l => groups[LEC.cardState(l).state].push(l));
       if (groups.open.length) {
@@ -144,11 +147,7 @@
     }
     load();
 
-    /* bfcache — 뒤로/앞으로 오면 크롬이 떠날 때 그리던 화면을 그대로 되살린다(다시 조회하지 않는다).
-       이 목록은 **잔여석·정원 마감**을 내걸기 때문에 낡은 채로 되살아나면 화면이 거짓말을 한다
-       (마감된 특강이 '잔여 3석'으로 보인다). 신청·결제는 서버가 다시 판정하지만, 학생이 헛걸음한다.
-       입력값이 없는 화면이라 통째로 다시 받는다 — lab·answers·mypage 와 같은 규칙(CLAUDE.md). */
-    window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+    window.addEventListener("pageshow",e=>{if(e.persisted)load(true);});
   </script>
 </body>
 </html>

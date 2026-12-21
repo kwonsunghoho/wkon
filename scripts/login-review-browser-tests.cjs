@@ -26,6 +26,35 @@ async function run(){
   const p=await ctx.newPage();p.setDefaultTimeout(5000);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   const check=async ref=>{for(const a of ['.nav-my','.mm-account a'])assert.equal(await p.locator(a).evaluate(el=>new URL(el.href).searchParams.get('returnTo')),ref)};
+  // 외부 인증 라이브러리가 늦어도 공개 메뉴는 먼저 조작할 수 있어야 한다.
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  await p.route('https://cdn.jsdelivr.net/npm/@supabase/**',async route=>{
+    await gate;
+    await route.fulfill({contentType:'text/javascript',body:'window.sdkDone=true'});
+  });
+  const entry=p.goto(base+'tools.html');
+  try {
+    await p.waitForSelector('#hamburger');
+    await p.evaluate(()=>document.getElementById('hamburger').click());
+    assert.equal(await p.evaluate(()=>!!document.querySelector('#mobileMenu[open]') && !window.sdkDone),true);
+    await p.keyboard.press('Escape');
+  } finally {release()}
+  await entry;
+  assert.equal(await p.evaluate(()=>window.sdkDone),true);
+  await p.unroute('https://cdn.jsdelivr.net/npm/@supabase/**');
+  await p.evaluate(()=>{
+    window.MONC.getSession=async()=>({user:{id:'test'}});
+    window.MONC.getMyProfile=async()=>({role:'member',name:'검증 회원'});
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+  });
+  await p.waitForSelector('#navbar a[href="mypage.html"]');
+  await p.evaluate(()=>{
+    window.MONC.getSession=async()=>null;
+    window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+  });
+  await p.waitForSelector('#navbar a[href^="login.html"]');
+  assert.equal(await p.locator('#navbar').count(),1);
   await p.goto(base+'community.html');
   await p.click('.cm-section-nav a[data-route="studies"]');
   await p.click('.cm-category-nav a[data-category="language"]');

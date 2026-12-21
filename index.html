@@ -9,6 +9,30 @@
   <meta name="description" content="목소리·이미지·말투·답변까지, 승무원 합격의 본질을 전문가&amp;챌린저들과 함께 만들어갑니다." />
 
   <!-- Microsoft Clarity — 방문자 행동 분석(세션 녹화·히트맵·이탈 지점). 프로젝트 xlu6nkv2uh -->
+  <script>
+    // 화면 크기별 공개 영역 높이만 기억한다. 실제 게시 상태와 링크는 매번 다시 조회한다.
+    (() => {
+      const root=document.documentElement;
+      const width=innerWidth;
+      const key='moncHomeSize:'+width;
+      root.classList.add('home-sizing');
+      let sizes={};
+      try { sizes=JSON.parse(sessionStorage.getItem(key)||'{}')||{}; } catch {}
+      for(const name of ['banner','jobs']){
+        const px=sizes[name];
+        if(Number.isFinite(px)&&px>=0&&px<2500)root.style.setProperty('--pending-'+name,px+'px');
+      }
+      window.moncHomeMeasured=(name,element)=>{
+        root.classList.remove('pending-'+name);
+        if(innerWidth!==width)return;
+        const style=getComputedStyle(element);
+        sizes[name]=element.hidden?0:element.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+        try{sessionStorage.setItem(key,JSON.stringify(sizes));}catch{}
+      };
+      root.classList.add('pending-banner','pending-jobs');
+      setTimeout(()=>root.classList.remove('home-sizing','pending-banner','pending-jobs'),6500);
+    })();
+  </script>
   <script type="text/javascript">
     (function(c,l,a,r,i,t,y){
         c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
@@ -41,13 +65,17 @@
   <meta name="theme-color" content="#102B56">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="nav.css?v=home-logo-3">
-  <link rel="stylesheet" href="home-programs.css?v=20261221-audit-1">
+  <link rel="stylesheet" href="home-programs.css?v=20261221-speed">
   <link rel="stylesheet" href="home-banners.css?v=1">
+  <link rel="preload" as="image" href="images/home-recruit-wonder.webp?v=engine-1" referrerpolicy="no-referrer" fetchpriority="high">
+  <link rel="modulepreload" href="wonder-common.js">
   <link rel="modulepreload" href="home-banners-data.js">
+  <link rel="preconnect" href="https://apzwauiumhmsvrgffjis.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="modulepreload" href="home-banners.js">
   <link rel="stylesheet" href="home-community.css?v=home-focus-2">
   <link rel="stylesheet" href="home-youtube.css?v=home-focus-3">
-  <script src="nav.js?v=20261221-audit-1" defer></script>
+  <script src="nav.js?v=20261221-speed" async></script>
   <script src="inapp.js?v=10" defer></script>
   <script src="review-rich.js?v=20261017" defer></script>
   <script src="researchers-data.js?v=home-catalog-1" defer></script>
@@ -55,7 +83,7 @@
   <script src="home-footer.js?v=catalog-1" defer></script>
   <script src="home-contact.js?v=catalog-1" defer></script>
   <script src="home-navigation.js?v=home-menu-1" defer></script>
-<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=7" defer></script></head>
+<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script></head>
 <body id="top" class="home-catalog" data-platform>
   <main id="main" tabindex="-1">
     <h1 class="accessible-text" id="platformHome">MONC 몬크 — 승무원 준비의 새로운 기준</h1>
@@ -305,9 +333,23 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script type="module" src="wonder-entry.js?v=20261216-log-home"></script>
-  <script type="module" src="home-preparation.js?v=review-carousel-1"></script>
-  <script type="module" src="home-community.js?v=home-focus-1"></script>
-  <script type="module" src="home-youtube.js?v=home-focus-1"></script>
+  <script type="module" src="wonder-entry.js?v=20261221-speed"></script>
+  <script type="module">
+    // 상단 조회와 경쟁하지 않도록 하단 콘텐츠는 배너 직후 준비한다. 직접 진입은 기다리지 않는다.
+    let started=false;
+    function startFeed(){
+      if(started)return;
+      started=true;
+      import('./home-community.js?v=home-focus-1');
+      import('./home-preparation.js?v=review-carousel-1');
+      import('./home-youtube.js?v=home-focus-1');
+    }
+    if(location.hash || !document.documentElement.classList.contains('pending-banner'))startFeed();
+    else {
+      addEventListener('monc:banner-ready',startFeed,{once:true});
+      addEventListener('scroll',startFeed,{once:true,passive:true});
+      setTimeout(startFeed,1100);
+    }
+  </script>
 </body>
 </html>

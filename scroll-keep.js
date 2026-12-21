@@ -66,7 +66,7 @@
      ⚠️ 이 처리가 먹으려면 이 파일이 페이지의 reload 처리보다 **먼저** 실행돼야 한다 —
         그래서 태그에 defer 를 붙이지 않는다(붙이면 본문 인라인 스크립트가 먼저 잡는다). */
   window.addEventListener('pageshow', function (e) {
-    if (!e.persisted) return;
+    if (!e.persisted || document.body.hasAttribute('data-keep-public')) return;
     frozen = true;
     setTimeout(function () { frozen = false; }, 2000);   // 새로고침이 안 오는 페이지를 위한 안전망
   });

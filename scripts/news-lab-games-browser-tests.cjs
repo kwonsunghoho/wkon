@@ -96,6 +96,11 @@ async function run(browser) {
   };
 
   await goto('news.html?tab=scraps');
+  // 스크롤 중 반복되던 아이콘 색 필터 없이 선택 색을 보존한다.
+  const icon=p.locator('#nwScrapGroups .nw-bm svg').first();
+  await icon.waitFor();
+  assert.equal(await icon.evaluate(el=>getComputedStyle(el).filter),'none');
+  assert.equal(await icon.evaluate(el=>getComputedStyle(el.querySelector('.bm-gray')).display),'none');
   await p.click('#nwScrapGroups .nw-note-btn');
   await p.fill('#nwScrapGroups textarea', '채용 메모 수정');
   await p.click('#nwScrapGroups .nw-save');

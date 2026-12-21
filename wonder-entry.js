@@ -27,13 +27,25 @@ async function displayBanners() {
     const [{ readBanners }, { mountBanners }] = await Promise.all([
       import('./home-banners-data.js'), import('./home-banners.js')
     ]);
-    const [config, programs] = await Promise.all([readBanners(catalog), catalog]);
+    const config = await readBanners(catalog);
+    const visible=config.items.filter(item=>item.visible);
+    if(visible.length){
+      const poster=new Image();
+      poster.fetchPriority='high';
+      poster.referrerPolicy='no-referrer';
+      poster.src=visible[0].poster;
+    }
+    const programs = visible.some(item=>item.program || new URL(item.href,location.href).pathname==='/wonder.html')
+      ? await catalog : {data:[]};
     mountBanners(open, config, programs.data || [], viewingMine ? portal : null);
   } catch {
     if (viewingMine) return;
     document.getElementById('wonderHomeStatus').textContent = '프로그램 안내를 불러오지 못했습니다.';
     link(portal, '마이페이지에서 내 기록 보기', 'mypage.html', 'wonder-home-retry');
     portal.hidden = false;
+  } finally {
+    window.moncHomeMeasured?.('banner',open);
+    window.dispatchEvent(new Event('monc:banner-ready'));
   }
 }
 const banners = open ? displayBanners() : null;

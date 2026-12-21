@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261221-audit-1" defer></script>
+  <script src="nav.js?v=20261221-speed" async></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <link rel="stylesheet" href="lectures.css?v=20261103-closed-a">
@@ -254,15 +254,17 @@
     async function load() {
       if (!LECTURE_ID) { renderNotFound(); return; }
       if (!window.MONC || !window.MONC.sb) { renderNotFound('특강 정보를 불러오지 못했어요.'); return; }
-      const { data, error } = await window.MONC.sb
-        .from('special_lectures').select('*').eq('id', LECTURE_ID).eq('visible', true).single();
+      const [{data,error}, initialSlots, student] = await Promise.all([
+        window.MONC.sb.from('special_lectures').select('*').eq('id', LECTURE_ID).eq('visible', true).single(),
+        fetchSlots(),
+        Promise.resolve().then(() => window.MONC.studentStatus()).catch(() => null)
+      ]);
       if (error || !data) { renderNotFound(); return; }
       LECTURE = data;
-      const initialSlots = await fetchSlots();
       if (!initialSlots) { renderNotFound('시간대를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
       SLOTS = initialSlots;
       // 첫 렌더 전에 재학생 여부를 안다 — 나중에 알면 결제 버튼이 잠깐 보였다 바뀐다
-      try { const s = await window.MONC.studentStatus(); _isStudent = !!(s && s.student); } catch (e) { _isStudent = false; }
+      _isStudent = !!student?.student;
       await rerender(data);
       return true;
     }

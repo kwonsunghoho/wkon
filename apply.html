@@ -39,7 +39,7 @@
 <link rel="stylesheet" href="tokens.css">
 <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
 <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-<script src="nav.js?v=20261221-audit-1" defer></script>
+<script src="nav.js?v=20261221-speed" async></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
 <style>
@@ -386,7 +386,7 @@
   footer a { color: var(--text-dim); text-decoration: none; margin: 0 6px; }
 </style>
 <link rel="stylesheet" href="challenge-start-choice.css?v=20261221-audit-1">
-  <script src="challenge-start-choice.js?v=20261221-audit-1"></script>
+  <script src="challenge-start-choice.js?v=20261221-speed"></script>
 </head>
 <body data-nav-offset>
 
@@ -655,7 +655,7 @@
           지운 뒤에 실행돼 오버레이가 아예 안 뜬다(실측). -->
   <script src="pay-return.js"></script>
   <script src="application-return.js?v=20261221"></script>
-<script src="recruit.js?v=20261221-audit-1"></script>
+<script src="recruit.js?v=20261221-speed"></script>
 <script src="waitlist.js" defer></script>
 <!-- 포트원(PortOne) V2 결제 SDK — 테스트 채널 연동 확인용 -->
 <script src="https://cdn.portone.io/v2/browser-sdk.js"></script>
@@ -994,9 +994,14 @@ function updateSummary() {
 }
 
 /* ── 모집 상태 반영 (마감/모집예정 카드 비활성) ── */
-async function applyStatuses() {
+async function readStatuses() {
   try { await loadChallengeStatuses(); } catch (e) {}
-  try { await MONCStart.preview(window._challengeRounds || {}); } catch (_) {}
+  const previous=window._recruitPreview;
+  window._recruitPreview=null;
+  try { await MONCStart.preview(window._challengeRounds || {}, previous); } catch (_) {}
+}
+async function applyStatuses(ready=false) {
+  if (ready!==true) await readStatuses();
   const statuses = window._challengeStatuses || {};
   /* 조회 실패는 안내로만 말한다 — 카드는 그대로 고를 수 있다. 모집 여부를 모른다고
      결제를 막으면, 서버가 어차피 다시 판정하는 일을 브라우저가 틀리게 대신하는 셈이 된다. */
@@ -1784,18 +1789,18 @@ async function handlePayReturn() {
 const LESSON_CHALLENGES = ['answer', 'culture'];
 async function loadLessons() {
   if (!window.MONC || !MONC.sb) return;
-  for (const id of LESSON_CHALLENGES) {
+  await Promise.all(LESSON_CHALLENGES.map(async id => {
     try {
       const { data, error } = await MONC.sb.from('challenge_lessons')
         .select('day_no, title').eq('challenge', id).order('day_no');
-      if (error || !data || !data.length) continue;
+      if (error || !data || !data.length) return;
       const c = CHALLENGES.find(x => x.id === id);
-      if (!c || !c.weeks || c.weeks.length < 2) continue;
+      if (!c || !c.weeks || c.weeks.length < 2) return;
       const line = r => 'DAY ' + r.day_no + ' \u2014 ' + r.title;
       c.weeks[0].d = data.filter(r => r.day_no <= 5).map(line);
       c.weeks[1].d = data.filter(r => r.day_no > 5).map(line);
     } catch (_) { /* 표 미생성 — 적혀 있는 커리큘럼 그대로 */ }
-  }
+  }));
 }
 
 // 실제 첫 미션 알림톡 발송이 준비된 뒤에만 결제 안내를 표시한다.
@@ -1811,12 +1816,11 @@ async function loadAlimtalkNotices() {
 loadAlimtalkNotices();
 
 (async function initPriceThenRender() {
-  await loadChallengePrice();
-  await loadLessons();
+  await Promise.all([loadChallengePrice(), loadLessons(), readStatuses()]);
   renderCards();
   renderFaq();
   updateSummary();
-  await applyStatuses();
+  await applyStatuses(true);
   // ⚠️ 반드시 applyStatuses() 뒤에 — 마감 여부(.disabled)를 알기 전엔 조합을 고를 수 없다.
   //    markAppliedCards() 는 신청 이력이 없으면 일찍 빠져나가므로 여기서도 한 번 부른다.
   updateCombo();

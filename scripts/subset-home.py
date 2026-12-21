@@ -52,4 +52,5 @@ original = path.read_text(encoding='utf8')
 body = original[original.index('.home-programs-page {'):].replace('"Pretendard Variable"', '"MONC Home"')
 path.write_text('/* scripts/subset-home.py 생성 · fonts/classroom/Pretendard-LICENSE.txt */\n' +
                 '\n'.join(css) + '\n' + body, encoding='utf8')
+(ROOT / 'course-font.css').write_text(path.read_text(encoding='utf8').split('.home-programs-page {')[0], encoding='utf8')
 print('글자',len(codes),'조각', len(groups), '첫 파일', (FONTS / 'home-00.woff2').stat().st_size)

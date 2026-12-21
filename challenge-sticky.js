@@ -242,7 +242,7 @@
   /* ── 금액 (site_config.challenge_price · 취소선 정가는 challenge_list_price) ────────
      ⚠️ 폴백 금액을 넘기지 않는다(null) — 못 읽으면 아래 '참가비 안내'로 떨어져야 한다.
      ⚠️ 앵커 판정(정가 ≤ 판매가면 안 그린다)은 MONC.loadChallengePricing 안에 있다. 여기 복사 금지. */
-  (async function price() {
+  async function price() {
     var el = document.getElementById('chStickyPrice');
     /* ①안 히어로 알약·참가비 카드 슬롯(2026-09-07) — 같은 조회 한 번으로 바·알약·카드를 같이 채운다.
        ⚠️ 못 읽으면 알약은 그리지 않고(hidden 유지) 카드는 '참가비 안내'로 비운다 — 숫자를 지어내지 않는다. */
@@ -271,17 +271,21 @@
     } catch (err) {}
     /* ⚠️ 실패해도 숫자를 지어내지 않는다 — 틀린 금액을 띄우면 광고가와 청구가가 어긋난다. */
     unknown();
-  })();
+  }
+  price();
+  window.addEventListener('pageshow',function(e){ if(e.persisted) price(); });
 
   /* ── 모집 상태를 버튼 라벨에 반영 ────────────────────────────────────── */
-  (async function status() {
+  async function updateStatus() {
     var go = document.getElementById('chStickyGo');
     if (typeof loadRecruitData !== 'function' || typeof challengeStatus !== 'function') return;
     var data = null;
     try { data = await loadRecruitData(); } catch (e) {}
     var status = challengeStatus(data, CH);
     go.textContent = status && status !== 'open' ? '오픈 알림 받기' : '신청하기';
-  })();
+  }
+  updateStatus();
+  window.addEventListener('monc:recruit-updated',updateStatus);
 
   /* ── 코치진 ───────────────────────────────────────────────────────────
      후기 섹션(#chReviews) 바로 위에 넣는다 — 커리큘럼 → 코치 → 후기 → 추천 순.

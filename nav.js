@@ -301,10 +301,7 @@
       '<div class="mm-social">' + SOCIAL.slice(0,3).map(function (s) { return '<a href="' + s[0] + '" target="_blank" rel="noopener">' + esc(s[1]) + '</a>'; }).join('') + '</div></div></dialog>';
     var anchor = document.body.firstChild;
     while (holder.firstChild) document.body.insertBefore(holder.firstChild,anchor);
-    markMain();
-    initEntryBadges();
-    mountFooterSocial();
-    upgradeLoginLinks();
+    // 메뉴 자체는 본문이나 외부 인증 스크립트를 기다리지 않는다.
     syncCurrent();
     window.addEventListener('monc:community-route',function () {
       syncCurrent();
@@ -318,8 +315,24 @@
     });
     window.addEventListener('hashchange',syncCurrent);
     wire();
-    initAuth();
     if (onHome) wireHomeMenu();
+    var finished=false;
+    function complete() {
+      if (finished) return;
+      finished=true;
+      markMain();
+      initEntryBadges();
+      mountFooterSocial();
+      upgradeLoginLinks();
+      syncCurrent();
+      initAuth();
+      if (document.getElementById('mobileMenu')?.open) refreshBoardNews();
+    }
+    if (document.readyState==='loading' || (!window.MONC && document.readyState==='interactive')) {
+      document.addEventListener('DOMContentLoaded',complete,{once:true});
+      // 비동기 스크립트가 DOMContentLoaded 직후에 도착할 수도 있다.
+      window.addEventListener('load',function(){if(!finished)complete();},{once:true});
+    } else complete();
   }
   function syncCurrent() {
     refreshLoginLinks();
@@ -587,7 +600,7 @@
       try { session = await MONC.getSession(); } catch (e) { return; }
       if (!session) {
         // 기억으로 먼저 그렸는데 세션이 없다(만료 등) → 기억을 지우고 비로그인으로 되돌린다
-        if (authHint) {
+        if (authHint || document.querySelector("#navbar .nav-admin, #navbar a[href^='mypage']")) {
           try { localStorage.removeItem(AUTH_HINT_KEY); } catch (e) {}
           applyAuthUI(null);
         }
@@ -610,6 +623,25 @@
   }
 
 
-  if(document.body) mount();
-  else document.addEventListener('DOMContentLoaded',mount);
+  if (document.body) mount();
+  else {
+    var ready = new MutationObserver(function () {
+      if (!document.body) return;
+      ready.disconnect();
+      mount();
+    });
+    ready.observe(document.documentElement,{childList:true});
+  }
+  // 공개 화면의 캐시 복원 시 본문은 유지하고 계정 표시와 배포 상태만 확인한다.
+  window.addEventListener('pageshow', function(e) {
+    if (!e.persisted || !document.body.hasAttribute('data-keep-public')) return;
+    initAuth();
+    if (!/^https?:$/.test(location.protocol)) return;
+    var modified=Date.parse(document.lastModified);
+    if (!Number.isFinite(modified)) return;
+    fetch(location.pathname,{method:'HEAD',cache:'no-cache'}).then(function(response) {
+      var updated=Date.parse(response.headers.get('last-modified'));
+      if(response.ok && updated>modified) location.reload();
+    }).catch(function(){});
+  });
 })();

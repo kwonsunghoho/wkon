@@ -217,7 +217,8 @@
  window.MONC_FLIGHT={admin,archive};
  async function init(){
   if(!board&&!$('flightLibrary'))return;
-  signed=!!(await MONC.getSession());
+  const identity=MONC.getSession();
+  if($('flightLibrary'))signed=!!(await identity);
   if($('flightLibrary')){
    if(!signed)return;
    const rows=await api('library');
@@ -227,11 +228,13 @@
    }
    return;
   }
-  const res=await MONC.sb.from('recruit_rounds').select('id,airline,title,started_on,official_url,stages,note').eq('published',true).eq('track_results',true).order('started_on',{ascending:false});
+  const [res,session]=await Promise.all([MONC.sb.from('recruit_rounds').select('id,airline,title,started_on,official_url,stages,note').eq('published',true).eq('track_results',true).order('started_on',{ascending:false}),identity]);
+  signed=!!session;
   if(res.error)throw res.error;
   rounds=res.data||[];
-  if(board.dataset.page==='home'&&!rounds.length)return;
+  if(board.dataset.page==='home'&&!rounds.length){window.moncHomeMeasured?.('jobs',board);return;}
   renderBoard();
+  if(board.dataset.page==='home')window.moncHomeMeasured?.('jobs',board);
   if(signed)await refresh();
   if(board.dataset.page==='my'){
    const focus=()=>{
@@ -250,5 +253,5 @@
    window.addEventListener('hashchange',focus);focus();
   }
  }
- init().catch(()=>{if(board?.dataset.page==='my'){board.hidden=false;board.textContent='지원 기록을 불러오지 못했어요. 잠시 후 다시 확인해 주세요.';}});
+ init().catch(()=>{if(board?.dataset.page==='home')document.documentElement.classList.remove('pending-jobs');if(board?.dataset.page==='my'){board.hidden=false;board.textContent='지원 기록을 불러오지 못했어요. 잠시 후 다시 확인해 주세요.';}});
 })();

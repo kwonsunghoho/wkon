@@ -265,6 +265,17 @@ img { display: block; max-width: 100%; }
 .arrow::after { right: 1px; top: 3px; width: 7px; height: 7px; border-top: 1.5px solid; border-right: 1.5px solid; transform: rotate(45deg); }
 .accessible-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* 목록을 먼저 보여 준 뒤 위쪽에 내용을 끼워 넣는 움직임을 줄인다. */
+.home-sizing .home-catalog:not(:has(#navbar))::before { content:""; display:block; height:var(--home-header-height); }
+.pending-banner #main #wonderOpenEntry[hidden],
+.pending-jobs #main #flightBoard[hidden] { display:block !important; visibility:hidden; margin:0; padding:0; }
+.pending-banner #main #wonderOpenEntry[hidden] {
+  height:var(--pending-banner,calc((100vw - 2 * var(--gutter)) / 1.7 + 155px + clamp(27px,9.3vw,38px) * 1.16));
+}
+@media(min-width:680px) {
+  .pending-banner #main #wonderOpenEntry[hidden] {height:var(--pending-banner,calc(clamp(246px,26.5vw,350px) + clamp(16px,2vw,24px)));}
+}
+.pending-jobs #main #flightBoard[hidden] {height:var(--pending-jobs,0px);}
 .release { display: grid; gap: 16px; padding-top: clamp(16px, 2vw, 24px); }
 .recruit-panel { display: grid; overflow: hidden; background: #edf2f6; border-radius: 14px; }
 .recruit-copy { padding: 22px clamp(18px, 5.8vw, 24px) 24px; }

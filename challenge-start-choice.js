@@ -23,7 +23,13 @@ window.MONCStart = (() => {
     return digest;
   }
   let offers={};
-  async function preview(rounds) {
+  async function preview(rounds, previous) {
+    // 방금 조회한 같은 기수 조합에만 한 번 재사용한다.
+    if (previous && Object.keys(previous.rounds).length===Object.keys(rounds).length &&
+        Object.keys(rounds).every(k=>previous.rounds[k]===rounds[k])) {
+      offers=previous.offers;
+      return;
+    }
     const {data,error}=await MONC.sb.rpc('challenge_start_preview',{p_rounds:rounds});
     if (error) { offers={}; return; }
     offers=data || {};

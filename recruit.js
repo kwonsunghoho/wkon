@@ -30,6 +30,7 @@ function voiceStartLabel(ymd) {
   return Number(ymd.slice(5,7)) + '월 ' + Number(ymd.slice(8,10)) + '일(월)';
 }
 async function loadRecruitDataFromSupabase() {
+  window._recruitPreview=null;
   if (!window.MONC || !window.MONC.sb) return null;
   // ⚠️ select('*') 유지 — start_mode 등 컬럼을 나열하면 마이그레이션 미적용 환경에서
   //    조회 전체가 400 난다(CLAUDE.md 데이터 안전 공통 규칙).
@@ -71,6 +72,7 @@ async function loadRecruitDataFromSupabase() {
   }
   try {
     const {data:offers,error}=await window.MONC.sb.rpc('challenge_start_preview',{p_rounds:probes});
+    if(!error && offers) window._recruitPreview={rounds:probes,offers};
     if (!error && offers) for (const [ch,options] of Object.entries(offers)) {
       const picked=options.find(o=>o.round===probes[ch]) || options[0];
       if (!picked) { if(out[ch])out[ch].lateFull=true; continue; }
@@ -297,9 +299,14 @@ async function loadChallengeStatuses() {
    그래서 로딩 동안엔 날짜 대신 '확인 중'만 두고, 데이터가 온 뒤에만 실제 기간을 그린다.
    ⚠️ 로딩 표시로 chip의 <strong>이 사라지므로, 도착 후엔 항상 innerHTML을 새로
    조립한다(구 버전은 open·dday 조합에서만 재구성해 엣지에서 빈 chip이 됐다). */
-async function applyDetailRecruit(challengeId) {
+async function refreshDetailRecruit(id) {
+  _recruitDataPromise=null;
+  await applyDetailRecruit(id, true);
+  window.dispatchEvent(new Event('monc:recruit-updated'));
+}
+async function applyDetailRecruit(challengeId, refreshing=false) {
   const chip = document.getElementById('recruitChip');
-  if (chip) {
+  if (chip && !refreshing) {
     chip.textContent = '모집기간 확인 중…';
     chip.style.opacity = '.55';
     chip.style.background = '';
@@ -345,6 +352,14 @@ async function applyDetailRecruit(challengeId) {
     }
   }
 
+  document.querySelectorAll('.apply-btn').forEach(btn => {
+    if (!btn._initialLabel) btn._initialLabel = {html:btn.innerHTML, style:btn.getAttribute('style')};
+    if (refreshing && (!status || status==='open')) {
+      btn.innerHTML = btn._initialLabel.html;
+      if(btn._initialLabel.style==null)btn.removeAttribute('style');
+      else btn.setAttribute('style',btn._initialLabel.style);
+    }
+  });
   if (status && status !== 'open') {
     const label = status === 'upcoming' ? '모집 예정'
                 : status === 'none'     ? '다음 기수 준비 중'

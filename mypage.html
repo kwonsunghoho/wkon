@@ -30,11 +30,11 @@
   <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="online-course-notes.css?v=20261029">
   <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261221-audit-1" defer></script>
+  <script src="nav.js?v=20261221-speed" async></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <!-- 뒤로 왔을 때 보던 자리로 되돌리기 — 위 bfcache 새로고침이 스크롤을 버리는 걸 메운다 -->
-  <script src="scroll-keep.js?v=3"></script>
+  <script src="scroll-keep.js?v=20261221-speed"></script>
   <style>
     #myBookLink[hidden], #academyEntry[hidden], #academyDeskEntry[hidden] { display: none !important; }
     /* ══ 마이페이지 '오늘 한 칸' 구조 (2026-07-31 재설계 ②안 확정 — outputs/mypage-mockup.html) ══
@@ -319,8 +319,8 @@
   </style>
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="challenge-start-choice.css?v=20261221-audit-1">
-  <script src="challenge-start-choice.js?v=20261221-audit-1"></script>
-<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=7-my" defer></script></head>
+  <script src="challenge-start-choice.js?v=20261221-speed"></script>
+<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script></head>
 <body data-nav-offset>
   <!-- 페이지 제목 h1 (2026-08-02 D-2) — 이 화면의 시각 제목은 이미지·장식 요소라
        태그를 h1 으로 바꾸면 조판이 깨진다. 낭독기·검색엔진용으로만 둔다.
@@ -678,7 +678,7 @@
   <script src="pay-return.js"></script>
   <script src="sojae-common.js?v=20261216-levels"></script>
   <!-- 모집 상태 판정(challenge_rounds) — 시작 안내 줄의 '모집 중' 배지용. 함수만 정의하는 파일이라 부작용 없음. -->
-  <script src="recruit.js?v=20261221-audit-1"></script>
+  <script src="recruit.js?v=20261221-speed"></script>
   <!-- 제출 카드의 기수 시작 전 잠금 판정(2026-09-03) — 판정은 이 파일 한 곳(submit·admin 과 공용). -->
   <script src="round-gate.js?v=1"></script>
   <!-- 비포/애프터 음성 동시 재생 차단(전역). 이 화면엔 .ba-cell 이 없어 UI 는 그대로다 -->
@@ -1606,7 +1606,7 @@
       if (!session) return;
       // 약관 동의(가입 시 1회)가 없으면 로그인 페이지의 동의 게이트로 — 동의 전엔 회원 기능 사용 불가
       if (!(await MONC.requireConsent())) return;
-      void import('./wonder-entry.js').then(m => m.myWonderEntries()).catch(() => {});
+      void import('./wonder-entry.js?v=20261221-speed').then(m => m.myWonderEntries()).catch(() => {});
       window.MONCCourseNotes?.mountMyPage(session.user.id);
       loadTodayQuestion();
 

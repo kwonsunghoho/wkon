@@ -41,11 +41,11 @@
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261221-audit-1" defer></script>
+  <script src="nav.js?v=20261221-speed" async></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <!-- bfcache 복원 자리 지키기 — 아래 pageshow reload 와 한 벌(defer 금지 · CLAUDE.md bfcache 절) -->
-  <script src="scroll-keep.js?v=3"></script>
+  <script src="scroll-keep.js?v=20261221-speed"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     /* ⚠️ hidden 속성은 UA 스타일의 display:none 이라 저자 CSS 의 display 에 진다.
@@ -176,9 +176,10 @@
     /* 시각 높이는 36px이되 터치 타겟은 44px(9대 원칙) — 카드 여백을 먹지 않고 히트영역만 넓힌다 */
     .nw-bm::after { content: ''; position: absolute; inset: -4px; }
     .nw-bm:hover { background: var(--surface2); border-color: var(--accent-dark); }
-    .nw-bm svg { width: 14px; height: 19.6px; filter: grayscale(1); opacity: .45; transition: filter .25s, opacity .25s; }
+    .nw-bm svg { width: 14px; height: 19.6px; opacity: .45; transition: opacity .25s; }
     .nw-bm.on { background: var(--accent-tint); border-color: var(--accent-ink); }
-    .nw-bm.on svg { filter: none; opacity: 1; }
+    .nw-bm.on svg { opacity: 1; }
+    .nw-bm:not(.on) .bm-color, .nw-bm.on .bm-gray { display:none; }
     .nw-bm:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
     /* 두 라벨을 DOM에 두고 CSS로 토글 — JS는 .on 클래스만 건드린다 */
     .nw-bm .bm-on, .nw-bm.on .bm-off { display: none; }
@@ -201,6 +202,8 @@
     .nw-sublist .nw-card-title { font-size: 14px; }
     .nw-sublist .nw-open { padding: 13px 98px 12px 14px; }
 
+    .nw-filters[inert] .nw-pickrow { min-height:44px; }
+    #nwCount:empty:has(+ #nwAllView #nwSkeleton:not([hidden])) { min-height:1.6em; }
     .nw-count { font-size: 14px; font-weight: 700; color: var(--text); opacity: .6; margin: 16px 2px 4px; }
     .nw-empty { text-align: center; padding: 60px 20px; color: var(--text); opacity: .6; font-size: 15px; }
     .nw-skeleton { height: 92px; border-radius: var(--radius-sm); background: var(--surface2); margin-bottom: 12px; }
@@ -257,7 +260,7 @@
     }
   </style>
 </head>
-<body>
+<body data-keep-public>
   <!-- 몬크 로고 창문 심볼 — 스크랩 버튼이 <use>로 공유. 구 MONC-symbol.svg 기반이나
        원본 폴더는 로고 교체(a5f1b85)로 삭제됐으므로 이 인라인 심볼이 정본이다. -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -270,6 +273,15 @@
         <g clip-path="url(#moncWinC)"><rect x="18" y="18" width="64" height="104" fill="url(#moncWinG)"/><ellipse cx="50" cy="104" rx="46" ry="20" fill="#F8ECD4" opacity=".7"/></g>
         <rect x="18" y="18" width="64" height="104" rx="29" ry="31" fill="none" stroke="#EDE7DB" stroke-width="2"/>
         <rect x="41" y="24" width="18" height="7" rx="3.5" fill="#ECE5D7" stroke="#B7AB93" stroke-width=".6"/>
+      </symbol>
+      <!-- 필터를 매번 합성하지 않도록 기존 창문과 같은 도형의 흑백 색상을 미리 지정한다. -->
+      <linearGradient id="moncGrayG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d4d4d"/><stop offset=".36" stop-color="#7f7f7f"/><stop offset=".66" stop-color="#b7b7b7"/><stop offset="1" stop-color="#e4e4e4"/></linearGradient>
+      <symbol id="moncGray" viewBox="0 0 100 140">
+        <rect x="4" y="4" width="92" height="132" rx="44" ry="46" fill="#292929"/>
+        <rect x="11" y="11" width="78" height="118" rx="37" ry="39" fill="#f1f1f1"/>
+        <g clip-path="url(#moncWinC)"><rect x="18" y="18" width="64" height="104" fill="url(#moncGrayG)"/><ellipse cx="50" cy="104" rx="46" ry="20" fill="#ededed" opacity=".7"/></g>
+        <rect x="18" y="18" width="64" height="104" rx="29" ry="31" fill="none" stroke="#e7e7e7" stroke-width="2"/>
+        <rect x="41" y="24" width="18" height="7" rx="3.5" fill="#e5e5e5" stroke="#acacac" stroke-width=".6"/>
       </symbol>
     </defs>
   </svg>
@@ -287,7 +299,7 @@
     </div>
   </header>
 
-  <div class="nw-filters" id="nwFilters" hidden>
+  <div class="nw-filters" id="nwFilters" inert style="visibility:hidden">
     <div class="container">
       <div class="nw-search"><input type="search" id="nwSearch" placeholder="제목 검색 — 예: 유니폼, 채용설명회, 인천공항" aria-label="기사 제목 검색" /></div>
       <!-- 필터 픽커(2026-07-23 오너 지시) — 칩 나열 대신 버튼 2개 → 바텀시트에서 선택 -->
@@ -367,7 +379,7 @@
 
     const esc = s => (s == null ? '' : String(s)).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
     // 스크랩 버튼 그림 = 몬크 로고 창문(상단 #moncWin 심볼) — 상태 전환은 CSS 필터가 담당
-    const BM_SVG = '<svg viewBox="0 0 100 140" aria-hidden="true"><use href="#moncWin"/></svg>'
+    const BM_SVG = '<svg viewBox="0 0 100 140" aria-hidden="true"><use class="bm-gray" href="#moncGray"/><use class="bm-color" href="#moncWin"/></svg>'
       + '<span class="bm-off">스크랩</span><span class="bm-on">저장됨</span>';
 
     // 게시 날짜 (YYYY.MM.DD) — 상대시각 대신 날짜로 통일
@@ -410,7 +422,9 @@
     async function buildFilters() {
       const { data, error } = await MONC.sb.from('news_articles')
         .select('airline, topic').order('created_at', { ascending: false }).limit(1000);
-      if (error || !data || !data.length) return;         // 실패·0건이면 필터바 숨김 유지
+      if (error || !data || !data.length) { filtersEl.hidden = true; return; }
+      filtersEl.inert=false;
+      filtersEl.style.removeProperty('visibility');
       filtersEl.hidden = false;                            // 검색창은 기사만 있으면 쓸 수 있다
       const airSet = new Set(data.map(r => r.airline).filter(Boolean));
       const topSet = new Set(data.map(r => r.topic).filter(Boolean));
@@ -961,8 +975,7 @@
     function switchTab(tab) {
       if (undoAction === renderScraps) hideToast();
       curTab = tab;
-      /* 보던 탭을 주소(?tab=)에 남긴다 — bfcache 복원이 통째 reload 라서(아래 pageshow)
-         주소가 유일한 상태 저장소다. mypage '전체 보기' 진입 규약(?tab=scraps)과 같은 키. */
+      // 공유·새로고침에서도 같은 탭으로 복귀한다.
       try {
         const u = new URL(location.href);
         if (tab === 'scraps') u.searchParams.set('tab', 'scraps'); else u.searchParams.delete('tab');
@@ -984,9 +997,10 @@
         document.getElementById('nwClearAll').hidden = true;
         document.getElementById('nwTagRow').hidden = true;
         airBtn.hidden = topicBtn.hidden = true;
-        renderScraps();
+        scrapsReady=renderScraps();
       } else {
         ++scrapRequest;
+        if (scrapsLoading && session) scrapsReady=loadMyScraps();
         scrapsLoading = false;
         syncPickers();
         syncPickerVisibility();
@@ -1010,20 +1024,22 @@
       const { data, error } = await Promise.resolve(MONC.sb.from('news_scraps')
         .select('id, note, tag, created_at, news_articles(id, title, url, source, summary, published_at, airline, topic)')
         .order('created_at', { ascending: false })).catch(error => ({ error }));
-      if (request !== scrapRequest || curTab !== 'scraps') return;
+      if (request !== scrapRequest || curTab !== 'scraps') return false;
       scrapsLoading = false;
       if (error) {
         document.getElementById('nwScrapGroups').textContent = '스크랩 목록을 확인할 수 없어요.';
         showToast('스크랩을 불러오지 못했어요', renderScraps, true);
-        return;
+        return false;
       }
       scrapRows = (data || []).filter(r => r.news_articles);
+      scrapByArticle.clear();
       scrapRows.forEach(r => {
         articleById.set(r.news_articles.id, r.news_articles);
         scrapByArticle.set(r.news_articles.id, r);
       });
       computeScrapOpts();
       drawScraps();
+      return true;
     }
 
     // 활용 메모·태그 마크업 — 내 스크랩 탭과 읽기 창이 같은 것을 쓴다.
@@ -1218,16 +1234,27 @@
     bindExtras(scrapView);
     bindExtras(readerExtrasEl);
 
-    // 뒤로가기(bfcache)는 떠날 때 화면을 그대로 되살린다 — 입력값 없는 화면 공통 규칙대로
-    // 통째로 새로고침한다(스크랩 상태 갱신도 이걸로 해결 · 자리는 scroll-keep.js 가 지킨다).
-    // 보던 탭은 switchTab() 이 주소(?tab=)에 적어 둬 새로고침에도 유지된다.
-    window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+    // 복원된 글과 검색 조건을 유지하되, 다른 계정의 스크랩을 다시 보여 주지 않는다.
+    window.addEventListener('pageshow', async e => {
+      if (!e.persisted) return;
+      const next = await MONC.getSession().catch(()=>null);
+      if (session?.user?.id !== next?.user?.id) { location.reload(); return; }
+      if (!next) return;
+      if (undoAction || readerOpenId || scrapView.querySelector('input, textarea')) return;
+      scrapsReady=curTab==='scraps' ? renderScraps() : loadMyScraps();
+    });
 
     (async () => {
       session = await MONC.getSession();
-      buildFilters();
+      buildFilters().catch(()=>{ filtersEl.hidden=true; });
       // 스크랩 상태 조회를 목록보다 먼저 띄운다(둘은 병렬). toggleScrap 은 scrapsReady 를
       // 기다리므로, 목록이 먼저 그려져도 상태를 모르는 채 판정하는 일이 없다.
+      const directScraps=session && new URLSearchParams(location.search).get('tab')==='scraps' && !new URLSearchParams(location.search).get('a');
+      if (directScraps) {
+        document.getElementById('nwScrapTab').hidden=false;
+        switchTab('scraps');
+        return;
+      }
       if (session) scrapsReady = loadMyScraps();
       resetAndLoad();
       // mypage 접이·공유 링크에서 기사 하나를 직접 열고 들어오는 규약(?a=<article id>)

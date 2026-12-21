@@ -1,6 +1,5 @@
-@font-face{font-family:'Classroom Pretendard';src:url('fonts/classroom/PretendardVariable.woff2') format('woff2');font-weight:45 920;font-style:normal;font-display:swap}
 /* 강의 전용 활자. 공용 로고·메뉴와 승인된 화면 배치는 변경하지 않는다. */
-.classroom-preview{--class-body:'Classroom Pretendard','SUIT Variable',sans-serif;--class-display:'Classroom Pretendard','SUIT Variable',sans-serif;font-family:var(--class-body);font-weight:400;letter-spacing:-.015em;font-synthesis:none}
+.classroom-preview{--class-body:"MONC Home",'SUIT Variable',sans-serif;--class-display:"MONC Home",'SUIT Variable',sans-serif;font-family:var(--class-body);font-weight:400;letter-spacing:-.015em;font-synthesis:none}
 .classroom-preview main button,.classroom-preview main select{font-family:var(--class-body)}
 .classroom-preview .room-heading h1{font-family:var(--class-display);font-size:40px;font-weight:750;letter-spacing:-.035em;line-height:1.36}
 .classroom-preview .course-content h2,.classroom-preview .secondary h2,.classroom-preview .expired-record h2{font-family:var(--class-display);font-weight:700;letter-spacing:-.035em}

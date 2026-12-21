@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴 — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261221-audit-1" defer></script>
+  <script src="nav.js?v=20261221-speed" async></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <style>
@@ -476,7 +476,7 @@
   .lab-next-links { display:flex; flex-wrap:wrap; gap:8px 24px; }
   .lab-next a { display:inline-flex; align-items:center; min-height:44px; color:var(--action); font-size:14px; font-weight:700; line-height:1.5; text-underline-offset:4px; }
   </style>
-<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=7" defer></script></head>
+<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script></head>
 <body>
 
 <main class="wrap">
@@ -779,10 +779,13 @@
   function load() {
     if (!window.MONC || !window.MONC.sb) { fail('연결이 준비되지 않았어요.'); return; }
     if (SH.rounds) { loadCalendar(); return; }   // 채용 캘린더는 파일이 아니라 회차를 받는다
+    const revision=++listRevision;
     Promise.all(SHELF_LIST.map(function (k) {
       return window.MONC.sb.rpc('lab_resource_list', { p_shelf: k, p_airline: null });
     }))
-      .then(function (reses) {
+      .then(async function (reses) {
+        await accessReady;
+        if (revision !== listRevision) return;
         $('shSkel').hidden = true;
         // ⚠️ 하나라도 실패하면 절반만 그리지 않는다 — 반쪽 목록은 '기출이 없다'로 읽힌다
         if (reses.some(function (res) { return res.error; })) { fail('자료실 준비가 아직 안 됐어요.'); return; }
@@ -803,7 +806,7 @@
           if (bought) openDoc({ row: bought, mode: paid.pdfMode, fileId: paid.fileId, ext: paid.fileExt });
         } else openDeep();
       })
-      .catch(function () { $('shSkel').hidden = true; fail('자료를 불러오지 못했어요.'); });
+      .catch(function () { if (revision!==listRevision) return; $('shSkel').hidden = true; fail('자료를 불러오지 못했어요.'); });
   }
 
   function fail(msg) {
@@ -2147,20 +2150,19 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheetKind) closeSheet(); });
 
   if (SH.rounds) initTip();   // 제보함은 채용 캘린더 서가에만
-  /* 재학생 여부를 먼저 묻고 목록을 그린다(값 자리에 '무료'가 처음부터 맞게 뜨도록).
-     실패·지연이어도 목록은 그린다 — 판정 조회가 자료실을 막아선 안 된다. */
-  if (window.MONC && window.MONC.studentStatus) {
-    window.MONC.studentStatus()
-      .then(async function (s) {
-        isStudent = !!(s && s.student);
-        if (await window.MONC.getSession()) {
-          const r = await window.MONC.sb.rpc('regular_shelf_access');
-          regularAccess = !!r.data?.active && !r.error;
-        }
-      })
-      .catch(function () {})
-      .then(function () { load(); });
-  } else { load(); }
+  // 자격 조회와 공개 목록을 같이 시작하고 가격은 두 자격이 확정된 뒤 표시한다.
+  var listRevision=0;
+  const accessReady=Promise.all([
+    Promise.resolve().then(()=>window.MONC?.studentStatus?.()).then(s=>{isStudent=!!s?.student;}).catch(()=>{}),
+    Promise.resolve().then(async()=>{
+      if(await window.MONC?.getSession?.()){
+        const r=await window.MONC.sb.rpc('regular_shelf_access');
+        regularAccess=!!r.data?.active && !r.error;
+      }
+    }).catch(()=>{})
+  ]);
+  if (SH.rounds) accessReady.then(()=>load());
+  else load();
   resumePay();   // 모바일 결제창에서 돌아온 경우에만 동작한다
 })();
 </script>
