@@ -19,6 +19,7 @@
 - 온라인 결제는 포트원에서 확인한 승인 시각, 이체는 입금 확인, 무료 참여는 접수를 기준으로 종목별 선택지를 저장한다. 묶음 주문도 종목별로 한 번씩 확정한다. 미확정 항목은 미션·영상·공식 과제에 참가할 수 없다. 마이페이지에서 이어서 선택한다.
 - 서버는 확정할 때 신청 소유자, 환불 내역, 기수, 변경된 일정, 중복, 잔여석을 다시 확인한다. 같은 선택의 재시도는 동일한 결과를 반환한다. 과거 신청에는 소급하지 않는다. 정원이 없는 기존 기수에는 임의의 제한을 적용하지 않는다.
 - 비회원은 결제에 사용한 브라우저의 영수증으로 해당 주문의 일정만 확정한다. PG에는 영수증 해시만 전달한다. 회원 계정에 연결된 주문은 회원 권한으로 확인한다. 계좌이체 접수만 한 상태에서는 일정을 확정할 수 없다.
+- 신청서의 접수 상태·내역·목록 버튼은 `#startReceipt`에 유지하고 일정 조회는 `#startOptions` 안에서만 갱신한다. 다시 확인했을 때 일정이 없거나 오류가 계속돼도 접수 결과와 복귀 경로가 남는다.
 
 ## 재학생 무료 참여 (2026-09-09 오너 "재학생들은 챌린지 신청할때 무료로")
 
@@ -84,7 +85,7 @@
 
 ### recruit.js (challenges + 상세 5종 + index 공유)
 
-- `loadRecruitData()`의 기수 원장은 Supabase `challenge_rounds`다. 챌린지 ID는 voice·expression·spinning·answer·culture다. 보신각은 한국시간 `voiceMonday()`와 `weekly_voice/program_start`가 일치하는 기수를 선택한다. 댄특완은 날짜 지정 기수의 모집 기간을 기준으로 선택하며, 현재 편성 주의 `weekly_culture` 기수에는 월요일 시작을 표시한다. 주차가 바뀌면 상태 캐시를 갱신하고 새 시작일을 확인한 뒤 신청한다.
+- `loadRecruitData()`의 기수 원장은 Supabase `challenge_rounds`다. 챌린지 ID는 voice·expression·spinning·answer·culture다. 보신각은 한국시간 `voiceMonday()`와 `weekly_voice/program_start`가 일치하는 기수를 선택한다. 댄특완은 날짜 지정 기수의 모집 기간을 기준으로 선택하며, 현재 편성 주의 `weekly_culture` 기수에는 월요일 시작을 표시한다. 신청서로 돌아올 때 서울 날짜가 바뀌면 기수와 모집 상태를 다시 읽는다. 모집이 열린 카드의 잠금을 풀되 동일 기수에 신청한 카드는 잠근다. 상세와 하단 버튼은 `challengeStatus()`로 미등록·만석·기간 마감·조회 실패를 구분한다.
 - `applyIndexRecruit()`는 허브 카드와 `monc:recruitready`, `applyDetailRecruit()`는 상세, `loadChallengeStatuses()`는 공통 상태, `applyGlobalRecruitCta()`는 홈 하단 CTA를 갱신한다. 상세 칩은 로딩 중 ‘모집기간 확인 중…’을 먼저 보이고 응답 후 모든 상태에서 내용을 다시 구성한다.
 
 ### 오픈 알림 대기 명단 (`waitlist.js` + `challenge_waitlist`) — 2026-07-30 신설
@@ -101,6 +102,7 @@
 
 ### 결제·환불 (포트원 V2 · admin 원클릭) — 2026-07-23 신설, **적용 실측 확인 2026-07-25**
 
+- 신청 결제수단은 브라우저 확인과 웹훅 모두 결제사 재조회 결과의 `method.provider`, 없으면 `channel.pgProvider`로 기록한다. 확인 불가능한 일반 결제는 비워 두고 상품으로 추정하지 않는다. 과거 결제는 변경하지 않는다.
 - 결제 행은 `verify-payment`가 DB 가격을 대조한 뒤 service_role로 기록한다(`pay_method`·`payment_id`·`payment_status`·`paid_amount`, `20260717120000_applications_payment.sql`). 정원 마감(MC001)·중복 신청(MC002)·중복 구매처럼 결제 뒤 확정 실패는 전액 자동 환불하고 HTTP 200 본문으로 이유·환불 여부를 전달한다. 크레딧 부족·실패도 HTTP 200 + code로 처리한다.
 - admin [환불]은 PG `payment_id`가 있고 `paid_amount − refunded_amount > 0`인 경우에만 표시한다. `cancel-payment`를 통해 원결제수단에 전액 또는 입력한 부분 금액을 취소한다. 이체 건은 수동 토글이다. 누계는 `applications.refunded_amount`, 회차별 이력은 `refunds`(`20260723120000_payment_refunds.sql` 실행 완료). 미적용 환경을 위해 공용 select에 `refunded_amount`를 넣지 않고 mypage는 `payment_status`를 읽는다.
 - **포트원 취소 성공 후 DB 기록 실패는 `ok:true + warning`이다.** 실패로 표시해 이중 환불을 유도하지 않는다. 함수 배포·버전 확인은 `supabase.md`와 상태 원장을 따른다. `cancel-payment`에 anon으로 `{applicationId:'probe',amount:1}`을 보내면 인증 거부(401)와 엔드포인트 없음(404)을 결제 생성 없이 구별할 수 있다.
@@ -126,11 +128,14 @@
 ### 결제 폼 3종 (A-2)
 
 - 입력은 16px 이상, 폼 필드 오류는 인라인(`.field-err`)으로 표시한다. 이름·전화 규칙은 `phone-check.js`만 고친다. 파일 미로드 시 호출부 폴백을 유지한다(waitlist의 숫자 길이 검사 포함).
-- 신청 중 로그인 링크(`a.js-login-ret`)는 `syncLoginReturn()`으로 선택한 챌린지(`?c=`)까지 복귀 주소에 보관한다.
+- 상단 마이, 전체 메뉴, 본문 로그인 링크는 `moncLoginReturnTo()`에서 현재 선택을 읽는다. 모두 해제하면 `apply.html`로 돌아오며, 상품을 고르면 `?c=`에 선택 ID만 넣는다.
+- 이름·전화번호는 `label`과 오류 설명을 연결한다. 형식이 맞지 않는 회원 정보는 신청서에서 바로 고치며 상품 선택을 유지한다. 신청 정보·동의·금액을 확인한 뒤 결제수단을 고르고, 계좌이체를 선택한 경우에만 입금 절차를 안내한다.
 
 ### 결제 복귀 대기 화면 (D-7 · `pay-return.js`)
 
-- 모바일 `?payresult=1` 복귀 즉시 대기 화면을 띄우고 확인 후 `moncPayDone()`으로 닫는다. `pay-return.js`는 인라인 코드가 쿼리를 제거하기 전에 실행해야 하므로 defer를 붙이지 않는다. 대기 주문이 없으면 즉시 닫고 30초 안전장치를 유지한다.
+- 모바일 `?payresult=1` 복귀 즉시 대기 화면을 띄운다. `pay-return.js`와 챌린지·특강 공용 `application-return.js`는 인라인 코드가 쿼리를 제거하기 전에 실행하므로 defer를 붙이지 않는다. 복귀 중에는 신청 폼을 잠근다. 일치하는 미결 주문이 없거나 결과 확인에 실패하면 재결제 금지·다시 확인·신청 내역·카카오톡 문의 경로를 제공한다. 30초 후에도 복귀 확인이 끝나지 않으면 같은 안내로 전환한다.
+- 재확인은 로그인한 본인의 `member_id`와 해당 `payment_id`로 접수된 결제·환불 상태만 조회한다. 비회원이나 결과 불명 상태에서 주소만으로 주문을 만들거나 결제 완료를 추정하지 않는다. 복귀 주소 정리와 함께 `history.state.moncPaymentCheck`에 결제 식별자를 남긴다. 새로고침하면 일치하는 미결 주문의 검증을 이어가고 확답을 받으면 상태를 지운다. 30초 안내 이후 검증이 끝나면 안내를 닫고 본문을 복원하며 그 뒤에 도착하는 이전 조회 결과는 무시한다.
+- 회원의 결제 복귀와 일정 재시도는 `payment_return`·`challenge_schedule`로 구분해 오류와 복구를 알린다. 범위는 결제 UUID 또는 본인 UUID로 제한한다. 브라우저 회귀 검사는 `scripts/application-flow-browser-tests.cjs`로 실행한다.
 
 ### 미결 결제 기록 — `pay-pending.js` 공용 (2026-08-10 · 결제 흐름 전수 점검)
 

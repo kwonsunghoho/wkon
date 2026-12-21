@@ -39,7 +39,7 @@
 <link rel="stylesheet" href="tokens.css">
 <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
 <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-<script src="nav.js?v=20261204-back-history" defer></script>
+<script src="nav.js?v=20261221-audit-1" defer></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
 <style>
@@ -206,8 +206,9 @@
 
   /* ── 신청 폼 ── */
   .form-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 20px 18px; }
-  .field-label { font-size: 12px; font-weight: 800; margin: 14px 0 6px; }
+  .field-label { display: block; font-size: 12px; font-weight: 800; margin: 14px 0 6px; }
   .field-label:first-child { margin-top: 0; }
+  #rowName:not([hidden]) + #rowPhone { margin-top: 12px; }
   /* ⚠️ font-size 는 16px 미만으로 내리지 말 것 — iOS Safari 는 15px 이하 입력칸에
      포커스가 가면 화면을 확대하고, blur 해도 되돌리지 않는다(viewport 에 maximum-scale 이
      없으므로 반드시 일어난다). 결제 직전 화면이 확대된 채 가로로 밀린다(2026-08-02 진단). */
@@ -384,14 +385,20 @@
   footer .fl img { height: 22px; width: auto; display: inline-block; }
   footer a { color: var(--text-dim); text-decoration: none; margin: 0 6px; }
 </style>
-<link rel="stylesheet" href="challenge-start-choice.css?v=20261202">
-  <script src="challenge-start-choice.js?v=20261202"></script>
+<link rel="stylesheet" href="challenge-start-choice.css?v=20261221-audit-1">
+  <script src="challenge-start-choice.js?v=20261221-audit-1"></script>
 </head>
 <body data-nav-offset>
 
 
 <main class="wrap">
-  <section class="start-choice" id="startReceipt" aria-label="결제 후 시작 일정" hidden></section>
+  <section class="start-choice" id="startReceipt" aria-label="신청 접수와 시작 일정" hidden>
+    <p class="start-kicker" id="startResult" role="status"></p>
+    <div id="startOptions" aria-live="polite"></div>
+    <p id="startEmpty" hidden>지금 선택할 일정이 없어요. 신청 내역에서 시작일을 확인해 주세요.</p>
+    <a href="mypage.html#sec-apps" class="start-confirm" id="startHistory">신청·결제 내역 보기</a>
+    <button type="button" class="start-back" id="startBack">챌린지 목록으로</button>
+  </section>
 
   <!-- ① 히어로 -->
   <section class="hero">
@@ -490,8 +497,8 @@
 
   <!-- ⑥ 신청·결제 폼 -->
   <section class="sec" id="applyForm">
-    <h2 class="sec-title">신청하기</h2>
-    <p class="sec-sub">입금 후 아래 정보를 입력하고 신청 버튼을 눌러주세요.</p>
+    <h2 class="sec-title">신청 정보 확인</h2>
+    <p class="sec-sub">신청 정보를 확인하고 개인정보 수집·이용에 동의한 뒤 결제 방법을 선택해 주세요.</p>
     <div class="form-card">
       <!-- 로그인 회원: 정보 자동 채움 안내 -->
       <div id="memberBadge" class="member-badge" style="display:none;">
@@ -505,13 +512,13 @@
       </div>
 
       <div id="rowName">
-        <div class="field-label">이름</div>
+        <label class="field-label" for="appName">이름</label>
         <input type="text" id="appName" class="inp" placeholder="홍길동" autocomplete="name"
                maxlength="20" aria-describedby="errName">
         <p class="field-err" id="errName"></p>
       </div>
       <div id="rowPhone">
-        <div class="field-label">전화번호</div>
+        <label class="field-label" for="appPhone">전화번호</label>
         <!-- ⚠️ maxlength 20 은 '010-0000-0000'(13자)에 여유를 둔 값이다. 검증은 숫자만 세므로
              하이픈·공백을 어떻게 넣든 통과한다(자릿수 강제 포맷은 오히려 오입력을 만든다). -->
         <input type="tel" id="appPhone" class="inp" placeholder="010-0000-0000" autocomplete="tel"
@@ -527,7 +534,7 @@
           <div class="row muted" id="rowList" hidden><span id="listLabel">정가</span><span><s><span id="listPart">0</span>원</s></span></div>
           <div class="row save" id="rowSave" hidden><span id="saveLabel">할인</span><span>-<span id="savePart">0</span>원</span></div>
           <div class="row" id="rowFee"><span id="feeLabel">참가비</span><span><span id="feePart">0</span>원</span></div>
-          <div class="total"><span class="lbl" id="feeTotalLabel">지금 입금할 금액</span><span class="amt"><span id="feeTotal">0</span>원</span></div>
+          <div class="total"><span class="lbl" id="feeTotalLabel">결제할 금액</span><span class="amt"><span id="feeTotal">0</span>원</span></div>
         </div>
       </div>
 
@@ -636,6 +643,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js?v=20261113-lecture-multi"></script>
+<script src="operation-alerts.js?v=20261221-report-1"></script>
 <!-- 미결 결제 기록 공용 창구 — 결제 복귀 유실 자가 회복(2026-08-10) -->
 <script src="pay-pending.js?v=1"></script>
 <!-- 결제수단(포트원 채널) 공용 창구 — 상점·채널 키는 이 파일 한 곳(2026-08-19) -->
@@ -646,7 +654,8 @@
        ⚠️ defer 를 붙이지 말 것 — 페이지 인라인 스크립트가 URL 에서 payresult 를
           지운 뒤에 실행돼 오버레이가 아예 안 뜬다(실측). -->
   <script src="pay-return.js"></script>
-<script src="recruit.js?v=20261208-culture"></script>
+  <script src="application-return.js?v=20261221"></script>
+<script src="recruit.js?v=20261221-audit-1"></script>
 <script src="waitlist.js" defer></script>
 <!-- 포트원(PortOne) V2 결제 SDK — 테스트 채널 연동 확인용 -->
 <script src="https://cdn.portone.io/v2/browser-sdk.js"></script>
@@ -743,7 +752,7 @@ const FAQ = [
   { q: '어떻게 진행되나요?', a: '100% 온라인·비대면 프로그램이에요. 보신각과 댄특완은 홈페이지에서 평일마다 미션이 열려요. 댄특완은 원하는 답변을 같은 기수에 공유해 동료 의견을 받을 수 있어요. 다른 챌린지는 카카오톡 오픈채팅 등 전용 채널에서 2주(14일) 동안 미션(총 10회차)을 안내받고 음성 녹음 등 과제를 제출해요. 보.신.각·영.합.각·스.피.닝은 챌린지 완료 후 후기를 작성하면 담당 코치의 최종 점검 피드백을 받을 수 있어요. 승.자.각·댄.특.완은 코치 가이던스 영상을 보며 매일 답변을 직접 작성해요.' },
   { q: '결제하면 언제 시작하나요?', a: '신청서에서 시작 가능한 일정을 확인해 주세요. 두 기수를 선택할 수 있는 경우, 결제 후 지금 바로 시작해 지난 챕터를 듣거나 다음 월요일에 DAY 1부터 시작할 수 있어요. 한 번 확정한 일정은 변경할 수 없어요.' },
   { q: '여러 챌린지를 같이 해도 되나요?', a: '네, 원하는 만큼 골라 담을 수 있어요. 목소리와 답변을 함께 하는 분들이 많아요.' },
-  { q: '결제는 어떻게 하나요?', a: '하나 계좌로 입금하신 뒤 신청 버튼을 눌러주시면 돼요. 확인 후 안내 연락을 드립니다.' },
+  { q: '결제는 어떻게 하나요?', a: '신청 정보와 금액을 확인한 후 간편결제 또는 계좌이체 중 한 가지를 선택해 주세요. 간편결제를 마치면 별도로 입금할 필요가 없어요. 계좌이체를 선택하면 입금 계좌와 신청 순서를 안내해 드려요.' },
   { q: '수료 기준이 뭔가요?', a: '2주(14일) 중 미션 10일(DAY 1~10)을 모두 완수하시면 수료예요.' },
   { q: '중간에 그만두면 환불되나요?', a: '시작일 전날까지 취소하시면 결제 금액을 전액(100%) 환불해 드려요. 시작 이후의 환불 규정은 아래 서비스 제공 안내에서 확인해 주세요. 일정을 확인하고 신청해 주세요.' }
 ];
@@ -911,11 +920,16 @@ function selectedIds() {
    nav.js 의 upgradeLoginLinks() 가 이미 returnTo=apply.html 을 붙여 두는데, 그것만으로는
    복귀했을 때 선택이 비어 있다. ?c= 는 preselectFromUrl() 이 읽는 기존 규약이라
    여기서 새로 만들 것이 없다. 선택이 바뀔 때마다 갱신한다. */
+let initialChoiceReady = false;
+window.moncLoginReturnTo = function () {
+  const ids = initialChoiceReady ? selectedIds() : (new URLSearchParams(location.search).get('c') || '')
+    .split(',').filter(id => CHALLENGES.some(c => c.id === id));
+  return 'apply.html' + (ids.length ? '?c=' + ids.join(',') : '');
+};
 function syncLoginReturn() {
-  const ids = selectedIds();
-  const ref = 'apply.html' + (ids.length ? '?c=' + ids.join(',') : '');
-  const href = 'login.html?returnTo=' + encodeURIComponent(ref);
+  const href = 'login.html?returnTo=' + encodeURIComponent(window.moncLoginReturnTo());
   document.querySelectorAll('a.js-login-ret').forEach(a => a.setAttribute('href', href));
+  window.moncRefreshLoginLinks?.();
 }
 
 let enabledAlimtalkKeys = new Set();
@@ -951,7 +965,7 @@ function updateSummary() {
   const feeLabel = document.getElementById('feeLabel');
   if (feeLabel) feeLabel.textContent = freeRole ? '참가비 (' + freeRole + ' 무료)' : ('참가비 (챌린지당 ' + priceLabel() + ')');
   const totalLabel = document.getElementById('feeTotalLabel');
-  if (totalLabel) totalLabel.textContent = freeRole ? '결제 금액' : '지금 입금할 금액';
+  if (totalLabel) totalLabel.textContent = freeRole ? '결제 금액' : '결제할 금액';
   document.getElementById('feePart').textContent = total.toLocaleString();
   document.getElementById('feeTotal').textContent = total.toLocaleString();
 
@@ -1011,14 +1025,19 @@ async function applyStatuses() {
       // 담을 수 없는 카드에 남는 유일한 행동 — 오픈 알림 신청(waitlist.js)
       if (wl) { wl.hidden = false; wl.dataset.st = st; }
     } else {
-      tag.textContent = MONCStart.previewText([c.id]).length && st==='open' ? '시작 일정 확인' : c.id === 'voice' && st === 'open' ? voiceStartLabel(voiceMonday()) + ' 시작' : '';
-      tag.className = 'status-tag';
+      // 전날 붙인 모집 잠금만 해제한다. 같은 기수 신청 이력이 있으면 계속 잠근다.
+      const applied = !!_appliedKeys?.has(challengeKey(c.id));
+      card.classList.toggle('disabled', applied);
+      if (applied) card.classList.remove('selected', 'curr-open');
+      tag.textContent = applied ? '신청완료' : MONCStart.previewText([c.id]).length && st==='open' ? '시작 일정 확인' : c.id === 'voice' && st === 'open' ? voiceStartLabel(voiceMonday()) + ' 시작' : '';
+      tag.className = applied ? 'status-tag status-applied' : 'status-tag';
       if (wl) wl.hidden = true;
     }
   });
   reorderCards();       // 마감 카드를 아래로 — 돈 받는 페이지의 첫 카드가 품절이면 안 된다
   updateSummary();
-  markAppliedCards();   // 기수(round)를 알게 된 뒤라야 '이미 신청한 기수'를 판정할 수 있다
+  updateCombo();
+  await markAppliedCards();   // 기수(round)를 알게 된 뒤라야 '이미 신청한 기수'를 판정할 수 있다
 }
 
 /* 모집중 → 모집예정 → 마감 순으로 카드를 다시 배치한다(challenges.html heroReorder 와 같은 규칙).
@@ -1086,7 +1105,9 @@ async function markAppliedCards() {
     card.classList.remove('selected', 'curr-open');
     // 마감·모집예정 표시가 이미 있으면 그대로 둔다(그쪽이 더 중요한 사실)
     const tag = card.querySelector('[data-status]');
-    if (tag && !tag.textContent) { tag.textContent = '신청완료'; tag.className = 'status-tag status-applied'; }
+    if (tag && !['closed','none','upcoming'].includes(window._challengeStatuses?.[c.id])) {
+      tag.textContent = '신청완료'; tag.className = 'status-tag status-applied';
+    }
   });
   updateSummary();
   updateCombo();   // 이미 신청한 챌린지가 막히면 추천 조합도 다음 것으로 내려가야 한다
@@ -1129,7 +1150,11 @@ function alertDuplicate(program) {
 function setFieldErr(inputId, errId, message) {
   const input = document.getElementById(inputId);
   const err = document.getElementById(errId);
-  if (input) input.classList.toggle('is-err', !!message);
+  if (input) {
+    input.classList.toggle('is-err', !!message);
+    input.setAttribute('aria-invalid', String(!!message));
+    if (message) input.parentElement.style.display = '';
+  }
   if (err) { err.textContent = message || ''; err.classList.toggle('on', !!message); }
 }
 /* 칸이 아니라 '묶음'에 붙는 오류(챌린지 미선택·동의 미체크) — alert 로 띄우던 자리다.
@@ -1199,8 +1224,9 @@ function validateApplicant() {
 
 /* ── URL ?c= 프리셀렉트 (상세페이지에서 넘어올 때) ── */
 function preselectFromUrl() {
+  initialChoiceReady = true;
   const p = new URLSearchParams(location.search).get('c');
-  if (!p) return;
+  if (!p) { syncLoginReturn(); return; }
   p.split(',').map(s => s.trim()).forEach(id => {
     const card = cardEl(id);
     if (card && !card.classList.contains('disabled')) {
@@ -1253,7 +1279,7 @@ async function initFreeAccess(profile) {
     document.querySelectorAll('.admin-room-entry').forEach(link => { link.hidden = false; });
   }
   const sub = document.querySelector('#applyForm .sec-sub');
-  if (sub) sub.textContent = '아래에서 챌린지를 고르고 신청 버튼을 눌러주세요.';
+  if (sub) sub.textContent = '신청 내용을 확인하고 개인정보 수집·이용에 동의한 뒤 무료 신청 버튼을 눌러주세요.';
   /* 이미 그려진 카드의 금액도 갈아끼운다 — renderCards() 를 다시 부르면 클릭 리스너가
      날아간다(카드가 안 골라진다). 판정이 카드보다 늦게 끝나는 순서를 위한 자리다. */
   document.querySelectorAll('.card .card-price').forEach(el => {
@@ -1345,13 +1371,25 @@ async function initMember() {
   try { profile = await window.MONC.getMyProfile(); } catch (e) {}
   if (profile && profile.id) {
     _memberId = profile.id;
-    _profileHadPhone = !!profile.phone;
+    _profileHadPhone = !!profile.phone && MONC_PHONE.check(profile.phone).ok;
     // ⚠️ 구 .top-bar(로고+로그인 링크)는 2026-07-30 삭제 — 공용 nav(nav.js)가 같은 걸 하고 있다.
     const badge = document.getElementById('memberBadge');
     badge.querySelector('[data-name]').textContent = profile.name || '회원';
     badge.style.display = 'block';
-    if (profile.name)  { document.getElementById('appName').value  = profile.name;  document.getElementById('rowName').style.display  = 'none'; }
-    if (profile.phone) { document.getElementById('appPhone').value = profile.phone; document.getElementById('rowPhone').style.display = 'none'; }
+    document.querySelector('.signup-banner').closest('section').hidden = true;
+    const corrections = [];
+    for (const [key, value, label, check] of [['Name',profile.name,'이름',MONC_PHONE.checkName],['Phone',profile.phone,'전화번호',MONC_PHONE.check]]) {
+      const input = document.getElementById('app' + key);
+      if (value) input.value = value;
+      const result = check(value);
+      if (result.ok) input.parentElement.style.display = 'none';
+      else {
+        corrections.push(label);
+        if (value) setFieldErr(input.id, 'err' + key, result.message);
+      }
+    }
+    if (corrections.length) badge.querySelector('.mb-sub').textContent =
+      '회원 정보에 확인이 필요한 항목이 있어요. 아래에서 ' + corrections.join('·') + ' 정보를 수정해 주세요. 고른 챌린지는 그대로 유지돼요.';
     await initFreeAccess(profile);   // 회원일 때만 물어본다(비회원은 무료 대상이 아니다)
   } else {
     document.getElementById('guestNudge').style.display = 'flex';
@@ -1618,16 +1656,31 @@ window.addEventListener('pageshow', (e) => {
 /* 결제 검증(verify-payment) + 신청 저장 공통 처리. 성공 시 true. (PC 인라인·모바일 복귀·자가 회복 공용)
    quiet = 자가 회복 경로 — 결제 직후가 아니므로 '확인 실패' 알림은 띄우지 않는다.
    확답(200 본문)일 때만 미결 기록을 지운다 — 네트워크로 끊긴 확인은 남겨서 다음 방문이 잇는다. */
+document.getElementById('startBack').addEventListener('click', () => {
+  document.getElementById('startReceipt').hidden = true;
+  document.body.classList.remove('start-receipt-mode');
+  const cards = document.getElementById('cards');
+  cards.scrollIntoView();
+  cards.querySelector('[data-role="select"]')?.focus({preventScroll:true});
+});
 async function showStartChoices(member, only=null, focus=true, paymentId=null) {
   const root=document.getElementById('startReceipt');
-  const shown=await MONCStart.mount(root,member,{focus,only,receiptPage:true,paymentId});
+  const options=document.getElementById('startOptions');
+  let retrying = false;
+  const onLoad = state => {
+    document.getElementById('startEmpty').hidden = state !== 'empty';
+    const failed = state === 'error';
+    if (member && (failed || retrying)) void applicationReturn.report('challenge_schedule', paymentId, failed ? 'open' : 'ok');
+    retrying = failed;
+  };
+  const shown=await MONCStart.mount(options,member,{focus,only,receiptPage:true,paymentId,onLoad});
   if(shown) {
+    root.hidden=false;
+    document.getElementById('startResult').textContent = only ? '신청 접수 완료' : '챌린지 시작 일정 확인';
+    document.getElementById('startHistory').hidden=!member;
+    document.getElementById('startEmpty').textContent = member ? '지금 선택할 일정이 없어요. 신청 내역에서 시작일을 확인해 주세요.' : '지금 선택할 일정이 없어요. 시작일이 궁금하시면 고객센터로 문의해 주세요.';
     document.getElementById('voiceReceipt').hidden=true;
     document.body.classList.add('start-receipt-mode');
-    const back=document.createElement('button');
-    back.type='button';back.className='start-back';back.textContent='챌린지 목록으로';
-    back.addEventListener('click',()=>{root.hidden=true;document.body.classList.remove('start-receipt-mode');document.getElementById('cards').scrollIntoView();});
-    root.append(back);
     if(focus) { root.querySelector('h2,button')?.focus({preventScroll:true});window.scrollTo(0,0); }
   }
   return shown;
@@ -1649,6 +1702,8 @@ async function completePayment(paymentId, challenges, applicant, quiet) {
     body: { paymentId: paymentId, challenges: challenges, applicant: applicant }
   });
   if (data) moncPends.drop('monc_pending_pay', paymentId);
+  if (data?.ok || data?.refunded || data?.error==='test_payment_closed') applicationReturn.confirm(paymentId);
+  else if (data && !quiet) applicationReturn.review(paymentId);
   // 결제 승인과 신청 저장 사이에 중복이 확인된 경우 — 서버가 전액 자동 환불한다
   if (data && data.error === 'duplicate_application') {
     alert('이미 신청하신 프로그램이에요' + (data.program ? ' (' + data.program + ')' : '') + '.\n\n'
@@ -1666,9 +1721,10 @@ async function completePayment(paymentId, challenges, applicant, quiet) {
   if (error || !data || !data.ok) {
     console.error('결제 검증 실패:', error, data);
     if (data?.error==='challenge_full') { if(!quiet) alert(data.refunded?'기수가 마감되어 결제가 취소됐어요.':'기수가 마감됐어요. 결제 취소 내역을 확인해 주세요.'); return false; }
-    if (!quiet) alert('결제는 완료됐지만 신청 확인에 문제가 생겼어요.\n고객센터(070-4032-0015)로 연락 주시면 바로 처리해 드릴게요.');
+    if (!quiet) applicationReturn.review(paymentId);
     return false;
   }
+  if (_rec?.n > 1) void applicationReturn.report('payment_return', paymentId, 'ok');
   if (applicant.member_id && applicant.phone) {
     // 프로필 백필도 saveMyProfile(서버 중복 대조) 경유 — 다른 계정의 번호면 조용히 건너뛴다
     try { await window.MONC.saveMyProfile({ phone: applicant.phone }); } catch (e) {}
@@ -1688,28 +1744,27 @@ async function completePayment(paymentId, challenges, applicant, quiet) {
       true 일 때만** 보낸다 — 구버전 서버에 재시도하면 중복신청 트리거(MC002)가 정상 결제를
       환불해 버린다(pay-pending.js 상단 주석). */
 async function handlePayReturn() {
-  const p = new URLSearchParams(location.search);
-  const came = p.get('payresult') === '1';
-  const code = p.get('code');
-  const message = p.get('message');
-  const qPaymentId = p.get('paymentId');
-  if (came) {
-    // 결제 파라미터를 URL에서 제거(새로고침 시 재검증 방지). paytest 등 나머지는 보존.
-    ['payresult', 'paymentId', 'code', 'message', 'pgCode', 'pgMessage', 'transactionType', 'txId'].forEach(k => p.delete(k));
-    history.replaceState(null, '', location.origin + location.pathname + (p.toString() ? '?' + p.toString() : ''));
-    if (code) {
-      if (qPaymentId) moncPends.drop('monc_pending_pay', qPaymentId);
-      alert('결제가 완료되지 않았어요.\n' + (message || code)); return;
-    }
+  const {returning:came, paymentId:qPaymentId, failure} = applicationReturn;
+  if (failure) {
+    if (qPaymentId) moncPends.drop('monc_pending_pay', qPaymentId);
+    alert('결제가 완료되지 않았어요.\n' + failure); return;
   }
-  if (!window.MONC || !window.MONC.sb) return;
   const pends = moncPends.load('monc_pending_pay');
+  if (came && (!window.MONC?.sb || !qPaymentId || !pends.some(rec => rec.paymentId === qPaymentId))) {
+    applicationReturn.review(qPaymentId);
+    return;
+  }
+  if (!window.MONC?.sb) return;
   if (!pends.length) return;
   let retryOk = null;   // 프로브는 필요할 때 한 번만
   for (const rec of pends) {
+    if (came && rec.paymentId !== qPaymentId) continue;
     if (rec.n) {   // 이미 한 번 보낸 결제 — 재확인 가드(시도 표시는 completePayment 가 남긴다)
       if (retryOk === null) retryOk = await moncPends.appsRetrySafe();
-      if (!retryOk) continue;   // 서버가 아직 구버전 — 기록은 남겨 두고 다음에 본다
+      if (!retryOk) {
+        if (came) applicationReturn.review(qPaymentId);
+        continue;
+      }
     }
     const loud = came && (!qPaymentId || rec.paymentId === qPaymentId);
     await completePayment(rec.paymentId, rec.challenges, rec.applicant, !loud);
@@ -1786,12 +1841,16 @@ document.getElementById('stickyGo').addEventListener('click', () => {
   document.getElementById('applyForm').scrollIntoView({ behavior: 'smooth' });
   setTimeout(() => document.getElementById(freeRole === '관리자' ? 'appConsent' : 'appName').focus(), 400);
 });
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && recruitWeek && recruitWeek !== voiceMonday()) applyStatuses();
-});
+function refreshRecruitDay() {
+  if (!document.hidden && recruitDate && recruitDate !== recruitDay()) void applyStatuses();
+}
+document.addEventListener('visibilitychange', refreshRecruitDay);
+window.addEventListener('pageshow', refreshRecruitDay);
 const accountReady = initMember();
-accountReady.then(()=>{ if (MONCStart.hasReceipt() && !_memberId && !new URLSearchParams(location.search).has('payresult')) void showStartChoices(false,null,false); });
-Promise.resolve(handlePayReturn()).finally(function () { if (window.moncPayDone) moncPayDone(); });
+accountReady.then(()=>{ if (MONCStart.hasReceipt() && !_memberId && !applicationReturn.returning) void showStartChoices(false,null,false); });
+handlePayReturn().catch(() => {
+  if (applicationReturn.returning) applicationReturn.review();
+}).finally(applicationReturn.done);
 </script>
 </body>
 </html>

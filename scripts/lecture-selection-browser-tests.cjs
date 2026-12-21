@@ -24,7 +24,7 @@ if(p.has('allapplied'))save([...__slots.map(s=>s.id)],false);
 if(p.has('cancelled'))__apps.push({lecture_id:lec.id,slot_id:'${sid[0]}',payment_status:'cancelled',challenges:entry(['${sid[0]}'])});
 window.MONC={getSession:async()=>p.has('guest')?null:{user:{id:uid},access_token:'local-stub'},getMyProfile:async()=>p.has('guest')?null:{id:uid,name:'검토 회원',phone:'01000000000',role:'member'},requireConsent:async()=>true,requireVerified:async()=>true,studentStatus:async()=>({student:p.has('student')}),saveMyProfile:async()=>({ok:true}),sb:{
 auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
-rpc:async(fn,body)=>{__calls.push({fn,body});return{data:fn==='lecture_multislot_ready'?__ready:[]}},
+rpc:async(fn,body)=>{__calls.push({fn,body});if(fn==='lecture_selection_open')return window.__seatCheck||{data:true};return{data:fn==='lecture_multislot_ready'?__ready:[]}},
 functions:{invoke:async(fn,{body})=>{__calls.push({fn,body});if(body.probe)return{data:{version:'2026-11-13-lecture-multi',lectureMultiSlot:__ready}};if(body.paymentId){save(body.slotIds||[body.slotId].filter(Boolean),true);return{data:{ok:true}}}return{data:{ok:true}}}},
 from(table){let payload;const q={select(){return q},eq(){return q},in(){return q},order(){return q},single(){return q},maybeSingle(){return q},insert(v){payload=v;return q},then(resolve,reject){if(payload){__calls.push({table,payload});__apps.push({...payload,payment_status:'pending'});(payload.slot_ids||[payload.slot_id].filter(Boolean)).forEach(id=>__slots.find(s=>s.id===id).seats_left--);return Promise.resolve({error:null}).then(resolve,reject)}return Promise.resolve({data:table==='special_lectures'?{...lec,price:window.__changedPrice??lec.price}:table==='lecture_slots'?__slots.map(s=>({...s})):table==='applications'?__apps:[],error:table==='lecture_slots'&&window.__slotReadFail?{message:'검증용 조회 실패'}:null}).then(resolve,reject)}};return q}
 }};
@@ -45,8 +45,8 @@ fs.writeFileSync(path.join(out,'preview.html'),review);
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:opt('--chrome','C:/Program Files (x86)/Google/Chrome/Application/chrome.exe')});
  const context=await browser.newContext({viewport:{width:375,height:1200},reducedMotion:'reduce'});const errors=[];
- await context.route('**/*',route=>{const req=route.request();if(!req.url().startsWith(base+'/'))return route.abort();if(!['GET','HEAD'].includes(req.method()))throw Error('검증 중 실제 쓰기 차단');if(new URL(req.url()).pathname==='/lecture.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});return route.continue()});
- const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ await context.route('**/*',route=>{const req=route.request();if(!req.url().startsWith(base+'/'))return route.abort();if(!['GET','HEAD'].includes(req.method()))throw Error('검증 중 실제 쓰기 차단');if(new URL(req.url()).pathname==='/lecture.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:html});const f=path.resolve('.'+decodeURIComponent(new URL(req.url()).pathname));return f.startsWith(process.cwd()+path.sep)&&fs.existsSync(f)&&fs.statSync(f).isFile()?route.fulfill({path:f}):route.abort()});
+ const page=await context.newPage();await page.clock.setFixedTime(new Date('2026-11-14T10:00:00+09:00'));page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  const open=async(q='')=>{await page.goto(base+'/lecture.html?id='+lid+q);await page.waitForSelector('#memberBadge[style*="block"], .lc-logingate');await page.addStyleTag({content:'html{scroll-behavior:auto!important}'});await page.evaluate(()=>document.fonts.ready);};
  const pick=async(i)=>page.locator('.lc-slot').nth(i).click();
  await open();assert.equal(await page.locator('input[name=lcSlot]:checked').count(),0);
@@ -68,11 +68,20 @@ fs.writeFileSync(path.join(out,'preview.html'),review);
  await open('&free');await pick(0);await pick(1);await page.locator('#appConsent').check();await page.locator('#freeBtn').click();await page.waitForFunction(()=>__apps.length===1);assert.equal((await page.evaluate(()=>__calls.find(c=>c.table==='applications').payload)).slot_ids.length,2);
  await open('&deposit');await pick(0);await pick(1);assert.equal(await page.locator('.pay-total .l').innerText(),'총 예약금');assert.equal(await page.locator('.lc-sticky .info .p').innerText(),'예약금 220,000원');
  await open();await pick(0);await pick(1);await page.locator('#appConsent').check();await page.evaluate(()=>__ready=false);await page.locator('#tossBtn').click();assert.match(await page.locator('#lcErrSlot').innerText(),/준비 중/);assert.equal(await page.evaluate(()=>__calls.filter(c=>c.fn==='requestPayment').length),0);
+ // 서버 시각으로 이미 종료된 경우와 조회 실패 모두 결제창을 열지 않는다.
+ for (const status of [{data:false},{error:{code:'timeout'}}]) {
+   await open();await pick(0);await page.locator('#appConsent').check();
+   await page.evaluate(value=>window.__seatCheck=value,status);
+   await page.locator('#tossBtn').click();
+   await page.waitForFunction(()=>__calls.some(c=>c.fn==='lecture_selection_open')&&!document.querySelector('#tossBtn')?.disabled);
+   assert.equal(await page.evaluate(()=>__calls.filter(c=>c.fn==='requestPayment').length),0);
+ }
  await open('&guest');assert.equal(await page.locator('#tossBtn').count(),0);assert.match(await page.locator('.lc-loginbtn').getAttribute('href'),/login/);
  await open('&noslots');await page.locator('#appConsent').check();await page.locator('#tossBtn').click();await page.waitForFunction(()=>__apps.length===1);assert.equal(await page.locator('#tossBtn').count(),0);
  await open('&return&payresult=1&paymentId=stub-return');await page.waitForFunction(()=>__apps.length===1);assert.equal(await page.evaluate(()=>localStorage.getItem('monc_pending_lecture_pay')),null);await page.waitForFunction(()=>document.querySelectorAll('.lc-slot.is-applied').length===2);assert.equal(new URL(page.url()).searchParams.has('payresult'),false);
  await open();await pick(0);await pick(1);await page.locator('#appConsent').check();await page.evaluate(()=>__changedPrice=120000);await page.locator('#tossBtn').click();assert.equal(await page.evaluate(()=>__calls.filter(c=>c.fn==='requestPayment').length),0);assert.equal(await page.locator('.pay-total .a').innerText(),'240,000원');
- await open();await pick(0);await pick(1);await page.locator('#appConsent').check();await page.evaluate(()=>__slotReadFail=true);await page.locator('#tossBtn').click();await page.waitForFunction(()=>__apps.length===1);assert.equal(await page.evaluate(()=>__calls.find(c=>c.fn==='requestPayment').order.totalAmount),220000);
+ await open();await pick(0);await pick(1);await page.locator('#appConsent').check();await page.evaluate(()=>__slotReadFail=true);await page.locator('#tossBtn').click();await page.waitForFunction(()=>!document.getElementById('tossBtn').disabled);assert.equal(await page.evaluate(()=>__calls.filter(c=>c.fn==='requestPayment').length),0);assert.equal(await page.locator('.pay-total .a').innerText(),'220,000원');
+ await page.evaluate(()=>__slotReadFail=false);await page.locator('#tossBtn').click();await page.waitForFunction(()=>__apps.length===1);assert.equal(await page.evaluate(()=>__calls.find(c=>c.fn==='requestPayment').order.totalAmount),220000);
  for(const width of [375,320,768,1280]){await page.setViewportSize({width,height:1050});await open();await pick(0);await pick(1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);const sizes=await page.locator('.lc-slot').evaluateAll(rows=>rows.map(r=>r.getBoundingClientRect().height));assert.ok(sizes.every(h=>h>=44));if(width===1280)await page.screenshot({path:path.join(out,'lecture-multi-1280.png'),fullPage:true});}
  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({widths:[375,320,768,1280],checks:['두 개 선택·해제·합산액·동의·계좌 안내','토스·카카오 결제·추가 신청·기존 시간대 잠금','재학생 무료·무료·예약금·단일 일정·로그인','서버 미준비 시 결제 전 차단·터치 44px·가로 넘침'],errors},null,2));
  await browser.close();console.log('특강 신청 화면·금액·각 신청 경로·모바일 4개 폭 검사 통과');

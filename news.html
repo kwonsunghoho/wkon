@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261204-back-history" defer></script>
+  <script src="nav.js?v=20261221-audit-1" defer></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <!-- bfcache 복원 자리 지키기 — 아래 pageshow reload 와 한 벌(defer 금지 · CLAUDE.md bfcache 절) -->
@@ -222,10 +222,13 @@
     /* 토글 알림 + 되돌리기 */
     .nw-toast { position: fixed; left: 50%; transform: translateX(-50%) translateY(8px); z-index: 240;
       bottom: calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px;
-      max-width: min(92vw, 420px); padding: 12px 12px 12px 18px; border-radius: 999px;
+      width: max-content; max-width: min(92vw, 420px); padding: 12px 12px 12px 18px; border-radius: 999px;
       background: var(--bg-dark); color: var(--text-on-dark); font-size: 14px; font-weight: 700;
       box-shadow: 0 12px 32px rgba(20,32,52,.32); opacity: 0; transition: opacity .18s, transform .18s; }
     .nw-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .nw-reader .nw-toast { position: static; transform: none; max-width: 100%; margin: 12px auto; }
+    .nw-toast:not(.show) { pointer-events: none; }
+    .nw-toast button { flex-shrink: 0; }
     .nw-toast button { min-height: 40px; padding: 8px 16px; font: inherit; font-size: 14px; font-weight: 800;
       color: var(--accent-ink); background: #FFFFFF; border: 0; border-radius: 999px; cursor: pointer; }
     @media (prefers-reduced-motion: reduce) { .nw-toast { transition: none; } }
@@ -308,13 +311,15 @@
       <div class="nw-empty" id="nwScrapEmpty" hidden>아직 스크랩한 기사가 없어요. <br><button class="nw-more" type="button" style="margin-top:14px" onclick="document.querySelector('[data-tab=all]').click()">뉴스 보러 가기</button></div>
     </div>
     <div class="nw-count" id="nwCount"></div>
-    <div id="nwSkeleton">
-      <div class="nw-skeleton"></div><div class="nw-skeleton"></div><div class="nw-skeleton"></div>
-      <div class="nw-skeleton"></div><div class="nw-skeleton"></div>
+    <div id="nwAllView">
+      <div id="nwSkeleton">
+        <div class="nw-skeleton"></div><div class="nw-skeleton"></div><div class="nw-skeleton"></div>
+        <div class="nw-skeleton"></div><div class="nw-skeleton"></div>
+      </div>
+      <ul class="nw-list" id="nwList"></ul>
+      <div class="nw-empty" id="nwEmpty" hidden>표시할 뉴스가 없어요.</div>
+      <div class="nw-more-wrap"><button class="nw-more" id="nwMore" type="button" hidden>더 보기</button></div>
     </div>
-    <ul class="nw-list" id="nwList"></ul>
-    <div class="nw-empty" id="nwEmpty" hidden>표시할 뉴스가 없어요.</div>
-    <div class="nw-more-wrap"><button class="nw-more" id="nwMore" type="button" hidden>더 보기</button></div>
 
     <!-- 커뮤니티 오픈챗 모집 카드(공용 community-card.js — 회원 전용 게이트) -->
     <div data-community-card></div>
@@ -444,9 +449,11 @@
     }
 
     // 필터가 바뀌었을 때 무엇을 다시 그릴지는 탭이 정한다
-    let filterDirty = false;             // 스크랩 탭에서 바꾼 필터를 전체 탭 복귀 시 반영
+    // 스크랩에 없는 필터가 자동으로 풀릴 때도 전체 목록과 맞춘다.
+    const filterKey = () => JSON.stringify([fAirline, fTopic, fSearch]);
+    let allFilter = '', pageRequest = 0;
     function applyFilter() {
-      if (curTab === 'scraps') { filterDirty = true; drawScraps(); }
+      if (curTab === 'scraps') drawScraps();
       else resetAndLoad();
     }
 
@@ -550,6 +557,8 @@
            aria-label="${scrapped ? '스크랩 해제' : '스크랩'}" aria-pressed="${scrapped}">${BM_SVG}</button>`
         + (href ? `<a class="nw-reader-out" href="${esc(href)}" target="_blank" rel="noopener noreferrer">원문 읽기${a.source ? ' · ' + esc(a.source) : ''} ↗</a>` : '');
       renderReaderExtras(a.id);
+      // 읽기 창 안에서는 되돌리기를 닫기 바로 위에 두고 키보드 순서에도 포함한다.
+      readerEl.insertBefore(toastEl, document.getElementById('nwReaderClose'));
 
       scrimEl.hidden = false; readerEl.hidden = false;
       void readerEl.offsetWidth;                 // 강제 리플로 — 슬라이드업 전환이 걸린다
@@ -578,6 +587,7 @@
 
     function hideReader() {
       readerOpenId = null;
+      document.body.appendChild(toastEl);
       if (!sheetKind) scrimEl.classList.remove('open');   // 필터 시트가 열려 있으면 스크림은 그대로 둔다(2026-09-07 리뷰)
       readerEl.classList.remove('open');
       document.body.style.overflow = '';
@@ -586,6 +596,7 @@
         if (!sheetEl.classList.contains('open') && !readerEl.classList.contains('open')) scrimEl.hidden = true;
       }, 240);
       if (readerReturnEl && document.contains(readerReturnEl)) readerReturnEl.focus();
+      else if (curTab === 'scraps') document.getElementById('nwScrapTab').focus({ preventScroll: true });
       readerReturnEl = null;
     }
 
@@ -739,24 +750,33 @@
       btn.setAttribute('aria-expanded', String(open));
     });
 
+    function showAllCount() {
+      if (curTab !== 'all') return;
+      countEl.hidden = false;
+      countEl.textContent = offset ? `${offset}건${exhausted ? '' : '+'}` : '';
+    }
+
     async function loadMore() {
+      const request = ++pageRequest;
       moreBtn.disabled = true;
-      const { data, error } = await fetchPage();
+      const { data, error } = await fetchPage().catch(error => ({ error }));
+      if (request !== pageRequest) return;
       skelEl.hidden = true;
-      if (error) { if (!offset) showNotReady(); moreBtn.disabled = false; return; }
+      moreBtn.disabled = false;
+      if (error) { if (!offset) showNotReady(); return; }
       const rows = data || [];
-      if (!offset && !rows.length) { emptyEl.hidden = false; listEl.innerHTML = ''; moreBtn.hidden = true; return; }
+      if (!offset && !rows.length) { exhausted = true; emptyEl.hidden = false; listEl.innerHTML = ''; moreBtn.hidden = true; return; }
       emptyEl.hidden = true;
       appendRows(rows);
       offset += rows.length;
       exhausted = rows.length < PAGE;
       moreBtn.hidden = exhausted;
-      moreBtn.disabled = false;
-      countEl.textContent = offset ? `${offset}건${exhausted ? '' : '+'}` : '';
+      showAllCount();
     }
 
     function resetAndLoad() {
-      offset = 0; exhausted = false; listEl.innerHTML = ''; countEl.textContent = '';
+      allFilter = filterKey();
+      offset = 0; exhausted = false; listEl.innerHTML = ''; showAllCount();
       groupHeads.clear();                       // 필터가 바뀌면 묶음 계산도 처음부터
       moreBtn.hidden = true; emptyEl.hidden = true;
       loadMore();
@@ -786,54 +806,93 @@
 
     let scrapsReady = Promise.resolve();   // 내 스크랩 목록 로드 완료 시점
     const scrapInFlight = new Set();       // 요청 진행 중인 article_id (연타 차단)
+    const savingExtras = new Set();
+    const removedScraps = new Map();       // 이 화면에서만 보관한다. 복구 실패 후 다시 담을 때도 원문을 살린다.
+    const scrapFields = 'id, note, tag, created_at';
+    let clearing = false;
 
-    async function toggleScrap(btn) {
+    function commitScrap(id, row) {
+      if (row) {
+        removedScraps.delete(id);
+        scrapByArticle.set(id, row);
+      } else scrapByArticle.delete(id);
+      syncScrapButtons(id);
+      if (readerOpenId === id) renderReaderExtras(id);
+      // 읽기 창 뒤의 목록도 즉시 갱신한다. 이미 진행 중인 이전 조회는 무효화한다.
+      scrapRows = scrapRows.filter(r => r.news_articles.id !== id);
+      if (row && articleById.has(id)) {
+        scrapRows.push({ ...row, news_articles: articleById.get(id) });
+        scrapRows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+      }
+      if (curTab !== 'scraps') return;
+      computeScrapOpts();
+      drawScraps();
+      if (scrapsLoading) renderScraps();
+    }
+
+    async function toggleScrap(btn, desired) {
+      const id = btn.dataset.id;
       if (!session) {
-        if (confirm('스크랩은 로그인하면 쓸 수 있어요. 로그인 페이지로 이동할까요?'))
-          window.location.href = 'login.html';
+        if (confirm('스크랩은 로그인하면 쓸 수 있어요. 로그인 페이지로 이동할까요?')) {
+          const url = new URL(location.href);
+          url.searchParams.set('a', id);
+          const login = 'login.html?returnTo=' + encodeURIComponent('news.html' + url.search + url.hash);
+          // 기사 창의 기록을 로그인으로 교체해 인증 직후 뒤로가기가 목록으로 돌아가도록 한다.
+          if (readerPushed) location.replace(login);
+          else location.href = login;
+        }
         return;
       }
-      const id = btn.dataset.id;
-      if (scrapInFlight.has(id)) return;
+      if (clearing || scrapInFlight.has(id)) return;
       scrapInFlight.add(id);
       btn.disabled = true;
       try {
-        await scrapsReady;                       // 상태를 모르는 채로 판정하지 않는다
-        const was = scrapByArticle.has(id);
-        setScrapBtn(btn, !was);                  // 낙관적 반영
-        if (was) {
-          const { error } = await MONC.sb.from('news_scraps').delete()
-            .eq('member_id', session.user.id).eq('article_id', id);
-          if (error) setScrapBtn(btn, true);     // 실패 → 스크랩 유지 상태로 원복
-          else {
-            scrapByArticle.delete(id);
-            syncScrapButtons(id);
-            // 되돌리기: 스크랩 탭이면 목록이 다시 그려져 btn 이 떨어져 나가므로 재조회까지 함께
-            showToast('스크랩에서 뺐어요', async () => {
-              await toggleScrap(btn);
-              if (curTab === 'scraps') renderScraps();
-            });
-          }
+        if (await scrapsReady === false) {
+          scrapsReady = loadMyScraps();
+          if (!await scrapsReady) { showToast('스크랩을 확인하지 못했어요. 다시 시도해 주세요.'); return; }
+        }
+        const before = scrapByArticle.get(id);
+        if (before && savingExtras.has(before.id)) { showToast('저장이 끝나면 다시 눌러 주세요.'); return; }
+        const save = desired ?? !before;
+        if (save === !!before) return;
+        setScrapBtn(btn, save);
+        const key = { member_id: session.user.id, article_id: id };
+        const backup = removedScraps.get(id);
+        if (save) {
+          const values = backup ? { ...key, note: backup.note, tag: backup.tag, created_at: backup.created_at } : key;
+          const { data, error } = await MONC.sb.from('news_scraps').insert(values).select(scrapFields).single();
+          if (error || !data) throw error || new Error('저장 응답 없음');
+          commitScrap(id, data);
+          showToast(backup ? '스크랩을 복구했어요' : '내 스크랩에 담았어요', () => toggleScrap(btn, false));
         } else {
-          const { data, error } = await MONC.sb.from('news_scraps')
-            .insert({ member_id: session.user.id, article_id: id }).select('id, note, tag').single();
-          if (!error) {
-            scrapByArticle.set(id, data);
-            syncScrapButtons(id);
-            showToast('내 스크랩에 담았어요', () => toggleScrap(btn));
-            return;
-          }
-          // 23505 = unique(member_id, article_id) 위반 → 이미 스크랩된 기사였다.
-          // 실패로 처리해 버튼을 끄면 DB 와 화면이 어긋나므로, 실제 행을 읽어 맞춘다.
-          const { data: row } = await MONC.sb.from('news_scraps')
-            .select('id, note, tag').eq('member_id', session.user.id).eq('article_id', id).maybeSingle();
-          if (row) { scrapByArticle.set(id, row); syncScrapButtons(id); }
-          else setScrapBtn(btn, false);
+          // 응답이 끊기면 직전 값을, 정상 응답이면 실제 삭제된 시점의 메모와 태그를 보존한다.
+          removedScraps.set(id, before);
+          const { data, error } = await MONC.sb.from('news_scraps').delete()
+            .eq('member_id', key.member_id).eq('article_id', id).select(scrapFields).maybeSingle();
+          if (error) throw error;
+          if (data) removedScraps.set(id, data);
+          commitScrap(id, null);
+          showToast('스크랩에서 뺐어요', () => toggleScrap(btn, true));
+        }
+      } catch (_) {
+        // 중복 등록이나 응답 유실 시 실제 상태를 다시 읽는다. 실패한 복원은 같은 값으로 재시도한다.
+        const was = scrapByArticle.has(id);
+        try {
+          const { data, error } = await MONC.sb.from('news_scraps').select(scrapFields)
+            .eq('member_id', session.user.id).eq('article_id', id).maybeSingle();
+          if (!error) commitScrap(id, data);
+        } catch (_) { /* 재조회도 불가능하면 마지막으로 확인한 상태를 유지한다. */ }
+        if (was !== scrapByArticle.has(id)) {
+          showToast(was ? '스크랩에서 뺐어요' : '내 스크랩에 담았어요', () => toggleScrap(btn, was));
+        } else if (!was && removedScraps.has(id)) {
+          showToast('복구하지 못했어요', () => toggleScrap(btn, true), true);
+        } else {
+          showToast('변경을 확인하지 못했어요. 다시 시도해 주세요.');
         }
       } finally {
         scrapInFlight.delete(id);
         btn.disabled = false;
-        if (readerOpenId === id) renderReaderExtras(id);
+        syncScrapButtons(id);
       }
     }
 
@@ -850,7 +909,6 @@
     }
 
     document.body.addEventListener('click', e => {
-      if (e.target.closest('#nwScrapView')) return;   // 스크랩 뷰는 자체 핸들러가 처리
       const bm = e.target.closest('.nw-bm');
       if (bm && !wasDrag(e)) toggleScrap(bm);
     });
@@ -865,15 +923,17 @@
       toastEl.classList.remove('show');
       setTimeout(() => { if (!toastEl.classList.contains('show')) toastEl.hidden = true; }, 200);
     }
-    function showToast(msg, undo) {
+    function showToast(msg, undo, retry = false) {
       clearTimeout(toastTimer);
       toastMsgEl.textContent = msg;
       undoAction = undo || null;
       toastUndoEl.hidden = !undo;
+      toastUndoEl.textContent = retry ? '다시 시도' : '되돌리기';
       toastEl.hidden = false;
       void toastEl.offsetWidth;
       toastEl.classList.add('show');
-      toastTimer = setTimeout(hideToast, 4000);
+      if (readerOpenId) toastEl.scrollIntoView({ block: 'nearest' });
+      if (!retry) toastTimer = setTimeout(hideToast, 4000);
     }
     toastUndoEl.addEventListener('click', async () => {
       const fn = undoAction; hideToast();
@@ -883,22 +943,23 @@
 
     // ── 내 스크랩 로드(로그인 시) — 스크랩 버튼 상태 표시용 ──
     async function loadMyScraps() {
-      const { data, error } = await MONC.sb.from('news_scraps').select('id, article_id, note, tag');
-      if (error) return;                               // 테이블 미생성 → 스크랩 기능만 조용히 비활성
-      scrapByArticle = new Map((data || []).map(r => [r.article_id, { id: r.id, note: r.note, tag: r.tag }]));
+      const { data, error } = await Promise.resolve(MONC.sb.from('news_scraps').select('article_id, ' + scrapFields))
+        .catch(error => ({ error }));
+      if (error) return false;
+      scrapByArticle = new Map((data || []).map(r => [r.article_id, r]));
       document.getElementById('nwScrapTab').hidden = false;
       // 이미 렌더된 카드에 스크랩 상태 반영
-      listEl.querySelectorAll('.nw-bm').forEach(b => {
-        const on = scrapByArticle.has(b.dataset.id);
-        b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
-      });
+      document.querySelectorAll('.nw-bm').forEach(b => setScrapBtn(b, scrapByArticle.has(b.dataset.id)));
+      if (readerOpenId) renderReaderExtras(readerOpenId);
+      return true;
     }
 
     // ── 탭 전환: 전체 뉴스 ↔ 내 스크랩 ──
     const scrapView = document.getElementById('nwScrapView');
     // ⚠️ filtersEl 은 여기 없다 — 필터바는 두 탭이 공유하므로 탭 전환에 숨기지 않는다.
-    const allView = [countEl, listEl, emptyEl, moreBtn.parentElement, skelEl];
+    const allView = document.getElementById('nwAllView');
     function switchTab(tab) {
+      if (undoAction === renderScraps) hideToast();
       curTab = tab;
       /* 보던 탭을 주소(?tab=)에 남긴다 — bfcache 복원이 통째 reload 라서(아래 pageshow)
          주소가 유일한 상태 저장소다. mypage '전체 보기' 진입 규약(?tab=scraps)과 같은 키. */
@@ -914,26 +975,24 @@
       searchEl.placeholder = tab === 'scraps'
         ? '내 스크랩 검색 — 제목·메모·태그'
         : '제목 검색 — 예: 유니폼, 채용설명회, 인천공항';
+      allView.hidden = tab === 'scraps';
+      scrapView.hidden = !allView.hidden;
       if (tab === 'scraps') {
-        allView.forEach(el => { el.hidden = true; });
-        scrapView.hidden = false;
+        countEl.hidden = true;
+        document.getElementById('nwScrapGroups').textContent = '스크랩을 불러오는 중이에요.';
+        document.getElementById('nwScrapEmpty').hidden = true;
+        document.getElementById('nwClearAll').hidden = true;
+        document.getElementById('nwTagRow').hidden = true;
+        airBtn.hidden = topicBtn.hidden = true;
         renderScraps();
       } else {
-        scrapView.hidden = true;
-        allView.forEach(el => { el.hidden = false; });
-        skelEl.hidden = true;
-        moreBtn.hidden = exhausted;
-        if (!offset) emptyEl.hidden = false; else emptyEl.hidden = true;
+        ++scrapRequest;
+        scrapsLoading = false;
+        syncPickers();
         syncPickerVisibility();
-        // 스크랩 탭에서 필터를 건드렸으면 전체 목록도 새 조건으로 다시 받는다
-        if (filterDirty) { filterDirty = false; resetAndLoad(); }
-        // 스크랩 탭에서 해제/추가한 상태를 전체 목록 버튼에 반영(안 하면 낡은 원색이 남는다)
-        listEl.querySelectorAll('.nw-bm').forEach(b => {
-          const on = scrapByArticle.has(b.dataset.id);
-          b.classList.toggle('on', on);
-          b.setAttribute('aria-pressed', String(on));
-          b.setAttribute('aria-label', on ? '스크랩 해제' : '스크랩');
-        });
+        if (allFilter !== filterKey()) resetAndLoad();
+        else showAllCount();
+        listEl.querySelectorAll('.nw-bm').forEach(b => setScrapBtn(b, scrapByArticle.has(b.dataset.id)));
       }
     }
     document.querySelectorAll('.nw-tab').forEach(b =>
@@ -943,14 +1002,26 @@
     let scrapRows = [];   // 마지막 조회 결과(필터 전환은 재조회 없이 이걸로 다시 그림)
     let fTag = 'all';
     let curTab = 'all';   // 현재 탭 — 필터 적용 대상을 가른다
+    let scrapRequest = 0, scrapsLoading = false;
 
     async function renderScraps() {
-      const { data, error } = await MONC.sb.from('news_scraps')
+      const request = ++scrapRequest;
+      scrapsLoading = true;
+      const { data, error } = await Promise.resolve(MONC.sb.from('news_scraps')
         .select('id, note, tag, created_at, news_articles(id, title, url, source, summary, published_at, airline, topic)')
-        .order('created_at', { ascending: false });
-      if (error) { scrapRows = []; computeScrapOpts(); drawScraps(); return; }
+        .order('created_at', { ascending: false })).catch(error => ({ error }));
+      if (request !== scrapRequest || curTab !== 'scraps') return;
+      scrapsLoading = false;
+      if (error) {
+        document.getElementById('nwScrapGroups').textContent = '스크랩 목록을 확인할 수 없어요.';
+        showToast('스크랩을 불러오지 못했어요', renderScraps, true);
+        return;
+      }
       scrapRows = (data || []).filter(r => r.news_articles);
-      scrapRows.forEach(r => articleById.set(r.news_articles.id, r.news_articles));
+      scrapRows.forEach(r => {
+        articleById.set(r.news_articles.id, r.news_articles);
+        scrapByArticle.set(r.news_articles.id, r);
+      });
       computeScrapOpts();
       drawScraps();
     }
@@ -969,6 +1040,7 @@
     }
 
     function drawScraps() {
+      if (curTab !== 'scraps' || scrapsLoading) return;
       const wrap = document.getElementById('nwScrapGroups');
       const empty = document.getElementById('nwScrapEmpty');
       const tagRow = document.getElementById('nwTagRow');
@@ -1014,7 +1086,7 @@
 
       if (!rows.length) {
         wrap.innerHTML = ''; empty.hidden = false;
-        if (scrapRows.length) empty.firstChild.textContent = '이 조건에 맞는 스크랩이 없어요. ';
+        empty.firstChild.textContent = scrapRows.length ? '이 조건에 맞는 스크랩이 없어요. ' : '아직 스크랩한 기사가 없어요. ';
         return;
       }
       empty.hidden = true;
@@ -1052,21 +1124,34 @@
 
     // ── 전체 비우기 — 잘못 담긴 게 쌓였을 때 하나씩 지우지 않고 한 번에 정리 ──
     document.getElementById('nwClearAll').addEventListener('click', async () => {
-      if (!session || !scrapRows.length) return;
+      if (!session || !scrapRows.length || clearing || scrapInFlight.size || savingExtras.size) return;
       if (!confirm('스크랩 ' + scrapRows.length + '건을 모두 지울까요?\n남긴 메모와 태그도 함께 사라지고, 되돌릴 수 없어요.')) return;
-      const { error } = await MONC.sb.from('news_scraps').delete().eq('member_id', session.user.id);
-      if (error) { alert('삭제에 실패했어요. 잠시 후 다시 시도해주세요.'); return; }
-      scrapByArticle.clear();
-      listEl.querySelectorAll('.nw-bm').forEach(b => setScrapBtn(b, false));   // 전체 목록 버튼도 끄기
-      await renderScraps();
-      showToast('스크랩을 모두 비웠어요');
+      clearing = true;
+      try {
+        const { error } = await MONC.sb.from('news_scraps').delete().eq('member_id', session.user.id);
+        if (error) throw error;
+        scrapByArticle.clear();
+        removedScraps.clear();
+        scrapRows = [];
+        document.querySelectorAll('.nw-bm').forEach(b => setScrapBtn(b, false));
+        if (readerOpenId) renderReaderExtras(readerOpenId);
+        if (curTab === 'scraps') { computeScrapOpts(); drawScraps(); await renderScraps(); }
+        showToast('스크랩을 모두 비웠어요');
+      } catch (_) { alert('삭제에 실패했어요. 잠시 후 다시 시도해주세요.'); }
+      finally { clearing = false; }
     });
 
-    // ── 활용 메모·태그 인라인 편집 + 스크랩 해제 ──
-    function updateLocal(scrapId, patch) {
-      scrapRows = scrapRows.map(r => (r.id === scrapId ? { ...r, ...patch } : r));
-      for (const [aid, row] of scrapByArticle)
-        if (row.id === scrapId) scrapByArticle.set(aid, { ...row, ...patch });
+    // ── 활용 메모·태그 인라인 편집 ──
+    async function saveExtras(scrapId, patch) {
+      const entry = [...scrapByArticle].find(([, r]) => r.id === scrapId);
+      if (!entry || clearing || savingExtras.has(scrapId) || scrapInFlight.has(entry[0])) return;
+      savingExtras.add(scrapId);
+      try {
+        const { error } = await MONC.sb.from('news_scraps').update(patch).eq('id', scrapId);
+        if (error) throw error;
+        commitScrap(entry[0], { ...entry[1], ...patch });
+      } catch (_) { alert('저장에 실패했어요. 잠시 후 다시 시도해 주세요.'); }
+      finally { savingExtras.delete(scrapId); }
     }
 
     // 메모·태그 편집기는 내 스크랩 탭과 읽기 창 둘 다에서 쓴다(같은 마크업 = extrasHtml, 아래 bindExtras 두 호출).
@@ -1091,11 +1176,7 @@
         });
         editor.querySelector('.nw-save').addEventListener('click', async () => {
           const val = ta.value.trim() || null;
-          const { error } = await MONC.sb.from('news_scraps').update({ note: val }).eq('id', scrapId);
-          if (error) { alert('메모 저장에 실패했어요. 잠시 후 다시 시도해주세요.'); return; }
-          updateLocal(scrapId, { note: val });
-          drawScraps();
-          if (readerOpenId) renderReaderExtras(readerOpenId);
+          await saveExtras(scrapId, { note: val });
         });
         return;
       }
@@ -1103,7 +1184,7 @@
       const tagBtn = e.target.closest('.nw-tag-btn');
       if (tagBtn) {
         const scrapId = tagBtn.dataset.scrap;
-        const row = scrapRows.find(r => r.id === scrapId);
+        const row = [...scrapByArticle.values()].find(r => r.id === scrapId);
         const current = (row && row.tag) || '';
         const mine = [...new Set(scrapRows.map(r => r.tag).filter(Boolean))];
         const sugs = [...new Set([...mine, ...TAG_SUGGEST])].filter(t => t !== current).slice(0, 8);
@@ -1120,13 +1201,7 @@
           const s = ev.target.closest('button[data-t]');
           if (s) input.value = s.dataset.t;
         });
-        const saveTag = async val => {
-          const { error } = await MONC.sb.from('news_scraps').update({ tag: val }).eq('id', scrapId);
-          if (error) { alert('태그 저장에 실패했어요. 잠시 후 다시 시도해주세요.'); return; }
-          updateLocal(scrapId, { tag: val });
-          drawScraps();
-          if (readerOpenId) renderReaderExtras(readerOpenId);
-        };
+        const saveTag = val => saveExtras(scrapId, { tag: val });
         editor.querySelector('.nw-close').addEventListener('click', () => { editor.remove(); holder.hidden = false; });
         const del = editor.querySelector('.nw-del');
         if (del) del.addEventListener('click', () => saveTag(null));
@@ -1137,10 +1212,6 @@
         });
         return;
       }
-      // 스크랩 해제 → 목록에서 제거(재조회). 읽기 창에서 해제했을 땐 목록을 다시 그리지 않는다
-      // (container !== scrapView) — 창 뒤 목록이 흔들리지 않게. 스크롤 오터치는 여기서도 무시.
-      const bm = e.target.closest('.nw-bm');
-      if (bm && !wasDrag(e)) { await toggleScrap(bm); if (container === scrapView) renderScraps(); }
       });
     }
 

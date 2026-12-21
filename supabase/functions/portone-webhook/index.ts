@@ -28,7 +28,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
-const FN_VERSION = '2026-12-02-start-choice'
+const FN_VERSION = '2026-12-21-payment-method'
 
 // SDK는 주문정보를 JSON으로 직렬화한다. 기존 이중 직렬화 주문도 두 번까지만 해석한다.
 // 결제사에서 재조회한 값에만 사용하며, 대상·금액·회원 검증은 호출부에서 유지한다.
@@ -111,6 +111,15 @@ async function lectureSelection(supa: any, lec: any, ids: unknown, legacy: unkno
   const base = { type: 'lecture', lecture_id: lec.id, name: lec.title, price: Number(lec.price) }
   return { ids: slots as string[], list: selected.length ? selected.map(s => ({ ...base, slot_id: s.id,
     slot: [s.slot_date, String(s.start_time || '').slice(0, 5)].filter(Boolean).join(' ') || s.label || '' })) : [base] }
+}
+
+// 결제사 재조회 결과만 사용한다. 상품이나 브라우저 입력으로 결제수단을 추정하지 않는다.
+function applicationPayMethod(pay: { method?: { provider?: string }, channel?: { type?: string, pgProvider?: string } }) {
+  if (pay.channel?.type === 'TEST') return 'test'
+  const provider = pay.method?.provider || pay.channel?.pgProvider
+  if (provider === 'KAKAOPAY' || provider === 'KAKAO') return 'kakaopay'
+  if (provider === 'TOSSPAY' || provider === 'TOSSPAY_V2') return 'tosspay'
+  return null
 }
 
 Deno.serve(async (req) => {
@@ -291,7 +300,7 @@ Deno.serve(async (req) => {
       const payload: Record<string, unknown> = {
         name, phone, refund_account: null,
         challenges: list, total_price: expected,
-        pay_method: kind === 'lecture' ? 'tosspay' : 'kakaopay',
+        pay_method: applicationPayMethod(pay),
         payment_id: paymentId, payment_status: 'paid', paid_amount: paid,
       }
       if (!lectureIdCol) {

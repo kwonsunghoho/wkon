@@ -108,23 +108,25 @@ window.MONCStart = (() => {
     });
     return form;
   }
-  async function mount(root,member,{focus=false,receiptPage=false,only=null,paymentId=null}={}) {
+  async function mount(root,member,{focus=false,receiptPage=false,only=null,paymentId=null,onLoad}={}) {
     if (!root) return false;
     const turn=String(Number(root.dataset.request||0)+1);root.dataset.request=turn;
-    const retry=()=>mount(root,member,{focus,receiptPage,only,paymentId});
+    const retry=()=>mount(root,member,{focus,receiptPage,only,paymentId,onLoad});
     try {
       const rows=await list(member,paymentId);
       if(root.dataset.request!==turn) return !root.hidden;
       const visible=rows.filter(row=>(!only||only.includes(row.challenge)) && (!row.selected||(receiptPage && paymentId)));
       root.replaceChildren();root.hidden=!visible.length;
+      onLoad?.(visible.length ? 'ready' : 'empty');
       if (!visible.length) return false;
       const head=el('h2',visible.some(r=>!r.selected)?'시작 일정을 선택해 주세요':'챌린지 시작 일정');
-      head.tabIndex=-1;if(receiptPage) root.append(el('p','접수 완료','start-kicker'));root.append(head,...visible.map(row=>formFor(row,retry)));
+      head.tabIndex=-1;root.append(head,...visible.map(row=>formFor(row,retry)));
       if (focus) { head.focus({preventScroll:true});root.scrollIntoView({block:'center'}); }
       return true;
     } catch (error) {
       if(root.dataset.request!==turn) return !root.hidden;
-      if(error?.code==='PGRST202') return false;
+      if(error?.code==='PGRST202' && !receiptPage) return false;
+      onLoad?.('error');
       root.hidden=false;root.replaceChildren(el('p','시작 일정을 불러오지 못했어요.'));
       const b=el('button','다시 확인','start-confirm');b.type='button';b.onclick=retry;root.append(b);return true;
     }

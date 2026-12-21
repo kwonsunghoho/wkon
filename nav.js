@@ -94,11 +94,27 @@
 
 
   function loginHref() {
-    var ref = (location.pathname.split('/').pop() || 'index.html') + location.search + location.hash;
+    var ref = window.moncLoginReturnTo?.() || (location.pathname.split('/').pop() || 'index.html') + location.search + location.hash;
     if (/^(login|onboarding)\.html/i.test(ref)) return 'login.html';
     return 'login.html?returnTo=' + encodeURIComponent(ref);
   }
   window.moncLoginHref = loginHref;   // 런타임에 로그인 링크를 조립하는 페이지들이 쓴다
+
+  // 신청서 선택이나 내부 화면 전환 이후에도 상단 두 링크의 복귀 주소가 같아야 한다.
+  function refreshLoginLinks() {
+    var links = document.querySelectorAll('.nav-my[href^="login.html"],.mm-account a[href^="login.html"]');
+    if (!links.length) return;
+    var href = loginHref();
+    links.forEach(function (link) { link.setAttribute('href', href); });
+  }
+  window.moncRefreshLoginLinks = refreshLoginLinks;
+  ['focusin','pointerdown','click','contextmenu'].forEach(function (type) {
+    document.addEventListener(type, function (event) {
+      if (event.target.closest?.('.nav-my, .mm-account a')) refreshLoginLinks();
+    }, true);
+  });
+  window.addEventListener('popstate',refreshLoginLinks);
+  window.addEventListener('pageshow',refreshLoginLinks);
 
   /* ── 로그인 상태 '기기 기억' (2026-08-03) ────────────────────────────────
      전에는 매 페이지가 '로그인/회원가입'을 먼저 그리고, 서버 확인(getSession→
@@ -177,7 +193,24 @@
   function refreshBoardNews() {
     if (boardNewsPending || !window.MONC?.sb || Date.now()-boardNewsCheckedAt < BOARD_NEWS_INTERVAL) return;
     boardNewsCheckedAt = Date.now();
-    boardNewsPending = Promise.allSettled(BOARD_NEWS_SECTIONS.map(function (topic) {
+    boardNewsPending = readBoardNews().catch(function () {
+      // 접속 오류로 읽음 상태를 변경하지 않는다.
+    }).finally(function () { boardNewsPending = null; });
+  }
+  async function readBoardNews() {
+    var result = await window.MONC.sb.rpc('community_badge_times');
+    if (!result.error && result.data && !Array.isArray(result.data)) {
+      BOARD_NEWS_SECTIONS.forEach(function (topic) {
+        if (Object.prototype.hasOwnProperty.call(result.data,topic)) {
+          boardNewsLatest[topic] = Date.parse(result.data[topic]) || 0;
+        }
+      });
+      syncBoardNews();
+      return;
+    }
+    if (result.error?.code !== 'PGRST202') return;
+    // 아직 합산 조회가 설치되지 않은 환경에서만 기존 개별 호출로 대체한다.
+    await Promise.allSettled(BOARD_NEWS_SECTIONS.map(function (topic) {
       return Promise.resolve().then(function () {
         if (topic === 'knowhow') {
           return window.MONC.sb.rpc('community_experience_read',{p_data:{kind:'note',sort:'latest',limit:1}});
@@ -192,7 +225,7 @@
         boardNewsLatest[topic] = Date.parse(response.data.items?.[0]?.created_at) || 0;
       });
       syncBoardNews();
-    }).finally(function () { boardNewsPending = null; });
+    });
   }
   function markBoardNewsRead(event) {
     var topic = event.detail?.topic;
@@ -289,6 +322,7 @@
     if (onHome) wireHomeMenu();
   }
   function syncCurrent() {
+    refreshLoginLinks();
     var here = location.pathname.split('/').pop() || 'index.html';
     var now = new URLSearchParams(location.search);
     document.querySelectorAll('#mobileMenu [data-menu-destination]').forEach(function (link) {
@@ -347,6 +381,7 @@
     },BOARD_NEWS_INTERVAL);
     function show() {
       if (dialog.open) return;
+      refreshLoginLinks();
       syncBoardNews();
       refreshBoardNews();
       savedOverflow = scrollRoot.style.overflow;

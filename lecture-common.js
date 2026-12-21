@@ -16,9 +16,10 @@
     return isNaN(d) ? null : d;
   }
 
+  const seoulDay = now => new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10);
   // 신청(모집) 상태: 'open' | 'upcoming' | 'closed'. 날짜 없으면 상시(open).
   function status(start, end) {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const today = parseDate(seoulDay(new Date()));
     const s = parseDate(start), e = parseDate(end);
     if (!s && !e) return 'open';
     if (s && today < s) return 'upcoming';
@@ -26,27 +27,38 @@
     return 'open';
   }
 
-  // 목록 표시 전용 상태. 신청·결제의 모집 판정(status)과 서버 권한은 바꾸지 않는다.
+  function day(value) {
+    const text = String(value || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
+    const stamp = Date.parse(text + 'T00:00:00Z');
+    return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === text ? text : '';
+  }
+  function slotEnded(s, now = new Date()) {
+    const date = day(s.slot_date);
+    if (!date) return false;
+    const today = seoulDay(now);
+    if (date !== today) return date < today;
+    if (!/^\d{2}:\d{2}(:\d{2})?$/.test(String(s.end_time || ''))) return false;
+    return Date.parse(date + 'T' + s.end_time + '+09:00') <= now.getTime();
+  }
+  // 진행 가능한 시간대만 남긴다. 전부 끝난 특강은 지난 일정 안내에 원본을 쓴다.
+  function remainingSlots(slots, now = new Date()) {
+    return sortSlots(slots).filter(s => !slotEnded(s, now));
+  }
+  function availableSeats(l, slots) {
+    if (!slots.length) return l.seats_left;
+    if (slots.some(s => s.seats_left == null)) return null;
+    return slots.reduce((n, s) => n + s.seats_left, 0);
+  }
+  // 목록·상세·결제 전 조회 모두 같은 한국 시각과 마감 조건으로 판정한다.
   function cardState(l, now = new Date()) {
-    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-    const day = value => {
-      const text = String(value || '');
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
-      const stamp = Date.parse(text + 'T00:00:00Z');
-      return Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === text ? text : '';
-    };
+    const today = seoulDay(now);
     const slots = sortSlots(l._slots);
     // 시간대 조회가 실패하면 최초 진행일만으로 여러 일정 전체가 끝났다고 단정하지 않는다.
     const schedule = Array.isArray(l._slots) ? (slots.length ? slots : [{ slot_date: l.lecture_date }]) : [];
-    const ended = schedule.length && schedule.every(s => {
-      const date = day(s.slot_date);
-      if (!date) return false;
-      if (date < today) return true;
-      if (date !== today || !/^\d{2}:\d{2}(:\d{2})?$/.test(String(s.end_time || ''))) return false;
-      return Date.parse(date + 'T' + s.end_time + '+09:00') < now.getTime();
-    });
+    const ended = schedule.length && schedule.every(s => slotEnded(s, now));
     if (ended) return { state: 'ended', label: '특강 종료', endedOn: schedule.map(s => day(s.slot_date)).sort().at(-1) };
-    if (l.seats_left === 0) return { state: 'closed', label: '정원 마감' };
+    if (l.seats_left === 0 || (slots.length && remainingSlots(slots, now).every(slotFull))) return { state: 'closed', label: '정원 마감' };
     if (day(l.recruit_end) && l.recruit_end < today) return { state: 'closed', label: '신청 마감' };
     if (day(l.recruit_start) && l.recruit_start > today) return { state: 'upcoming', label: '모집 예정' };
     if ((!Array.isArray(l._slots) && day(l.lecture_date) && l.lecture_date < today) || slots.some(s => !day(s.slot_date))) return { state: 'unknown', label: '일정 확인 필요' };
@@ -56,9 +68,8 @@
   function ddaySuffix(end) {
     const e = parseDate(end);
     if (!e) return '';
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    e.setHours(23, 59, 59, 999);
-    const diff = Math.ceil((e - today) / 86400000);
+    const today = parseDate(seoulDay(new Date()));
+    const diff = Math.round((e - today) / 86400000);
     if (diff < 0) return '';
     if (diff === 0) return ' · 오늘 마감';
     if (diff <= 3) return ' · D-' + diff;
@@ -75,6 +86,8 @@
   function fmtPeriod(start, end) {
     const f = x => { const d = parseDate(x); return d ? (d.getMonth() + 1) + '/' + d.getDate() : '?'; };
     if (!start && !end) return '';
+    if (!end) return f(start) + '부터';
+    if (!start) return f(end) + '까지';
     return f(start) + ' ~ ' + f(end);
   }
 
@@ -197,15 +210,16 @@
       + '<span class="v' + (priceStr === '무료' ? ' free' : '') + '">'
       + esc(priceStr) + '</span></div>';
 
+    const slots = st === 'ended' ? sortSlots(l._slots) : remainingSlots(l._slots);
+    const seats = availableSeats(l, slots);
     let third = '';
     if (st === 'upcoming') third = mi(IC.seat, '신청 예정');
     // 잔여석 숨김 특강은 이 줄을 비운다(마감 문구는 위에서 이미 처리 — 숨겨도 마감은 말한다)
-    else if (st === 'open' && seatsVisible(l) && l.seats_left != null) third = mi(IC.seat, '잔여 ' + l.seats_left + '석', l.seats_left <= 5 ? 'seats-low' : '');
+    else if (st === 'open' && seatsVisible(l) && seats != null) third = mi(IC.seat, '잔여 ' + seats + '석', seats <= 5 ? 'seats-low' : '');
 
     // 시간대가 여럿이면 '7월 24일(금) · 3개 타임'(날짜가 갈리면 '… 외 · N개 타임').
     // 호출부가 l._slots 를 붙여줬을 때만 — 없으면 지금까지처럼 진행일 한 줄이다.
     // (특강의 lecture_date 는 트리거가 최초 슬롯 날짜로 롤업해두므로 폴백도 어긋나지 않는다)
-    const slots = sortSlots(l._slots);
     let dateStr = fmtDate(l.lecture_date);
     if (slots.length) {
       const first = fmtDate(slots[0].slot_date) || dateStr;
@@ -269,7 +283,7 @@
   }
 
   window.LEC = {
-    esc, parseDate, status, cardState, ddaySuffix, fmtDate, fmtPeriod, AIRLINES, airline, shotUrl,
+    esc, parseDate, status, cardState, slotEnded, remainingSlots, availableSeats, ddaySuffix, fmtDate, fmtPeriod, AIRLINES, airline, shotUrl,
     cardHtml, skeletonHtml,
     fmtTime, slotWhen, slotShort, slotFull, seatsVisible, priceText, isDeposit, priceLabel, DEPOSIT_NOTE, sortSlots, attachSlots,
   };

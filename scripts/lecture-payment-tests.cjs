@@ -39,6 +39,23 @@ async function run(kind='verify',extra={},cfg={}) {
    const r=await run(kind,kind==='verify'?{lectureId:null,slotIds:undefined,challenges:ch,applicant:app}:{},cfg);
    assert.equal(r.saved?.start_receipt_digest,receipt);assert.equal(r.saved.challenge_paid_at,paidAt);checks++;
  }
+ // 상품과 처리 경로가 달라도 PG가 확인한 수단만 기록한다.
+ for(const kind of ['verify','webhook']){
+  for(const [details,expected] of [
+   [{method:{provider:'KAKAOPAY'}},'kakaopay'],
+   [{method:{provider:'TOSSPAY'}},'tosspay'],
+   [{channel:{pgProvider:'TOSSPAY_V2'}},'tosspay'],
+   [{channel:{pgProvider:'KAKAOPAY'}},'kakaopay'],
+   [{channel:{pgProvider:'TOSSPAYMENTS'}},null],
+   [{method:{provider:'KAKAOPAY'},channel:{pgProvider:'TOSSPAY'}},'kakaopay'],
+   [{},null]
+  ]){
+    const a=await run(kind,{}, {pay:details});
+    const b=await run(kind,kind==='verify'?{lectureId:null,slotIds:undefined,challenges:ch,applicant:app}:{},{pay:{...cfg.pay,...details}});
+    assert.equal(a.saved.pay_method,expected);assert.equal(b.saved.pay_method,expected);
+    assert.equal(a.cancels+b.cancels,0);checks+=3;
+  }
+ }
  const wrong=await run('verify',{lectureId:null,slotIds:undefined,challenges:[{...ch[0],round:4}],applicant:app},cfg);
  assert.equal(wrong.body.error,'order_mismatch');assert.equal(wrong.saved,undefined);checks++;
 

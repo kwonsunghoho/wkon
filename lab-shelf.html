@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴 — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261204-back-history" defer></script>
+  <script src="nav.js?v=20261221-audit-1" defer></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <style>
@@ -1101,6 +1101,9 @@
     });
     optAir = AIRLINE_ORDER.filter(function (s) { return a[s]; });
     optType = Object.keys(t).sort();
+    // 공통 자료가 있어도 항공사가 한 곳이면 선택기가 숨는다. 숨은 조건은 적용하지 않는다.
+    if (optAir.length <= 1 || optAir.indexOf(fAir) < 0) fAir = 'all';
+    if (optType.length <= 1 || optType.indexOf(fType) < 0) fType = 'all';
     $('shPicks').hidden = !(optAir.length > 1 || optType.length > 1);
     $('pkAir').hidden = !(SH.airline && optAir.length > 1);
     $('pkType').hidden = !(optType.length > 1);
@@ -1125,13 +1128,11 @@
     });
   }
 
-  /* 갈래를 바꾼다. ⚠️ 유형은 갈래마다 값이 달라 반드시 푼다(안 풀면 0건 화면이 된다).
-     항공사는 새 갈래에도 그 값이 있으면 지킨다 — 고른 회사를 이유 없이 잃지 않게. */
+  /* 유형은 갈래마다 달라 초기화한다. 항공사는 buildOpts가 새 갈래에서 고를 수 있는지 확인한다. */
   function setBranch(next) {
     if (branch === next) return;
     branch = next;
     fType = 'all';
-    if (fAir !== 'all' && !rows.some(function (r) { return inBranch(r) && r.airline === fAir; })) fAir = 'all';
     syncUrl();
     buildSeg();
     buildOpts();

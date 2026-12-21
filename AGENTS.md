@@ -42,5 +42,5 @@
 | 변경한 내용 | 확인할 것 |
 |---|---|
 | UI | 375px 실제 렌더로 줄바꿈·잘림·정렬과 클릭 후 성공·실패 상태를 본다. 순서·배치 변경은 1280·768·375px 좌표로 확인한다. |
-| 회원·결제 화면 | 운영 호출을 차단한 스텁을 쓴다. [회원 화면 검증](docs/notes/working-rules.md#회원-화면-검증) |
+| 회원·결제 화면 | 운영 호출을 차단한 스텁을 쓴다. 신청 복귀는 `application-return.js`와 `scripts/application-flow-browser-tests.cjs`, 수강 재생은 `scripts/online-course-playback-tests.cjs`로 검증한다. [회원 화면 검증](docs/notes/working-rules.md#회원-화면-검증) |
 | 문서 | 참조 경로·중복·충돌·필수 규칙 누락 확인 |

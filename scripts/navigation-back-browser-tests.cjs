@@ -28,7 +28,9 @@ function fixture() {
     from(table) {
       const data = studyPage?[]:{ news_articles: [article], applications }[table] || [];
       const query = new Proxy({}, {
-        get: (_, key) => key === 'then'
+        get: (_, key) => table === 'site_config' && key === 'maybeSingle'
+          ? async () => ({ data: null, error: null })
+          : key === 'then'
           ? (resolve, reject) => Promise.resolve({ data, count: 0, error: null }).then(resolve, reject)
           : () => query,
       });
@@ -36,6 +38,8 @@ function fixture() {
     },
     auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
     rpc: async (name, args) => {
+      if (name === 'wonder_catalog') return { data: [] };
+      if (name === 'community_badge_times') return { data: {} };
       if (name==='admin_activity_series')return {data:Array.from({length:90},(_,i)=>({
         day:new Date(Date.UTC(2026,11,16-89+i)).toISOString().slice(0,10),materials:i%8,applications:i%6,moderation:i%3,signups:i%9
       }))};
@@ -115,6 +119,7 @@ async function publicHistory(browser) {
   await page.locator('#navbar .logo').click();
   const home = origin + '/index.html';
   await page.waitForURL(home);
+  await page.evaluate(() => document.fonts.ready);
   await page.evaluate(() => window.scrollTo({ top: 780, behavior: 'instant' }));
   const y = await page.evaluate(() => scrollY);
   await opener.click();
@@ -134,6 +139,8 @@ async function publicHistory(browser) {
   await page.waitForURL(origin + '/challenges.html');
   await page.goBack();
   await page.waitForURL(home);
+  await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.locator('#wonderHomePortal').isVisible(), false);
   assert.equal(await menu.isVisible(), false);
   assert.equal(await page.evaluate(() => scrollY), y);
   await capture(page, 'public-return-375.png');
@@ -257,8 +264,20 @@ async function adminHistory(browser, width) {
   await page.evaluate(()=>window.testAlertState='clear');
   await page.locator('#ops-refresh').click();
   await page.getByText('미해결 오류 없음').waitFor();
-  await page.locator('#trend [data-period="90"]').click();
-  await page.locator('#trend [data-period="90"].on').waitFor();
+  await page.getByText(/회원 화면의 스터디.*강의 재생.*결제 복귀/).waitFor();
+  await page.locator('#trend [data-period="1"]').click();
+  const date=page.locator('#trend input[type=date]');
+  const [min,max]=await date.evaluate(input=>[input.min,input.max]);
+  assert.equal((Date.parse(max)-Date.parse(min))/86400000,89);
+  assert.equal(await date.inputValue(),max);
+  assert(await page.locator('#trend [data-step="1"]').isDisabled());
+  await date.fill(min);
+  await page.locator('#trend [data-step="-1"]:disabled').waitFor();
+  assert.equal(await date.inputValue(),min);
+  await page.locator('#trend [data-step="1"]').click();
+  assert.equal(Date.parse(await date.inputValue())-Date.parse(min),86400000);
+  await page.locator('#trend [data-period="30"]').click();
+  await page.locator('#trend [data-period="30"].on').waitFor();
   await page.evaluate(()=>window.scrollTo(0,0));
   if (mobile) {
     await page.locator('#tabs .dock [data-route="menu"]').click();

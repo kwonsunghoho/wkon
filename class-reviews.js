@@ -103,6 +103,7 @@ function fragmentFor(topicId, reviewId) {
 }
 
 function syncLocation() {
+  window.moncRefreshLoginLinks?.();
   const segments = location.hash.slice(1).split('/');
   const topic = topics.find(t => segments.includes('question-'+t.id)) || topics[0];
   if (!activeTopic || activeTopic.id !== topic.id) renderTopic(topic);

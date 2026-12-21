@@ -276,15 +276,11 @@
   /* ── 모집 상태를 버튼 라벨에 반영 ────────────────────────────────────── */
   (async function status() {
     var go = document.getElementById('chStickyGo');
-    if (typeof loadRecruitData !== 'function' || typeof getStatus !== 'function') return;
+    if (typeof loadRecruitData !== 'function' || typeof challengeStatus !== 'function') return;
     var data = null;
     try { data = await loadRecruitData(); } catch (e) {}
-    var d = data && data[CH];
-    // 모르면 '신청하기' 그대로 — 막지 않는다(A-1 규칙). 선착순(d.fcfs)은 마감일이 없어도 판정한다.
-    if (!d || !d.start || (!d.end && !d.fcfs)) return;
-    var stt = getStatus(d.start, d.end);
-    if (stt === 'upcoming') go.textContent = '오픈 알림 받기';
-    else if (stt === 'closed') go.textContent = '오픈 알림 받기';
+    var status = challengeStatus(data, CH);
+    go.textContent = status && status !== 'open' ? '오픈 알림 받기' : '신청하기';
   })();
 
   /* ── 코치진 ───────────────────────────────────────────────────────────

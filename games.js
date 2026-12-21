@@ -674,6 +674,7 @@
     });
     function later(fn, ms) { tids.push(setTimeout(fn, ms)); }
     var ri = 0, persp = 'me', want = 0, betw = true, qn = 0;
+    var roundEnd = 0, nextQuestion = 0;
     /* 3·2·1 — 실물처럼 라운드를 의식으로 연다. 준비 없이 툭 시작하면 성의 없어 보인다 */
     function countdown(cb) {
       var n = 3;
@@ -690,7 +691,7 @@
     var hasKb = window.matchMedia && matchMedia('(pointer:fine)').matches;
     var ORDER = [1, 0, 2];                             // 실전 배열 순서: 가위·바위·보
     function choose(i) {
-      if (!isRunning() || betw) return;
+      if (!isRunning() || betw || Date.now() >= roundEnd) return;
       var ok = i === want;
       api.mark(ok, 1, persp === 'me' ? '나의 관점' : '상대 관점');
       api.flash(b, ok);
@@ -700,7 +701,11 @@
         var qCard = persp === 'me' ? meCard : opCard;
         qCard.innerHTML = sym(HANDS[i]) + '<b>' + NAMES[i] + '</b>';
         qCard.classList.remove('pop'); void qCard.offsetWidth; qCard.classList.add('pop');
-        later(function () { if (!isRunning()) return; betw = false; next(); }, 340);
+        nextQuestion = setTimeout(function () {
+          if (!isRunning() || Date.now() >= roundEnd) return;
+          betw = false; next();
+        }, 340);
+        tids.push(nextQuestion);
       } else next();
     }
     var onKey = null;
@@ -748,10 +753,13 @@
     }
     function beginRound() {
       if (!isRunning()) return;
+      roundEnd = Date.now() + rounds[ri].sec * 1000;
       betw = false;
       qn = 0;
       next();
       tk = ticker(tickBar, rounds[ri].sec * 1000, function () {
+        // 직전 답의 연습 피드백이 끝나도 휴식 중에는 다음 문제를 열지 않는다.
+        clearTimeout(nextQuestion);
         ri++;
         if (ri >= rounds.length) { api.finish(); return; }
         betw = true;
@@ -817,7 +825,7 @@
       });
       dealIn(wrap, 25);   /* 새 배열이 촤르륵 깔린다 */
     }
-    var phase = 0, target = 0, ready = false, switching = false, r2q = 0;
+    var phase = 0, target = 0, ready = false, switching = false, r2q = 0, readyTimer = 0;
     var exp = [], ep = 0, twice = 0, skip = 0;
     function cellOf(n) { return cells[nums.indexOf(n)]; }
     function onTap(n, c) {
@@ -854,6 +862,7 @@
     }
     function failQ(why) {
       if (switching) return;
+      clearTimeout(readyTimer);   // 이전 문항의 신호가 다음 문항을 먼저 시작시키지 않게 한다.
       switching = true;
       ready = false;
       api.mark(false, 0, '2라운드');
@@ -876,7 +885,8 @@
       r2q++;
       infoEl.innerHTML = '문항 ' + r2q + ' · <b>' + twice + '</b>는 연속 2번 · <b>' + skip + '</b>은 건너뛰기';
       wrap.style.opacity = '.45';
-      later(function () { wrap.style.opacity = ''; ready = true; }, 800);   /* 준비 — 그 전에 누르면 오답 */
+      readyTimer = setTimeout(function () { wrap.style.opacity = ''; ready = true; }, 800);
+      tids.push(readyTimer);
     }
     function startR1() {
       phase = 1;

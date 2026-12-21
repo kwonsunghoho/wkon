@@ -18,6 +18,9 @@
    ② ①을 고치면서 'none' 과 null 을 같이 '키 없음'으로 두었더니, 소비처의 `|| 'open'`
       기본값 때문에 **기수가 하나도 없는데 전 챌린지가 신청 가능**해졌다(오너 지적).
    → 하드코딩 날짜 폴백 금지는 그대로. 대신 '모른다'와 '안 한다'를 반드시 가른다. */
+function recruitDay(date = new Date()) {
+  return new Date(date.getTime() + 9 * 3600000).toISOString().slice(0, 10);
+}
 function voiceMonday(date = new Date()) {
   const seoul = new Date(date.getTime() + 9 * 3600000);
   seoul.setUTCDate(seoul.getUTCDate() + (8 - seoul.getUTCDay()) % 7);
@@ -36,8 +39,7 @@ async function loadRecruitDataFromSupabase() {
     .order('recruit_end', { ascending: true });
   if (error || !data) { console.warn('[MONC 모집] Supabase 조회 실패:', error); return null; }
 
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const dayKst = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const dayKst = recruitDay();
   const monday = voiceMonday();
   const byChallenge = {};
   data.forEach(r => { (byChallenge[r.challenge] = byChallenge[r.challenge] || []).push(r); });
@@ -46,7 +48,7 @@ async function loadRecruitDataFromSupabase() {
   Object.entries(byChallenge).forEach(([ch, rounds]) => {
     // 현재 기수 = recruit_end >= 오늘 중 가장 이른 것, 없으면 가장 최근(마지막) 것.
     // 선착순(마감 없음 = recruit_end null)은 항상 '아직 안 끝난 것'으로 친다.
-    const upcoming = rounds.filter(r => !r.recruit_end || (ch === 'culture' ? r.recruit_end >= dayKst : new Date(r.recruit_end) >= today));
+    const upcoming = rounds.filter(r => !r.recruit_end || r.recruit_end >= dayKst);
     const chosen = ch === 'voice' ? rounds.find(r => r.weekly_voice && r.program_start === monday)
       : (upcoming.length ? upcoming[0] : rounds[rounds.length - 1]);
     if (!chosen) return;
@@ -85,9 +87,15 @@ async function loadRecruitDataFromSupabase() {
 }
 
 let _recruitDataPromise = null;
-let recruitWeek = '';
+let recruitDate = '';
 async function loadRecruitData() {
-  if (recruitWeek !== voiceMonday()) { recruitWeek = voiceMonday(); _recruitDataPromise = null; window._challengeStatuses = null; }
+  if (recruitDate !== recruitDay()) {
+    recruitDate = recruitDay();
+    _recruitDataPromise = null;
+    window._challengeStatuses = null;
+    window._challengeRounds = {};
+    window._challengeStartDates = {};
+  }
   if (_recruitDataPromise) return _recruitDataPromise;
   // 단일 소스 = Supabase challenge_rounds. 조회 실패나 미등록 챌린지는 null/누락으로
   // 두고, 호출부는 그것을 '마감'이 아니라 '모름'으로 다룬다(위 절 참조).
@@ -113,7 +121,7 @@ function parseDate(str) {
 }
 
 function getStatus(start, end) {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = parseDate(recruitDay());
   const s = parseDate(start);
   if (!s) { console.warn('[MONC 모집] 날짜 오류 — start:', start, 'end:', end); return 'upcoming'; }
   if (today < s) return 'upcoming';
@@ -132,11 +140,19 @@ function fmtPeriod(start, end) {
   return end ? `${f(start)} ~ ${f(end)}` : `${f(start)} ~`;
 }
 
+// 조회 실패(null) 때만 신청을 열어 두고, 미편성·만석·날짜 마감을 모든 화면에서 같은 기준으로 처리한다.
+function challengeStatus(data, id) {
+  const d = data && data[id];
+  if (!d || !d.start || (!d.end && !d.fcfs)) return data ? 'none' : null;
+  if (d.lateFull) return 'closed';
+  return d.late || d.weeklyStart ? 'open' : getStatus(d.start, d.end);
+}
+
 /* D-day 계산
    open    → 마감까지 남은 일수
    upcoming → 시작까지 남은 일수 */
 function getDday(start, end, status) {
-  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const today = parseDate(recruitDay());
   const target = parseDate(status === 'upcoming' ? start : end);
   if (!target) return null;
   const diff = Math.round((target - today) / (1000 * 60 * 60 * 24));
@@ -193,7 +209,7 @@ async function applyIndexRecruit() {
       return;
     }
 
-    const status = d.lateFull ? 'closed' : d.late || d.weeklyStart ? 'open' : getStatus(start, end);
+    const status = challengeStatus(data, id);
     window._challengeStatuses = window._challengeStatuses || {};
     window._challengeStatuses[id] = status;
 
@@ -248,7 +264,7 @@ async function applyIndexRecruit() {
 const CHALLENGE_IDS = ['voice', 'expression', 'spinning', 'answer', 'culture'];
 
 async function loadChallengeStatuses() {
-  if (window._challengeStatuses && recruitWeek === voiceMonday()) return;
+  if (window._challengeStatuses && recruitDate === recruitDay()) return;
   let data = null;
   try { data = await loadRecruitData(); } catch(e) {}
   window._challengeStatuses = {};
@@ -268,7 +284,7 @@ async function loadChallengeStatuses() {
       if (data) window._challengeStatuses[id] = 'none';
       return;
     }
-    window._challengeStatuses[id] = d.lateFull ? 'closed' : d.late || d.weeklyStart ? 'open' : getStatus(d.start, d.end);
+    window._challengeStatuses[id] = challengeStatus(data, id);
 
     window._challengeRounds = window._challengeRounds || {};
     if (d.round != null) window._challengeRounds[id] = d.round;
@@ -289,7 +305,8 @@ async function applyDetailRecruit(challengeId) {
     chip.style.background = '';
   }
 
-  const data = await loadRecruitData();
+  let data = null;
+  try { data = await loadRecruitData(); } catch (_) {}
   const d = data ? data[challengeId] : null;
   /* ⚠️ chip.dataset 하드코딩 날짜로 폴백하지 않는다 — 그 값이 과거면 히어로가
      '모집 마감 6/1 ~ 6/28' 을 **확정 문구로** 출력했다(2026-08-02 실사고). 파일 맨 위 참조. */
@@ -300,7 +317,7 @@ async function applyDetailRecruit(challengeId) {
        'open'/'upcoming'/'closed' : 기수가 있고 기간을 안다
        'none'                     : 조회 성공 + 이 챌린지 기수가 없다 = 모집 안 함
        null                       : 조회 실패 = 정말 모른다(버튼 살려 둠) */
-  const status = (start && (end || fcfs)) ? (d.lateFull ? 'closed' : d.late || d.weeklyStart ? 'open' : getStatus(start, end)) : (data ? 'none' : null);
+  const status = challengeStatus(data, challengeId);
   const dday   = (status && status !== 'none') ? getDday(start, end, status) : null;
 
   if (chip) {
@@ -352,9 +369,10 @@ async function applyGlobalRecruitCta() {
   try { data = await loadRecruitData(); } catch (e) {}
   if (!data) return;   // 모르면 뱃지를 안 띄운다(hidden 유지) — 하드코딩 날짜 폴백 금지
   let best = null;
-  Object.values(data).forEach(d => {
+  Object.entries(data).forEach(([id, d]) => {
     if (!d || !d.start || (!d.end && !d.fcfs)) return;
-    const st = getStatus(d.start, d.end);
+    const st = challengeStatus(data, id);
+    if (st !== 'open' && st !== 'upcoming') return;
     const dd = getDday(d.start, d.end, st);
     /* 선착순(마감 없음)은 D-day 가 없다 — 날짜 마감보다 덜 급한 것으로 치고(num 최대),
        날짜 기수가 하나도 없을 때만 '선착순 모집 중'이 뜬다. */

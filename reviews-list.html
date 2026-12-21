@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>후기 모음 — MONC 몬크</title>
   <!-- Open Graph / SNS 공유 — 크롤러는 JS 를 안 돌리므로 여기에 직접 둔다.
-       ⚠️ 이 페이지는 ?kind= 로 챌린지/상담을 겸하는데 크롤러엔 한 벌만 보인다 —
+       ⚠️ 이 페이지는 ?kind= 로 수업/챌린지/상담을 겸하는데 크롤러엔 한 벌만 보인다 —
           공유 카드 문구를 종류별로 나누고 싶으면 그때 페이지를 쪼개야 한다. -->
   <meta property="og:type"        content="website" />
   <meta property="og:url"         content="https://monc.ai.kr/reviews-list.html" />
   <meta property="og:title"       content="후기 모음 — MONC 몬크" />
-  <meta property="og:description" content="MONC 몬크 챌린지·상담 실제 참여자 후기. 기수별·챌린지별로 진짜 후기를 확인하세요." />
+  <meta property="og:description" content="몬크 수업과 챌린지, 상담에 참여한 분들이 전하는 연습 과정과 피드백 후기를 확인하세요." />
   <meta property="og:image"       content="https://monc.ai.kr/images/og-image.png" />
   <meta property="og:image:width"  content="1200" />
   <meta property="og:image:height" content="630" />
@@ -18,7 +18,7 @@
   <meta property="og:site_name"   content="MONC 몬크" />
   <meta name="twitter:card"        content="summary_large_image" />
   <meta name="twitter:title"       content="후기 모음 — MONC 몬크" />
-  <meta name="twitter:description" content="MONC 몬크 챌린지·상담 실제 참여자 후기. 기수별·챌린지별로 진짜 후기를 확인하세요." />
+  <meta name="twitter:description" content="몬크 수업과 챌린지, 상담에 참여한 분들이 전하는 연습 과정과 피드백 후기를 확인하세요." />
   <meta name="twitter:image"       content="https://monc.ai.kr/images/og-image.png" />
 
   <!-- Microsoft Clarity — 방문자 행동 분석(세션 녹화·히트맵·이탈 지점). 프로젝트 xlu6nkv2uh -->
@@ -29,7 +29,7 @@
         y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
     })(window, document, "clarity", "script", "xlu6nkv2uh");
   </script>
-  <meta name="description" content="MONC 몬크 챌린지·상담 실제 참여자 후기. 기수별·챌린지별로 진짜 후기를 확인하세요." />
+  <meta name="description" content="몬크 수업과 챌린지, 상담에 참여한 분들이 전하는 연습 과정과 피드백 후기를 확인하세요." />
   <!-- 파비콘 -->
   <link rel="icon" href="images/MONC_Logo_Full_Package/assets/favicon/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="16x16" href="images/MONC_Logo_Full_Package/assets/favicon/favicon-16x16.png">
@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261204-back-history" defer></script>
+  <script src="nav.js?v=20261221-audit-1" defer></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <!-- 뒤로 왔을 때 보던 자리로 되돌리기 — 위 bfcache 새로고침이 스크롤을 버리는 걸 메운다 -->
@@ -128,8 +128,9 @@
 
     /* LIGHTBOX — 텍스트 스크린샷이라 높이에 맞춰 줄이면 글씨가 작아진다.
        폭 기준으로 크게 띄우고(세로로 길면 스크롤), 이미지를 탭하면 더 확대. */
-    .rv-lb { position: fixed; inset: 0; z-index: 300; overflow: auto; text-align: center; padding: 24px 16px 40px; background: rgba(14,22,36,.82); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); -webkit-overflow-scrolling: touch; }
-    .rv-lb[hidden] { display: none; }
+    .rv-lb { width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; box-sizing:border-box; overscroll-behavior:contain; position: fixed; inset: 0; z-index: 300; overflow: auto; text-align: center; padding: 24px 16px 40px; background: rgba(14,22,36,.82); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); -webkit-overflow-scrolling: touch; }
+    .rv-lb:not([open]) { display: none; }
+    .rv-lb::backdrop { background: transparent; }
     .rv-lb img { display: inline-block; width: min(94vw, 820px); height: auto; max-width: none; border-radius: 12px; background: #fff; box-shadow: 0 24px 70px rgba(0,0,0,.5); cursor: zoom-in; }
     .rv-lb img.zoomed { width: min(170vw, 1300px); cursor: zoom-out; }   /* 탭 시 확대(화면보다 넓어지면 좌우 스크롤) */
     .rv-lb-close { position: fixed; top: 14px; right: 16px; z-index: 2; width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(255,255,255,.22); color: #fff; font-size: 26px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
@@ -214,14 +215,14 @@
   </main>
 
   <!-- 원본 라이트박스 (폭 기준 확대 + 탭 시 더 확대) -->
-  <div class="rv-lb" id="rvLightbox" hidden role="dialog" aria-modal="true" aria-label="후기 원본">
+  <dialog class="rv-lb" id="rvLightbox" aria-label="후기 원본">
     <button class="rv-lb-close" type="button" aria-label="닫기">&times;</button>
-    <img src="" alt="">
+    <img alt="" role="button" tabindex="0" aria-pressed="false" aria-label="원본 이미지 확대">
     <div class="rv-lb-hint" id="rvLbHint">
       <svg viewBox="0 0 20 20" fill="none"><circle cx="8.5" cy="8.5" r="5.5" stroke="currentColor" stroke-width="1.7"/><path d="M13 13l4 4M6.5 8.5h4M8.5 6.5v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       이미지를 누르면 더 크게 볼 수 있어요
     </div>
-  </div>
+  </dialog>
 
   </div>
   <template id="classReviewTemplate">
@@ -255,7 +256,7 @@
     if (document.documentElement.classList.contains("class-review-page")) {
       document.getElementById("otherReviews").replaceWith(document.getElementById("classReviewTemplate").content.cloneNode(true));
       document.title = "몬크 후기 · MONC";
-      import("./class-reviews.js?v=3").catch(() => {
+      import("./class-reviews.js?v=20261221-audit-1").catch(() => {
         document.getElementById("classLoadMessage").textContent = "후기를 불러오지 못했습니다.";
         const retry = document.getElementById("classLoadRetry"); retry.hidden = false; retry.onclick = () => location.reload();
       });
@@ -450,33 +451,69 @@
       const lbImg = lb.querySelector('img');
       const closeBtn = lb.querySelector('.rv-lb-close');
       const hint = document.getElementById('rvLbHint');
-      let trigger = null;
-      function open(src, alt, el) {
-        trigger = el; lbImg.src = src; lbImg.alt = alt || '후기 원본';
-        lbImg.classList.remove('zoomed'); if (hint) hint.style.display = '';
-        lb.hidden = false; lb.scrollTop = 0; document.body.style.overflow = 'hidden'; closeBtn.focus();
+      let trigger = null, originalOverflow = '', closing = false;
+      function syncImage() {
+        closing = false;
+        const index = history.state?.moncReviewImage;
+        const el = Number.isInteger(index) ? grid.querySelectorAll('.js-open')[index] : null;
+        if (el) {
+          if (lb.open) return;
+          trigger = el;
+          originalOverflow = document.body.style.overflow;
+          document.body.style.overflow = 'hidden';
+          lbImg.src = el.dataset.src;
+          lbImg.alt = el.dataset.alt || '후기 원본';
+          lbImg.classList.remove('zoomed');
+          lbImg.setAttribute('aria-pressed','false');
+          if (hint) hint.style.display = '';
+          lb.showModal();
+          lb.scrollTop = lb.scrollLeft = 0;
+          closeBtn.focus({preventScroll:true});
+        } else if (lb.open) {
+          lb.close();
+          lbImg.removeAttribute('src');
+          document.body.style.overflow = originalOverflow;
+          trigger?.focus({preventScroll:true});
+          trigger = null;
+        }
       }
-      function close() {
-        lb.hidden = true; lbImg.removeAttribute('src'); lbImg.classList.remove('zoomed');
-        document.body.style.overflow = ''; if (trigger) { trigger.focus(); trigger = null; }
+      function dismiss() {
+        if (!lb.open || closing) return;
+        if (!Number.isInteger(history.state?.moncReviewImage)) { syncImage(); return; }
+        closing = true;
+        history.back();
       }
-      grid.addEventListener('click', (e) => {
-        const el = e.target.closest('.js-open'); if (!el) return;
-        open(el.dataset.src, el.dataset.alt, el);
+      grid.addEventListener('click', e => {
+        const el = e.target.closest('.js-open');
+        if (!el || lb.open) return;
+        const index = Array.from(grid.querySelectorAll('.js-open')).indexOf(el);
+        history.pushState({...history.state,moncReviewImage:index}, '', location.href);
+        syncImage();
       });
-      // 이미지 탭 → 확대 토글(닫기로 전파되지 않게 처리). 확대 후엔 안내 문구 숨김.
-      lbImg.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const z = lbImg.classList.toggle('zoomed');
-        if (hint) hint.style.display = z ? 'none' : '';
+      lbImg.addEventListener('click', () => {
+        const zoomed = lbImg.classList.toggle('zoomed');
+        lbImg.setAttribute('aria-pressed',String(zoomed));
+        if (hint) hint.style.display = zoomed ? 'none' : '';
       });
-      closeBtn.addEventListener('click', close);
-      lb.addEventListener('click', (e) => { if (e.target === lb) close(); }); // 이미지 바깥(오버레이) 클릭 닫기
-      // ESC — 라이트박스 닫기
-      document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape') return;
-        if (!lb.hidden) close();
+      lb.addEventListener('keydown', e => {
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          (document.activeElement === closeBtn ? lbImg : closeBtn).focus({preventScroll:true});
+        } else if (e.target === lbImg && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault(); lbImg.click();
+        }
       });
+      closeBtn.addEventListener('click',dismiss);
+      lb.addEventListener('cancel',e => { e.preventDefault(); dismiss(); });
+      lb.addEventListener('click',e => { if (e.target === lb) dismiss(); });
+      window.addEventListener('popstate',syncImage);
+      if (Number.isInteger(history.state?.moncReviewImage)) {
+        const observe = new MutationObserver(() => {
+          syncImage();
+          if (lb.open || !Number.isInteger(history.state?.moncReviewImage)) observe.disconnect();
+        });
+        observe.observe(grid,{childList:true,subtree:true});
+      }
     })();
 
     load();

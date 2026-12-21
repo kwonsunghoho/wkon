@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261204-back-history" defer></script>
+  <script src="nav.js?v=20261221-audit-1" defer></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <!-- 뒤로 왔을 때 보던 자리로 되돌리기 — 위 bfcache 새로고침이 스크롤을 버리는 걸 메운다 -->
@@ -62,6 +62,9 @@
 
     main.container { padding-bottom: 80px; }
     .lx-grid { margin-top: 6px; }
+    .lx-history { margin-top: 32px; border-top: 1px solid var(--border); padding-top: 24px; }
+    .lx-history h2 { margin-bottom: 16px; font-size: 20px; color: var(--text); }
+    .lx-history[hidden], .lx-grid:empty { display: none; }
 
     /* 상태(비었음·오류) */
     .lx-state { padding: 40px 0 60px; text-align: center; color: var(--text-muted); }
@@ -75,25 +78,36 @@
     <div class="container">
       <div class="lx-eyebrow">SPECIAL LECTURE</div>
       <h1 class="lx-title">특강</h1>
-      <p class="lx-sub">몬크가 주기적으로 여는 승무원 면접 특강 — <b>신청 중인 특강을 골라 바로 신청하세요.</b></p>
+      <p class="lx-sub" id="lxIntro" role="status">승무원 면접 특강 일정을 확인하고 있어요.</p>
     </div>
   </header>
 
   <main class="container">
-    <div class="lx-grid" id="lxGrid"></div>
     <div id="lxState"></div>
+    <div class="lx-grid" id="lxGrid"></div>
+    <section class="lx-history" id="lxHistory" hidden>
+      <h2>지난 특강</h2>
+      <div class="lx-grid" id="lxPast"></div>
+    </section>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="lecture-common.js?v=20261103-closed-a"></script>
+  <script src="lecture-common.js?v=20261221-audit-1"></script>
   <script>
     const grid = document.getElementById('lxGrid');
     const stateEl = document.getElementById('lxState');
+    const intro = document.getElementById('lxIntro');
+    const historySection = document.getElementById('lxHistory');
+    const pastGrid = document.getElementById('lxPast');
 
     function showState(html) { grid.innerHTML = ''; stateEl.innerHTML = html; }
 
     async function load() {
+      historySection.hidden = true;
+      pastGrid.replaceChildren();
+      intro.textContent = '몬크 승무원 면접 특강';
+      stateEl.replaceChildren();
       grid.innerHTML = LEC.skeletonHtml(6);   // 로딩 스켈레톤
       if (!window.MONC || !window.MONC.sb) {
         showState('<div class="lx-state"><div class="em">특강을 불러오지 못했어요</div>잠시 후 새로고침해 주세요.</div>');
@@ -113,17 +127,20 @@
         showState('<div class="lx-state"><div class="em">특강을 불러오지 못했어요</div>잠시 후 새로고침해 주세요.</div>');
         return;
       }
-      if (!data || !data.length) {
-        showState('<div class="lx-state"><div class="em">준비 중인 특강이 곧 열려요</div>새로운 특강 소식은 챌린지·승준 도구에서도 안내드릴게요.'
-          + '<br><a class="lx-cta" href="index.html">홈으로</a></div>');
-        return;
+      const lectures = await LEC.attachSlots(window.MONC.sb, data || []);
+      const groups = {open:[], upcoming:[], unknown:[], closed:[], ended:[]};
+      lectures.forEach(l => groups[LEC.cardState(l).state].push(l));
+      if (groups.open.length) {
+        intro.textContent = '모집 중인 특강을 골라 일정과 참가비를 확인해 주세요.';
+      } else {
+        intro.textContent = groups.unknown.length
+          ? '모집 일정을 확인하지 못한 특강이 있어요.'
+          : '지금은 모집 중인 특강이 없습니다.';
+        stateEl.innerHTML = '<div style="text-align:center;margin-bottom:24px"><a class="lx-cta" href="consult.html">면접 준비 상담하기</a></div>';
       }
-      await LEC.attachSlots(window.MONC.sb, data);   // 카드의 'N개 타임' 표기용(실패해도 그냥 넘어감)
-      // 모든 일정을 읽은 뒤 신청 중 → 예정 → 마감·종료 순으로 표시한다.
-      const rank = l => ({ open: 0, upcoming: 1, closed: 2, ended: 2, unknown: 2 })[LEC.cardState(l).state];
-      data.sort((a, b) => rank(a) - rank(b));
-      stateEl.innerHTML = '';
-      grid.innerHTML = data.map(LEC.cardHtml).join('');
+      grid.innerHTML = [...groups.open, ...groups.upcoming, ...groups.unknown, ...groups.closed].map(LEC.cardHtml).join('');
+      pastGrid.innerHTML = groups.ended.map(LEC.cardHtml).join('');
+      historySection.hidden = !groups.ended.length;
     }
     load();
 

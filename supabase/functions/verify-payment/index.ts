@@ -9,7 +9,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 // 배포 확인용 버전 — 코드를 고치면 같이 올리고, 콘솔 배포 뒤 probe 로 확인한다(관리자에게 SQL 을 시키지 않는다).
-const FN_VERSION = '2026-12-02-start-choice'
+const FN_VERSION = '2026-12-21-payment-method'
 
 // SDK는 주문정보를 JSON으로 직렬화한다. 기존 이중 직렬화 주문도 두 번까지만 해석한다.
 // 결제사에서 재조회한 값에만 사용하며, 대상·금액·회원 검증은 호출부에서 유지한다.
@@ -94,6 +94,15 @@ async function lectureSelection(supa: any, lec: any, ids: unknown, legacy: unkno
   const base = { type: 'lecture', lecture_id: lec.id, name: lec.title, price: Number(lec.price) }
   return { ids: slots as string[], list: selected.length ? selected.map(s => ({ ...base, slot_id: s.id,
     slot: [s.slot_date, String(s.start_time || '').slice(0, 5)].filter(Boolean).join(' ') || s.label || '' })) : [base] }
+}
+
+// 결제사 재조회 결과만 사용한다. 상품이나 브라우저 입력으로 결제수단을 추정하지 않는다.
+function applicationPayMethod(pay: { method?: { provider?: string }, channel?: { type?: string, pgProvider?: string } }) {
+  if (pay.channel?.type === 'TEST') return 'test'
+  const provider = pay.method?.provider || pay.channel?.pgProvider
+  if (provider === 'KAKAOPAY' || provider === 'KAKAO') return 'kakaopay'
+  if (provider === 'TOSSPAY' || provider === 'TOSSPAY_V2') return 'tosspay'
+  return null
 }
 
 Deno.serve(async (req) => {
@@ -457,7 +466,7 @@ Deno.serve(async (req) => {
       challenges: list,
       total_price: expected,
       // 테스트 채널 결제는 'test' — 심사 캡처 뒤 admin 에서 골라 지우기 쉽게(돈이 안 오간 행).
-      pay_method: pay?.channel?.type === 'TEST' ? 'test' : (lectureId ? 'tosspay' : 'kakaopay'),
+      pay_method: applicationPayMethod(pay),
       payment_id: paymentId,
       payment_status: 'paid',
       paid_amount: paid,

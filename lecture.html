@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="tokens.css">
   <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
-  <script src="nav.js?v=20261204-back-history" defer></script>
+  <script src="nav.js?v=20261221-audit-1" defer></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
   <script src="inapp.js?v=10" defer></script>
   <link rel="stylesheet" href="lectures.css?v=20261103-closed-a">
@@ -218,6 +218,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=20261113-lecture-multi"></script>
+  <script src="operation-alerts.js?v=20261221-report-1"></script>
   <!-- 미결 결제 기록 공용 창구 — 결제 복귀 유실 자가 회복(2026-08-10) -->
   <script src="pay-pending.js?v=1"></script>
   <!-- 결제수단(포트원 채널) 공용 창구 — 상점·채널 키는 이 파일 한 곳(2026-08-19) -->
@@ -228,7 +229,8 @@
        ⚠️ defer 를 붙이지 말 것 — 페이지 인라인 스크립트가 URL 에서 payresult 를
           지운 뒤에 실행돼 오버레이가 아예 안 뜬다(실측). -->
   <script src="pay-return.js"></script>
-  <script src="lecture-common.js?v=20261103-closed-a"></script>
+  <script src="application-return.js?v=20261221"></script>
+  <script src="lecture-common.js?v=20261221-audit-1"></script>
   <!-- 포트원(PortOne) V2 결제 SDK -->
   <script src="https://cdn.portone.io/v2/browser-sdk.js"></script>
   <script>
@@ -256,22 +258,23 @@
         .from('special_lectures').select('*').eq('id', LECTURE_ID).eq('visible', true).single();
       if (error || !data) { renderNotFound(); return; }
       LECTURE = data;
-      SLOTS = await fetchSlots();
+      const initialSlots = await fetchSlots();
+      if (!initialSlots) { renderNotFound('시간대를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+      SLOTS = initialSlots;
       // 첫 렌더 전에 재학생 여부를 안다 — 나중에 알면 결제 버튼이 잠깐 보였다 바뀐다
       try { const s = await window.MONC.studentStatus(); _isStudent = !!(s && s.student); } catch (e) { _isStudent = false; }
       await rerender(data);
-      Promise.resolve(handlePayReturn()).finally(function () { if (window.moncPayDone) moncPayDone(); });
+      return true;
     }
 
-    /* 시간대 조회. lecture_slots 마이그레이션(20260724160000) 미적용이면 조용히 빈 배열
-       → 지금까지처럼 '일정 하나짜리 특강'으로 그려진다(graceful degrade). */
+    /* 시간대 조회에 실패한 경우 시간대가 없는 단일 특강으로 오인하지 않는다. */
     async function fetchSlots() {
       try {
         const { data, error } = await window.MONC.sb
           .from('lecture_slots').select('*').eq('lecture_id', LECTURE_ID);
-        if (error || !data) return SLOTS; // 갱신 실패로 이미 선택한 일정이 사라지면 안 된다.
+        if (error || !data) return null;
         return LEC.sortSlots(data);
-      } catch (e) { return SLOTS; }
+      } catch (e) { return null; }
     }
 
     function descHtml(text) {
@@ -286,15 +289,16 @@
       const air = LEC.airline(l.airline);
       root.style.setProperty('--lx-accent', l.airline ? 'var(--air-' + l.airline + ')' : 'var(--lx-navy)');
 
-      const rawSt = LEC.status(l.recruit_start, l.recruit_end);
-      // 시간대가 있으면 '모든 타임이 찼을 때'가 품절이다(한 타임만 차면 그 타임만 막힌다)
-      const soldOut = SLOTS.length ? SLOTS.every(LEC.slotFull) : l.seats_left === 0;
-      const st = soldOut ? 'closed' : rawSt;          // 품절이면 마감으로 취급(신청 차단)
+      const availability = LEC.cardState({ ...l, _slots: SLOTS });
+      const st = availability.state;
+      const soldOut = availability.label === '정원 마감';
+      if (st !== 'ended') SLOTS = LEC.remainingSlots(SLOTS);
+      const seats = LEC.availableSeats(l, SLOTS);
       const badge = st === 'open'
         ? '<span class="lc-badge open">신청 중' + (LEC.ddaySuffix(l.recruit_end) || '') + '</span>'
         : st === 'upcoming' ? '<span class="lc-badge soon">신청 예정</span>'
         // 자리가 다 찬 것과 기간이 끝난 것은 다른 사정이라 문구를 나눈다
-        : '<span class="lc-badge closed">' + (soldOut ? '정원 마감' : '신청 마감') + '</span>';
+        : '<span class="lc-badge closed">' + availability.label + '</span>';
 
       // 일시 — 시간대가 하나면 그 타임을 그대로, 여럿이면 요약(자세한 건 아래 선택 목록에서)
       const dateStr = LEC.fmtDate(l.lecture_date);
@@ -344,10 +348,10 @@
       // 시간대가 있으면 이 값은 모든 타임의 합계다(타임별 잔여석은 아래 선택 목록에 나온다).
       // 잔여석 숨김(admin 스위치)이면 정원까지 포함해 이 줄을 아예 안 그린다
       // (구 '정원 N명' 대체 표기는 2026-08-26 오너 지적으로 폐지 — 마감 여부는 배지·버튼이 말한다).
-      if (LEC.seatsVisible(l)) {
-        if (l.seats_left != null) {
+      if (st !== 'ended' && LEC.seatsVisible(l)) {
+        if (seats != null) {
           facts.push(fact(SLOTS.length > 1 ? '전체 잔여석' : '잔여석', soldOut ? '마감'
-            : l.seats_left + '석' + (l.capacity ? ' / 정원 ' + l.capacity + '명' : '')));
+            : seats + '석' + (!SLOTS.length && l.capacity ? ' / 정원 ' + l.capacity + '명' : '')));
         } else if (l.capacity) facts.push(fact('정원', l.capacity + '명'));
       }
       // 예약금 특강(admin '금액 이름')은 라벨이 '예약금'이 되고 잔금 안내 한 줄이 금액 아래 붙는다.
@@ -376,10 +380,10 @@
         // 폼이 없어 시간대를 볼 데가 사라지므로 여기서 안내만 한다.
         + (st !== 'open' && SLOTS.length ? '<section class="lc-sec"><div class="lab">Time</div><h2>시간대</h2>'
             + '<div class="lc-slots">' + SLOTS.map(s => slotRowHtml(s, true)).join('') + '</div></section>' : '')
-        + applyBoxHtml(l, st, priceStr)
+        + applyBoxHtml(l, st, priceStr, soldOut)
         + '</div>'
         + bankModalHtml(priceStr)
-        + stickyHtml(l, st, priceStr);
+        + stickyHtml(l, st, priceStr, availability.label);
 
       wireApply(st, l.price);
     }
@@ -394,7 +398,7 @@
       const full = LEC.slotFull(s);
       // 잔여석 숨김이어도 '정원 마감'은 남긴다 — 못 고르는 타임인 이유를 말해야 한다
       const showLeft = LEC.seatsVisible(LECTURE) && s.seats_left != null;
-      const seat = full ? '정원 마감' : (showLeft ? '잔여 ' + s.seats_left + '석' : '');
+      const seat = LEC.slotEnded(s) ? '종료' : full ? '정원 마감' : (showLeft ? '잔여 ' + s.seats_left + '석' : '');
       const low = !full && showLeft && s.seats_left <= 5;
       const body = '<span class="txt"><span class="when">' + LEC.esc(LEC.slotWhen(s)) + '</span>'
         + (seat ? '<span class="seat' + (low || full ? ' low' : '') + '">' + LEC.esc(seat) + '</span>' : '')
@@ -405,10 +409,12 @@
         + '<span class="dot"></span>' + body + '</label>';
     }
 
-    function applyBoxHtml(l, st, priceStr) {
+    function applyBoxHtml(l, st, priceStr, soldOut) {
       if (st !== 'open') {
         const msg = st === 'upcoming' ? '아직 신청 기간이 아니에요. 곧 열려요!'
-          : l.seats_left === 0 ? '정원이 모두 찼어요. 다음 특강을 기다려 주세요.'
+          : st === 'ended' ? '이미 끝난 특강이에요. 다른 특강 일정을 확인해 주세요.'
+          : st === 'unknown' ? '일정을 확인하지 못했어요. 새로고침 후 다시 확인해 주세요.'
+          : soldOut ? '정원이 모두 찼어요. 다음 특강을 기다려 주세요.'
           : '신청이 마감된 특강이에요.';
         return '<section class="lc-apply" id="applyBox"><div class="lc-closednote">' + msg + '</div></section>';
       }
@@ -442,8 +448,8 @@
         + '<p class="hint">' + (SLOTS.length ? '원하는 시간대를 선택하고 ' : '') + '이름·연락처를 남기면 신청이 접수돼요.</p>'
         + '<div class="member-badge" id="memberBadge"><span data-name></span>님, 회원으로 신청해요. (마이페이지에서 내역 확인)</div>'
         + slotPicker
-        + '<div class="lc-field" id="rowName"><label>이름</label><input type="text" id="appName" class="inp" placeholder="홍길동" autocomplete="name" maxlength="20" aria-describedby="lcErrName"><p class="lc-err" id="lcErrName"></p></div>'
-        + '<div class="lc-field" id="rowPhone"><label>연락처</label><input type="tel" id="appPhone" class="inp" placeholder="010-0000-0000" autocomplete="tel" inputmode="numeric" maxlength="20" aria-describedby="lcErrPhone"><p class="lc-err" id="lcErrPhone"></p></div>'
+        + '<div class="lc-field" id="rowName"><label for="appName">이름</label><input type="text" id="appName" class="inp" placeholder="홍길동" autocomplete="name" maxlength="20" aria-describedby="lcErrName"><p class="lc-err" id="lcErrName"></p></div>'
+        + '<div class="lc-field" id="rowPhone"><label for="appPhone">연락처</label><input type="tel" id="appPhone" class="inp" placeholder="010-0000-0000" autocomplete="tel" inputmode="numeric" maxlength="20" aria-describedby="lcErrPhone"><p class="lc-err" id="lcErrPhone"></p></div>'
         + '<label class="consent" for="appConsent"><input type="checkbox" id="appConsent"><span>(필수) 만 14세 이상이며, 신청 접수를 위한 <a href="privacy.html" target="_blank" rel="noopener">개인정보 수집·이용</a>에 동의합니다.</span></label>'
         + '<p class="lc-err" id="lcErrConsent"></p>'
         // 재학생(stuFree)은 금액 자리가 '무료' — 예약금 잔금 안내도 낼 돈이 없으니 붙이지 않는다.
@@ -473,10 +479,10 @@
         + '</div></div>';
     }
 
-    function stickyHtml(l, st, priceStr) {
+    function stickyHtml(l, st, priceStr, statusLabel) {
       const disabled = st !== 'open';
       const label = st === 'upcoming' ? '신청 예정'
-        : st === 'closed' ? (l.seats_left === 0 ? '정원 마감' : '신청 마감')
+        : disabled ? statusLabel
         : '신청하기';
       return '<div class="lc-sticky"><div class="lc-sticky-in">'
         // 하단바는 라벨 없이 금액만 보이던 자리라, 예약금이면 '예약금 ' 을 앞에 붙여 전액으로 읽히지 않게 한다.
@@ -529,21 +535,37 @@
       if (st !== 'open') return;
       wireSlots();
 
-      const toss = document.getElementById('tossBtn');
-      const kakao = document.getElementById('kakaoBtn');
-      const bank = document.getElementById('bankBtn');
-      const free = document.getElementById('freeBtn');
-      if (toss) toss.addEventListener('click', () => payEasy('toss'));
-      if (kakao) kakao.addEventListener('click', () => payEasy('kakao'));
-      if (bank) bank.addEventListener('click', openBankModal);
-      if (free) free.addEventListener('click', submitFree);
-      const stuFree = document.getElementById('stuFreeBtn');       // 재학생 무료(2026-09-09)
-      if (stuFree) stuFree.addEventListener('click', submitStudentFree);
+      const actions = {
+        tossBtn: () => payEasy('toss'), kakaoBtn: () => payEasy('kakao'),
+        bankBtn: openBankModal, btConfirm: confirmBankTransfer,
+        freeBtn: submitFree, stuFreeBtn: submitStudentFree
+      };
+      for (const [id, action] of Object.entries(actions)) {
+        document.getElementById(id)?.addEventListener('click', () => runApplication(action));
+      }
 
       const modal = document.getElementById('bankModal');
       modal.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeBankModal));
-      document.getElementById('btConfirm').addEventListener('click', confirmBankTransfer);
       document.getElementById('copyBtn').addEventListener('click', copyAccount);
+    }
+
+    // 인증 응답 전 연타와 다른 결제수단 전환도 같은 신청으로 보아 첫 클릭만 받는다.
+    async function runApplication(action) {
+      if (_busy || root.inert) return;
+      _busy = true;
+      const buttons = [...root.querySelectorAll('#tossBtn, #kakaoBtn, #bankBtn, #btConfirm, #freeBtn, #stuFreeBtn')]
+        .filter(button => !button.disabled);
+      buttons.forEach(button => { button.disabled = true; });
+      const restore = () => {
+        if (_payRestore !== restore) return;
+        _payRestore = null;
+        _busy = false;
+        buttons.forEach(button => { button.disabled = false; });
+      };
+      _payRestore = restore;
+      try { await action(); }
+      catch (_) { alert('신청 상태를 확인하지 못했어요. 마이페이지에서 신청 내역을 확인해 주세요.'); }
+      finally { restore(); }
     }
 
     // ⚠️ document 리스너는 render() 가 다시 돌 때마다 쌓이므로 여기서 딱 한 번만 건다
@@ -596,7 +618,7 @@
       const sum = document.getElementById('selectionSummary');
       if (sum) sum.textContent = _slotIds.size ? (_isStudent || !(LECTURE.price > 0) ? _slotIds.size + '개 시간대 선택' : LECTURE.price.toLocaleString('ko-KR') + '원 × ' + _slotIds.size + '개 시간대') : '신청할 시간대를 선택해 주세요.';
       const sticky = document.querySelector('.lc-sticky .info .p');
-      if (sticky && SLOTS.length) sticky.textContent = _slotIds.size ? (LEC.isDeposit(LECTURE) ? '예약금 ' : '') + (selectedTotal() === 0 && !_isStudent && LECTURE.price > 0 ? '0원' : amount) : '시간대 선택';
+      if (sticky && box && SLOTS.length) sticky.textContent = _slotIds.size ? (LEC.isDeposit(LECTURE) ? '예약금 ' : '') + (selectedTotal() === 0 && !_isStudent && LECTURE.price > 0 ? '0원' : amount) : '시간대 선택';
       const bankAmount = document.querySelector('.bt-amount .v'); if (bankAmount) bankAmount.textContent = selectedTotal().toLocaleString('ko-KR') + '원';
     }
 
@@ -721,7 +743,11 @@
          오류는 alert 이 아니라 틀린 칸 바로 아래에 띄운다(2026-08-02). */
       const setErr = (inputId, errId, m) => {
         const i = document.getElementById(inputId), e = document.getElementById(errId);
-        if (i) i.classList.toggle('is-err', !!m);
+        if (i) {
+          i.classList.toggle('is-err', !!m);
+          i.setAttribute('aria-invalid', String(!!m));
+          if (m) i.parentElement.style.display = '';
+        }
         if (e) { e.textContent = m || ''; e.classList.toggle('on', !!m); }
       };
       const nc = window.MONC_PHONE ? MONC_PHONE.checkName(name) : { ok: !!name, message: '이름을 입력해 주세요.' };
@@ -768,25 +794,45 @@
       const oldPrice = LECTURE.price;
       const hadSlots = SLOTS.length > 0;
       const fresh = await fetchLecture();
-      if (!fresh) return true;   // 조회 실패로 신청을 막지 않는다(최종 방어는 DB 트리거)
+      const slots = fresh && await fetchSlots();
+      if (!fresh || !slots) {
+        hideBankModal();
+        alert('최신 일정과 잔여석을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+        return false;
+      }
       LECTURE = fresh;
-      if (SLOTS.length) SLOTS = await fetchSlots();
-
-      const st = LEC.status(fresh.recruit_start, fresh.recruit_end);
-      const soldOut = SLOTS.length ? SLOTS.every(LEC.slotFull) : fresh.seats_left === 0;
+      SLOTS = slots;
+      const availability = LEC.cardState({ ...fresh, _slots: SLOTS });
+      const st = availability.state;
+      if (st !== 'ended') SLOTS = LEC.remainingSlots(SLOTS);
       const picked = selectedSlots();
 
       let msg = null;
       if (fresh.price !== oldPrice) msg = '참가비가 변경되어 금액을 다시 표시했어요. 확인 후 다시 신청해 주세요.';
-      else if (hadSlots && !SLOTS.length) msg = '특강 일정이 변경됐어요. 신청 정보를 다시 확인해 주세요.';
-      else if (st !== 'open') msg = '신청 기간이 종료되었어요.';
-      else if (soldOut) msg = '아쉽게도 방금 정원이 모두 찼어요.\n다음 특강을 기다려 주세요.';
-      else if (SLOTS.length && (picked.length !== _slotIds.size || picked.some(LEC.slotFull))) {
+      else if (hadSlots !== !!SLOTS.length || st === 'unknown') msg = '특강 일정을 다시 확인해 주세요.';
+      else if (availability.label === '정원 마감') msg = '아쉽게도 방금 정원이 모두 찼어요.\n다음 특강을 기다려 주세요.';
+      else if (st !== 'open') msg = '현재 신청할 수 없는 특강입니다. 일정을 확인해 주세요.';
+      else if (picked.length !== _slotIds.size) msg = '선택한 시간대가 종료되거나 변경됐어요. 다른 시간대를 확인해 주세요.';
+      else if (SLOTS.length && picked.some(LEC.slotFull)) {
         // 특강 전체는 자리가 남았지만 '고른 타임'만 찬 경우 — 다른 타임을 고르면 된다
         msg = '아쉽게도 방금 이 시간대의 정원이 모두 찼어요.\n남은 시간대를 확인해 주세요.';
         _slotIds = new Set(picked.filter(s => !LEC.slotFull(s)).map(s => s.id));
       }
-      if (!msg) return true;
+      if (!msg) {
+        try {
+          const {data,error} = await MONC.sb.rpc('lecture_selection_open', {
+            p_lecture: LECTURE_ID, p_slots: selectedIds()
+          });
+          if (error?.code === 'PGRST202') return true;  // 기존 환경에 서버 시각 검사가 아직 없는 경우
+          if (error || typeof data !== 'boolean') throw Error();
+          if (data) return true;
+          msg = '선택한 특강 일정이 마감됐어요. 남은 일정을 확인해 주세요.';
+        } catch (_) {
+          hideBankModal();
+          alert('신청 가능 여부를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+          return false;
+        }
+      }
 
       hideBankModal();
       alert(msg);
@@ -806,7 +852,7 @@
       const fresh = await fetchLecture();
       if (!fresh) return;
       LECTURE = fresh;
-      if (SLOTS.length) SLOTS = await fetchSlots();
+      if (SLOTS.length) SLOTS = await fetchSlots() || SLOTS;
       await rerender(fresh);
     }
 
@@ -817,27 +863,15 @@
 
     /* ── 무료 신청(직접 접수) ── */
     async function submitFree() {
-      if (_busy) return;
       // 본인인증 게이트(2026-08-26 오너 지시) — 특강 신청은 인증 회원만(fail-open).
       // 상세 열람은 그대로 열어 두고 신청 단추에서만 세운다(전환 동선 유지).
       if (!(await MONC.requireVerified())) return;
       const applicant = readApplicant(); if (!applicant) return;
-      _busy = true;
-      const btn = document.getElementById('freeBtn'); const orig = btn.textContent;
-      btn.disabled = true; btn.textContent = '신청 중…';
       const ok = !(await dupBlocked()) && (await ensureSeatOpen()) && await insertApplication(applicant);
-      _busy = false;
-      restoreBtn(btn, orig);
       // '상담 시 안내' 같은 문구 특강은 공짜가 아니므로 접수 문구에서도 '무료'를 뺀다
-      if (ok) afterApplied(LEC.priceText(LECTURE) === '무료'
+      if (ok) await afterApplied(LEC.priceText(LECTURE) === '무료'
         ? '무료 신청이 접수되었습니다! 확인 후 안내드릴게요.'
         : '신청이 접수되었습니다! 확인 후 안내드릴게요.');
-    }
-
-    /* 마감으로 화면을 다시 그렸으면 버튼이 떨어져 나갔을 수 있다 */
-    function restoreBtn(btn, text) {
-      if (!btn || !document.body.contains(btn)) return;
-      btn.disabled = false; btn.textContent = text;
     }
 
     /* ── 계좌이체 ── */
@@ -862,17 +896,10 @@
       hideBankModal();
     }
     async function confirmBankTransfer() {
-      if (_busy) return;
       if (!(await MONC.requireVerified())) return;   // 본인인증 게이트(2026-08-26) — 특강 신청은 인증 회원만
       const applicant = readApplicant(); if (!applicant) return;
-      _busy = true;
-      const btn = document.getElementById('btConfirm'); const orig = btn.textContent;
-      btn.disabled = true; btn.textContent = '신청 중…'; btn.style.opacity = '.7';
       const ok = !(await dupBlocked()) && (await ensureSeatOpen()) && await insertApplication(applicant);
-      _busy = false;
-      restoreBtn(btn, orig);
-      if (btn && document.body.contains(btn)) btn.style.opacity = '1';
-      if (ok) { hideBankModal(); afterApplied('신청이 접수되었습니다! 입금 확인 후 안내드리겠습니다.'); }
+      if (ok) { hideBankModal(); await afterApplied('신청이 접수되었습니다! 입금 확인 후 안내드리겠습니다.'); }
     }
 
     /* ── 재학생 무료 신청(2026-09-09) ─────────────────────────────────────────
@@ -880,12 +907,7 @@
        RLS 가 막기도 하지만, '무료로 줄지'는 서버(apply_free_lecture)가 판정할 일이다.
        정원·중복은 그 함수 안에서 기존 트리거가 그대로 본다. */
     async function submitStudentFree() {
-      if (_busy) return;
       const applicant = readApplicant(); if (!applicant) return;   // 시간대·이름·연락처·동의
-      _busy = true;
-      const btn = document.getElementById('stuFreeBtn'); const orig = btn.textContent;
-      btn.disabled = true; btn.textContent = '신청 중…';
-      let done = false;
       try {
         if (await dupBlocked()) return;
         if (!(await ensureSeatOpen())) return;   // 마감이면 화면을 다시 그리고 멈춘다
@@ -894,7 +916,7 @@
         const r = await window.MONC.applyFreeLecture(LECTURE.id, orderSlots) || {};
         if (r.ok) {
           noteApplied(orderSlots);
-          done = true;
+          await afterApplied('신청이 접수되었습니다! 재학생 무료 참여로 접수됐어요.');
           return;
         }
         if (r.code === 'duplicate') {
@@ -916,11 +938,6 @@
       } catch (e) {
         console.error('재학생 무료 신청 실패', e);
         alert('오류가 발생했어요. 다시 시도해주세요.');
-      } finally {
-        _busy = false;
-        restoreBtn(btn, orig);
-        // afterApplied 는 화면을 통째로 다시 그린다 — 버튼 복구 뒤에 부른다
-        if (done) await afterApplied('신청이 접수되었습니다! 재학생 무료 참여로 접수됐어요.');
       }
     }
 
@@ -976,21 +993,11 @@
     /* ── 간편결제(토스페이·카카오페이) → verify-payment(특강 금액 서버검증) → 접수 ──
        provider = 'toss' | 'kakao' — 채널 키만 다르고 흐름은 같다(pay-methods.js). */
     async function payEasy(provider) {
-      if (_busy) return;
       if (!(await MONC.requireVerified())) return;   // 본인인증 게이트(2026-08-26) — 특강 신청은 인증 회원만
       const applicant = readApplicant(); if (!applicant) return;
       if (!window.PortOne || !window.moncPay) { alert('결제 모듈을 불러오지 못했어요. 새로고침 후 다시 시도해주세요.'); return; }
-      _busy = true;
-      const btn = document.getElementById(provider === 'kakao' ? 'kakaoBtn' : 'tossBtn'); const orig = btn.innerHTML;
-      btn.disabled = true; btn.textContent = '결제 진행 중…';
-      _payRestore = () => { _busy = false; if (document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = orig; } };
       // 결제창을 띄우기 전에 중복·잔여석을 확인 — 결제 후 막혀 환불하는 상황을 줄인다
-      if ((await dupBlocked()) || !(await ensureSeatOpen())) {
-        _payRestore = null;
-        _busy = false;
-        if (document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = orig; }
-        return;
-      }
+      if ((await dupBlocked()) || !(await ensureSeatOpen())) return;
       try {
         if (!(await ensureMultiReady(true))) return;
         const orderSlots = selectedIds();
@@ -1019,15 +1026,11 @@
           moncPends.drop('monc_pending_lecture_pay', paymentId);
           alert('결제가 완료되지 않았어요.\n' + (res.message || res.code)); return;
         }
-        btn.textContent = '결제 확인 중…';
         const ok = await completePayment(paymentId, applicant, orderSlots);
-        if (ok) afterApplied(null, true);
+        if (ok) await afterApplied(null, true);
       } catch (e) {
         console.error('결제 오류', e);
         alert('결제 중 오류가 발생했어요: ' + (e && e.message ? e.message : e));
-      } finally {
-        _payRestore = null;
-        _busy = false; btn.disabled = false; btn.innerHTML = orig;
       }
     }
 
@@ -1037,8 +1040,7 @@
        입력해 둔 이름·전화는 살려야 하므로 reload 가 아니라 버튼만 되돌린다. */
     window.addEventListener('pageshow', (e) => {
       if (!e.persisted || !_payRestore) return;
-      const restore = _payRestore; _payRestore = null;   // 한 번 쓰고 버린다
-      restore();
+      _payRestore();
     });
 
     /* quiet = 자가 회복 경로 — 결제 직후가 아니므로 '확인 실패' 알림·로그인 이동은 하지 않는다.
@@ -1053,6 +1055,8 @@
         body: { paymentId, lectureId: lectureId || LECTURE_ID, slotId: Array.isArray(slotIds) ? slotIds.length === 1 ? slotIds[0] : null : slotIds || null, slotIds: Array.isArray(slotIds) ? slotIds : undefined, applicant },
       });
       if (data) moncPends.drop('monc_pending_lecture_pay', paymentId);
+      if (data?.ok || data?.refunded) applicationReturn.confirm(paymentId);
+      else if (data && !quiet) applicationReturn.review(paymentId);
       // 로그인 없이 결제까지 간 경우(결제 도중 세션 만료 등) — 서버가 전액 자동 환불한다
       if (data && data.error === 'login_required') {
         if (!quiet) {
@@ -1088,9 +1092,10 @@
       }
       if (error || !data || !data.ok) {
         console.error('결제 검증 실패', error, data);
-        if (!quiet) alert('결제는 완료됐지만 신청 확인에 문제가 생겼어요.\n고객센터(070-4032-0015)로 연락 주시면 바로 처리해 드릴게요.');
+        if (!quiet) applicationReturn.review(paymentId);
         return false;
       }
+      if (_rec?.n > 1) void applicationReturn.report('payment_return', paymentId, 'ok');
       if (!lectureId || lectureId === LECTURE_ID) noteApplied(Array.isArray(slotIds) ? slotIds : slotIds ? [slotIds] : []);
       await maybeSavePhone(applicant);
       alert('결제가 완료되어 신청이 정상 접수되었습니다! 🎉\n시작 안내를 곧 보내드릴게요.' + (applicant.member_id ? '\n마이페이지에서 신청 내역을 확인할 수 있어요.' : ''));
@@ -1103,35 +1108,43 @@
           구버전 서버는 재확인을 중복신청(MC002)으로 읽어 정상 결제를 환불한다.
        ⚠️ 조용한 회복은 로그인 상태에서만 — 로그아웃 확인은 서버가 '비로그인 결제'로 보고
           미접수 결제를 환불해 버린다. 로그인한 방문에서 잇는 쪽이 맞다. */
-    async function handlePayReturn() {
-      const p = new URLSearchParams(location.search);
-      const came = p.get('payresult') === '1';
-      const code = p.get('code'), message = p.get('message');
-      const urlPid = p.get('paymentId');
-      if (came) {
-        ['payresult', 'paymentId', 'code', 'message', 'pgCode', 'pgMessage', 'transactionType', 'txId'].forEach(k => p.delete(k));
-        history.replaceState(null, '', location.origin + location.pathname + (p.toString() ? '?' + p.toString() : ''));
-        if (code) {
-          if (urlPid) moncPends.drop('monc_pending_lecture_pay', urlPid);
-          alert('결제가 완료되지 않았어요.\n' + (message || code)); return;
-        }
+    async function handlePayReturn(detailReady) {
+      const {returning:came, paymentId:urlPid, failure} = applicationReturn;
+      if (failure) {
+        if (urlPid) moncPends.drop('monc_pending_lecture_pay', urlPid);
+        alert('결제가 완료되지 않았어요.\n' + failure); return;
       }
       const pends = moncPends.load('monc_pending_lecture_pay');
+      if (came && (!urlPid || !pends.some(rec => rec.paymentId === urlPid))) {
+        applicationReturn.review(urlPid);
+        return;
+      }
       if (!pends.length) return;
       let retryOk = null, hasSession = null;   // 프로브·세션 확인은 필요할 때 한 번만
       for (const rec of pends) {
+        if (came && rec.paymentId !== urlPid) continue;
         const loud = came && (!urlPid || rec.paymentId === urlPid);
-        if (!loud) {
+        if (!loud || applicationReturn.resumed) {
           if (hasSession === null) hasSession = !!(await window.MONC.getSession().catch(() => null));
-          if (!hasSession) continue;
+          if (!hasSession) {
+            if (loud) applicationReturn.review(urlPid);
+            continue;
+          }
         }
         if (rec.n) {   // 이미 한 번 보낸 결제 — 재확인 가드(시도 표시는 completePayment 가 남긴다)
           if (retryOk === null) retryOk = await moncPends.appsRetrySafe();
-          if (!retryOk) continue;   // 서버가 아직 구버전 — 기록은 남겨 두고 다음에 본다
+          if (!retryOk) {
+            if (came) applicationReturn.review(urlPid);
+            continue;
+          }
         }
         // 모바일은 결제사 페이지를 다녀오며 페이지가 새로 뜨므로 시간대도 보관해 둔 값을 쓴다
         const ok = await completePayment(rec.paymentId, rec.applicant, rec.slotIds || rec.slotId, rec.lectureId, !loud);
-        if (ok && (!rec.lectureId || rec.lectureId === LECTURE_ID)) afterApplied(null, true);
+        if (ok && !detailReady) {
+          root.innerHTML = '<div class="lc-notfound"><div class="em">특강 신청 접수 완료</div>'
+            + '결제를 확인했어요. 일정은 신청 내역에서 확인해 주세요.'
+            + '<br><a href="mypage.html#sec-apps">신청·결제 내역 보기</a></div>';
+        } else if (ok && (!rec.lectureId || rec.lectureId === LECTURE_ID)) await afterApplied(null, true);
       }
     }
 
@@ -1150,7 +1163,7 @@
       const fresh = await fetchLecture();
       if (fresh) {
         LECTURE = fresh;
-        if (SLOTS.length) SLOTS = await fetchSlots();
+        if (SLOTS.length) SLOTS = await fetchSlots() || SLOTS;
         _slotIds.clear();             // 접수 끝 — 추가 신청할 시간대를 다시 고른다
         await rerender(fresh);
         return;
@@ -1174,7 +1187,14 @@
         + '<br><a href="lectures.html">특강 목록 보기</a></div>';
     }
 
-    load();
+    // 주문 검증에는 보관된 주문의 시간대를 사용한다. 상세·시간대 조회 실패와 독립적으로 한 번만 실행한다.
+    load().catch(() => {
+      renderNotFound('특강 정보를 불러오지 못했어요.');
+    }).then(detailReady => {
+      if (detailReady || applicationReturn.returning || applicationReturn.failure) return handlePayReturn(detailReady);
+    }).catch(() => {
+      if (applicationReturn.returning) applicationReturn.review();
+    }).finally(applicationReturn.done);
   </script>
 </body>
 </html>
