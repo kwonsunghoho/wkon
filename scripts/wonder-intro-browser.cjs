@@ -35,7 +35,17 @@ const config=full=>{
         versions.push({id:'v',body:p.body,submitted_at:task.due_at,media:{id:p.media_id},reviews:[]});
         return {data:{ok:true}};
       }
-      if(a==='comment'){comments.push({...p,name:'김하늘',own:true,sent:task.due_at});return {data:{}};}
+      if(a==='comment'){
+        const parent=comments.find(c=>c.id===p.parent);
+        if(p.parent){
+          window.replyCalls??=[];replyCalls.push(p);
+          if(window.failReply){window.failReply=false;throw Error('재시도');}
+          if(!parent || p.clip || p.second!=null)throw Error('잘못된 답글');
+        }
+        comments.push({...p,id:p.request,name:p.parent?'이서윤':'김하늘',own:!p.parent,sent:task.due_at,
+          clip:parent?.clip||p.clip,second:parent?.second??p.second});
+        return {data:{}};
+      }
       if(a==='list')return {data:{tasks:full?[{...task,id:'intro',intro:true,fullbody:false,title:'1분 자기소개 (가로모드)'},task]:[task],day:task.due_at.slice(0,10),start:'2027-01-05',class:'a',class_name:'원더몬크 1반',now:task.due_at.slice(0,10)+'T10:00:00Z',
         posts:[{name:'이서윤',id:'post',posted:task.due_at,comments,items:[{...task,id:'share',bytes:clip.size,mime:clip.type}]}]}};
       throw Error(a);
@@ -244,6 +254,37 @@ const config=full=>{
   if(full)assert(await page.locator('.wf-item video').evaluate(v=>Math.abs(v.clientHeight-v.clientWidth*v.videoHeight/v.videoWidth)<2));
   await page.locator('[data-jump]').scrollIntoViewIfNeeded();
   await shot(full?'full-peer':'peer');
+  const reply='[data-reply]', field='[data-parent] textarea', send='[aria-label="답글 등록"]';
+  await page.fill('[data-comment] textarea','작성 중인 새 댓글');
+  await click(reply);
+  await page.fill(field,'고마워요! 다음에는 조금 더 천천히 말해 볼게요.');
+  await click(reply);
+  assert.equal(await page.locator(field).count(),0);
+  await click(reply);
+  assert.match(await page.inputValue(field),/고마워요/);
+  await page.evaluate(()=>{window.failReply=true;});
+  await click(send);await wait('.wf-reply-editor .wf-error:not(:empty)');
+  assert.match(await page.inputValue(field),/고마워요/);
+  await click(send);await wait('.wf-reply');
+  assert(await page.evaluate(()=>replyCalls.length===2 && replyCalls[0].request===replyCalls[1].request && replyCalls[0].parent && !replyCalls[0].clip));
+  assert.equal(await page.inputValue('[data-comment] textarea'),'작성 중인 새 댓글');
+  assert.equal(await page.locator('[data-jump]').count(),1);
+  assert.equal(await page.locator('.wf-reply [data-reply]').count(),0);
+  for(const width of [1280,768,375]){
+    await page.setViewportSize({width,height:812});
+    await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await shot((full?'answer-thread-':'intro-thread-')+width);
+  }
+  await page.fill('[data-comment] textarea','목소리가 또렷해서 듣기 편했어요.');
+  await click('[aria-label="댓글 등록"]');await page.locator('[data-reply]').nth(1).waitFor();
+  await page.locator('[data-reply]').nth(1).click();
+  await page.fill(field,'고마워요!');
+  await click(send);await page.locator('.wf-reply').nth(1).waitFor();
+  assert.equal(await page.locator('.wf-comment').nth(1).locator('.wf-reply p').textContent(),'고마워요!');
+  await page.locator('[data-reply]').first().click();
+  await page.locator(field).scrollIntoViewIfNeeded();
+  await shot(full?'answer-writing':'intro-writing');
   await page.evaluate(async()=>{
     window.feed.dispose();
     const {weekPlan}=await import('./wonder-week-manager.js');

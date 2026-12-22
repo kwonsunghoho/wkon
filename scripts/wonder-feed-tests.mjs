@@ -53,6 +53,9 @@ export async function checkDailyFeed({ db, json, q, as, ids, yes, deny }) {
   await feed(peer, 'comment', msg);
   await feed(peer, 'comment', msg);
   yes((await feed(author, 'list')).posts[0].comments.length === 1, '댓글 재시도 중복 방지');
+  const parent=(await feed(peer,'list')).posts[0].comments[0].id;
+  const reply=(post,parent)=>({post,parent,body:'답글',request:randomUUID()});
+  await deny(()=>feed(author,'comment',reply(item.post,parent)),'영상 미션이 아닌 과제에 답글 제한');
   const timed = { ...msg, request:randomUUID(), clip:item.share, second:13 };
   await deny(()=>feed(peer,'comment',timed),'일반 영상은 기존 댓글만 허용');
   await db.exec('reset role');
@@ -75,6 +78,18 @@ export async function checkDailyFeed({ db, json, q, as, ids, yes, deny }) {
   yes(ownFeed.tasks[0].intro,'반 피드 촬영 진입');
   const post=ownFeed.posts[0];
   yes(post.items[0].intro && post.comments.some(c=>c.clip===item.share && c.second===13),'같은 반 시점 댓글');
+  await db.exec('reset role');
+  const rootId=post.comments.find(c=>c.clip===item.share).id;
+  const introReply=reply(item.post,rootId);
+  await deny(()=>feed(outside,'comment',introReply),'다른 반의 답글 차단');
+  await deny(()=>feed(author,'comment',{...introReply,clip:item.share,second:11}),'답글 시점 변경 차단');
+  await feed(author,'comment',introReply);
+  await feed(author,'comment',introReply);
+  await feed(author,'comment',reply(item.post,parent));
+  const replies=(await feed(peer,'list')).posts[0].comments.filter(c=>c.parent);
+  yes(replies.length===2 && replies.some(c=>c.parent===parent && !c.clip) &&
+    replies.some(c=>c.parent===rootId && c.clip===item.share && c.second===13),'일반 댓글·자기소개 장면 답글과 중복 방지');
+  await deny(()=>feed(peer,'comment',reply(item.post,replies[0].id)),'다단계 답글 차단');
   await db.exec('reset role');
   const next=await json("insert into academy_private.tasks(course_id,title,kind,due_at) values($1,'1분 자기소개','video',now()+interval '5 minutes') returning id j",[course]);
   await as(author.id);
@@ -138,9 +153,26 @@ export async function checkDailyFeed({ db, json, q, as, ids, yes, deny }) {
   const both=(await feed(peer,'list')).posts[0];
   yes(both.items.some(t=>t.intro) && both.items.some(t=>t.fullbody && t.id===shared.share)
     && both.comments.some(c=>c.clip===shared.share && c.second===75),'같은 날 두 영상 구분·1분 15초 댓글');
+  const answerRoot=both.comments.find(c=>c.clip===shared.share).id;
+  const answerReply=reply(shared.post,answerRoot);
+  await deny(()=>feed(peer,'comment',reply(shared.post,rootId)),'다른 글에 달린 원댓글 참조 차단');
+  await deny(()=>feed(peer,'comment',reply(shared.post,randomUUID())),'없는 원댓글 차단');
+  await feed(author,'comment',answerReply);
+  yes((await feed(peer,'list')).posts[0].comments.some(c=>c.parent===answerRoot && c.clip===shared.share && c.second===75),'전신 답변 대댓글 시점 상속');
+  await db.exec('reset role');
+  await q('update wonder_private.applications set class_id=$1 where id=$2',[second,peer.app]);
+  yes(!(await feed(author,'list')).posts[0].comments.some(c=>c.parent===answerRoot),'반 이동 후 원댓글과 답글 함께 숨김');
+  await deny(()=>feed(author,'comment',reply(shared.post,answerRoot)),'반 이동한 작성자의 댓글에 답글 차단');
+  await db.exec('reset role');
+  await q('update wonder_private.applications set class_id=$1 where id=$2',[first,peer.app]);
   await feed(author,'withdraw',shared);
+  await deny(()=>feed(author,'comment',reply(shared.post,answerRoot)),'다른 영상이 있어도 공유 철회한 영상에는 답글 불가');
   const remaining=(await feed(peer,'list')).posts[0];
   yes(remaining.items.length===1 && remaining.items[0].intro && !remaining.comments.some(c=>c.clip===shared.share),'전신만 철회하면 자기소개 유지');
+  await db.exec('reset role');
+  const again=await feed(author,'share',{task:full,version:uploaded.id});
+  yes(!(await feed(peer,'list')).posts[0].comments.some(c=>c.parent===answerRoot || c.id===answerRoot),'같은 영상을 재공유해도 이전 대화 비공개');
+  await feed(author,'withdraw',again);
   await db.exec('reset role');
   await q('update wonder_private.applications set class_id=$1 where id=$2', [second, author.app]);
   yes(!(await feed(peer, 'list')).posts.length && !(await feed(outside, 'list')).posts.length, '반 이동 시 양쪽 모두 종전 공유 비공개');

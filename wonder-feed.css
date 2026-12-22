@@ -133,6 +133,12 @@
 #wmFeed .wf-talk { justify-content:flex-start; border-bottom:1px solid var(--border) }
 #wmFeed .wf-talk button { margin-left:auto }
 #wmFeed .wf-comment { font-size:14px; margin:12px 0; overflow-wrap:anywhere }
+#wmFeed button[data-reply] { min-height:36px; font-size:13px; font-weight:700; color:#285793; padding:4px 6px; margin-left:-6px }
+#wmFeed .wf-replies, #wmFeed .wf-reply-editor { margin:2px 0 10px 8px; padding-left:14px; border-left:2px solid #bed1ea }
+#wmFeed .wf-reply { background:var(--surface); padding:12px 14px; border-radius:4px 14px 14px 14px }
+#wmFeed .wf-reply + .wf-reply { margin-top:8px }
+#wmFeed .wf-reply p { margin-bottom:0 }
+#wmFeed .wf-reply-editor form { margin:0; border-color:#426eaa }
 #wmFeed form { display:flex; background:var(--soft); border-radius:14px; border:1px solid #8196b2; align-items:center; margin:14px 0; padding:2px 6px 2px 12px }
 #wmFeed textarea { background:transparent; border:0; font:inherit; font-size:16px; flex:1; min-width:0; padding:8px 0; resize:vertical; min-height:44px; color:inherit }
 #wmFeed form button { width:44px; color:#1b5089 }

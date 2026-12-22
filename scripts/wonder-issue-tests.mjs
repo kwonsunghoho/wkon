@@ -17,7 +17,8 @@ export async function checkIssues({db,as,ids,json,q,yes,deny}) {
   await q("update wonder_private.programs set slug='credit-test' where slug='wonder-1'");
   await q("update wonder_private.programs set slug='wonder-1' where slug='before-credit-errors'");
   await q("update wonder_private.programs set slug='before-issues' where slug='wonder-1'");
-  const program=await json("insert into wonder_private.programs(slug,name,policy) values('wonder-1','제출 오류',jsonb_build_object('training_start',current_date-20,'weeks',2,'refund',490000)) returning id j");
+  // 밤 11시 이후에도 한 시간 뒤의 과제가 공개된 주차에 속하도록 고정한다.
+  const program=await json("insert into wonder_private.programs(slug,name,policy) values('wonder-1','제출 오류',jsonb_build_object('training_start',(now() at time zone 'Asia/Seoul')::date-19,'weeks',2,'refund',490000)) returning id j");
   const course=await json("insert into academy_private.courses(title) values('오류 검증') returning id j");
   const group=await json("insert into wonder_private.groups(program_id,kind,name,capacity,course_id) values($1,'class','1반',9,$2) returning id j",[program,course]);
   const en=await json("insert into academy_private.enrollments(course_id,member_id,display_name,starts_on,ends_on) values($1,$2,'검증',current_date-21,current_date+5) returning id j",[course,student]);

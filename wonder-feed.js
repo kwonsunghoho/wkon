@@ -25,6 +25,26 @@ const byTopic = (a, b) => (order.get(a.title) ?? order.size) - (order.get(b.titl
 
 const clipTime = n => [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
 const clipTitle = (post,id) => post.items.find(i=>i.id===id)?.fullbody?'전신 답변 영상':'1분 자기소개';
+const authorLine = c => `<b>${h(c.name)}${c.own ? ' (나)' : ''}</b> <time>${dateLabel(dayOf(c.sent))} ${time(c.sent)}</time>`;
+function threadHtml(post) {
+  const canReply=post.items.some(item=>item.intro || item.fullbody);
+  const children=new Map();
+  for(const c of post.comments){
+    if(!c.parent)continue;
+    if(!children.has(c.parent))children.set(c.parent,[]);
+    children.get(c.parent).push(c);
+  }
+  return post.comments.filter(c=>!c.parent).map(c=>{
+    const replies=children.get(c.id)||[];
+    return `<div class="wf-comment">
+      ${authorLine(c)}
+      <p>${c.clip?`<button data-jump="${h(c.clip)}" data-second="${Number(c.second)}">${clipTitle(post,c.clip)} ${clipTime(c.second)}</button> `:''}${h(c.body)}</p>
+      ${canReply && c.id ? `<button type="button" data-reply="${h(c.id)}" aria-label="${h(c.name)}님 댓글에 답글 쓰기" aria-expanded="false">답글 쓰기</button>`:''}
+      ${replies.length?`<div class="wf-replies">${replies.map(r=>`<div class="wf-reply">${authorLine(r)}<p>${h(r.body)}</p></div>`).join('')}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
 function postHtml(post, open, draft) {
   const title = post.name + (post.own ? ' (나)' : '');
   return `<details class="wf-post" data-post="${post.id}" ${open ? 'open' : ''}>
@@ -40,11 +60,9 @@ function postHtml(post, open, draft) {
         <span>재생 · ${(s.bytes / 1048576).toFixed(1)} MB</span>${ico('play', 16)}</button>
         ${s.intro||s.fullbody?'<button type="button" data-mark="'+s.id+'" hidden>이 장면에 댓글 쓰기</button>':''}</div>`).join('')}
     <div class="wf-talk">${ico('chat')} 댓글 ${post.comments.length}개<button data-focus>댓글 쓰기</button></div>
-    ${post.comments.map((c) => `<div class="wf-comment">
-      <b>${h(c.name)}${c.own ? ' (나)' : ''}</b> <time>${dateLabel(dayOf(c.sent))} ${time(c.sent)}</time>
-      <p>${c.clip?`<button data-jump="${h(c.clip)}" data-second="${Number(c.second)}">${clipTitle(post,c.clip)} ${clipTime(c.second)}</button> `:''}${h(c.body)}</p></div>`).join('')}
+    ${threadHtml(post)}
     <button data-stamp hidden></button>
-    <form><textarea rows="2" maxlength="1200" required placeholder="팀원의 과제에 피드백을 남겨 주세요" aria-label="${h(title)}에게 댓글 쓰기">${h(draft)}</textarea>
+    <form data-comment><textarea rows="2" maxlength="1200" required placeholder="팀원의 과제에 피드백을 남겨 주세요" aria-label="${h(title)}에게 댓글 쓰기">${h(draft)}</textarea>
       <button aria-label="댓글 등록">${ico('send', 20)}</button></form><p class="wf-error" role="status"></p>
   </details>`;
 }
@@ -257,8 +275,27 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     history.replaceState(null, '', url);
     load();
   };
+  const draftKey=form=>form.dataset.parent?'reply:'+form.dataset.parent:form.closest('[data-post]').dataset.post;
+  function toggleReply(button,post){
+    const thread=button.closest('.wf-comment');
+    const parent=button.dataset.reply;
+    const current=active.posts.find(p=>p.id===post.dataset.post)?.comments.find(c=>c.id===parent && !c.parent);
+    if(!current)return;
+    const editor=thread.querySelector('.wf-reply-editor');
+    if(editor?.querySelector('textarea').disabled)return;
+    button.setAttribute('aria-expanded',String(!editor));
+    button.textContent=editor?'답글 쓰기':'취소';
+    button.setAttribute('aria-label',editor?current.name+'님 댓글에 답글 쓰기':'답글 작성 취소');
+    if(editor){editor.remove();button.focus();return;}
+    thread.insertAdjacentHTML('beforeend',`<div class="wf-reply-editor">
+      <form data-parent="${h(parent)}"><textarea rows="2" maxlength="1200" required
+        placeholder="${h(current.name)}님에게 답글 쓰기" aria-label="${h(current.name)}님에게 답글 쓰기">${h(drafts.get('reply:'+parent))}</textarea>
+        <button aria-label="답글 등록">${ico('send',20)}</button></form><p class="wf-error" role="status"></p>
+      </div>`);
+    thread.querySelector('textarea').focus();
+  }
   root.oninput = (event) => {
-    if (event.target.matches('textarea')) drafts.set(event.target.closest('[data-post]').dataset.post, event.target.value);
+    if (event.target.matches('.wf-post form textarea')) drafts.set(draftKey(event.target.form),event.target.value);
   };
   root.onsubmit = async (event) => {
     event.preventDefault();
@@ -266,19 +303,24 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     const post = form.closest('[data-post]').dataset.post;
     const field = form.querySelector('textarea'), body = field.value.trim();
     if (!body || field.disabled) return;
-    const point=stamps.get(post);
+    const parent=form.dataset.parent, draft=draftKey(form);
+    const point=parent?{parent}:stamps.get(post);
     const key=JSON.stringify([body,point]);
-    const request = requests.get(post)?.key === key ? requests.get(post).id : crypto.randomUUID();
-    requests.set(post, { id: request, key });
+    const request = requests.get(draft)?.key === key ? requests.get(draft).id : crypto.randomUUID();
+    requests.set(draft, { id: request, key });
     field.disabled = true;
     try {
       await feed('comment', { app, class: active.class, day: active.day, post, body, request, ...point });
-      stamps.delete(post);
-      drafts.delete(post);
-      requests.delete(post);
+      if(!parent)stamps.delete(post);
+      drafts.delete(draft);
+      requests.delete(draft);
       await load();
+      if(parent){
+        const button=[...root.querySelectorAll('[data-reply]')].find(b=>b.dataset.reply===parent);
+        button?.closest('.wf-comment').querySelector('.wf-reply:last-child')?.scrollIntoView({block:'nearest'});
+      }
     } catch {
-      form.nextElementSibling.textContent = '댓글을 등록하지 못했어요. 공유 상태를 확인하고 다시 시도해 주세요.';
+      form.nextElementSibling.textContent = parent ? '답글을 등록하지 못했어요. 공유 상태를 확인하고 다시 시도해 주세요.' : '댓글을 등록하지 못했어요. 공유 상태를 확인하고 다시 시도해 주세요.';
     } finally {
       field.disabled = false;
     }
@@ -300,8 +342,10 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
       const open = !!find('.wf-post:not([open])');
       root.querySelectorAll('.wf-post').forEach((el) => { el.open = open; });
       syncAll();
+    } else if(b.dataset.reply){
+      toggleReply(b,post);
     } else if (b.hasAttribute('data-focus')) {
-      post.querySelector('textarea').focus();
+      post.querySelector('[data-comment] textarea').focus();
     } else if(b.dataset.mark){
       const video=b.parentElement.querySelector('video');
       if(!video)return;
@@ -310,7 +354,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
       if(!item)return;
       const second=Math.floor(video.currentTime);
       stamp(post,{clip:item.id,second:item.fullbody?second:Math.min(60,second)});
-      post.querySelector('textarea').focus();
+      post.querySelector('[data-comment] textarea').focus();
     } else if(b.hasAttribute('data-stamp')){
       stamp(post,null);
     } else if (b.dataset.play || b.dataset.jump) {
