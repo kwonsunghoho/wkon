@@ -18,6 +18,14 @@
   const fmt = s => new Date(s).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
   const sessionScope = new AbortController();
   const button = (cmd,label,attrs='') => `<button type="button" data-cmd="${cmd}" ${attrs}>${label}</button>`;
+  const weeklyTabs={weekly:'주차별 연습',feed:'전체 글',board:'게시판',task:'과제',team:'팀 답변',log:'피드백'};
+  let monstudyKind=null, weeklyPanel=null;
+  const canPractice=()=>!!monstudyKind && room?.role!=='observer';
+  async function personalNotes(action) {
+    const {data,error}=await MONC.sb.rpc('monstudy_weekly',{p_room:roomId,p_action:action,p_data:{}});
+    if(error)throw error;
+    return data;
+  }
   const drafts = new Map();
   const noteDrafts = new Map();
   const tasksById = new Map(), slotsByTask = new Map();
@@ -196,7 +204,13 @@
     const requestedView = viewKey;
     const data=await rpc('read',{scheduled:true,task_archive:true});
     if(!started || requestedView !== viewKey)return false;
+    if(initial&&data.role!=='observer'){
+      try{monstudyKind=(await personalNotes('kind'))?.kind;}catch{monstudyKind=null;}
+      if(!started||requestedView!==viewKey)return false;
+    }
     room=data;
+    if(!canPractice() && weeklyPanel){weeklyPanel.lock();weeklyPanel=null;}
+    if(initial && canPractice() && !fromToday && !fromLog)tab='weekly';
     tasksById.clear();slotsByTask.clear();
     for(const t of room.tasks) {
       tasksById.set(t.id,t);
@@ -210,7 +224,7 @@
     }
     if(room.role==='observer' && tab==='log')tab='team';
     const saved = navigation.state?.studyRoom;
-    if (initial && saved?.roomId === roomId && Object.hasOwn(tabs, saved.tab)) {
+    if (initial && saved?.roomId === roomId && Object.hasOwn(canPractice()?weeklyTabs:tabs, saved.tab)) {
       restoreView(saved);
       return true;
     }
@@ -279,7 +293,7 @@
     const d=draft(),previous=receivedNotes(t).at(-1);
     const tip=previous&&!a?`<blockquote><b>이전 과제에서 받은 피드백</b><p>${esc(previous.body)}</p></blockquote>`:'';
     const filename=d.file?.name||(!d.removeFile?a?.file_name:null);
-    return `${tip}<label>답변<textarea id="body" enterkeyhint="enter" maxlength="10000" rows="4" placeholder="답변을 적거나 영상·녹음을 첨부해 주세요.">${esc(d.text)}</textarea></label>
+    return `${tip}${canPractice()?button('use-week','내 주차별 기록에서 가져오기'):''}<label>답변<textarea id="body" enterkeyhint="enter" maxlength="10000" rows="4" placeholder="답변을 적거나 영상·녹음을 첨부해 주세요.">${esc(d.text)}</textarea></label>
       <div class="actions answer-tools"><label>${filename?'파일 바꾸기':tab==='team'?'영상·파일 첨부':'파일 첨부'}<input id="upload" type="file" ${recorder?'disabled':''}
         aria-describedby="answer-file-limit" accept="audio/*,video/*,.png,.jpg,.jpeg,.webp,.gif,.avif,.heic,.heif,.pdf,.docx,.hwp,.hwpx,.txt"></label>
         ${button(recorder?'stop':'record',recorder?'녹음 마치기':'직접 녹음')}</div>
@@ -325,13 +339,14 @@
   }
   function render(){
     if(!room)return;
+    if(tab==='weekly'&&!canPractice())tab='feed';
     const t=task(),parent=t&&parentTask(t),ongoing=room.status!=='ended',canPost=room.role!=='observer'&&ongoing;
     const roleLabel = room.role==='observer' ? '관리자' : room.role==='owner' ? '조장' : '팀원';
     const createTask=tab==='task'&&canPost?`<div class="actions">${button('add','과제 올리기')}</div>`:'';
     root.innerHTML=`<header${tab==='board'||tab==='feed'?' class="room-board-header"':''}><div class="wrap">${back}<h1>${esc(room.title)}</h1>
       <p class="muted">${roleLabel} · ${room.members.length}명 참여 · ${esc(room.schedule)}</p>
-      <nav class="tabs" aria-label="스터디 메뉴">${Object.entries(tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
-      ${tab==='feed'?`<section class="wrap board" aria-label="전체 글" id="study-feed"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}<div id="feed-content"></div></section>`:
+      <nav class="tabs${canPractice()?' weekly-tabs':''}" aria-label="스터디 메뉴">${Object.entries(canPractice()?weeklyTabs:tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
+      ${tab==='weekly'?'':tab==='feed'?`<section class="wrap board" aria-label="전체 글" id="study-feed"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}<div id="feed-content"></div></section>`:
       tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content${tab==='log'?' feedback-content':''}"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
       ${tab==='team'&&feedSource&&!teamAnswer?button('feed-back','‹ 전체 글로','class="feed-back"'):''}
       ${createTask}
@@ -339,6 +354,10 @@
       ${panel(t,parent)}</section>
       ${tab!=='log'?`<aside><h3>모임 안내</h3><p>${esc(t?.notice||'등록된 공지가 없습니다.')}</p>${t?`<hr><h3>팀 제출 현황</h3><p>${t.answers.filter(a=>room.members.some(m=>m.id===a.member)).length} / ${room.members.length}명</p>
       ${room.role==='owner'&&ongoing?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside>`:''}</div>`}`;
+    if(tab==='weekly'){
+      weeklyPanel ||= window.createMonstudy(roomId);
+      weeklyPanel.show();
+    }else weeklyPanel?.hide();
     if(tab==='board')board.mount(document.getElementById('study-board'),room,boardPostId,!!feedSource);
     if(tab==='feed')feed.mount(document.getElementById('feed-content'),room,board.feedWriteButton(room));
     visibleFeedback?.disconnect();
@@ -475,6 +494,29 @@
           catch(failure) {selectVisibleTask();render();throw failure;}
         } else {selectVisibleTask();render();}
         root.querySelector('[aria-current=page]')?.focus();return;
+      }
+      if(cmd==='use-week'&&canPractice()){
+        const target=taskId, key=viewKey;
+        const rows=await personalNotes('answers');
+        if(!started||taskId!==target||viewKey!==key||!b.isConnected)return;
+        const choices=rows;
+        const picker=document.createElement('dialog');
+        picker.style.cssText='max-width:min(440px,90vw);border:1px solid #dde4ec;border-radius:16px;padding:20px;color:inherit';
+        picker.innerHTML='<h3>팀 과제로 가져올 답변</h3><p>내 답변만 작성 칸에 추가됩니다. 수정 후 과제 제출을 눌러야 팀에 공개됩니다.</p>'+
+          choices.map((n,i)=>'<button type="button" style="width:100%;text-align:left;margin-bottom:8px" data-index="'+i+'">'+n.week+'주차 · '+esc(n.content.slice(0,65))+'</button>').join('')+
+          (!choices.length?'<p>주차별 연습에서 내 아카이브에 저장한 답변이 여기에 표시됩니다.</p>':'')+'<button type="button">닫기</button>';
+        root.append(picker);picker.onclose=()=>picker.remove();
+        picker.onclick=e=>{
+          const choice=e.target.closest('button');if(!choice)return;
+          const selected=choices[choice.dataset.index];
+          picker.close();
+          if(!selected||taskId!==target||viewKey!==key||!canSubmit(task()))return;
+          const field=document.getElementById('body');if(!field)return;
+          const text=[field.value,selected.content].filter(Boolean).join('\n\n');
+          if(text.length>field.maxLength){alert('답변이 10,000자를 넘어 추가하지 못했습니다.');return;}
+          field.value=text;field.dispatchEvent(new Event('input',{bubbles:true}));field.focus();
+        };
+        picker.showModal();return;
       }
       if(cmd==='feed-write'){board.writeFromFeed(room);return;}
       if(cmd==='feed-back'){navigation.back();return;}
@@ -644,6 +686,7 @@
   });};
   function lock(){
     visibleFeedback?.disconnect();seenCounts.clear();
+    weeklyPanel?.lock();weeklyPanel=null;monstudyKind=null;
     sessionScope.abort();feed.lock();feedSource=null;
     stopMic();for(const d of drafts.values())clearDraft(d);drafts.clear();noteDrafts.clear();started=false;room=null;editor.close();taskConfirm.close();board.lock();root.innerHTML='';
   }

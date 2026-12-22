@@ -548,7 +548,17 @@
         return;
       }
       if (h === '#new') { showView('add'); return; }
-      if (h === '#materials' && TABS_ON) showTab('materials');
+      if (h === '#materials' && TABS_ON) {
+        showTab('materials');
+        const id = new URLSearchParams(location.search).get('material');
+        if (id) {
+          const card = Array.from(document.querySelectorAll('#matList details')).find(el => el.dataset.id === id);
+          if (card) {
+            card.open = true;
+            requestAnimationFrame(() => card.scrollIntoView({block:'center'}));
+          }
+        }
+      }
       showView('list');
     }
 

@@ -1,0 +1,404 @@
+#room:has([data-tab="weekly"][aria-current]){padding-bottom:0}
+#room .tabs.weekly-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:clamp(12px,3vw,24px)}
+#room .tabs.weekly-tabs button{white-space:nowrap;flex-shrink:0;margin:0}
+@media(max-width:540px){
+  #room .tabs.weekly-tabs{justify-content:space-between;gap:8px}
+  #room .tabs.weekly-tabs button{font-size:13px;letter-spacing:-.03em}
+  #room:has(.weekly-tabs) header{padding-top:4px}
+  #room:has(.weekly-tabs) h1{font-size:24px}
+  #room:has(.weekly-tabs) .muted{margin:4px 0}
+}
+#weeklyPanel[hidden]{display:none!important}
+#weeklyPanel {
+* {
+  box-sizing: border-box;
+}
+& {
+  --ink: #152d4b;
+  --blue: #194c97;
+  --muted: #556b83;
+  --edge: #dce4ee;
+}
+& {
+  margin: 0;
+  background: #f4f7fb;
+  color: var(--ink);
+  font:
+    16px/1.56 Room,
+    'Malgun Gothic',
+    sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+button,
+a {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+a {
+  color: var(--blue);
+  text-decoration: none;
+  font-weight: 620;
+}
+#weekly {width:min(940px,calc(100% - 36px));margin:auto;}
+#weekly {
+  padding: 30px 0 54px;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2,
+h3 {
+  letter-spacing: -0.04em;
+  line-height: 1.32;
+}
+
+h2 {
+  font-size: 25px;
+}
+h3 {
+  font-size: 18px;
+}
+small,
+.meta {
+  color: var(--muted);
+  font-size: 14px;
+}
+.kicker {
+  font-weight: 730;
+  color: var(--blue);
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  margin-bottom: 6px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 20px 0;
+}
+button {
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid #c7d5e6;
+  border-radius: 10px;
+  min-height: 44px;
+  font-weight: 650;
+  font-size: 15px;
+}
+button:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+button:hover {
+  border-color: var(--blue);
+}
+:focus-visible {
+  outline: 3px solid #6593d7;
+  outline-offset: 2px;
+}
+nav button {
+  padding: 13px 5px;
+  border-color: var(--edge);
+  font-size: 16px;
+}
+nav button[aria-current] {
+  background: #173d72;
+  color: #fff;
+  border-color: #173d72;
+}
+nav i {
+  font-style: normal;
+  font-size: 12px;
+  margin-left: 3px;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(255px, 0.85fr) 1.55fr;
+  gap: 20px;
+  align-items: start;
+}
+.guide,
+.work,
+.archiveItem,
+dialog {
+  background: #fff;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  padding: 26px;
+}
+.guide {
+  color: #153a68;
+  background: #e4eefc;
+  border-color: #d9e6fa;
+}
+.guide p {
+  margin-top: 10px;
+  font-size: 16px;
+  line-height: 1.58;
+}
+.guide .compare {
+  border-top: 1px solid #bed2ec;
+  margin-top: 18px;
+  padding-top: 16px;
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.work label,
+dialog label {
+  display: block;
+  font-weight: 690;
+  letter-spacing: -0.02em;
+}
+.work .private {
+  font-size: 13px;
+  color: #426382;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.work .tools {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+.tools button {
+  font-size: 14px;
+  background: #f4f8fe;
+  color: #204c83;
+  border-color: #d7e4f6;
+}
+textarea,
+input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #cdd9e6;
+  background: #fcfdff;
+  border-radius: 10px;
+  font-weight: 440;
+  font-size: 16px;
+  line-height: 1.55;
+  display: block;
+  margin: 8px 0 16px;
+  resize: vertical;
+}
+textarea::placeholder,
+input::placeholder {
+  color: #667b91;
+}
+.linked {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #215486;
+  padding: 8px 12px;
+  background: #f0f6ff;
+  border-radius: 8px;
+  margin: 0 0 14px;
+}
+.linked button {
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  min-width: 44px;
+  padding: 0;
+}
+.primary {
+  background: #173d72;
+  border-color: #173d72;
+  color: white;
+  width: 100%;
+  padding: 13px;
+}
+button.text {
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--blue);
+}
+.bottom {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 14px;
+  min-height: 40px;
+}
+.bottom button {
+  font-size: 14px;
+}
+dialog {
+  border: none;
+  width: min(460px, calc(100% - 28px));
+  max-height: 88dvh;
+  color: inherit;
+  overflow: auto;
+}
+dialog::backdrop {
+  background: #11294966;
+}
+dialog p {
+  margin: 8px 0 16px;
+}
+dialog .option {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin: 10px 0;
+  white-space: pre-line;
+}
+dialog .option small {
+  display: block;
+  font-weight: 430;
+  margin-top: 6px;
+}
+dialog h2 {
+  font-size: 22px;
+}
+#toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  padding: 12px 18px;
+  background: #102e54;
+  color: white;
+  border-radius: 12px;
+  font-size: 14px;
+}
+[role='alert'] {
+  color: #9b3535;
+  margin-top: 8px;
+  font-size: 14px;
+}
+@media (max-width: 720px) {
+  #weekly {
+    max-width: 520px;
+    padding: 22px 0 32px;
+  }
+
+  h2 {
+    font-size: 22px;
+  }
+  .layout {
+    display: block;
+  }
+  .guide,
+  .work,
+  dialog {
+    padding: 18px;
+  }
+  .guide {
+    margin-bottom: 14px;
+  }
+  .guide p {
+    font-size: 15px;
+    margin-top: 7px;
+  }
+  nav {
+    margin: 16px 0;
+    gap: 6px;
+  }
+  nav button {
+    font-size: 15px;
+    padding: 10px 3px;
+  }
+  .work .tools {
+    margin: 12px 0;
+  }
+  .tools button {
+    flex: 1;
+    font-size: 14px;
+    padding: 8px 5px;
+  }
+  .bottom {
+    gap: 10px;
+  }
+  .work .private {
+    font-size: 12px;
+  }
+  .work textarea {
+    margin-bottom: 13px;
+  }
+
+}
+
+#practice {
+  margin-top: 15px;
+  min-height: 40px;
+  border: 1px solid #baccdf;
+  padding: 7px 13px;
+  color: #1c477b;
+  background: #ffffffcc;
+  font-size: 14px;
+}
+#seconds {
+  font-size: 58px;
+  font-weight: 680;
+  text-align: center;
+  letter-spacing: -0.05em;
+  margin: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.branches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+.branches input {
+  padding: 9px;
+}
+@media (max-width: 380px) {
+  .bottom {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .bottom button {
+    padding: 0;
+  }
+}
+
+  #weekly > .row {font-size:14px;}
+  .tools button {white-space:normal;flex:auto}
+  .work .tools {display:grid;grid-template-columns:1.4fr 1fr}
+  #weekly .bottom {flex-wrap:wrap;gap:4px 14px}
+  .linked details{min-width:0;white-space:pre-line}
+  .linked summary,.compare summary{cursor:pointer;font-weight:650}
+  #picker {margin:auto;}
+  #picker .materials-link {display:flex;justify-content:space-between;align-items:center;font-size:14px;flex-wrap:wrap}
+  #picker .materials-link button {font-size:14px}
+  .guide .kicker {margin-bottom:6px}
+  #weekly .work .bottom a {padding:8px 0}
+  .toolhint {font-size:13px;margin:8px 0 0;color:#526683}
+  .guide .previous {white-space:pre-wrap;margin-top:8px}
+  #weekly nav{position:static;height:auto;box-shadow:none;background:none;width:100%}
+  #weekly .guide h2{font-size:22px}
+  #weekly .guide p {text-wrap:pretty}
+  #weekly {padding-top:16px}
+  #weekly nav{margin:12px 0 16px}
+  .bottom a {font-weight:600}
+  #weekly .bottom button{min-height:40px}
+  dialog h2 {font-size:20px}
+  #weekly .work textarea {min-height:72px;}
+  .primary,.tools button,.text {letter-spacing:-.02em}
+}

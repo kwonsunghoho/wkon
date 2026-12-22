@@ -48,12 +48,22 @@
   };
   const connectBook=(students=[])=>bind('[data-book]',b=>window.MONC_BOOK({api,esc,enrollment:b.dataset.book,students}));
   const archive=async(eid,name)=>{
-   const [a,rooms]=await Promise.all([api('learn_archive',eid?{enrollment:eid}:{}),eid?[]:study('my_study_feedback')]);
+   const [a,rooms,weekly]=await Promise.all([api('learn_archive',eid?{enrollment:eid}:{}),eid?[]:study('my_study_feedback'),
+    eid?[]:Promise.resolve(MONC.sb.rpc('monstudy_weekly',{p_room:null,p_action:'archive',p_data:{}})).then(r=>r.error?null:r.data).catch(()=>null)]);
    if(!valid())return;
+   const types={self:'자기이해 답변반',mock:'실전모의면접반',past:'기출문제풀이반'};
+   const from=new URLSearchParams(location.search);
+   const selectedWeek=weekly?.find(n=>n.room_id===from.get('room')&&n.week===Number(from.get('week')))||weekly?.[0];
+   const materialLink=(id,title)=>id?'<a href="answers.html?material='+encodeURIComponent(id)+'#materials">'+title+' ↗</a>':'';
+   const mine=weekly?.length?`<details class="lr-fold" open><summary>몬스터디 · ${weekly.length}개 기록</summary>${weekly.map(n=>`<details name="weekly-records" class="lr-weekly-record" ${n===selectedWeek?'open':''}>
+    <summary>${types[n.kind]} · ${n.week}주차<small>${esc(date(n.updated_at))} · 나만 보기</small></summary>
+    <p style="white-space:pre-wrap">${esc(n.content)}</p>${n.reflection?'<blockquote>다음에 바꿀 점<br>'+esc(n.reflection)+'</blockquote>':''}
+    <div class="lr-links">${n.linked?'<a href="study-room.html?tab=weekly&amp;id='+encodeURIComponent(n.room_id)+'&amp;week='+n.week+'">주차 기록 열기 →</a>':''}
+    ${materialLink(n.source_id,'참고한 소재')}${materialLink(n.saved_id,'저장한 소재')}</div></details>`).join('')}</details>`:weekly===null?'<p>몬스터디 기록을 불러오지 못했어요.</p>':'';
    const group=(title,rows)=>`<details class="lr-fold"><summary>${title} · ${rows.length}</summary>${rows.map(r=>`<article><small>${esc(r.course)} ${esc(date(r.at||r.submitted))}</small><h3>${esc(r.title)}</h3><p>${esc(r.body||r.draft||'파일 제출')}</p>${r.body&&r.draft&&r.draft!==r.body?'<p>작성 중 · '+esc(r.draft)+'</p>':''}${(r.feedback||[]).map(s=>'<blockquote>강사 피드백<br>'+esc(s)+'</blockquote>').join('')}</article>`).join('')||'<p>아직 기록이 없습니다.</p>'}</details>`;
    panel(`<div class="lr-head"><h2>${eid?esc(name)+' · ':''}승준 아카이브</h2><button id="lrBack">돌아가기</button></div><div class="flight" id="flightArchive"></div>
     ${(a.books||[]).map(x=>bookButton(x.id,'승준로그북 · '+x.title)).join('')}
-    ${group('수업 답변과 첨삭',a.classwork)}${group('개인 면접 답변',a.answers)}${group('경험 소재',a.stories)}
+    ${mine}${group('수업 답변과 첨삭',a.classwork)}${group('개인 면접 답변',a.answers)}${group('경험 소재',a.stories)}
     ${eid?`<div class="lr-slab"><h3>강사 메모 · 학생 비공개</h3><form id="lrNotes"><label for="lrNote">강점, 보완점, 다음 지도 방향</label><textarea required maxlength="3000" id="lrNote"></textarea><button class="ac-primary">메모 저장</button></form>
     ${a.notes.map((n,i)=>`<article><small>${esc(n.author)} · ${date(n.at)} ${n.previous?' · 이전 기록':n.parent?' · 수정됨':''}</small><p>${esc(n.body)}</p>${n.mine&&!n.previous?`<button data-edit="${i}">수정</button>`:''}</article>`).join('')}</div>`:
     `<div class="lr-links"><a href="answers.html">승준노트 ↗</a><a href="sojae.html">소재 발굴 ↗</a></div><h3>스터디 피드백</h3>${rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,true))}">${esc(r.room_title||r.title||'스터디 기록')} · ${Number(r.note_count)}건 →</a>`).join('')||(rooms?'받은 피드백이 없습니다.':'스터디 기록을 로드하지 못했습니다.') }<p>내가 쓴 글은 만료 후에도 남아요. 강사 피드백은 수강 기간에만 보이고 스터디 기록은 방별 열람 권한을 따라요.</p>`}`);

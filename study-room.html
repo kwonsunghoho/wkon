@@ -13,6 +13,7 @@
   <meta name="twitter:description" content="팀 게시판에서 연습과 자료를 공유하고 함께 과제를 올리고 제출하세요.">
   <meta name="twitter:image" content="https://monc.ai.kr/images/og-image.png">
   <link rel="icon" href="images/MONC_Logo_Full_Package/assets/favicon/favicon.ico">
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
   <link rel="stylesheet" href="nav.css?v=20261121-board-news">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.min.js" defer></script>
   <script src="supabase-config.js" defer></script>
@@ -25,9 +26,16 @@
 <script defer src="study-room-files.js?v=20261216-alerts"></script>
 <script defer src="study-room-feed.js?v=20261217-admin-read"></script>
 <script defer src="study-room-board.js?v=20261217-admin-write"></script>
-<script defer src="study-room.js?v=20261217-admin-write"></script>
+<link rel="stylesheet" href="monstudy.css?v=20261218-room1">
+<script defer src="monstudy.js?v=20261218-room1"></script>
+<script defer src="study-room.js?v=20261218-room1"></script>
 </head><body data-nav-offset>
-<main id="main" tabindex="-1"><div id="room"><div class="wrap"><p role="status">스터디를 불러오는 중입니다.</p></div></div></main>
+<main id="main" tabindex="-1"><div id="room"><div class="wrap"><p role="status">스터디를 불러오는 중입니다.</p></div></div>
+<section id="weeklyPanel" hidden aria-label="몬스터디 주차별 연습">
+  <div id="weekly"><p role="status">이번 주 기록을 불러오고 있어요.</p></div>
+  <dialog id="picker" aria-labelledby="pickerTitle"></dialog>
+  <div role="status" id="toast" hidden></div>
+</section></main>
 <dialog id="editor" aria-labelledby="task-editor-title"><form id="task-form"><h2 id="task-editor-title">과제 올리기</h2>
 <label>과제 제목<input name="title" enterkeyhint="next" maxlength="100" placeholder="예: 자기소개·지원동기 답변 연습"></label>
 <label>과제 내용<textarea name="question" enterkeyhint="enter" required maxlength="10000" rows="5" placeholder="안내와 질문을 한 번에 적어주세요. 여러 질문은 한 줄씩 적어도 됩니다."></textarea></label>
