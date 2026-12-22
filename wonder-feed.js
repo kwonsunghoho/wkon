@@ -107,7 +107,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
           <span class="wf-day">${dayNumber > 0 ? dayNumber + '일 차 · ' : ''}${dateLabel(day)}</span>
           <span class="wf-title">내 과제 <strong>${n}<small> / ${tasks.length}</small></strong>${ico('right',18)}</span>
           <span class="wf-due">${ico('clock',15)}<span>${due ? (multi ? (due.status === 'upcoming' ? '다음 마감 ' : '마지막 마감 ') + clock(due.due_at) : label + ' ' + clock(due.due_at) + ' 마감') : '마감 과제 없음'}</span></span>
-          <img class="wf-project-logo" src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" width="320" height="91" alt="MONC">
+          <img class="wf-project-logo" src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="" aria-hidden="true">
         </span>
         ${tasks.length ? `<span class="wf-ticks">${tasks.map((t) => `<span><i class="${t.submitted_at ? 'done' : ''}" role="img" aria-label="${h(state[t.status])}">${t.submitted_at ? ico('check',13) : ''}</i>${h(t.title)}</span>`).join('')}</span>` : ''}
       </button>

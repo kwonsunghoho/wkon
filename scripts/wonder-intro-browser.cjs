@@ -97,12 +97,16 @@ const config=full=>{
       const done=new Promise(y=>recorder.onstop=y);
       recorder.start();
       const draw=setInterval(()=>{
-        ctx.fillStyle='#102849';ctx.fillRect(0,0,900,1600);
+        const sky=ctx.createLinearGradient(0,0,0,1600);
+        sky.addColorStop(0,'#91badf');sky.addColorStop(.4,'#ffe0bc');sky.addColorStop(1,'#193d6b');
+        ctx.fillStyle=sky;ctx.fillRect(0,0,900,1600);
+        ctx.globalAlpha=.48;
+        ctx.drawImage(logo,12,285,876,876*logo.naturalHeight/logo.naturalWidth);
+        ctx.globalAlpha=.25;
         for(let i=0;i<500;i++){
           ctx.fillStyle=i%2?'#60a5fa':'#e2e8f0';ctx.fillRect(Math.random()*900,Math.random()*1600,12,12);
         }
-        ctx.fillStyle='#fffdf8';ctx.fillRect(130,660,640,280);
-        ctx.drawImage(logo,180,720,540,540*logo.naturalHeight/logo.naturalWidth);
+        ctx.globalAlpha=1;
       },40);
       await new Promise(y=>setTimeout(y,duration));clearInterval(draw);recorder.stop();await done;
       stream.getTracks().forEach(t=>t.stop());await audio.close();
@@ -207,7 +211,12 @@ const config=full=>{
   await wait('.wf-project-logo');
   await page.locator('.wf-project-logo').evaluate(img=>img.decode());
   assert.equal(await page.locator('.wf-project-logo').getAttribute('src'),'images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp');
-  await shot(full?'full-brand':'intro-brand');
+  for(const width of [1280,768,375]){
+    await page.setViewportSize({width,height:812});
+    await page.evaluate(()=>window.scrollTo(0,0));
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await shot((full?'full-bg-':'intro-bg-')+width);
+  }
   await click('.wf-post summary');await click('[data-play]');await wait('[data-mark]');
   const at=full&&process.env.LONG_VIDEO?75:1;
   const reached=()=>page.waitForFunction(sec=>{
