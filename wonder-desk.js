@@ -69,8 +69,8 @@ const stages = [
   ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
   ['등록·배정', [['registration', '등록·반 배정']]],
 ];
-const teaching = [['class-list', '반별 명단'], ['class-training', '출석 체크'], ['week-plan', '미션 관리'], ['missions', '미션 현황'], ['students', '교육·환급']];
-const staffViews = ['review', 'interview', 'class-training', 'missions', 'students'];
+const teaching = [['class-list', '반별 명단'], ['class-training', '출석 체크'], ['week-plan', '미션 관리'], ['missions', '미션 현황'], ['issues', '제출 오류 현황'], ['students', '교육·환급']];
+const staffViews = ['review', 'interview', 'class-training', 'missions', 'issues', 'students'];
 const viewParents = { archive: 'students', classes: 'class-list', scoring: 'review' };
 const isTeaching = (key) => teaching.some(([id]) => id === (viewParents[key] ?? key));
 const canSeeVideoTotals = () => me.desks.some((program) => program.id === gid && program.joint_video_review);
@@ -167,7 +167,7 @@ function renderNavigation() {
 async function render() {
   const valid = [...stages.flatMap(([, views]) => views.map(([key]) => key)), ...teaching.map(([key]) => key), ...Object.keys(viewParents), 'settings', 'quotes'];
   if (!valid.includes(tab) || !canOpenView(tab)) tab = me.admin ? 'roster' : 'review';
-  if (me.admin && !['video-totals', 'class-training'].includes(tab)) {
+  if (me.admin && !['video-totals', 'class-training', 'issues'].includes(tab)) {
     const program = gid, view = tab;
     const fresh = ['registration', 'classes'].includes(view) ? await placementDesk(program) : await rpc('desk', { program });
     if (program !== gid || view !== tab) return;
@@ -177,6 +177,12 @@ async function render() {
   const practice = byId('practiceBanner');
   practice.hidden = !isPractice(me.desks.find((program) => program.id === gid));
   practice.querySelector('a').href = 'wonder-desk.html?tab=' + encodeURIComponent(tab);
+  if (tab === 'issues') {
+    const program=gid;
+    const {issuePanel}=await import('./wonder-issues.js?v=20261222-issues');
+    if(tab==='issues'&&program===gid) await issuePanel(host,program);
+    return;
+  }
   if (tab === 'class-list') {
     await classList(host, desk, deskUrl, render);
     return;

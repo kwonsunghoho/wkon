@@ -32,10 +32,12 @@
     const run=async()=>{
       if(!dirty||!current)return;
       if(blocked)throw new Error('conflict');
+      const trace=desk?null:window.WonderSubmission?.attempt({source:'daily',work:current.work.id},'draft');
       const cid=current.work.id,body=$('acBody')?.value,payload=desk?reviewPayload():null;
       msg('저장 중…',false,'acSaveStatus');
       try{
         const r=await api(desk?'review_save':'draft',desk?payload:{work_id:cid,revision:current.work.revision,body});
+        trace?.done();
         if(!current||current.work.id!==cid)return;
         if(desk){let m=mine();if(!m){m={author_id:user};current.versions[0].reviews.push(m);}Object.assign(m,{revision:r.review_revision,body:payload.body,suggestion:payload.suggestion,notes:payload.notes});}
         else {current.work.revision=r.revision;current.work.draft=body;}
@@ -44,6 +46,7 @@
         msg(dirty?'추가 변경을 저장하고 있어요.':'저장됨',false,'acSaveStatus');
         if(dirty)timer=setTimeout(()=>{flush().catch(()=>{});},300);
       }catch(e){
+        trace?.fail(e);
         blocked=/existing_enrollment_conflict/.test(e.message)?'같은 개강일의 수강 내역이 있습니다. 종료일과 수강 상태를 확인해 주세요.':
     /invalid_period|member_unavailable|selection_required/.test(e.message)?'수업과 회원, 수강 기간을 확인해 주세요.':
     /conflict|40001|new_version/.test((e.code||'')+' '+e.message);
@@ -92,11 +95,21 @@
   }
   document.addEventListener('visibilitychange',refreshReleased);
   window.addEventListener('pageshow',refreshReleased);
+  // 과제의 작성 대상과 저장 대상은 반드시 동일한 반이어야 한다.
+  function taskFor(course){
+    const form=$('acTaskForm');
+    if(!form||form.dataset.course===course)return;
+    form.draft?.detach();form.reset();form.dataset.course=course;
+    $('acTaskMessage').textContent='';
+    form.querySelector('[type=submit]').textContent=course?$('acCourse').selectedOptions[0].textContent+'에 과제 등록':'반을 선택해 주세요';
+    if(course)window.MoncDraft?.bind(form,'task:'+course);
+  }
   async function list(){
     const version=++listVersion;
     clearTimeout(releaseTimer);
     releaseAt=0;
     const id=desk?$('acCourse').value:$('acEnrollment').value;
+    if(desk)taskFor(id);
     if(boot.learning)globalThis.MONC_LEARN?.({api,boot,desk,id,open,esc,date,guarded,labels,valid:()=>version===listVersion});
     if(!desk)globalThis.MONC_TERM?.student(boot.timetables?.[id]);
     if(!id){$('acTasks').innerHTML='<li class="ac-muted">등록된 수업이 없어요. 수강 등록 여부를 확인해 주세요.</li>';$('acNext').disabled=true;$('acPrevious').disabled=true;return;}
@@ -214,11 +227,14 @@
   }
   async function submit(){
     if(busyUpload||recorder?.state==='recording')throw new Error('upload_busy');
-    if(current.task.kind!=='text'&&!uploadedId){msg('영상·음성 파일을 먼저 업로드해 주세요.',true,'acSaveStatus');return;}
+    if(current.task.kind!=='text'&&!uploadedId){window.WonderSubmission?.attempt({source:'daily',work:current.work.id},'submit').fail(null,'incomplete');msg('영상·음성 파일을 먼저 업로드해 주세요.',true,'acSaveStatus');return;}
     $('acSubmit').disabled=true;
     try{
       await flush();submitRequest=submitRequest||crypto.randomUUID();
-      await api('submit',{work_id:current.work.id,revision:current.work.revision,body:$('acBody').value,media_id:uploadedId,request_id:submitRequest});
+      const data={work_id:current.work.id,revision:current.work.revision,body:$('acBody').value,media_id:uploadedId,request_id:submitRequest};
+      const send=()=>api('submit',data);
+      if(window.WonderSubmission)await WonderSubmission.submit({source:'daily',work:data.work_id},data,send);
+      else await send();
       clearBackup();dirty=false;await open(current.task.id,current.enrollment_id);msg('과제를 제출했어요.');
     }finally{if($('acSubmit'))$('acSubmit').disabled=false;}
   }
@@ -229,19 +245,25 @@
   }
   async function upload(file){
     if(busyUpload)return;
-    if(!file.size||file.size>50*1024*1024||!file.type.startsWith(current.task.kind+'/')){msg('종류에 맞는 50MB 이하 파일을 선택해 주세요.',true,'acUploadStatus');return;}
-    uploadedId=null;uploadTicket=null;resumeUpload=null;
+    const target={source:'daily',work:current.work.id};
+    if(!file.size||file.size>50*1024*1024||!file.type.startsWith(current.task.kind+'/')){
+      window.WonderSubmission?.attempt(target,'file').fail(null,!file.size?'empty':file.size>50*1024*1024?'size':'format');
+      msg('종류에 맞는 50MB 이하 파일을 선택해 주세요.',true,'acUploadStatus');return;}
+    uploadedId=null;uploadTicket=null;resumeUpload=null;$('acProgress').value=0;
     async function attempt(){
+      const trace=window.WonderSubmission?.attempt(target,'prepare');
       busyUpload=true;$('acFile').disabled=true;$('acRetryUpload').hidden=true;$('acProgress').hidden=false;
       msg('파일을 업로드하고 있어요.',false,'acUploadStatus');
       try{
         uploadTicket=uploadTicket||await MONC_MEDIA.prepare(current.work.id,file);
+        if(trace)trace.stage='upload';
         if(resumeUpload){await resumeUpload();resumeUpload=null;}
         else if(!uploadTicket.uploaded){await MONC_MEDIA.upload(uploadTicket,file,n=>{$('acProgress').value=n;});}
+        if(trace){trace.stage='finish';trace.pct=100;}
         uploadTicket.uploaded=true;
-        const result=await MONC_MEDIA.finish(uploadTicket.id);uploadedId=result.id;
+        const result=await MONC_MEDIA.finish(uploadTicket.id);uploadedId=result.id;trace?.done();
         msg(file.name+' · 업로드 완료. 아래 제출 버튼을 눌러 주세요.',false,'acUploadStatus');
-      }catch(e){if(e.resume)resumeUpload=e.resume;msg(e.message||'업로드를 완료하지 못했어요.',true,'acUploadStatus');$('acRetryUpload').hidden=false;$('acRetryUpload').onclick=attempt;}
+      }catch(e){if(trace?.stage==='upload')trace.pct=$('acProgress').value;trace?.fail(e);if(e.resume)resumeUpload=e.resume;msg(e.message||'업로드를 완료하지 못했어요.',true,'acUploadStatus');$('acRetryUpload').hidden=false;$('acRetryUpload').onclick=attempt;}
       finally{busyUpload=false;$('acFile').disabled=false;}
     }
     await attempt();
@@ -259,11 +281,25 @@
   async function formWork(form,fn,target){const buttons=form.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);try{await guarded(fn,target);}finally{buttons.forEach(b=>b.disabled=false);}}
   function setupDesk(){
     $('acCourse').onchange=()=>guarded(async()=>{offset=0;await list();});$('acFilter').onchange=$('acCourse').onchange;
-    $('acTaskForm').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{
-      if(!$('acCourse').value)throw new Error('no_course');
-      await api('create_task',{course_id:$('acCourse').value,title:$('acTaskTitle').value,prompt:$('acTaskPrompt').value,kind:$('acTaskKind').value,due_at:$('acTaskDue').value+':00+09:00'});
-      msg('과제를 등록했어요. 학생의 내 수업에 표시됩니다.',false,'acTaskMessage');$('acTaskForm').reset();
-    },'acTaskMessage');};
+    const form=$('acTaskForm');
+    taskFor($('acCourse').value);
+    form.onsubmit=ev=>{
+      ev.preventDefault();
+      const course=form.dataset.course;
+      if(!course||course!==$('acCourse').value){
+        msg('담당 수업을 다시 확인해 주세요.',true,'acTaskMessage');return;
+      }
+      const payload={course_id:course,title:$('acTaskTitle').value,prompt:$('acTaskPrompt').value,kind:$('acTaskKind').value,due_at:$('acTaskDue').value+':00+09:00'};
+      const draft=form.draft;
+      form.inert=true;$('acCourse').disabled=true;
+      formWork(form,async()=>{
+        await api('create_task',payload);
+        draft?.drop();
+        if(course!==form.dataset.course)return;
+        form.reset();
+        msg('과제를 등록했어요. 학생의 내 수업에 표시됩니다.',false,'acTaskMessage');
+      },'acTaskMessage').finally(()=>{form.inert=false;$('acCourse').disabled=false;});
+    };
     const message=text=>msg(text,false,'acAdminMessage');
     const activeCourse=()=>$('acManageCourse').value;
     const resetMember=()=>{$('acMember').replaceChildren();$('acEnrollForm').hidden=true;};
@@ -362,9 +398,9 @@
   window.addEventListener('beforeunload',e=>{if(dirty||busyUpload||recorder?.state==='recording'){backup();e.preventDefault();e.returnValue='';}});
   window.addEventListener('pagehide',()=>{if(recordStream)recordStream.getTracks().forEach(t=>t.stop());});
   async function init(){
-    const session=await MONC.requireSession();if(!session||!(await MONC.requireConsent()))return;user=session.user.id;
+    const session=await MONC.requireSession();if(!session||!(await MONC.requireConsent()))return;user=session.user.id;window.WonderSubmission?.start(user);
     if(!await fillBoot())return;
-    if(desk){window.StaffNav?.academy(boot);setupDesk();if(boot.stage3)MONC_TERM.desk({api,guideAccess:boot.usage_admin,reload:async()=>{await fillBoot();await list();}});if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
+    if(desk){window.MoncDraft?.identify(user);window.StaffNav?.academy(boot);setupDesk();if(boot.stage3)MONC_TERM.desk({api,guideAccess:boot.usage_admin,reload:async()=>{await fillBoot();await list();}});if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
     else $('acEnrollment').onchange=()=>guarded(async()=>{offset=0;await list();});
     $('acPrevious').onclick=()=>guarded(async()=>{offset=Math.max(0,offset-30);await list();});$('acNext').onclick=()=>guarded(async()=>{offset+=30;await list();});
     if(!desk){

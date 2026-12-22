@@ -224,7 +224,7 @@ export async function weekPlan(host, desk) {
       else if('top' in k)panel.scrollIntoView({block:'start'});
       else if('add' in k || 'intro' in k){
         savePoint();
-        const preset='intro' in k ? {title:'1분 자기소개 (가로모드)',kind:'video',prompt:'가로로 1분 동안 자기소개를 촬영하세요. 제출 후 반에 공유하면 서로 댓글을 남길 수 있어요.'} : {};
+        const preset='intro' in k ? {title:'1분 자기소개 (가로모드)',kind:'video',prompt:'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.'} : {};
         rows.push({...newItem(activeDay,preset),open:true});
         selectDay(activeDay);
         find(`[data-row="${rows.length-1}"] input`).focus();

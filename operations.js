@@ -29,8 +29,14 @@
   try{
    let [start,end]=monthBounds();start=U.shift(start,-7);end=U.shift(end,7);
    if(S.view==='slots'&&S.tab==='schedule'){start=S.date;end=U.shift(start,90);}
-   const jobs=[];if(S.schedule&&window.MoncHub&&['today','schedule'].includes(S.tab))jobs.push(MoncHub.calendar(S,()=>{}));if(S.schedule)jobs.push(api('schedule_team',{start,end}).then(r=>S.team=r));if(S.schedule)jobs.push(api('schedule_list',{start,end,archived:S.archived}).then(r=>{S.events=r.items;}));
+   const jobs=[];
+   if(S.tab==='sales'){
+    const month=S.salesMonth||U.today().slice(0,7);
+    jobs.push(api('work_sales_month',{day:month+'-01'}).then(x=>S.sales=x),getInbox());
+   }else{
+   if(S.schedule&&window.MoncHub&&['today','schedule'].includes(S.tab))jobs.push(MoncHub.calendar(S,()=>{}));if(S.schedule)jobs.push(api('schedule_team',{start,end}).then(r=>S.team=r));if(S.schedule)jobs.push(api('schedule_list',{start,end,archived:S.archived}).then(r=>{S.events=r.items;}));
    if(S.work){jobs.push(getInbox(),...center.load());const [workStart,workEnd]=monthBounds();jobs.push(api('work_list',{start:workStart,end:workEnd,archived:S.tab==='work'&&!!S.query,query:S.tab==='work'?S.query:'',bucket:S.tab==='work'&&S.scope==='archive'?'archive':'active'}).then(r=>{S.items=r.items;}));}
+   }
    await Promise.all(jobs);if(S.again)return;S.selected.clear();render();message('');
   }catch(e){message(errorText(e),true);$('#opsContent').innerHTML=empty('목록을 불러오지 못했습니다. 새로고침을 눌러 다시 확인해 주세요.');}
   finally{$('#opsTools').removeAttribute('aria-busy');S.loading=false;$('#opsRefresh').disabled=false;if(S.again){S.again=false;await refresh();}}
@@ -38,21 +44,72 @@
  function render(){
   document.querySelectorAll('[data-tab]').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');b.hidden=b.dataset.tab==='staff'?!(S.staff_admin??S.admin):b.dataset.tab==='schedule'?!S.schedule:['work','learn','report'].includes(b.dataset.tab)?!S.work:false;});
   window.StaffNav?.paint(S,S.tab);
-  $('#opsTitle').textContent={today:'오늘의 운영',schedule:'학원 일정',work:'업무·공지',learn:'매뉴얼·교육',report:'성과·보고',staff:'직원 권한'}[S.tab];
+  $('#opsTitle').textContent={sales:S.management?'매출 관리':'내 실적',today:'오늘',schedule:'학원 일정',work:'업무·공지',learn:'매뉴얼·교육',report:'성과·보고',staff:'직원 권한'}[S.tab];
   $('#opsSubtitle').textContent=S.tab==='today'?dateLabel(U.today()):S.tab==='schedule'?'수업과 상담, 함께 확인할 일정':S.tab==='learn'?'직무별 교육과 반복 업무':S.tab==='report'?'기간별 업무 현황과 월간 MVP':S.tab==='work'?'내가 맡은 일과 확인할 공지':'홈페이지 회원에게 필요한 메뉴만 연결합니다.';
   updateBell();$('#main').classList.toggle('team-mode',S.tab==='schedule');$('#main').classList.toggle('work-mode',S.tab==='work');$('#opsTools').innerHTML='';
-  if(S.tab==='today')renderToday();else if(S.tab==='schedule')renderSchedule();else if(S.tab==='work')renderWork();else if(S.tab==='staff')renderStaff();else center.render();
+  if(S.tab==='sales')renderSales();else if(S.tab==='today')renderToday();else if(S.tab==='schedule')renderSchedule();else if(S.tab==='work')renderWork();else if(S.tab==='staff')renderStaff();else center.render();
+ }
+ function renderSales(){
+  const r=S.sales,month=r.month.slice(0,7),[year,m]=month.split('-').map(Number);
+  const won=n=>Number(n).toLocaleString('ko-KR')+'원';
+  const next=month>=U.today().slice(0,7);
+  const intake=S.refund?'결제·환불':S.card||S.transfer?'결제 등록':'상담·등록';
+  $('#opsTools').innerHTML=`<div class="sale-head"><div><button id="salePrev" aria-label="이전 달">‹</button><h2>${year}년 ${m}월</h2><button id="saleNext" aria-label="다음 달" ${next?'disabled':''}>›</button></div>
+   ${S.intake?'<a href="academy-desk.html#intake">'+intake+' ↗</a>':''}</div>`;
+  function moveMonth(delta){
+   S.salesMonth=U.ymd(new Date(year,m-1+delta,1)).slice(0,7);
+   refresh();
+  }
+  $('#salePrev').onclick=()=>moveMonth(-1);
+  $('#saleNext').onclick=()=>moveMonth(1);
+  const row=(person,note,value)=>`<li><div><b>${E(person)}</b><small>${E(note)}</small></div><strong>${E(value)}</strong></li>`;
+  const breakdown=r.people.map(x=>row(name(x.counselor),'등록 '+x.registrations+'건',won(x.net))).join('');
+  const entries=r.entries.map(x=>{
+    const course=x.months?x.months+'개월 과정':'기타 과정';
+    const note=x.refunded?(x.amount===x.refunded?'전액 환불':'부분 환불 '+won(x.refunded)):'결제 완료';
+    return row((r.team?name(x.counselor)+' · ':'')+course,x.day.slice(5).replace('-','.')+'  ·  '+note,won(x.amount-x.refunded));
+  }).join('');
+  const block=(label,items)=>panel(label,items?'<ul class="sales-list">'+items+'</ul>':empty('이달에 확인된 결제가 없습니다.'));
+  $('#opsContent').innerHTML=`<div class="sales-view">
+   <section class="sale-net"><div><h3>${r.team?'학원 전체 순매출':'내 등록 실적 · 순매출'}</h3><strong>${won(r.net)}</strong></div>
+   <dl><div><dt>등록</dt><dd>${r.registrations}건</dd></div><div><dt>결제 금액</dt><dd>${won(r.gross)}</dd></div><div><dt>환불 금액</dt><dd>${won(r.refunds)}</dd></div></dl></section>
+   <p>최종 상담자에게 실적이 반영됩니다. 환불액은 결제한 달에서 차감합니다.</p>
+   <div class="sales-grid">${r.team?block('상담자별 실적',breakdown):''}${block(r.team?'결제 내역':'내 등록 내역',entries)}</div>
+   </div>`;
  }
  function renderToday(){
-  $('#opsTools').innerHTML=team.headsUp()+'<span id="opsFollow"></span>';
+  $('#opsTools').innerHTML=`<div class="day-top">
+    <div><h2>오늘</h2><span>${E(dateLabel(U.today()))}</span><button id="dayRefresh" type="button" aria-label="새로고침">↻</button></div>
+    <div>${S.researcher?(S.intake?'<a href="academy-desk.html#intake">상담·등록</a>':''):(S.schedule?'<a href="#schedule">통합 일정</a>':'')}${S.work?button('＋ 업무 등록','id="opAddWork" class="primary"'):''}</div>
+   </div>${team.headsUp()}<span id="opsFollow"></span>`;
+  $('#dayRefresh').onclick=refresh;
   const follow=$('#opsFollow');
   if(S.work&&window.MONC?.sb)Promise.resolve(MONC.sb.rpc('academy_api',{p_action:'learn_inbox',p:{}})).then(({data})=>{
    const mine=data?.items?.filter(x=>x.mine||!x.owner_id);
    if(mine?.length&&follow?.isConnected)follow.innerHTML='<a href="academy-desk.html#follow">어제 미제출 · 내 담당 '+mine.filter(x=>x.mine).length+'명 · 미배정 '+mine.filter(x=>!x.owner_id).length+'명 →</a>';
   }).catch(()=>{});
   const today=U.today(),mine=S.items.filter(w=>!w.archived_at&&w.assignee_id===S.me&&w.status!=='done'),review=S.items.filter(w=>!w.archived_at&&w.reviewer_id===S.me&&w.status==='review');
-  const events=S.events.concat(S.meetings||[]).filter(e=>!e.archived_at&&e.date===today);
-  $('#opsContent').innerHTML=`<div class="ops-grid">${S.schedule?panel('오늘 일정',events.length?`<ul class="ops-list">${events.map(e=>eventCard(e)).join('')}</ul>`:empty('오늘 등록된 일정이 없습니다.')):''}<div>${S.work?panel(`내 업무·공지 ${mine.length}건`,mine.length?`<ul class="ops-list">${mine.slice(0,8).map(card).join('')}</ul>`:empty('지금 처리할 업무가 없습니다.')):''}${S.work&&review.length?panel(`내가 검수할 것 ${review.length}건`,`<ul class="ops-list">${review.map(card).join('')}</ul>`):''}</div></div>`;
+  const events=S.events.concat(S.meetings||[]).filter(e=>!e.archived_at&&e.date===today&&(!S.researcher||e.staff_ids?.includes(S.me)||(!e.staff_ids?.length&&!e.interview)))
+   .sort((a,b)=>String(a.start_time||a.clock||'99').localeCompare(b.start_time||b.clock||'99'));
+  function agenda(e){
+   if(e.interview)return eventCard(e);
+   return `<li class="day-event">
+    <button type="button" data-event="${E(e.id)}"><span>${E(e.start_time?.slice(0,5)||'종일')}</span>
+    <span><strong>${E(e.title)}</strong><small>${E([e.category,(e.staff_ids||[]).map(name).join(' · ')].filter(Boolean).join(' · '))}</small></span></button>
+    ${e.category==='수업'&&e.series_id&&(S.teacher||S.plan_class||S.register)?'<a hidden data-jump-class="'+E(e.series_id)+'">반 열기 ›</a>':''}
+   </li>`;
+  }
+  $('#opsContent').innerHTML=`<div class="ops-grid day-grid">${S.schedule?panel(S.researcher?'내 일정':'오늘 일정',events.length?`<ul class="ops-list">${events.map(agenda).join('')}</ul>`:empty('오늘 등록된 일정이 없습니다.')):''}<div>${S.work?panel(`내 업무·공지 ${mine.length}건`,mine.length?`<ul class="ops-list">${mine.slice(0,8).map(card).join('')}</ul>`:empty('지금 처리할 업무가 없습니다.')):''}${S.work&&review.length?panel(`내가 검수할 것 ${review.length}건`,`<ul class="ops-list">${review.map(card).join('')}</ul>`):''}</div></div>`;
+  const jumps=Array.from(document.querySelectorAll('[data-jump-class]'));
+  if(jumps.length)MONC.sb.rpc('academy_api',{p_action:'bootstrap',p:{scope:'desk'}}).then(({data})=>{
+   for(const a of jumps){
+    const id=a.dataset.jumpClass;
+    if(!a.isConnected||!data?.regular_courses?.includes(id))continue;
+    if(!data.courses?.some(c=>c.id===id&&c.can_teach)&&!data.management_courses?.some(c=>c.id===id))continue;
+    a.href='academy-desk.html?course='+encodeURIComponent(id)+'#term';a.hidden=false;
+   }
+  }).catch(()=>{});
+  if(mine.length>8)$('#opsContent .day-grid>div .ops-panel').insertAdjacentHTML('beforeend','<a class="day-more" href="#work">내 업무 전체 보기 →</a>');
  }
  function renderSchedule(){
   let events=S.events.filter(e=>(S.archived||!e.archived_at)&&(S.category==='전체'||e.category===S.category));
@@ -105,7 +162,7 @@
  function renderWork(){
   const archive=S.scope==='archive', q=S.query;
   const typing=document.activeElement?.id==='opSearch',draft=typing?$('#opSearch').value:q;
-  const scopes=[['mine','내 업무'],['review','검수함'],['all','팀 전체'],['notice','공지'],['archive','보관함']];
+  const scopes=[['mine','내 업무'],['review','검수함'],...(S.researcher?[]:[['all','팀 전체']]),['notice','공지'],['archive','보관함']];
   const matches=(w,k)=>k==='all'||(k==='mine'&&w.assignee_id===S.me)||(k==='review'&&w.reviewer_id===S.me&&w.status==='review')||(k==='notice'&&w.type==='notice')||(k==='archive'&&!!w.archived_at);
   const items=S.items.filter(w=>matches(w,S.scope)&&(S.status==='all'||(S.status==='open'&&w.status!=='done')||w.status===S.status)&&(!S.assignee||w.assignee_id===S.assignee));
   if(!archive)items.sort((a,b)=>Number(!!a.archived_at)-Number(!!b.archived_at)||Number(a.status==='done')-Number(b.status==='done')||((a.due_date||'9999')+shortTime(a)).localeCompare((b.due_date||'9999')+shortTime(b)));
@@ -195,8 +252,8 @@
  function batch(op){const selected=S.events.filter(e=>S.selected.has(e.id));if(!selected.length){message('변경할 일정을 먼저 선택해 주세요.',true);return;}show('선택 일정 '+({title:'제목 수정',archive:'보관',restore:'복원'}[op]),`<form id="opBatchForm" class="ops-form"><p>${selected.length}건에 적용합니다.</p><ul>${selected.map(e=>`<li>${E(e.date)} · ${E(e.title)}</li>`).join('')}</ul>${op==='title'?'<label>새 제목<input name="title" required maxlength="160"></label>':''}<button class="primary">${selected.length}건 ${op==='title'?'수정':op==='archive'?'보관':'복원'}</button></form>`);$('#opBatchForm').onsubmit=ev=>{ev.preventDefault();run(()=>write('schedule_batch',{operation:op,title:new FormData(ev.target).get('title'),expected:selected.map(({id,revision})=>({id,revision}))}));};}
  function editWork(detail){
   const w=detail?.item,assigned=w?(w.type==='notice'?detail.group.map(x=>x.assignee_id):[w.assignee_id]):[],staff=S.staff.filter(s=>s.active&&s.work&&s.member_id||s.id===w?.reviewer_id),targets=staff.filter(s=>s.assignable!==false);
-  show(w?'업무·공지 수정':'업무·공지 등록',`<form id="opWorkForm" class="ops-form">${select('종류','wfType',[['task','업무'],['notice','직원 공지']],w?.type||'task')}<label>제목<input name="title" required maxlength="160" value="${E(w?.title||'')}"></label><label>내용<textarea name="body" maxlength="16000">${E(w?.body||'')}</textarea></label><fieldset><legend>담당자 · 공지는 받는 사람</legend>${checks(targets,assigned.length?assigned:targets.length===1?[targets[0].id]:[],'assignee')}</fieldset><div id="wfTask">${w?"":center.fields()}<div class="job-dates"><label>마감일<input type="date" name="due_date" value="${w?.due_date||U.today()}" ${w&&w.status!=='todo'?'readonly':''}></label><label>마감 시각<input name="due_time" type="time" value="${w?shortTime(w):'23:59'}" ${w&&w.status!=='todo'?'readonly':''}></label></div>
-  <div class="ops-fields">${select('공개 범위','wfVisibility',[['team','전 직원'],...(S.staff.find(s=>s.id===S.me)?.sensitive||[]).map(k=>[k,accessNames[k]+' 관계자'])],w?.visibility||'team')}${select('검수자','wfReviewer',[['','검수 없이 완료'],...staff.map(s=>[s.id,s.name])],w?.reviewer_id||'')}</div><div class="ops-fields">${select('완료 후 반복','wfRepeat',[['','반복 없음'],['weekly','매주'],['monthly','매월']],w?.recurrence?.split(':')[0]||'')}${select('반복 요일','wfWeekday',['일','월','화','수','목','금','토'].map((x,i)=>[String(i),x+'요일']),w?.recurrence?.split(':')[1]||'1')}<label id="wfMonthday">반복 날짜<input name="repeatDay" type="number" min="1" max="31" value="${w?.recurrence?.split(':')[1]||'1'}"><span class="ops-caption">해당 날짜가 없는 달은 마지막 날에 마감합니다.</span></label></div></div><button class="primary">저장</button></form>`);
+  show(w?'업무·공지 수정':'업무·공지 등록',`<form id="opWorkForm" class="ops-form">${select('종류','wfType',[['task','업무'],['notice','직원 공지']],w?.type||'task')}<label>제목<input name="title" required maxlength="160" value="${E(w?.title||'')}"></label><label>내용<textarea name="body" maxlength="16000">${E(w?.body||'')}</textarea></label><fieldset><legend>담당자 · 공지는 받는 사람</legend>${checks(targets,assigned.length?assigned:targets.length===1?[targets[0].id]:[],'assignee')}</fieldset><div id="wfTask"><div class="job-dates"><label>마감일<input type="date" name="due_date" value="${w?.due_date||U.today()}" ${w&&w.status!=='todo'?'readonly':''}></label><label>마감 시각<input name="due_time" type="time" value="${w?shortTime(w):'23:59'}" ${w&&w.status!=='todo'?'readonly':''}></label></div>
+  <div class="ops-fields">${select('공개 범위','wfVisibility',[['team','전 직원'],...(S.staff.find(s=>s.id===S.me)?.sensitive||[]).map(k=>[k,accessNames[k]+' 관계자'])],w?.visibility||'team')}${select('검수자','wfReviewer',[['','검수 없이 완료'],...staff.map(s=>[s.id,s.name])],w?.reviewer_id||'')}</div><details id="wfOptions"><summary>업무 유형·반복 설정</summary>${w?"":center.fields()}<div class="ops-fields">${select('완료 후 반복','wfRepeat',[['','반복 없음'],['weekly','매주'],['monthly','매월']],w?.recurrence?.split(':')[0]||'')}${select('반복 요일','wfWeekday',['일','월','화','수','목','금','토'].map((x,i)=>[String(i),x+'요일']),w?.recurrence?.split(':')[1]||'1')}<label id="wfMonthday">반복 날짜<input name="repeatDay" type="number" min="1" max="31" value="${w?.recurrence?.split(':')[1]||'1'}"><span class="ops-caption">해당 날짜가 없는 달은 마지막 날에 마감합니다.</span></label></div></details></div><button class="primary">저장</button></form>`);
   const f=$('#opWorkForm');
   if(S.schedule&&S.team&&!w&&targets.length>1){
    const box=f.querySelector('fieldset');
@@ -233,7 +290,15 @@
   };
   vis.onchange=limit;
   f.querySelectorAll('[name="assignee"]').forEach(c=>c.onchange=limit);$('#wfType').disabled=!!w;const update=()=>{const task=$('#wfType').value==='task',r=$('#wfRepeat').value;$('#wfTask').hidden=!task;f.elements.due_date.required=task;$('#wfWeekday').parentElement.hidden=r!=='weekly';$('#wfMonthday').hidden=r!=='monthly';f.elements.repeatDay.required=task&&r==='monthly';f.elements.repeatDay.disabled=!task||r!=='monthly';f.elements.due_date.disabled=!task;f.elements.due_time.disabled=!task;f.elements.due_time.required=task;if(!task)vis.value='team';limit();};$('#wfType').onchange=update;$('#wfRepeat').onchange=update;update();
-  f.onsubmit=ev=>{ev.preventDefault();const d=new FormData(f),type=$('#wfType').value,repeat=$('#wfRepeat').value;run(()=>write('work_save',{id:w?.id||'',revision:w?.revision,type,...(!w&&type==='task'?center.values():{}),visibility:vis.value,due_time:d.get('due_time'),title:d.get('title'),body:d.get('body'),assignees:d.getAll('assignee'),reviewer_id:type==='task'?$('#wfReviewer').value:'',due_date:type==='task'?d.get('due_date'):'',recurrence:type==='task'&&repeat?repeat+':'+(repeat==='weekly'?$('#wfWeekday').value:d.get('repeatDay')):'',expected:detail?.group.map(({id,revision})=>({id,revision}))||[]}));};
+  function restored(data){
+   update();
+   if(!w&&data.wfRoot?.[0])$('#wfRoot').value=data.wfRoot[0];
+   f.elements.due_date.dispatchEvent(new Event('change'));
+   $('#wfOptions').open=!!($('#wfRepeat').value||$('#wfGuide')?.value||$('#wfRoot')?.value);
+  }
+  if(w?.recurrence)$('#wfOptions').open=true;
+  const saved=window.MoncDraft?.bind(f,w?'edit-work:'+w.id+':'+w.revision:'new-work',{after:restored,private:()=>vis.value!=='team'});
+  f.onsubmit=ev=>{ev.preventDefault();const d=new FormData(f),type=$('#wfType').value,repeat=$('#wfRepeat').value;run(()=>write('work_save',{id:w?.id||'',revision:w?.revision,type,...(!w&&type==='task'?center.values():{}),visibility:vis.value,due_time:d.get('due_time'),title:d.get('title'),body:d.get('body'),assignees:d.getAll('assignee'),reviewer_id:type==='task'?$('#wfReviewer').value:'',due_date:type==='task'?d.get('due_date'):'',recurrence:type==='task'&&repeat?repeat+':'+(repeat==='weekly'?$('#wfWeekday').value:d.get('repeatDay')):'',expected:detail?.group.map(({id,revision})=>({id,revision}))||[]}).then(result=>{saved?.drop();return result;}));};
  }
  const reminderLabels={assigned:'새 업무 배정',day:'마감 하루 전',hour:'마감 1시간 전',unconfirmed:'배정 후 24시간 미확인',review:'검수 요청',review_late:'검수 기한 지남',redo:'재작업 요청',late:'업무 기한 지남',escalate:'24시간 이상 지연',extension:'연장 승인 요청',approved:'연장 승인',denied:'연장 반려'};
  function updateBell(){
@@ -409,15 +474,19 @@
  window.addEventListener('hashchange',()=>{
   const view=location.hash.slice(1)||'today';
   if(!S.me||dialog.open||view===S.tab)return;
-  if(view==='today'||(view==='schedule'&&S.schedule)||(['work','learn','report'].includes(view)&&S.work)||(view==='staff'&&S.staff_admin)){
+  if(canOpen(view)){
    S.tab=view;S.bulk=false;S.archived=false;S.date=U.today();refresh();
   }
  });
  window.addEventListener('pageshow',e=>{if(e.persisted&&!dialog.open&&S.me)refresh();});
- async function init(){try{if(!await MONC.requireSession()||!await MONC.requireConsent())return;Object.assign(S,await api('bootstrap'));$('#opsIdentity').textContent=name(S.me);$('#opsAdmin').hidden=!(S.staff_admin??S.admin);
+ function canOpen(view){
+  return view==='today'||(view==='schedule'&&S.schedule)||(view==='work'&&S.work)||
+    (view==='sales'&&typeof S.management==='boolean'&&S.work)||(['learn','report'].includes(view)&&S.work&&!S.researcher)||(view==='staff'&&S.staff_admin);
+ }
+ async function init(){try{if(!await MONC.requireSession()||!await MONC.requireConsent())return;Object.assign(S,await api('bootstrap'));window.MoncDraft?.identify(S.me);$('#opsIdentity').textContent=name(S.me);$('#opsAdmin').hidden=!S.management;
   $('#opsSchool').hidden=!(S.plan_class||S.register||S.teacher);
   const view=location.hash.slice(1);
-  if((view==='staff'&&S.staff_admin)||(['work','learn','report'].includes(view)&&S.work)||(view==='schedule'&&S.schedule))S.tab=view;
+  if(canOpen(view))S.tab=view;
   $('#opsApp').hidden=false;window.MoncHub?.staff();await refresh();}catch(e){message(errorText(e),true);}}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&S.me)refresh();});
  init();

@@ -1,5 +1,6 @@
 -- 원더몬크 반의 가로 자기소개만 학생 간 연습으로 분리한다.
 begin;
+set local lock_timeout='3s';
 create function wonder_private.intro_task(t academy_private.tasks)
 returns boolean language sql stable set search_path='' as $$
   select t.kind='video' and regexp_replace(t.title,'[[:space:]]','','g') in ('1분자기소개','1분자기소개(가로모드)')

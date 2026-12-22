@@ -23,7 +23,7 @@ window.MONC_INTRO = (() => {
     root.innerHTML=`
       <div class="wi-top"><button id="wiBack">${icon('back')} ${feedUrl?'내 원더몬크':'과제 목록'}</button><span>${esc(date(task.due_at))} 마감</span></div>
       <h1>1분 자기소개</h1>
-      ${live ? `<p class="wi-copy">${esc(task.prompt || '카메라를 바라보며 1분 동안 나를 소개해 보세요.')}</p>
+      ${live ? `<p class="wi-copy">${esc(task.prompt || '가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.')}</p>
       <div id="wiStudio">
         <div id="wiSlate">
           <div class="wi-line"><span>${icon('camera')} 가로 촬영</span><b>01:00</b></div>
@@ -131,6 +131,7 @@ window.MONC_INTRO = (() => {
       $('wiSubmit').textContent=take+'번째 영상 제출';
       $('wiReview').setAttribute('aria-label',take+'번째 자기소개 영상');
       pending=null;
+      $('wiProgress').value=0;
       $('wiReview').src=chosen.url;
       $('wiSlate').hidden=true;
       $('wiReview').hidden=$('wiSubmit').hidden=false;
@@ -142,7 +143,8 @@ window.MONC_INTRO = (() => {
     $('wiSubmit').onclick=async()=>{
       if(!chosen||busy)return;
       busy=true;
-      const progress=$('wiProgress');
+      const progress=$('wiProgress'),target={source:'daily',work:work.id};
+      let trace;
       $('wiReview').pause();
       $('wiOpen').disabled=$('wiBack').disabled=$('wiSubmit').disabled=body.readOnly=true;
       try {
@@ -152,21 +154,31 @@ window.MONC_INTRO = (() => {
         if(!confirmed){
           status('영상을 올리고 있어요. 화면을 닫지 마세요.');
           progress.hidden=false;
+          if(!p.media)trace=window.WonderSubmission?.attempt(target,'prepare');
           p.ticket ||= await MONC_MEDIA.prepare(work.id,chosen.file);
           if(!p.sent){
+            if(trace)trace.stage='upload';
             if(p.resume)await p.resume();
             else await MONC_MEDIA.upload(p.ticket,chosen.file,n=>progress.value=n);
             p.sent=true;
           }
+          if(trace){trace.stage='finish';trace.pct=100;}
           p.media ||= await MONC_MEDIA.finish(p.ticket.id);
+          trace?.done();
+          trace=null;
           status('제출을 확인하고 있어요.');
           p.submitting=true;
-          await api('submit',{work_id:work.id,revision:work.revision,body:body.value,media_id:p.media.id,request_id:p.request_id});
+          const payload={work_id:work.id,revision:work.revision,body:body.value,media_id:p.media.id,request_id:p.request_id};
+          const send=()=>api('submit',payload);
+          if(window.WonderSubmission)await WonderSubmission.submit(target,payload,send);
+          else await send();
           confirmed=true;
         }
         await done();
         reset();
       }catch(e){
+        if(trace?.stage==='upload')trace.pct=progress.value;
+        trace?.fail(e);
         if(e.resume && pending)pending.resume=e.resume;
         $('wiSubmit').textContent=confirmed?'제출 기록 열기':'다시 시도';
         status(confirmed?'제출됐어요. 기록을 다시 열어 주세요.':pending?.submitting?'제출 확인이 지연되고 있어요. 같은 영상으로 다시 시도해 주세요.':

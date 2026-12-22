@@ -3,7 +3,14 @@
   'use strict';
   async function call(action,params){
     const {data,error}=await root.MONC.sb.functions.invoke('academy-media',{body:{action,params}});
-    if(error) throw new Error('파일 서비스를 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    if(error){
+      let kind;
+      try {
+        const code=(await error.context.clone().json()).error;
+        if(['invalid_upload','upload_incomplete','too_many_uploads','invalid_file','login_required','media_unavailable','read_only'].includes(code))kind=code;
+      } catch {}
+      throw Object.assign(new Error('파일 서비스를 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'),{status:error.context?.status,kind});
+    }
     if(data.error) throw new Error(data.error);
     return data;
   }
@@ -19,7 +26,7 @@
         uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,storeFingerprintForResuming:false,
         metadata:{bucketName:ticket.bucket,objectName:ticket.path,contentType:file.type,cacheControl:'0'},
         onProgress:(sent,total)=>onProgress(Math.round(sent/total*100)),
-        onError:()=>reject(Object.assign(new Error('전송이 중단됐어요. 같은 파일로 다시 시도하면 이어 올립니다.'),{resume:()=>new Promise((res,rej)=>{upload.options.onSuccess=res;upload.options.onError=rej;upload.start();})})),
+        onError:e=>reject(Object.assign(new Error('전송이 중단됐어요. 같은 파일로 다시 시도하면 이어 올립니다.'),{status:e?.originalResponse?.getStatus?.(),resume:()=>new Promise((res,rej)=>{upload.options.onSuccess=res;upload.options.onError=rej;upload.start();})})),
         onSuccess:resolve
       });
       upload.start();

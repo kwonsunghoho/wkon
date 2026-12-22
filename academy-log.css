@@ -172,3 +172,7 @@ html:has(#acBook[open]){overflow:hidden}
  #acBook #bkBody{font-size:16px;min-height:calc(100dvh - 300px)}
  .bk-scope{font-size:13px}
 }
+#acBook #bkArchive{order:2;margin-left:auto;flex:none;color:#3f5877;background:#f0f4fa;padding:6px 11px}
+#acBook #bkBin{margin-top:10px;color:var(--muted);font-size:14px}
+#acBook #bkBin summary{padding:7px 9px;cursor:pointer}
+#acBook #bkBin button{display:block;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}

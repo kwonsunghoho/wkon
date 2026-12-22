@@ -8,6 +8,7 @@ try{
  await db.exec((await readFile('supabase/migrations/20261218133000_monc_admin_book_practice.sql','utf8')).replaceAll('now()','public.class_now()'));
  await db.exec((await readFile('supabase/migrations/20261218141000_monc_roster_owner.sql','utf8')).replaceAll('now()','public.class_now()'));
  await db.exec((await readFile('supabase/migrations/20261218180000_monc_logbook_memos.sql','utf8')).replaceAll('now()','public.class_now()'));
+ await db.exec((await readFile('supabase/migrations/20261222131500_monc_memo_recovery.sql','utf8')).replaceAll('now()','public.class_now()'));
  await at('2027-01-02 15:00');
  await run("update academy_private.enrollments set status='revoked' where member_id=$1",student);
  await db.exec("insert into academy_private.book_plates values(1,'YWJj'),(2,'YWJj'),(3,'YWJj')");
@@ -93,6 +94,18 @@ try{
  await assert.rejects(f.post(0,'prepaid',packet),/already_assigned/);
  const [{id}]=(await ac(1,'learn_class',{course_id})).book_students;
  const teacher=await read(id,1);
+ const key={request_id:'ace12345-8888-4123-91cc-124356789123',title:'질문',body:'메모 내용'};
+ await assert.rejects(memo(student,id,'create',{...key,title:'',body:''}),/empty_memo/);
+ const trialNote=(await memo(student,id,'create',key)).memo;
+ assert.deepEqual((await memo(student,id,'create',key)).memo,trialNote);
+ await assert.rejects(memo(twin,id,'archive',trialNote),/forbidden/);
+ const bin=await memo(1,id,'archive',trialNote);
+ assert.equal(bin.tabs.length,0);assert.equal(bin.archived.length,1);
+ await assert.rejects(memo(student,id,'write',trialNote),/conflict/);
+ await assert.rejects(memo(0,training,'restore',bin.archived[0]),/conflict/);
+ const restored=await memo(student,id,'restore',bin.archived[0]);
+ assert.equal(restored.memo.body,key.body);
+ await memo(student,id,'archive',restored.memo);
  const tab=(await memo(student,id,'create')).memo;
  const note={...tab,title:'면접 연습',body:'한 문장씩'};
  const saved=(await memo(1,id,'write',note)).memo;

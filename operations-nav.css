@@ -159,3 +159,172 @@
  .ac-desk[data-section] #staffNav:before{font-size:20px}
  .ac-desk[data-section] .ac-intro{gap:6px}
 }
+/* 같은 순서의 다섯 메뉴와 화면별 빠른 작업 */
+#staffNav nav{gap:28px;display:flex;align-items:stretch}
+#staffNav nav a{min-height:48px;padding:0 4px;font-size:16px;letter-spacing:-.025em}
+#main[data-section=today]:not(.team-mode) .ops-subhead{display:none}
+#main[data-section=today]:not(.team-mode),.ac-desk[data-section]{max-width:1160px;margin-inline:auto}
+#main[data-section]:not([data-section=settings]) #hubAlerts{display:none}
+#main .day-top,#main .day-top>div{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#main .day-top{justify-content:space-between;margin:20px 0}
+#main .day-top h2{font-size:24px;color:#172e4c;margin:0}
+#main .day-top span{color:#53657d;font-size:15px}
+#main .day-top a,#main .day-top button{display:inline-flex;align-items:center;justify-content:center;padding:9px 14px;min-height:42px;text-decoration:none;font:650 15px/1.4 Pretendard,system-ui,sans-serif;border-radius:10px}
+#main .day-top a{background:white;color:#183c6c;border:1px solid #cbd8e9}
+#main .day-grid{align-items:start;gap:20px}
+#main .day-grid .ops-panel{background:white;border:1px solid #dce5ef;border-radius:16px;box-shadow:0 4px 14px #1b395509;padding:22px}
+#main .day-grid h3{font-size:18px;margin:0 0 14px}
+#main .day-event{display:flex;align-items:center;gap:6px;padding:5px 0}
+#main .day-event+.day-event{border-top:1px solid #e7ecf2}
+#main .day-event button{display:flex;text-align:left;background:none;min-width:0;flex:1;align-items:baseline;gap:16px;padding:12px 0;border:none;box-shadow:none;color:#162f50}
+#main .day-event button:hover{background:#f6f9fd}
+#main .day-event button span:first-child{font-size:15px;color:#245891;font-variant-numeric:tabular-nums}
+#main .day-event strong{display:block;font-size:16px;white-space:normal;overflow-wrap:anywhere}
+#main .day-event small{display:block;font-size:14px;color:#596d85;font-weight:450;margin-top:4px}
+#main .day-event a,#main .day-more{flex:none;font-size:14px;background:#eaf2fe;color:#154781;text-decoration:none;padding:10px;border-radius:9px;font-weight:650}
+#main .day-more{display:block;text-align:center}
+#main #opsFollow a{display:block;color:#86481d;background:#fff4db;border-radius:10px;margin:10px 0 18px;padding:12px 16px;font-size:15px;text-decoration:none}
+.staff-draft:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px;background:#edf7f3;color:#11614b;border-radius:10px;padding:4px 12px;margin:8px 0 14px;font-size:14px}
+:is(#opsDialog,#ctBody,#acFeedbackList) .staff-draft button{background:transparent;color:#395867;padding:6px 4px;font-size:13px;min-height:34px;border:none;box-shadow:none;font-weight:600;text-decoration:underline}
+.ac-desk[data-section] #ctTools:not([hidden]){display:flex;width:fit-content;gap:4px;border:none;background:#eaf0f7;padding:4px;border-radius:12px}
+.ac-desk[data-section] #ctTools button{border:0;font-size:15px;padding:9px 16px;border-radius:9px;min-height:40px;white-space:nowrap;line-height:1.3}
+.ac-desk[data-section] #ctTools [aria-pressed=true]{background:white;color:#153b6c;box-shadow:0 2px 5px #1d375b1c}
+.ac-desk[data-section=intake] #ctTools:not([hidden]){display:none}
+#ctBody .rs-steps{border:1px solid #dae4f0;border-radius:16px;background:white;box-shadow:0 4px 16px #15375b08;padding:18px}
+#ctBody .rs-steps .rs-roster{margin:0;padding:0 0 18px;background:none;border:none}
+#ctBody .rs-actions{border-top:1px solid #e1e8f0;padding:16px 0 0;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#ctBody .rs-actions b{font-size:16px;color:#18385d}
+#ctBody .rs-actions small{display:block;font-size:14px;color:#5a6d84;margin-top:3px}
+#ctBody .rs-buttons{display:flex;gap:6px;flex-wrap:wrap}
+#ctBody .rs-buttons button{padding:9px 13px;min-height:42px;font-size:15px}
+#ctBody .rs-lessons{margin:16px 0 28px;border-top:1px solid #e0e7ef}
+#ctBody .rs-lessons summary{font-size:16px;font-weight:650;color:#244a75;cursor:pointer;padding-block:16px}
+#acTaskForm [type=submit]{white-space:normal;overflow-wrap:anywhere;min-height:46px}
+@media(max-width:760px){
+ #staffNav nav{display:flex;gap:0;justify-content:space-between}
+ #staffNav nav a{font-size:clamp(12px,3.7vw,15px);padding:0 1px;min-height:45px}
+ #main .day-top{margin:14px 0}
+ #main .day-top h2{font-size:20px}
+ #main .day-top>div{gap:6px}
+ #main .day-top span{font-size:13px}
+ #main .day-top a,#main .day-top button{font-size:13px;padding:8px;min-height:40px}
+ #main .day-grid{gap:14px;grid-template-columns:minmax(0,1fr)}
+ #main .day-grid .ops-panel{padding:16px}
+ #main .day-event button{gap:10px}
+ .ac-desk[data-section] #ctTools:not([hidden]){width:100%;box-sizing:border-box}
+ .ac-desk[data-section] #ctTools button{font-size:14px;padding:7px 3px;flex:1}
+ #ctBody .rs-steps{padding:15px}
+ #ctBody .rs-buttons button{padding:8px 10px;font-size:14px}
+ #acTaskForm [type=submit]{width:100%}
+}
+#main[data-section] .ops-eyebrow{display:none}
+#main[data-section]>.ops-heading h1{margin:0;font-size:24px;line-height:1.6;letter-spacing:-.03em}
+#main[data-section]>.ops-heading{margin:0 0 4px}
+#main .day-top #dayRefresh{font-size:21px;background:none;box-shadow:none;min-height:34px;padding:0 6px;border:none;color:#506781}
+#main .day-grid .ops-card{border-color:#e1e8f0}
+#main .day-grid .ops-card strong{font-size:16px}
+#opsDialog #wfOptions summary{font-size:14px;padding:12px 0;cursor:pointer;color:#325884;font-weight:650}
+#opsDialog #wfOptions[open]{display:grid;gap:12px}
+#opsDialog #opWorkForm:has(#wfType option[value="notice"]:checked) #tmLoad{display:none}
+#ctBody .rs-buttons button{font-weight:650}
+@media(max-width:760px){
+ #main[data-section]>.ops-heading h1{font-size:20px}
+ #main .day-top>div{gap:5px}
+ #main .day-top{gap:5px}
+ #main .day-top #dayRefresh{padding-inline:2px}
+ .ac-desk[data-section] #ctBody:has(#ctPick){padding:13px}
+ #ctBody .rs-steps{padding:13px}
+ #ctBody .rs-steps .rs-roster{padding-bottom:12px}
+ #ctBody .rs-actions{padding-top:12px}
+ #ctBody .rs-actions b{font-size:15px}
+ #ctBody .rs-actions small{font-size:13px}
+ #ctBody .rs-buttons{gap:5px}
+ #ctBody .rs-buttons button{min-height:42px;padding:7px 10px}
+}
+/* 계정별 업무 공간 */
+.ac-desk[data-workspace=office] #staffNav:before{content:'수업·업무 관리'}
+#main[data-workspace=personal] .ops-back a:not([hidden]){font-size:14px}
+#main[data-workspace=personal] .ops-tabs,
+#main[data-section=sales] .ops-subhead{display:none}
+#main[data-workspace=office][data-section=work] #opsApp .ops-tabs :is([data-tab=learn],[data-tab=staff]):not([hidden]){display:inline-flex}
+#main[data-section=sales]{max-width:1160px;margin-inline:auto}
+body:has(#staffTop) #navbar,#main[data-workspace=personal] .ops-back{display:none}
+#staffTop{background:#fff;border-bottom:1px solid #dce5ef;position:relative;z-index:1}
+#staffTop>div{display:flex;align-items:center;gap:12px;max-width:1160px;height:60px;margin:auto;padding:0 24px;box-sizing:border-box}
+#staffTop img{width:82px;display:block}
+#staffTop b{font-size:14px;color:#0b5a64;line-height:1;border-left:1px solid #cfdaeb;padding-left:12px}
+#staffTop a:last-child{font-size:14px;color:#254365;text-decoration:none;margin-left:auto;font-weight:600;padding:10px 0}
+#main.ops-main[data-workspace=personal]{margin-top:24px}
+.ac-desk[data-workspace=personal]{padding-top:24px}
+#main[data-workspace=personal] #staffNav a[aria-current=page],.ac-desk[data-workspace=personal] #staffNav a[aria-current=page]{color:#0b5964;border-color:#0b5964}
+#main[data-workspace=personal] .day-top .primary,#main[data-workspace=personal] .sale-head a{background:#104f5a;border-color:#104f5a}
+#main[data-workspace=personal] .ops-panel,#main[data-section=sales] .ops-panel{border:1px solid #d9e3ee;box-shadow:0 5px 16px #25486e07;border-radius:16px}
+@media(max-width:680px){
+ #staffTop>div{height:56px;padding-inline:17px}
+ #main.ops-main[data-workspace=personal]{margin-top:15px}
+ .ac-desk[data-workspace=personal]{padding-top:15px}
+}
+#main .sale-head,#main .sale-head>div,.sale-net,.sale-net dl,.sales-list li{display:flex;justify-content:space-between;align-items:center;gap:16px}
+#main .sale-head{padding:6px 0 18px}
+#main .sale-head h2{font-size:20px;margin:0;letter-spacing:-.04em}
+#main .sale-head button{min-height:40px;min-width:40px;padding:0;font-size:23px;background:white;border:1px solid #d7e2ef;color:#20395d;box-shadow:none;border-radius:12px}
+#main .sale-head button:disabled{opacity:.44}
+#main .sale-head a{background:#193b69;color:white;text-decoration:none;font-size:14px;font-weight:650;padding:11px 15px;border-radius:10px}
+#main .sales-view{font-variant-numeric:tabular-nums;letter-spacing:-.022em}
+#main .sale-net{background:linear-gradient(110deg,#142d50,#21497b);color:white;border-radius:18px;padding:28px 32px;box-shadow:0 8px 18px #12234e13;flex-wrap:wrap}
+#main[data-workspace=personal] .sale-net{background:linear-gradient(115deg,#103a44,#155660)}
+#main .sale-net h3,#main .sale-net dt{color:#e0ecf9;font-size:15px;margin:0;font-weight:550}
+#main .sale-net strong{display:block;font-size:34px;line-height:1.3;letter-spacing:-.045em;margin-top:6px}
+.sale-net dl{gap:clamp(24px,3vw,55px);margin:0}
+.sale-net dl>div{display:grid;gap:6px}
+.sale-net dd{font-size:19px;margin:0;font-weight:650}
+#main .sales-view>p{font-size:14px;color:#51647c;line-height:1.65;margin:13px 0 22px;word-break:keep-all}
+.sales-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr));align-items:start;gap:16px}
+.sales-list{list-style:none;padding:0;margin:0}
+.sales-list li{gap:8px;padding:14px 0;line-height:1.45;border-bottom:1px solid #e4ebf4;flex-wrap:wrap}
+.sales-list li:last-child{border:none;padding-bottom:0}
+.sales-list strong{margin-left:auto;font-size:17px;color:#173760}
+.sales-list b{font-size:16px}
+.sales-list small{display:block;margin-top:3px;font-size:14px;color:#536983}
+@media(max-width:920px){
+ #main .sale-net{display:block;padding:22px}
+ .sale-net dl{margin-top:17px;padding-top:15px;border-top:1px solid #ffffff36;gap:10px;flex-wrap:wrap}
+ .sale-net dd{font-size:16px}
+}
+@media(max-width:610px){
+ #main .sale-head>div{gap:9px}
+ #main .sale-head h2{font-size:17px}
+ #main .sale-head a{padding:11px 12px}
+ #main .sale-net strong{font-size:30px}
+ #main .sale-net{padding:20px}
+ #main .sale-net dt,.sales-list small{font-size:13px}
+ #main .sales-grid .ops-panel{padding:17px}
+ #main .sales-view>p{margin:12px 2px 16px;font-size:13px}
+ .sales-list strong,.sales-list b{font-size:15px}
+}
+/* 수업·업무 양쪽에서 같은 한글 글꼴과 숫자 폭을 사용한다. */
+@font-face{font-family:MoncDesk;src:url("fonts/classroom/PretendardVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:is(#staffTop,#main.ops-main,.ac-desk,#opsDialog),:is(#staffTop,#main.ops-main,.ac-desk,#opsDialog) :is(h1,h2,h3,h4,button,input,select,textarea,a,label,summary,th,td){
+ font-family:MoncDesk,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+#staffNav nav a,#main .day-top :is(a,button){font-family:MoncDesk,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+#main .ops-panel,.sales-grid>*,.sales-list li>div,.sale-net>div,.day-event button>span,.day-event button,.ac-desk #ctBody{min-width:0;overflow-wrap:anywhere}
+#main .sales-list strong,#main .sale-net dd,#main .sale-net strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+#main .sale-net strong{font-size:clamp(22px,7.5vw,34px)}
+#main .sale-net dl{min-width:0;flex-wrap:wrap;row-gap:12px}
+#main .sale-net dd{font-size:clamp(14px,4.1vw,19px)}
+#main .day-event time,.sale-head a,.sale-head h2,#main .day-top h2,#main .day-top a,#main .day-top button{white-space:nowrap}
+@media(max-width:365px){
+ #main .day-top{gap:9px}
+ #main .day-top>div:last-child{margin-left:auto}
+ #main .sale-net{padding:16px}
+ #main .sale-net dl{gap:12px 8px}
+ #main .sale-head{gap:6px}
+ #main .sale-head>div{gap:4px}
+ #main .sale-head a{padding-inline:9px}
+ #main .ops-tabs{gap:10px;flex-wrap:wrap}
+}
+@media(min-width:761px) and (max-width:1050px){
+ #staffNav nav{gap:clamp(12px,2.5vw,24px)}
+ #staffNav nav a{padding-inline:1px}
+}

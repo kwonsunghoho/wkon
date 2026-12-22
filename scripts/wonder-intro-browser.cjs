@@ -5,12 +5,22 @@ const base='http://localhost:32971';
 const out=process.env.INTRO_OUT;
 const config=()=>{
   const task={id:'task',title:'1분 자기소개 (가로모드)',kind:'video',intro:true,intro_app:'app',due_at:'2027-01-07T14:59:00Z',
-    prompt:'가로로 1분 동안 자기소개를 촬영하세요. 제출 후 반에 공유하면 서로 댓글을 남길 수 있어요.',
+    prompt:'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.',
     previous:{body:'안녕하세요. 만나서 반갑습니다.',media_id:'prev',due_at:'2027-01-06T14:59:00Z'},first_clip:{media_id:'first',due_at:'2027-01-05T14:59:00Z'}};
   const versions=[],work={id:'work',draft:'',revision:0,state:'draft'},comments=[];
   window.calls=[];window.requests=[];
   window.MONC={requireSession:async()=>({user:{id:'student'}}),requireConsent:async()=>true,sb:{
-    rpc:async(name,{p_action:a,p})=>{
+    rpc:async(name,{p_action:a,act,p})=>{
+      if(name==='wonder_submission'){
+        if(act==='scope')return {data:{enabled:true}};
+        if(act==='submit'){
+          if(p.work!=='work'||p.source!=='daily')throw Error('다른 과제');
+          calls.push('wonder_submit');
+          const result=await MONC.sb.rpc('academy_api',{p_action:'submit',p:p.payload});
+          return {data:{saved:true,result:result.data}};
+        }
+        return {data:{logged:true}};
+      }
       calls.push(a);
       if(a==='bootstrap')return {data:{courses:[{id:'co',title:'원더몬크'}],enrollments:[{id:'en',course_id:'co',starts_on:'2027-01-05'}]}};
       if(a==='open')return {data:structuredClone({task,work,versions,writable:true})};
@@ -50,7 +60,7 @@ const config=()=>{
     if(!f || f.includes('..') || !fs.existsSync(f))return route.abort();
     if(f==='academy.html'){
       const doc=fs.readFileSync(f,'utf8').replace(/<script[^>]*>[\s\S]*?<\/script>/gi,'');
-      return route.fulfill({contentType:'text/html',body:doc+'<script src="wonder-intro.js"></script><script src="academy.js"></script>'});
+      return route.fulfill({contentType:'text/html',body:doc+'<script src="wonder-submission.js"></script><script src="wonder-intro.js"></script><script src="academy.js"></script>'});
     }
     if(!/^(wonder-[\w-]+\.js|academy\.js|[\w.-]+\.css|fonts\/.*|images\/.*)$/.test(f))return route.abort();
     return route.fulfill({path:path.resolve(f)});
@@ -111,6 +121,7 @@ const config=()=>{
   });
   console.log({calls,size,mime,duration});
   assert(size>0&&size<52428800);
+  assert.equal(calls.filter(x=>x==='wonder_submit').length,2);
   assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);assert.equal(requests[0].body,'오늘은 조금 천천히 말하겠습니다.');
   assert.equal(calls.filter(x=>x==='prepare').length,1);assert(calls.includes('resume'));
   if(process.env.INTRO_FULL)assert(duration>=59 && duration<61);

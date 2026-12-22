@@ -637,6 +637,7 @@
   async function start() {
     try {
       session = await MONC.requireSession();
+      window.WonderSubmission?.start(session?.user?.id);
       if (!session || !(await MONC.requireConsent())) return;
       const url = new URL(location.href);
       if (url.searchParams.get('access') === 'admin') {
@@ -800,20 +801,25 @@
     controls.forEach(el => { el.disabled = true; });
     const isMemo = !culture && !draft.file && !family(current.mission)?.audio;
     busy = true; feedback.textContent = isMemo ? '메모를 저장하는 중이에요.' : '답변을 제출하는 중이에요.';
-    let path;
+    const target={source:'challenge',mission:current.mission.id};
+    let path, transfer;
     try {
       const payload = {id:current.mission.id, body, shared, request_id:draft.requestId};
       if (draft.file) {
         path = session.user.id + '/' + current.mission.id + '/' + draft.requestId + '.' + draft.extension;
         if (!draft.uploaded) {
+          transfer=window.WonderSubmission?.attempt(target,'upload');
           const {error} = await storage().upload(path, draft.file, {upsert:false,contentType:formats[draft.extension]});
           if (error && Number(error.statusCode || error.status) !== 409 && !/already exists|duplicate/i.test(error.message || '')) throw error;
-          draft.uploaded = true;
+          transfer?.done();draft.uploaded = true;
         }
         payload.file_id = draft.requestId; payload.extension = draft.extension;
       }
-      await rpc('submit', payload);
+      const send=()=>rpc('submit', payload);
+      if(window.WonderSubmission) await WonderSubmission.submit(target,payload,send);
+      else await send();
     } catch (e) {
+      transfer?.fail(e);
       if (e.code === '23505') {
         try { await loadMission(current.mission.id); if (current.answers.some(a => a.mine)) { freshDraft(); notice.textContent='이미 제출한 답변을 확인해 주세요.'; return; } } catch (_) {}
       }
