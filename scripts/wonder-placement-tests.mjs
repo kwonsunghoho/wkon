@@ -280,4 +280,10 @@ export async function checkPlacement({ db, q, json, as, ids, yes, deny, pol }) {
     (await join()).state === 'enrolled' && (await api('training', { app: freshResult.app })).receipt.enrolled,
     '관리자 배정 후 훈련 기록 연결',
   );
+  await db.exec('reset role');
+  await db.exec(await readFile('supabase/migrations/20261222095500_wonder_enrolled_class.sql', 'utf8'));
+  await q("update wonder_private.applications set final_at=null,reply=null,tuition_pay='pending' where id=$1", [a]);
+  await as(student);
+  const receipt = (await api('training', { app: a })).receipt;
+  yes(receipt.enrolled && receipt.class === '1반' && !receipt.reply && !receipt.final_result, '관리자 확정 시 발표와 독립된 반 조회');
 }

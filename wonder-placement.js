@@ -116,12 +116,11 @@ export function registration(host, desk, person, refresh, settingsUrl) {
     help = byId('wpHelp'),
     panel = host.querySelector('.wp');
   let scope = 'all';
+  const complete = rows.length > 0 && rows.every((r) => r.enrollment_id || r.class_id);
+  if (complete) mode.value = 'confirm';
   const eligible = (r) =>
-    r.seq &&
-    !r.class_id &&
-    !r.enrollment_id &&
-    r.reply !== 'declined' &&
-    (mode.value === 'plan' || (mode.value === 'clear' ? r.planned : stage(r) === '확정 가능'));
+    r.seq && r.reply !== 'declined' &&
+    (mode.value === 'confirm' || (!r.class_id && !r.enrollment_id && (mode.value !== 'clear' || !!r.planned)));
   const picked = () => rows.filter((r) => selected.has(r.id));
   function update() {
     const group = groups.find((g) => g.id === target.value);
@@ -142,8 +141,26 @@ export function registration(host, desk, person, refresh, settingsUrl) {
     save.textContent = clear ? '해제' : formal ? '확정' : '저장';
     const total = group && count(group.id) + chosen.filter((r) => r.planned !== group.id).length;
     let block = '';
-    if (formal && !desk.program.policy.training_start) block = '모집 설정에서 교육 시작일을 정해 주세요.';
+    const waiting = formal ? chosen.filter((r) => stage(r) !== '확정 가능') : [];
+    if (complete || chosen.some((r) => r.enrollment_id || r.class_id)) {
+      help.textContent = complete
+        ? '전원 정식 배정 완료 · 이미 등록된 학생은 중복 확정할 수 없습니다.'
+        : '이미 정식 배정된 학생이 있습니다. 확정 가능 필터에서 선택해 주세요.';
+      help.classList.remove('wp-error');
+      save.disabled = true;
+      return;
+    }
+    if (waiting.length) {
+      const needs = [
+        ['합격 발표', waiting.filter((r) => stage(r) === '발표 전').length],
+        ['등록 수락', waiting.filter((r) => r.reply !== 'accepted').length],
+        ['수강료 확인', waiting.filter((r) => r.tuition_pay !== 'confirmed').length],
+      ];
+      block = '확정 전 필요 항목 · ' + needs.filter(([, n]) => n).map(([step, n]) => step + ' ' + n + '명').join(' · ');
+    } else if (formal && !desk.program.policy.training_start) block = '모집 설정에서 교육 시작일을 정해 주세요.';
     else if (formal && group && !group.capacity) block = '반 설정에서 정원을 먼저 저장해 주세요.';
+    else if (formal && new Set(chosen.map((r) => r.planned).filter(Boolean)).size > 1)
+      block = '가배정된 반이 다릅니다. 위에서 한 반을 누른 뒤 전체 선택해 주세요.';
     else if (formal && group && chosen.some((r) => r.planned && r.planned !== group.id))
       block = '가배정된 반이 다릅니다. 먼저 가배정을 변경해 주세요.';
     else if (!clear && group?.capacity && total > group.capacity) block = '정원 ' + group.capacity + '명을 초과합니다.';
@@ -197,7 +214,7 @@ export function registration(host, desk, person, refresh, settingsUrl) {
       <button data-app="${h(r.id)}">${h(r.name)}</button>
       ${availability(r, first)}
       <span class="wp-state">${h(stage(r))}</span>
-      <span class="wp-pay">${r.reply ? h(label(r.reply)) : '등록 대기'} · 수강료 ${h(label(r.tuition_pay))}</span>
+      <span class="wp-pay">${r.enrollment_id ? '등록 완료' : r.reply ? h(label(r.reply)) : '등록 대기'} · 수강료 ${h(label(r.tuition_pay))}</span>
       <strong class="wp-class">${classId(r) ? h(name(classId(r))) + (r.planned ? ' 가배정' : ' 확정') : '미배정'}</strong>
       </div>`,
         )
@@ -210,8 +227,9 @@ export function registration(host, desk, person, refresh, settingsUrl) {
   }
   function autoTarget() {
     if (mode.value === 'confirm') {
-      const first = picked()[0]?.planned;
-      target.value = first && picked().every((r) => r.planned === first) ? first : '';
+      const plans = new Set(picked().map((r) => r.planned).filter(Boolean));
+      if (plans.size) target.value = plans.size === 1 ? [...plans][0] : '';
+      else if (!selected.size) target.value = name(scope) ? scope : '';
     }
   }
   for (const button of panel.querySelectorAll('[data-show]'))

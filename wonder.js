@@ -222,6 +222,10 @@ async function openApplication() {
     notice('현재 접수 기간이 아닙니다.');
     return;
   }
+  if (record.enrolled && (record.direct || !record.final_result)) {
+    location.replace('wonder-training.html?app=' + encodeURIComponent(record.id));
+    return;
+  }
   if (record.direct) {
     location.replace('wonder-join.html');
     return;

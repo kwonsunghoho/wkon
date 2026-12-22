@@ -15,7 +15,7 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261208-review-submission-order';
-import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-join';
+import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-pick';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-teachers';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261216-week-plan';
