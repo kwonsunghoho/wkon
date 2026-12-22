@@ -71,6 +71,15 @@ export async function checkWeekPlan({ db, json, as, ids, deny, yes }) {
   assert.equal(new Date(dates.at(-1)).getUTCDay(),1);
   const lessons=dates.flatMap((d,i)=>[['보이스','audio'],['스피치','video'],['답변','text'],['기업분석','text']].map(([title,kind])=>
     newItem(d,{title,kind,prompt:'안내 '+i+'\n"문장"\t연습'})));
+  // 반마다 쉬는 주가 달라도 내부 일괄 편성은 교육 주차와 요일을 유지한다.
+  const tuesday=calendarFor({...empty,break_start:dates[25]});
+  const saturday=calendarFor({...empty,break_start:dates[20]});
+  const source=tuesday.flatMap(w=>w.days.map(day=>newItem(day,{title:'발성',kind:'audio'})));
+  const copied=parseSheet(exportSheet(source,tuesday),saturday);
+  assert.deepEqual(copied.map(t=>t.day),saturday.flatMap(w=>w.days));
+  assert.notEqual(copied[20].day,source[20].day);
+  assert.notEqual(copied[20].series,source[20].series);
+  assert.equal(combine(copied,copied,empty.today).skipped,30);
   const sheet=exportSheet(lessons,calendar);
   const parsed=parseSheet(sheet,calendar);
   assert.equal(exportSheet(parsed,calendar),sheet);

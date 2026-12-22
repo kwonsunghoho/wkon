@@ -215,7 +215,7 @@ async function render() {
   }
   if (tab === 'week-plan') {
     const program = gid;
-    const { weekPlan } = await import('./wonder-week-manager.js?v=20261222-break');
+    const { weekPlan } = await import('./wonder-week-manager.js?v=20261222-simple');
     if (tab === 'week-plan' && gid === program) await weekPlan(host, desk);
     return;
   }
