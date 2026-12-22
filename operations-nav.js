@@ -16,14 +16,14 @@ window.StaffNav=(()=>{
   }
   const title=main.querySelector('.ops-heading h1');
   if(title)title.textContent=personal?'학원 운영':'수업·업무 관리';
-  const active=({schedule:personal?'schedule':'today',report:'work',learn:'work',staff:'work',term:'class',intake:personal?'sales':'intake'})[key]||key;
+  const active=({content:'today',schedule:personal?'schedule':'today',report:'work',learn:'work',staff:'work',term:'class',intake:personal?'sales':'intake'})[key]||key;
   const entries=[
    [d.allowed||d.work||d.schedule,'today','오늘',ops+'today'],
    [canClass,'class',personal?'내 수업':'반 관리',school+'#term'],
    [personal&&d.schedule,'schedule','일정',ops+'schedule'],
    [!personal&&(d.intake??canClass)&&d.stage3!==false,'intake','상담·등록',school+'#intake'],
    [d.work,'work',personal?'내 업무':'직원 업무',ops+'work'],
-   [d.work&&typeof d.management==='boolean','sales',personal?'내 실적':'매출 관리',ops+'sales']
+   [d.work&&typeof d.management==='boolean','sales',(d.sales_all??!personal)?'매출 관리':'내 실적',ops+'sales']
   ].filter(x=>x[0]);
   const links=entries.map(([,id,label,url])=>'<a href="'+url+'"'+(active===id?' aria-current="page"':'')+'>'+label+'</a>').join('');
   if(root.dataset.key!==links){

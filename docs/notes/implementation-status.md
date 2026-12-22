@@ -4,6 +4,8 @@
 
 ## 학원 운영 · 직원별 화면
 
+2026-12-22 [직급별 기본값 및 직원 권한 편집](../../supabase/migrations/20261222143100_monc_staff_profiles.sql)을 운영 DB에 적용했다(이력 20261222135543). 기존 직원과 직무 부여 내역은 적용 전후 동일하다. 직급별 기본값은 신규 등록과 직급 변경·기본값 복원 시 적용하고 기존 직원은 개별 저장 전까지 종전 권한을 읽는다. 직원별 변경 검증에는 가상 계정을 사용한다.
+
 2026-12-22 운영 DB에 [공유 메모 보관·복원](../../supabase/migrations/20261222131500_monc_memo_recovery.sql), [반별 과제 수](../../supabase/migrations/20261222131600_monc_class_task_totals.sql), [직원별 업무·매출](../../supabase/migrations/20261222143000_monc_staff_desks.sql)을 monc_memo_recovery_class_totals_staff_desks 한 건으로 적용했다. 세 파일은 다시 실행하지 않는다. 운영 함수의 메모 복원·과제 수·상담자별 조회 범위와 직접 호출 제한을 확인했다. 금액 및 화면 예시는 가상 계정으로 검증했다.
 
 ## 원더몬크 수업 일정

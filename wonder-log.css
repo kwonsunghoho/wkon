@@ -1241,3 +1241,50 @@ body.log-page {
 #app #staff .primary { color:white; background:#1b3a6b; width:100%; border:none; min-height:46px; }
 #app #staff button:hover { background:#e3edfa; color:#16345c; }
 #staff #result:not(:empty) { padding-top:12px; font-weight:650; }
+
+/* 선생님이 현재 학생과 수업 위치를 확인하면서 전환한다. */
+#bar .wl-switch {
+  display:flex; align-items:stretch; min-width:0; margin-left:auto;
+  border-radius:12px; border:1px solid #bdcfe7; box-shadow:0 2px 0 #dce6f4;
+  background:linear-gradient(#fff,#f0f6ff); overflow:hidden;
+}
+#bar .wl-switch button {
+  border:0; border-radius:0; background:none; box-shadow:none; color:var(--blue);
+  min-height:40px; min-width:38px; padding:0 8px; flex-shrink:0;
+}
+#bar .wl-switch button:hover, #panel .wl-picker button:hover { background:#e1edff }
+#bar .wl-switch button:focus-visible { outline-offset:-3px }
+#bar .wl-switch [data-action=students] { gap:7px; padding:0 12px; flex-shrink:1 }
+#bar .wl-switch [data-action=previous] { border-right:1px solid #d0deef }
+#bar .wl-switch [data-action=next] { border-left:1px solid #d0deef }
+.wl-switch b { font-size:16px; overflow-wrap:anywhere; line-height:1.2 }
+.wl-switch span { white-space:nowrap; color:#516889; font-size:13px }
+.wl-switch svg { flex:none }
+#panel:has(.wl-picker) { box-sizing:border-box; width:min(430px,94vw); border:1px solid #cddcf0; padding:20px }
+#panel:has(.wl-picker) header { margin-bottom:12px }
+#panel .wl-groups, #panel .wl-people { display:grid; gap:8px; grid-template-columns:repeat(3,minmax(0,1fr)) }
+#panel .wl-groups { display:flex; gap:4px; border-radius:12px; padding:4px; background:#edf3fb }
+#panel .wl-groups button { flex:1; min-height:40px; padding:5px }
+#panel .wl-groups [aria-pressed=true] { background:#fff; color:#163d71; box-shadow:0 2px 5px #12335c25 }
+#panel .wl-picker p { margin:16px 0 10px; font-size:14px; font-weight:700; color:#52667f }
+#panel .wl-people button {
+  border:1px solid #cbd9eb; background:linear-gradient(#fff,#f8fbff); box-shadow:0 2px 0 #e0e9f5;
+  border-radius:11px; min-height:50px; font-size:16px; gap:4px; padding:6px; overflow-wrap:anywhere;
+}
+#panel .wl-people [aria-current=true] { color:white; background:linear-gradient(#285b9f,#173b70); border-color:#173c6e; box-shadow:0 2px 0 #102c53 }
+@media(max-width:1100px) {
+  #bar .line:first-child:has(.wl-switch) { gap:6px; flex-wrap:wrap; padding:6px 12px }
+  #bar .line:has(.wl-switch) #save { margin-left:auto; padding-inline:1px }
+  #bar .line:has(.wl-switch) h1 { font-size:17px }
+  #bar .line:has(.wl-switch) .mark { display:none }
+  #bar .wl-switch button { min-width:36px; padding:0 6px }
+  #bar .wl-switch [data-action=students] { gap:4px; padding:0 7px }
+  .wl-switch b { font-size:15px }
+}
+@media(max-width:370px) {
+  #bar .line:has(.wl-switch) h1 { font-size:14px }
+  #bar .line:first-child:has(.wl-switch) { padding-inline:6px; gap:3px }
+  #bar .wl-switch button { min-width:32px; padding:0 4px }
+  #bar .wl-switch [data-action=students] { padding:0 5px }
+  #panel:has(.wl-picker) { padding:14px }
+}

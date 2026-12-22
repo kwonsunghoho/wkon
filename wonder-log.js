@@ -53,6 +53,7 @@ function notice(s) {
   timer = setTimeout(() => ($('notice').hidden = true), 4000);
 }
 function error(s) {
+  root.inert=false;
   if (panel.open) panel.close();
   root.innerHTML =
     '<div class="empty"><h1>원더로그</h1><p>' +
@@ -103,18 +104,21 @@ function question(key, title) {
     '"></div></div>'
   );
 }
+// 서식 도구와 글꼴이 늦게 표시돼도 방금 선택하거나 편집한 문항을 우선한다.
+let teacherAnchor = null;
 function jumpTo(id) {
   const el = $(id) || $(id.split('.')[0]);
   if (!el) return;
   panel.close();
+  if (info.teacher) teacherAnchor = el;
   here = el.id;
   el.scrollIntoView({ block: 'start' });
   locate();
 }
 function locate() {
-  if (!n || n.closed) return;
+  if (!n || n.closed || (panel.open && panel.querySelector('.wl-picker'))) return;
   const top = $('bar').getBoundingClientRect().bottom + 95;
-  const active =
+  const active = (teacherAnchor?.isConnected && teacherAnchor) ||
     all('#book section[id],#book .question[id]')
       .filter((x) => x.getBoundingClientRect().top <= top)
       .at(-1) || document.querySelector('#book section');
@@ -164,7 +168,7 @@ function rosterView() {
 }
 function layout() {
   const b = info.book;
-  const students = roster.filter((s) => !s.mine && s.group === b.grp);
+  const students = classmates();
   const nav = sections
     .map(
       (s) =>
@@ -181,12 +185,8 @@ function layout() {
     '" aria-label="뒤로">‹</a>' +
     '<h1><span class="mark">' +
     symbols.book +
-    '</span>원더로그</h1><strong>' +
-    h(b.student_name) +
-    ' · ' +
-    h(b.class_name) +
-    '</strong>' +
-    (info.teacher && students.length > 1 ? btn('next', '다음 학생 →') : '') +
+    '</span>원더로그</h1>' +
+    studentTools(b, students) +
     '<button id="save" aria-live="polite" data-action="retry">연결 중</button></div>' +
     '<div class="line sub"><span id="where"></span><span id="peers"></span></div><div class="tools">' +
     actions() +
@@ -256,8 +256,44 @@ function layout() {
   });
   refresh();
   const initial = location.hash.slice(1) || (current.searchParams.get('trial') === '1' && 'w2.q2') || localStorage.getItem('place:' + info.user + ':' + app);
+  if (info.teacher) {
+    const followScroll = () => {
+      if (!teacherAnchor || panel.open) return;
+      teacherAnchor = null;
+      requestAnimationFrame(locate);
+    };
+    document.addEventListener('wheel', followScroll, { passive: true });
+    document.addEventListener('touchmove', followScroll, { passive: true });
+    document.addEventListener('scrollend', () => {
+      if (!teacherAnchor || teacherAnchor.contains(document.activeElement)) return;
+      const rect = teacherAnchor.getBoundingClientRect();
+      if (rect.bottom <= $('bar')?.getBoundingClientRect().bottom || rect.top >= innerHeight) followScroll();
+    });
+    document.addEventListener('keydown', e => {
+      if (!e.target.isContentEditable && ['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(e.key)) followScroll();
+    });
+    const trackField = e => {
+      if (!e.target.closest('[data-field]')) return;
+      const question = e.target.closest('.question[id],section[id]');
+      if (teacherAnchor === question) return;
+      teacherAnchor = question;
+      locate();
+    };
+    document.addEventListener('focusin', trackField);
+    document.addEventListener('input', trackField);
+  }
   if (initial) jumpTo(initial);
   else locate();
+  if (initial && teacherAnchor) {
+    const start = teacherAnchor;
+    document.fonts.ready.then(() => {
+      if (teacherAnchor === start && start.isConnected && !n.focused && !panel.open) {
+        resize();
+        start.scrollIntoView({ block: 'start' });
+        locate();
+      }
+    });
+  }
   document.addEventListener('scroll', () => requestAnimationFrame(locate), { passive: true });
 }
 function refresh() {
@@ -279,17 +315,90 @@ function refresh() {
     }
   }
 }
-async function switchStudent() {
-  const list = roster.filter((x) => !x.mine && x.group === info.book.grp);
-  const next = list[(list.findIndex((r) => r.app === app) + 1) % list.length];
-  document.activeElement.blur();
-  await new Promise((r) => setTimeout(r, 50));
-  for (let i = 0; i < 40 && (n.queue.length || n.atomic || n.composing); i++)
-    await new Promise((r) => setTimeout(r, 80));
-  if (n.queue.length || n.atomic || n.composing) return notice('현재 학생 기록을 저장한 뒤 이동해 주세요.');
-  n.close();
-  root.replaceChildren();
-  location.replace(addr(next.app) + '#' + here);
+function classmates() {
+  if (!info.teacher) return [];
+  const currentRow = roster.find(r => r.app === app);
+  return currentRow ? roster.filter(r => !r.mine && r.program === currentRow.program && r.trial === currentRow.trial) : [];
+}
+function studentTools(book, rows) {
+  const name = h(book.student_name), group = h(book.class_name);
+  if (rows.length < 2) return '<strong>' + name + ' · ' + group + '</strong>';
+  const step = rows.filter(r => r.group === book.grp).length > 1;
+  const arrow = (prev) => btn(prev?'previous':'next',
+    '<svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="' +
+    (prev?'M13 4l-6 6 6 6':'M7 4l6 6-6 6') + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    'aria-label="' + (prev?'이전':'다음') + ' 학생" title="' + (prev?'이전':'다음') + ' 학생"');
+  return '<div class="wl-switch" role="group" aria-label="학생 전환">' +
+    (step ? arrow(true) : '') +
+    btn('students','<span>' + group + '</span><b>' + name + '</b><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      'aria-haspopup="dialog" aria-label="' + group + ' ' + name + ' · 학생 선택"') +
+    (step ? arrow(false) : '') + '</div>';
+}
+function chooseStudent() {
+  const rows = classmates();
+  if (rows.length<2 || changing || n.closed) return;
+  const groups = new Map(rows.map(r=>[r.group,r.class]));
+  modal('학생 선택','<div class="wl-picker">' +
+    (groups.size>1 ? '<div class="wl-groups" role="group" aria-label="반 선택">' +
+      [...groups].map(([id,name])=>btn('chooseClass',h(name),'data-group="'+h(id)+'"')).join('') + '</div>' : '') +
+    '<p aria-live="polite"></p><div class="wl-people"></div></div>');
+  const picker = panel.querySelector('.wl-picker');
+  const tabs = [...picker.querySelectorAll('[data-group]')];
+  const draw = group => {
+    const list = rows.filter(r=>r.group===group);
+    tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.group===group)));
+    picker.querySelector('p').textContent=groups.get(group)+' · '+list.length+'명';
+    picker.querySelector('.wl-people').innerHTML=list.map(r=>btn('student',
+      (r.app===app?'<span aria-hidden="true">✓</span>':'') + h(r.name),
+      'data-student="'+h(r.app)+'"'+(r.app===app?' aria-current="true"':''))).join('');
+  };
+  tabs.forEach(t=>t.onclick=()=>draw(t.dataset.group));
+  draw(info.book.grp);
+}
+let changing=false;
+async function switchStudent(target, direction=0) {
+  if (changing || n.closed || !info.teacher) return;
+  const rows=classmates();
+  const list=rows.filter(r=>r.group===info.book.grp);
+  const index=list.findIndex(r=>r.app===app);
+  const next=direction ? list[(index+direction+list.length)%list.length] : rows.find(r=>r.app===target);
+  if (!next || index<0) return;
+  const position=here;
+  if (panel.open) panel.close();
+  if (next.app===app) return;
+  if (!navigator.onLine) return notice('연결이 끊겨 이동하지 않았어요. 연결 후 다시 선택해 주세요.');
+  changing=true;
+  document.activeElement?.blur();
+  root.inert=true;
+  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  let navigating=false, timeout;
+  try {
+    // 한글 조합과 마지막 입력이 끝난 뒤, 전송 대기 중인 변경까지 서버가 확인해야 이동한다.
+    await pause(60);
+    const pending=()=>n.queue.length || n.atomic || n.composing;
+    const special=n.atomic;
+    if (pending()) n.schedule(0);
+    if (pending()) notice('현재 학생 기록을 저장하고 있어요.');
+    for(let i=0;i<60 && pending() && !n.closed;i++) await pause(80);
+    if (n.closed || special?.conflict) return;
+    if (pending()) return notice('저장되지 않아 이동하지 않았어요. 저장 상태를 누른 뒤 다시 시도해 주세요.');
+    notice(next.name+' 학생의 원더로그를 여는 중입니다.');
+    const fresh=await Promise.race([rpc('list',{}),new Promise((_,reject)=>{timeout=setTimeout(reject,6000);})]);
+    if (n.closed) return;
+    if (!fresh.some(r=>!r.mine && r.app===next.app && r.group===next.group && r.trial===next.trial)) {
+      return notice('배정이나 권한이 변경됐어요. 명단을 다시 확인해 주세요.');
+    }
+    if (pending() || !navigator.onLine) return notice('연결과 저장 상태를 확인한 뒤 다시 시도해 주세요.');
+    // 새 문서는 새 페이지에서 열고 기존 실시간 연결은 pagehide에서 정리한다.
+    location.replace(addr(next.app)+'#'+position);
+    navigating=true;
+  } catch {
+    notice('학생 명단을 확인하지 못해 이동하지 않았어요. 잠시 후 다시 시도해 주세요.');
+  } finally {
+    clearTimeout(timeout);
+    changing=false;
+    if (!navigating || n.closed) root.inert=false;
+  }
 }
 const items = new Map();
 const disabled = () => (readOnly ? 'disabled' : '');
@@ -789,8 +898,15 @@ document.addEventListener('click', async (e) => {
       case 'retry':
         n.schedule(0);
         break;
+      case 'students':
+        chooseStudent();
+        break;
+      case 'student':
+        await switchStudent(b.dataset.student);
+        break;
+      case 'previous':
       case 'next':
-        await switchStudent();
+        await switchStudent(null, action==='next'?1:-1);
         break;
       case 'format': {
         const { q, undo } = n.inputs.get(n.focused);
@@ -895,7 +1011,7 @@ async function init() {
   if (!app) return rosterView();
   if (!roster.some((r) => r.app === app)) return error('열 수 있는 기록이 없습니다.');
   progress.textContent = '편집기 준비 중 · 4/5';
-  ({Notebook, rpc, snapshot} = await import('./wonder-log-sync.js'));
+  ({Notebook, rpc, snapshot} = await import('./wonder-log-sync.js?v=1222switch'));
   progress.textContent = '수업 기록 불러오는 중 · 5/5';
   n = new Notebook(app, {
     status: (s) => {

@@ -30,7 +30,11 @@
    let [start,end]=monthBounds();start=U.shift(start,-7);end=U.shift(end,7);
    if(S.view==='slots'&&S.tab==='schedule'){start=S.date;end=U.shift(start,90);}
    const jobs=[];
-   if(S.tab==='sales'){
+   if(S.tab==='staff'&&S.staff_profiles){
+    jobs.push(api('staff_profiles').then(r=>S.profiles=r));
+   }else if(S.tab==='content'){
+    jobs.push(api('access').then(r=>{if(!r.content)throw Error('forbidden');}));
+   }else if(S.tab==='sales'){
     const month=S.salesMonth||U.today().slice(0,7);
     jobs.push(api('work_sales_month',{day:month+'-01'}).then(x=>S.sales=x),getInbox());
    }else{
@@ -44,10 +48,11 @@
  function render(){
   document.querySelectorAll('[data-tab]').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');b.hidden=b.dataset.tab==='staff'?!(S.staff_admin??S.admin):b.dataset.tab==='schedule'?!S.schedule:['work','learn','report'].includes(b.dataset.tab)?!S.work:false;});
   window.StaffNav?.paint(S,S.tab);
-  $('#opsTitle').textContent={sales:S.management?'매출 관리':'내 실적',today:'오늘',schedule:'학원 일정',work:'업무·공지',learn:'매뉴얼·교육',report:'성과·보고',staff:'직원 권한'}[S.tab];
-  $('#opsSubtitle').textContent=S.tab==='today'?dateLabel(U.today()):S.tab==='schedule'?'수업과 상담, 함께 확인할 일정':S.tab==='learn'?'직무별 교육과 반복 업무':S.tab==='report'?'기간별 업무 현황과 월간 MVP':S.tab==='work'?'내가 맡은 일과 확인할 공지':'홈페이지 회원에게 필요한 메뉴만 연결합니다.';
+  $('#main').classList.toggle('profiles-mode',S.tab==='staff'&&!!S.staff_profiles);
+  $('#opsTitle').textContent={content:'홈페이지 편집',sales:(S.sales_all??S.management)?'매출 관리':'내 실적',today:'오늘',schedule:'학원 일정',work:'업무·공지',learn:'매뉴얼·교육',report:'성과·보고',staff:'직원 권한'}[S.tab];
+  $('#opsSubtitle').textContent=S.tab==='content'?'메인 배너와 유튜브를 관리합니다.':S.tab==='today'?dateLabel(U.today()):S.tab==='schedule'?'수업과 상담, 함께 확인할 일정':S.tab==='learn'?'직무별 교육과 반복 업무':S.tab==='report'?'기간별 업무 현황과 월간 MVP':S.tab==='work'?'내가 맡은 일과 확인할 공지':'홈페이지 회원에게 필요한 메뉴만 연결합니다.';
   updateBell();$('#main').classList.toggle('team-mode',S.tab==='schedule');$('#main').classList.toggle('work-mode',S.tab==='work');$('#opsTools').innerHTML='';
-  if(S.tab==='sales')renderSales();else if(S.tab==='today')renderToday();else if(S.tab==='schedule')renderSchedule();else if(S.tab==='work')renderWork();else if(S.tab==='staff')renderStaff();else center.render();
+  if(S.tab==='content')window.MoncHomeEditor($('#opsContent'));else if(S.tab==='sales')renderSales();else if(S.tab==='today')renderToday();else if(S.tab==='schedule')renderSchedule();else if(S.tab==='work')renderWork();else if(S.tab==='staff')renderStaff();else center.render();
  }
  function renderSales(){
   const r=S.sales,month=r.month.slice(0,7),[year,m]=month.split('-').map(Number);
@@ -81,7 +86,7 @@
   $('#opsTools').innerHTML=`<div class="day-top">
     <div><h2>오늘</h2><span>${E(dateLabel(U.today()))}</span><button id="dayRefresh" type="button" aria-label="새로고침">↻</button></div>
     <div>${S.researcher?(S.intake?'<a href="academy-desk.html#intake">상담·등록</a>':''):(S.schedule?'<a href="#schedule">통합 일정</a>':'')}${S.work?button('＋ 업무 등록','id="opAddWork" class="primary"'):''}</div>
-   </div>${team.headsUp()}<span id="opsFollow"></span>`;
+   </div>${S.content||S.researcher&&S.staff_admin?'<div class="pf-links">'+(S.content?'<a href="#content">홈 편집 ›</a>':'')+(S.researcher&&S.staff_admin?'<a href="#staff">직원 권한 ›</a>':'')+'</div>':''}${team.headsUp()}<span id="opsFollow"></span>`;
   $('#dayRefresh').onclick=refresh;
   const follow=$('#opsFollow');
   if(S.work&&window.MONC?.sb)Promise.resolve(MONC.sb.rpc('academy_api',{p_action:'learn_inbox',p:{}})).then(({data})=>{
@@ -191,6 +196,7 @@
  }
 
  function renderStaff(){
+  if(S.staff_profiles)return window.MoncProfiles({S,$,E,api,write,show,close,refresh,message}).render();
   $('#opsTools').innerHTML=`<form id="opMemberSearch" class="ops-filter"><label>홈페이지 회원 찾기<input name="query" minlength="2" required placeholder="이름 또는 이메일"></label><button class="primary">회원 검색</button></form><div id="opMembers"></div>`;
   $('#opsContent').innerHTML=panel('등록된 직원',S.staff.map(s=>`<div class="ops-staff-row ops-row"><div><strong>${E(s.name)}</strong><p class="ops-caption">${s.active?[s.schedule?'일정':'',s.work?'업무·공지':''].filter(Boolean).join(' · ')||'메뉴 미부여':'비활성'}${!s.member_id?' · 계정 연결 없음':''}</p></div>${s.member_id?button('권한 수정',`data-staff="${s.id}"`):''}</div>`).join(''));
  }
@@ -480,7 +486,7 @@
  });
  window.addEventListener('pageshow',e=>{if(e.persisted&&!dialog.open&&S.me)refresh();});
  function canOpen(view){
-  return view==='today'||(view==='schedule'&&S.schedule)||(view==='work'&&S.work)||
+  return view==='today'||(view==='content'&&S.content)||(view==='schedule'&&S.schedule)||(view==='work'&&S.work)||
     (view==='sales'&&typeof S.management==='boolean'&&S.work)||(['learn','report'].includes(view)&&S.work&&!S.researcher)||(view==='staff'&&S.staff_admin);
  }
  async function init(){try{if(!await MONC.requireSession()||!await MONC.requireConsent())return;Object.assign(S,await api('bootstrap'));window.MoncDraft?.identify(S.me);$('#opsIdentity').textContent=name(S.me);$('#opsAdmin').hidden=!S.management;
@@ -488,6 +494,6 @@
   const view=location.hash.slice(1);
   if(canOpen(view))S.tab=view;
   $('#opsApp').hidden=false;window.MoncHub?.staff();await refresh();}catch(e){message(errorText(e),true);}}
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&S.me)refresh();});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&S.me&&S.tab!=='content')refresh();});
  init();
 })();

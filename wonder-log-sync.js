@@ -191,6 +191,7 @@ export class Notebook {
       this.queue.splice(0, changes.length);
       if (special) {
         this.atomic = null;
+        special.conflict = !!data.conflict;
         if (data.conflict) this.events.notice('다른 편집이 먼저 저장됐어요. 최신 내용을 확인해 주세요.');
       }
       this.error = false;

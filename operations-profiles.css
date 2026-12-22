@@ -1,0 +1,128 @@
+/* 직원 목록과 권한 편집만 범위를 한정한다. */
+#main.profiles-mode .ops-subhead{display:none}
+.pf-board,.pf-editor,.pf-links{color:#172d46;font:15px/1.48 MoncDesk,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.022em;word-break:keep-all}
+.pf-board *,.pf-editor *{box-sizing:border-box}
+.pf-links{display:flex;gap:20px;margin:-4px 0 15px}
+.pf-links a{color:#234e7a;text-decoration:none;font-weight:650}
+.pf-heading,.pf-sub,.pf-option,.pf-save,.pf-person-info>span{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pf-heading{margin:22px 0 18px}
+#main .pf-heading h2{font-size:23px;margin:0}
+#main .pf-heading p{font-size:14px;margin:5px 0 0;color:#576883}
+#main #pfAdd,#opsDialog #pfCheck,#opsDialog #pfSave{background:#173d70;color:white;font-size:15px;font-weight:700;white-space:nowrap;padding:0 20px;border:none;border-radius:11px;min-height:44px}
+.pf-list{border:1px solid #dbe3ed;background:white;border-radius:17px;box-shadow:0 5px 20px #12365a08;overflow:hidden}
+#main button.pf-person{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:16px;align-items:center;border:0;border-radius:0;border-bottom:1px solid #e9eef5;background:white;color:#1b304b;padding:19px 22px;box-shadow:none;text-align:left;line-height:1.45;font-weight:500}
+#main button.pf-person:last-child{border-bottom:0}
+#main button.pf-person:hover{background:#f6f9fe}
+.pf-initial{width:44px;height:44px;background:#ebf1fb;color:#31547e;display:grid;place-items:center;font-size:17px;font-weight:750;border-radius:50%}
+.pf-person-info>span{justify-content:flex-start;flex-wrap:wrap;gap:6px}
+.pf-person-info b{font-size:17px;font-weight:730;overflow-wrap:anywhere}
+.pf-person-info em{background:#edf2fc;color:#31517e;border-radius:6px;font-size:12px;font-style:normal;padding:3px 7px;font-weight:680}
+.pf-person-info .teacher{background:#e6f5f1;color:#156256}
+.pf-person-info small,.pf-tag,.pf-footnote{font-size:14px;display:block;color:#596b81;font-weight:480}
+.pf-person-info>small{margin-top:4px}
+.pf-next{color:#264e7d;background:#eff4fc;padding:7px 13px;border-radius:9px;font-size:14px;font-weight:640}
+#opsDialog:has(.pf-editor){width:min(780px,94vw);max-width:none;max-height:92dvh;border:0;border-radius:20px;padding:0;overflow:auto;box-shadow:0 24px 80px #0a214e25}
+#opsDialog:has(.pf-editor)::backdrop{background:#0a203e73}
+#opsDialog:has(.pf-editor) .ops-dialog-head{padding:15px 24px;margin:0;position:sticky;top:0;background:white;z-index:4;border-bottom:1px solid #e4ebf4}
+#opsDialog:has(.pf-editor) #opsDialogTitle{font-size:20px;margin:0}
+#opsDialog:has(.pf-editor) #opsDialogBody{margin:0;padding:0;overflow:visible;max-height:none}
+#opsDialog:has(.pf-editor) #opsDialogMessage{margin:0;padding:0 24px}
+#opsDialog:has(.pf-editor) #opsDialogMessage:not(:empty){padding-block:14px}
+#opsDialog .pf-editor{padding:20px 24px 0}
+.pf-fields,.pf-grades,.pf-groups,.pf-find{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pf-fields label,.pf-assign legend,.pf-find label{font-size:14px;color:#52657b;font-weight:620}
+#opsDialog .pf-editor :is(input:not([type=checkbox]),select){display:block;width:100%;margin:6px 0 0;border-radius:10px;padding:9px 12px;height:43px;color:#20334e;background:white;border:1px solid #cbd7e6;font-size:16px;min-width:0}
+#opsDialog .pf-editor :is(select:disabled,input:read-only:not([type=checkbox])){background:#f5f7fb}
+.pf-sub{margin:20px 0 9px;min-height:26px}
+.pf-sub strong{font-size:17px;color:#152d4b}
+#opsDialog #pfReset{background:none;border:none;min-height:29px;box-shadow:none;color:#2d5791;padding:0;font-size:14px;font-weight:620}
+#pfMode,.pf-sub small{font-size:13px;color:#536982}
+#opsDialog .pf-grades button{position:relative;text-align:left;background:#fff;color:#213550;border:1px solid #d5deeb;box-shadow:none;display:grid;padding:13px 16px;border-radius:12px;gap:4px;line-height:1.4;opacity:1}
+#opsDialog .pf-grades button[aria-pressed=true]{background:#eef5ff;color:#163f80;border-color:#3266af;box-shadow:inset 0 0 0 .5px #3266af}
+.pf-grades button:after{content:'';position:absolute;top:16px;right:14px;border:1px solid #b7c6da;width:15px;height:15px;border-radius:50%;box-sizing:border-box}
+.pf-grades button[aria-pressed=true]:after{background:white;border:5px solid #275da5}
+.pf-grades b{font-size:16px}
+.pf-grades small,.pf-option small{color:#556980;display:block;font-size:13px;font-weight:470;margin:0}
+.pf-basics{font-size:14px;color:#346159;background:#f0f8f5;border-radius:9px;margin-top:11px;padding:10px 13px}
+.pf-groups{align-items:start}
+.pf-groups section{border:1px solid #dfe6ef;border-radius:13px;padding:0 16px;background:white;min-width:0}
+.pf-groups section:nth-child(2){grid-row:span 2}
+#opsDialog .pf-groups h3{color:#35547b;font-size:14px;margin:0;padding:13px 0 8px}
+#opsDialog .pf-editor .pf-option{cursor:pointer;display:flex;flex-direction:row;align-items:center;min-height:49px;margin:0;border-top:1px solid #edf1f6;padding:10px 0;color:#203047;font-size:15px;font-weight:590}
+#opsDialog .pf-editor .pf-option input{appearance:none;flex:none;display:block;width:39px;min-width:39px;height:23px;min-height:0;padding:0;border:none;border-radius:14px;background:#c7d2e1;cursor:pointer;margin:0;box-shadow:none}
+#opsDialog .pf-editor .pf-option input:before{content:"";display:block;background:white;width:17px;height:17px;margin:3px;border-radius:50%;box-shadow:0 1px 3px #112f5738}
+#opsDialog .pf-editor .pf-option input:checked{background:#205b9f}
+#opsDialog .pf-editor .pf-option input:checked:before{transform:translateX(16px)}
+#opsDialog .pf-editor .pf-option input:disabled{opacity:.56;cursor:default}
+#opsDialog .pf-editor .pf-option input:focus-visible{outline:3px solid #7baae3;outline-offset:3px}
+#opsDialog .pf-assign{margin:0;padding:0 0 12px;border:none;min-width:0}
+#opsDialog .pf-assign legend{color:#203047;padding:5px 0 1px;font-size:15px}
+#pfTargets label{display:flex;align-items:center;gap:7px;min-height:38px}
+#pfTargets input{width:18px;height:18px}
+#opsDialog .pf-footnote{margin:12px 0;line-height:1.55}
+#opsDialog .pf-save{position:sticky;bottom:0;background:white;border-top:1px solid #e5eaf2;padding:13px 0 calc(13px + env(safe-area-inset-bottom));z-index:2}
+#pfDiff{font-weight:650;font-size:15px}
+#opsDialog #pfCheck:disabled{background:#dce5f0;color:#5c7089;opacity:1}
+.pf-confirm ul{padding:12px 18px 12px 36px;background:#f5f8fd;border-radius:12px;line-height:1.95}
+#opsDialog .pf-find{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+#pfMatches{display:grid;gap:8px;padding:16px 24px 24px}
+#pfMatches button{word-break:break-all;text-align:left}
+@media(max-width:650px){
+ .pf-heading{align-items:flex-start;margin-top:16px}
+ #main .pf-heading h2{font-size:20px}
+ #main .pf-heading p{font-size:13px;line-height:1.45}
+ #main #pfAdd{font-size:14px;padding-inline:13px;min-height:42px}
+ #main button.pf-person{grid-template-columns:minmax(0,1fr) auto;padding:16px;gap:8px}
+ .pf-initial,.pf-tag{display:none}
+ .pf-person-info small{font-size:13px}
+ .pf-next{padding:8px 9px;font-size:13px}
+ #opsDialog:has(.pf-editor){width:100%;height:100dvh;max-height:100dvh;border-radius:0;margin:0;box-sizing:border-box}
+ #opsDialog:has(.pf-editor) .ops-dialog-head{padding:10px 16px}
+ #opsDialog:has(.pf-editor) #opsDialogTitle{font-size:18px}
+ #opsDialog .pf-editor{padding:16px 16px 0}
+ .pf-grades,.pf-fields,.pf-groups{gap:9px}
+ .pf-groups{grid-template-columns:1fr}
+ #opsDialog .pf-grades button{padding:12px}
+ .pf-grades button:after{right:10px;top:15px}
+ .pf-grades small{font-size:12px}
+ .pf-grades b{font-size:15px}
+ .pf-basics{font-size:13px;padding:10px}
+ .pf-sub{margin-top:14px}
+ #opsDialog .pf-save{padding-block:10px calc(10px + env(safe-area-inset-bottom))}
+}
+#opsDialog .pf-editor #pfTargets:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#opsDialog .pf-editor #pfTargets label{display:flex;align-items:center;gap:7px;border:1px solid #dae4ef;border-radius:9px;color:#304965;font-size:14px;font-weight:550;min-height:40px;padding:6px 10px;overflow-wrap:anywhere;cursor:pointer;max-width:100%}
+#opsDialog .pf-editor #pfTargets label:has(input:checked){border-color:#8eacd6;background:#f1f6fe;color:#174889}
+#opsDialog .pf-editor #pfTargets input{flex:none;width:17px;min-width:17px;max-width:17px;height:17px;min-height:17px;padding:0;margin:0;accent-color:#205b9f}
+#opsDialog .pf-editor .pf-save{box-shadow:0 -5px 8px #fff}
+#opsDialog .pf-editor .pf-confirm h3,#opsDialog .pf-confirm h3{overflow-wrap:anywhere;white-space:normal}
+#main .pf-person .pf-person-info>small{word-break:keep-all;line-height:1.5}
+#main .pf-person .pf-person-info .pf-inactive{color:#677589}
+#main .pf-board .pf-heading p{margin-top:4px}
+#opsDialog .pf-editor .pf-note{font-size:13px;line-height:1.5;color:#64440c;background:#fff7e4;padding:8px 12px;border-radius:9px}
+#opsDialog .pf-editor [hidden]{display:none}
+@media(min-width:960px){
+ #opsDialog:has(.pf-editor:not(.pf-confirm,.pf-find)){width:min(1040px,94vw)}
+ #opsDialog .pf-editor:not(.pf-confirm,.pf-find){padding-top:16px}
+ #opsDialog .pf-groups{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+ #opsDialog .pf-groups section:nth-child(2){grid-row:auto}
+ #opsDialog .pf-grades button{padding:10px 15px}
+ #opsDialog .pf-fields{grid-template-columns:2fr 1fr}
+ #opsDialog .pf-sub{margin:12px 0 7px}
+ #opsDialog .pf-editor .pf-option{min-height:45px;padding-block:8px}
+ #opsDialog .pf-editor .pf-basics{padding:8px 13px}
+ #opsDialog .pf-editor .pf-footnote{margin:9px 0}
+ #opsDialog .pf-editor .pf-save{padding:10px 0}
+}
+@media(max-width:360px){
+ #main button.pf-person{padding:13px}
+ #opsDialog .pf-grades button{padding:10px 8px}
+ .pf-grades button:after{right:7px;top:13px}
+ .pf-grades small{font-size:12px}
+ .pf-grades b{font-size:14px}
+ #opsDialog .pf-basics{padding:9px;font-size:12px}
+}
+#main:has(#homeBannerEditor) #panel-homebanners svg.ic{display:none}
+#main:has(#homeBannerEditor) .ops-panel{min-width:0;margin-top:16px}
+#main:has(#homeBannerEditor) #opsContent fieldset{min-width:0}
+#main:has(#homeBannerEditor) .ops-panel img{max-width:100%}
