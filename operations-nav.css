@@ -241,3 +241,64 @@
  #ctBody .rs-buttons{gap:5px}
  #ctBody .rs-buttons button{min-height:42px;padding:7px 10px}
 }
+/* 계정별 업무 공간 */
+.ac-desk[data-workspace=office] #staffNav:before{content:'수업·업무 관리'}
+#main[data-workspace=personal] .ops-back a:not([hidden]){font-size:14px}
+#main[data-workspace=personal] .ops-tabs,
+#main[data-section=sales] .ops-subhead{display:none}
+#main[data-workspace=office][data-section=work] #opsApp .ops-tabs :is([data-tab=learn],[data-tab=staff]):not([hidden]){display:inline-flex}
+#main[data-section=sales]{max-width:1160px;margin-inline:auto}
+body:has(#staffTop) #navbar,#main[data-workspace=personal] .ops-back{display:none}
+#staffTop{background:#fff;border-bottom:1px solid #dce5ef;position:relative;z-index:1}
+#staffTop>div{display:flex;align-items:center;gap:12px;max-width:1160px;height:60px;margin:auto;padding:0 24px;box-sizing:border-box}
+#staffTop img{width:82px;display:block}
+#staffTop b{font-size:14px;color:#0b5a64;line-height:1;border-left:1px solid #cfdaeb;padding-left:12px}
+#staffTop a:last-child{font-size:14px;color:#254365;text-decoration:none;margin-left:auto;font-weight:600;padding:10px 0}
+#main.ops-main[data-workspace=personal]{margin-top:24px}
+.ac-desk[data-workspace=personal]{padding-top:24px}
+#main[data-workspace=personal] #staffNav a[aria-current=page],.ac-desk[data-workspace=personal] #staffNav a[aria-current=page]{color:#0b5964;border-color:#0b5964}
+#main[data-workspace=personal] .day-top .primary,#main[data-workspace=personal] .sale-head a{background:#104f5a;border-color:#104f5a}
+#main[data-workspace=personal] .ops-panel,#main[data-section=sales] .ops-panel{border:1px solid #d9e3ee;box-shadow:0 5px 16px #25486e07;border-radius:16px}
+@media(max-width:680px){
+ #staffTop>div{height:56px;padding-inline:17px}
+ #main.ops-main[data-workspace=personal]{margin-top:15px}
+ .ac-desk[data-workspace=personal]{padding-top:15px}
+}
+#main .sale-head,#main .sale-head>div,.sale-net,.sale-net dl,.sales-list li{display:flex;justify-content:space-between;align-items:center;gap:16px}
+#main .sale-head{padding:6px 0 18px}
+#main .sale-head h2{font-size:20px;margin:0;letter-spacing:-.04em}
+#main .sale-head button{min-height:40px;min-width:40px;padding:0;font-size:23px;background:white;border:1px solid #d7e2ef;color:#20395d;box-shadow:none;border-radius:12px}
+#main .sale-head button:disabled{opacity:.44}
+#main .sale-head a{background:#193b69;color:white;text-decoration:none;font-size:14px;font-weight:650;padding:11px 15px;border-radius:10px}
+#main .sales-view{font-variant-numeric:tabular-nums;letter-spacing:-.022em}
+#main .sale-net{background:linear-gradient(110deg,#142d50,#21497b);color:white;border-radius:18px;padding:28px 32px;box-shadow:0 8px 18px #12234e13;flex-wrap:wrap}
+#main[data-workspace=personal] .sale-net{background:linear-gradient(115deg,#103a44,#155660)}
+#main .sale-net h3,#main .sale-net dt{color:#e0ecf9;font-size:15px;margin:0;font-weight:550}
+#main .sale-net strong{display:block;font-size:34px;line-height:1.3;letter-spacing:-.045em;margin-top:6px}
+.sale-net dl{gap:clamp(24px,3vw,55px);margin:0}
+.sale-net dl>div{display:grid;gap:6px}
+.sale-net dd{font-size:19px;margin:0;font-weight:650}
+#main .sales-view>p{font-size:14px;color:#51647c;line-height:1.65;margin:13px 0 22px;word-break:keep-all}
+.sales-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr));align-items:start;gap:16px}
+.sales-list{list-style:none;padding:0;margin:0}
+.sales-list li{gap:8px;padding:14px 0;line-height:1.45;border-bottom:1px solid #e4ebf4;flex-wrap:wrap}
+.sales-list li:last-child{border:none;padding-bottom:0}
+.sales-list strong{margin-left:auto;font-size:17px;color:#173760}
+.sales-list b{font-size:16px}
+.sales-list small{display:block;margin-top:3px;font-size:14px;color:#536983}
+@media(max-width:920px){
+ #main .sale-net{display:block;padding:22px}
+ .sale-net dl{margin-top:17px;padding-top:15px;border-top:1px solid #ffffff36;gap:10px;flex-wrap:wrap}
+ .sale-net dd{font-size:16px}
+}
+@media(max-width:610px){
+ #main .sale-head>div{gap:9px}
+ #main .sale-head h2{font-size:17px}
+ #main .sale-head a{padding:11px 12px}
+ #main .sale-net strong{font-size:30px}
+ #main .sale-net{padding:20px}
+ #main .sale-net dt,.sales-list small{font-size:13px}
+ #main .sales-grid .ops-panel{padding:17px}
+ #main .sales-view>p{margin:12px 2px 16px;font-size:13px}
+ .sales-list strong,.sales-list b{font-size:15px}
+}

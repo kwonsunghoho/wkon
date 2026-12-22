@@ -245,7 +245,7 @@
    target.scrollIntoView({block:'start'});
   }
   function cases(){
-   const link=state.simple&&(state.manage_roster??state.register)?'<p class="rs-info">이미 결제한 정규반 학생은 <a href="#term">반 관리 → 학생 추가</a>에서 바로 등록하세요.</p>':'';
+   const link=state.simple&&(state.manage_roster??state.register)?'<p class="rs-info">이미 결제한 정규반 학생은 <a href="#term">반별 명단 → 학생 추가</a>에서 바로 등록하세요.</p>':'';
    const row=x=>{
     const step=x.closed?'종료':x.refunded?'전액 환불':x.partial?'부분 환불':x.paid?'등록 완료':x.registered?roles[x.method]+' 확인':x.final?'반 배정':'상담 중';
     let actions='';

@@ -38,7 +38,7 @@ const groups = [
  ['회원 관리','users',[['members','회원 목록'],['credits','회원별 크레딧','지급 회수 잔액 원장']]],
  ['교육 과정','screen',[['rounds','챌린지'],['onlinecourses','온라인 강의'],['lectures','특강'],['questions','소재 문제']]],
  ['홈 편집','layout',[['homebanners','메인 배너 관리'],['homevideos','홈 유튜브'],['reviews','수강 후기 관리']]],
- ['학원 운영','cal',[['ops','학원 운영']]],
+ ['수업·업무','cal',[['ops','수업·업무']]],
  ['설정','more',[['creditsettings','크레딧 설정','무료 제공량 단가 상품'],['terms','첨삭 표현 사전','감점 사전']]]
 ];
 const lessons = [
@@ -62,7 +62,7 @@ const wonderSections = [
   ['wonder-desk.html?tab=settings','모집 설정','기수별 공고와 접수 일정']
  ]]
 ];
-const ops = [['operations.html','학원 운영 열기','오늘 · 반 관리 · 상담·등록 · 직원 업무 · 설정'],['talent-admin.html','인재 채용','채용 지원서 확인']];
+const ops = [['operations.html','수업·업무 열기','오늘 · 반 관리 · 상담·등록 · 직원 업무 · 매출 관리'],['talent-admin.html','인재 채용','채용 지원서 확인']];
 const extra = [['members/students','재학생 승인','회원 관리'],['community/studies','스터디·활동','커뮤니티','지원자 참여자 관리'],['community/proofs','면접 경험 인증','커뮤니티 · 회원·인증'],['community/profiles','몬크 실력검증','커뮤니티 · 회원·인증'],['reviews/pending','후기 승인 대기','홈 편집'],['community/history','처리 이력','커뮤니티'],
  ['labfiles/form','자료 등록','자료실'],['labfiles/log','열람 기록','자료실'],['rounds/upload','영상 업로드','챌린지']];
 const arr='<span class="arr">'+icon('next')+'</span>';
@@ -92,7 +92,7 @@ const manuals=[
  ["원더몬크 출석과 미션 확인","원더몬크 › 수업·학생 관리 / 미션","wonder","원더몬크 열기",["‘수업·학생 관리 › 출석 체크’에서 해당 기수와 반을 확인하세요.","과제 제출과 피드백은 ‘미션 › 미션 현황’에서 확인하세요.","일정이나 마감을 조정할 때만 ‘미션 관리’를 여세요."]],
  ["챌린지 영상 올리기","운영 홈 › 빠른 작업 › 영상 업로드","rounds/upload","영상 업로드 열기",["‘영상 업로드’에서 대상 챌린지와 기수를 먼저 확인하세요.","해당 주차와 원본 영상 파일을 선택해 업로드하세요.","완료 후 미리보기에서 선택한 주차의 영상이 맞는지 확인하세요."]],
  ["재학생 과제 피드백","수업·과제","academy-desk.html","수업·과제 열기",["학생과 수업을 선택한 뒤 최신 ‘제출’을 확인하세요.","‘피드백’에 구체적인 개선점과 다음 연습 방법을 적으세요.","저장한 뒤 같은 제출 건에 내용이 남아 있는지 확인하세요."]],
- ["직원 일정과 채용 지원서 찾기","학원 운영","ops","학원 운영 열기",["직원 일정과 업무를 확인할 때는 ‘학원 운영 열기’를 여세요.","채용 지원서를 확인할 때는 ‘인재 채용’을 여세요."]]
+ ["직원 일정과 채용 지원서 찾기","수업·업무","ops","수업·업무 열기",["직원 일정과 업무를 확인할 때는 ‘수업·업무 열기’를 여세요.","채용 지원서를 확인할 때는 ‘인재 채용’을 여세요."]]
 ];
 const guideButton='<button type="button" class="ops-guide-btn" aria-haspopup="dialog">'+icon('book')+'사용법</button>';
 function openGuide(){
@@ -160,7 +160,7 @@ function closeRecruitment(){
  }
 }
 window.addEventListener('pageshow',closeRecruitment);
-el('#opsWork').innerHTML=hub('학원 운영',ops);
+el('#opsWork').innerHTML=hub('수업·업무',ops);
 
 // 탭 버튼은 초기화 전에 한 번만 생성한다. 보조 경로와 기존 주소도 같은 권한과 이동 규칙을 쓴다.
 const tabButton=([id,label])=>'<button type="button" class="tabbtn'+(id==='today'?' active':'')+'" data-tab="'+id+'">'+label+'</button>';
@@ -340,6 +340,10 @@ function openSearch(){
 async function mountDesk(){
  const profile=await window.MONC.getMyProfile();
  if(profile?.role!=='admin')return;
+ if(desk==='ops'){
+  const {data,error}=await MONC.sb.rpc('operations_api',{p_action:'access',p:{}});
+  if(error||!data?.management)return;
+ }
  const css=document.createElement('link');
  css.rel='stylesheet';
  css.href='admin-ui.css?v=20261217-access';
@@ -375,8 +379,9 @@ async function staffHome(profile){
  const links=[];
  if(d.allowed)links.push(['operations.html#today','오늘','cal','수업 일정·내 업무 확인']);
  if(school)links.push(['academy-desk.html#term','반 관리','book','학생·과제·로그북']);
- if(d.register)links.push(['academy-desk.html#intake','상담·등록','users','접수·반 배정']);
+ if(d.intake??d.register)links.push(['academy-desk.html#intake','상담·등록','users','접수·반 배정']);
  if(d.work)links.push(['operations.html#work','직원 업무','cal',d.targets>1?'배정 가능 '+d.targets+'명':'본인 업무 등록']);
+ if(d.management&&d.work)links.push(['operations.html#sales','매출 관리','inbox','월별 매출·개인 실적']);
  if(d.staff_admin)links.push(['operations.html#staff','직원 권한','approve','계정·업무 설정']);
  staffLinks=links.map(([url,label,,desc])=>[url,label,'내 업무',desc]);
  if(d.schedule)staffLinks.push(['operations.html#schedule','통합 일정','내 업무','일정 확인·등록']);

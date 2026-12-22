@@ -5,13 +5,25 @@ window.StaffNav=(()=>{
   const root=host();
   if(!root)return;
   const ops='operations.html#',school='academy-desk.html',canClass=d.teacher||d.plan_class||d.register;
-  const active=({schedule:'today',report:'work',learn:'settings',staff:'settings',term:'class'})[key]||key;
+  const personal=d.researcher===true;
+  const main=host().closest('main');
+  main.dataset.workspace=personal?'personal':'office';
+  if(personal&&!document.getElementById('staffTop')){
+   const head=document.createElement('header');
+   head.id='staffTop';
+   head.innerHTML='<div><a href="index.html" aria-label="몬크 홈"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC"></a><b>연구원</b><a href="mypage.html">내 정보 ›</a></div>';
+   main.before(head);
+  }
+  const title=main.querySelector('.ops-heading h1');
+  if(title)title.textContent=personal?'학원 운영':'수업·업무 관리';
+  const active=({schedule:personal?'schedule':'today',report:'work',learn:'work',staff:'work',term:'class',intake:personal?'sales':'intake'})[key]||key;
   const entries=[
    [d.allowed||d.work||d.schedule,'today','오늘',ops+'today'],
-   [canClass,'class','반 관리',school+'#term'],
-   [canClass&&d.stage3!==false,'intake','상담·등록',school+'#intake'],
-   [d.work,'work','직원 업무',ops+'work'],
-   [d.staff_admin||d.work,'settings','설정',ops+(d.staff_admin?'staff':'learn')]
+   [canClass,'class',personal?'내 수업':'반 관리',school+'#term'],
+   [personal&&d.schedule,'schedule','일정',ops+'schedule'],
+   [!personal&&(d.intake??canClass)&&d.stage3!==false,'intake','상담·등록',school+'#intake'],
+   [d.work,'work',personal?'내 업무':'직원 업무',ops+'work'],
+   [d.work&&typeof d.management==='boolean','sales',personal?'내 실적':'매출 관리',ops+'sales']
   ].filter(x=>x[0]);
   const links=entries.map(([,id,label,url])=>'<a href="'+url+'"'+(active===id?' aria-current="page"':'')+'>'+label+'</a>').join('');
   if(root.dataset.key!==links){
@@ -19,7 +31,7 @@ window.StaffNav=(()=>{
    root.innerHTML='<nav aria-label="학원 운영">'+links+'</nav>';
   }
   root.hidden=false;
-  root.closest('main').dataset.section=active;
+  main.dataset.section=key==='intake'?'intake':active;
  }
  let permissions=null,mode='class';
  function academy(boot){
