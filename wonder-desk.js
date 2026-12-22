@@ -16,7 +16,7 @@ import {
   won,
 } from './wonder-common.js?v=20261208-review-submission-order';
 import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-break';
-import { classList } from './wonder-class-list.js?v=20261222-log-entry';
+import { classList } from './wonder-class-list.js?v=20261222-teacher';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-qr';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261222-manual';
@@ -69,13 +69,14 @@ const stages = [
   ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
   ['등록·배정', [['registration', '등록·반 배정']]],
 ];
-const teaching = [['class-list', '반별 명단'], ['class-training', '출석 체크'], ['week-plan', '미션 관리'], ['missions', '미션 현황'], ['issues', '제출 오류 현황'], ['students', '교육·환급']];
+let feedClasses=[], disposeFeed, feedProgram;
+const teaching = [['class-list', '반별 명단'], ['class-training', '출석 체크'], ['week-plan', '미션 관리'], ['missions', '미션 현황'], ['class-feed','반 피드'], ['issues', '제출 오류 현황'], ['students', '교육·환급']];
 const staffViews = ['review', 'interview', 'class-training', 'missions', 'issues', 'students'];
 const viewParents = { archive: 'students', classes: 'class-list', scoring: 'review' };
 const isTeaching = (key) => teaching.some(([id]) => id === (viewParents[key] ?? key));
 const canSeeVideoTotals = () => me.desks.some((program) => program.id === gid && program.joint_video_review);
 const canDecideInterviewResults = () => me.desks.some((program) => program.id === gid && program.can_decide_interview_results);
-const canOpenView = (key) => key === 'video-totals' ? canSeeVideoTotals() : me.admin || staffViews.includes(key);
+const canOpenView = (key) => key==='class-feed' ? feedClasses.length>0 || tab==='class-feed' : key === 'video-totals' ? canSeeVideoTotals() : me.admin || staffViews.includes(key);
 const rosterViews = {
   roster: { title: '지원자 목록', matches: () => true, filters: ['all', 'submitted', 'qualified', 'video', 'confirmed', 'pending', 'issue', 'test'], columns: ['입금', '영상', '준비 기간', '지원 횟수', '최고 전형'] },
   first: { title: '1차 결과 명단', matches: (r) => r.version > 0, filters: ['all', 'todo', 'reviewed', 'dispute', 'first'], columns: ['영상', '담당 강사', '평가', '1차 결과'] },
@@ -165,9 +166,19 @@ function renderNavigation() {
   });
 }
 async function render() {
+  disposeFeed?.();
+  disposeFeed=null;
+  if(isTeaching(tab) && (feedProgram!==gid || tab==='class-feed')){
+    const program=gid,view=tab;
+    if(tab==='class-feed') host.textContent='담당 반을 확인하고 있어요.';
+    const {data,error}=await MONC.sb.rpc('wonder_feed',{p_action:'teacher_classes',p:{program}}).then(r=>r,error=>({error}));
+    if(program!==gid || view!==tab)return;
+    feedProgram=error?null:program;
+    feedClasses=Array.isArray(data)?data:[];
+  }
   const valid = [...stages.flatMap(([, views]) => views.map(([key]) => key)), ...teaching.map(([key]) => key), ...Object.keys(viewParents), 'settings', 'quotes'];
   if (!valid.includes(tab) || !canOpenView(tab)) tab = me.admin ? 'roster' : 'review';
-  if (me.admin && !['video-totals', 'class-training', 'issues'].includes(tab)) {
+  if (me.admin && !['video-totals', 'class-training', 'class-feed', 'issues'].includes(tab)) {
     const program = gid, view = tab;
     const fresh = ['registration', 'classes'].includes(view) ? await placementDesk(program) : await rpc('desk', { program });
     if (program !== gid || view !== tab) return;
@@ -177,6 +188,17 @@ async function render() {
   const practice = byId('practiceBanner');
   practice.hidden = !isPractice(me.desks.find((program) => program.id === gid));
   practice.querySelector('a').href = 'wonder-desk.html?tab=' + encodeURIComponent(tab);
+  if (tab==='class-feed') {
+    if(!feedProgram){
+      host.innerHTML='<p class="hint">담당 반을 불러오지 못했습니다. <button type="button" class="wm-btn">다시 시도</button></p>';
+      host.querySelector('button').onclick=run(render);
+      return;
+    }
+    const program=gid;
+    const {teacherFeed}=await import('./wonder-feed.js?v=20261222-teacher');
+    if(tab==='class-feed' && program===gid) disposeFeed=teacherFeed(host,program,feedClasses);
+    return;
+  }
   if (tab === 'issues') {
     const program=gid;
     const {issuePanel}=await import('./wonder-issues.js?v=20261222-issues');
@@ -184,7 +206,7 @@ async function render() {
     return;
   }
   if (tab === 'class-list') {
-    await classList(host, desk, deskUrl, render);
+    await classList(host, desk, deskUrl, render,feedClasses);
     return;
   }
   if (tab === 'settings') {

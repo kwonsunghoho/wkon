@@ -37,7 +37,7 @@ async function linkLogs(host) {
 }
 
 // 배정 화면에서 선발번호를 부여하는 작업과 분리한다.
-export async function classList(host, desk, url, refresh) {
+export async function classList(host, desk, url, refresh, feedClasses=[]) {
   const root = document.createElement('section');
   root.textContent = '반별 명단을 불러오고 있습니다.';
   host.replaceChildren(root);
@@ -45,10 +45,10 @@ export async function classList(host, desk, url, refresh) {
   try { payments = await tuition(desk.program.id); } catch { payments = null; }
   if (!root.isConnected) return;
   root.className = 'wo-list';
-  showRoster(root,desk,url,refresh,payments);
+  showRoster(root,desk,url,refresh,payments,feedClasses);
 }
 
-function showRoster(host, desk, url, refresh, payments, expanded) {
+function showRoster(host, desk, url, refresh, payments, feedClasses, expanded) {
   const first = desk.program.slug === 'wonder-1';
   const classes = desk.groups.filter((group) => group.kind === 'class');
   const time = (group) => (first && firstSchedule(group)?.time) || group.schedule?.time || when(group.starts_at);
@@ -94,7 +94,7 @@ function showRoster(host, desk, url, refresh, payments, expanded) {
         <div class="wo-title"><h3>${h(g.name)}</h3><strong>${h(time(g))}</strong><span>${members.length}명</span></div>
         <p>담당 선생님 · ${h(g.teachers?.map((t) => t.name).join(', ') || '미지정')}</p>
         <div class="wo-actions">
-          <a href="${link('class-training', g)}">출석 체크</a><a href="${link('missions', g)}">미션 현황</a>
+          <a href="${link('class-training', g)}">출석 체크</a><a href="${link('missions', g)}">미션 현황</a>${feedClasses.some(c=>c.id===g.id)?`<a href="${link('class-feed', g)}">반 피드</a>`:''}
         </div>
         ${members.length ? `<details data-roster="${h(g.id)}" ${open?'open':''}><summary>${h(g.name)} 명단 ${overview(members)}</summary><ul>${members.map(row).join('')}</ul></details>`
           : '<p>정식 배정된 학생이 없습니다.</p>'}
@@ -144,7 +144,7 @@ function showRoster(host, desk, url, refresh, payments, expanded) {
         if (!host.isConnected) return;
         const expanded = new Set([...host.querySelectorAll('details[open]')].map(el=>el.dataset.roster));
         dialog.close();
-        showRoster(host,desk,url,refresh,updated,expanded);
+        showRoster(host,desk,url,refresh,updated,feedClasses,expanded);
         const panel=host.querySelector('[data-roster="'+CSS.escape(group.id)+'"]');
         const done=document.createElement('p');
         done.className='wo-done';

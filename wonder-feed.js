@@ -25,7 +25,7 @@ const byTopic = (a, b) => (order.get(a.title) ?? order.size) - (order.get(b.titl
 
 const clipTime = n => [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
 const clipTitle = (post,id) => post.items.find(i=>i.id===id)?.fullbody?'전신 답변 영상':'1분 자기소개';
-const authorLine = c => `<b>${h(c.name)}${c.own ? ' (나)' : ''}</b> <time>${dateLabel(dayOf(c.sent))} ${time(c.sent)}</time>`;
+const authorLine = c => `${c.teacher?'<span class="wf-teacher">선생님</span> ':''}<b>${h(c.name)}${c.own ? ' (나)' : ''}</b> <time>${dateLabel(dayOf(c.sent))} ${time(c.sent)}</time>`;
 function threadHtml(post) {
   const canReply=post.items.some(item=>item.intro || item.fullbody);
   const children=new Map();
@@ -45,7 +45,7 @@ function threadHtml(post) {
   }).join('');
 }
 
-function postHtml(post, open, draft) {
+function postHtml(post, open, draft, teaching) {
   const title = post.name + (post.own ? ' (나)' : '');
   return `<details class="wf-post" data-post="${post.id}" ${open ? 'open' : ''}>
     <summary>
@@ -62,12 +62,12 @@ function postHtml(post, open, draft) {
     <div class="wf-talk">${ico('chat')} 댓글 ${post.comments.length}개<button data-focus>댓글 쓰기</button></div>
     ${threadHtml(post)}
     <button data-stamp hidden></button>
-    <form data-comment><textarea rows="2" maxlength="1200" required placeholder="팀원의 과제에 피드백을 남겨 주세요" aria-label="${h(title)}에게 댓글 쓰기">${h(draft)}</textarea>
+    <form data-comment><textarea rows="2" maxlength="1200" required placeholder="${teaching?'영상에 대한 피드백을 남겨 주세요':'팀원의 과제에 피드백을 남겨 주세요'}" aria-label="${h(title)}에게 댓글 쓰기">${h(draft)}</textarea>
       <button aria-label="댓글 등록">${ico('send', 20)}</button></form><p class="wf-error" role="status"></p>
   </details>`;
 }
 
-export function dailyFeed(root, app, allTasks, missionUrl) {
+export function dailyFeed(root, app, allTasks, missionUrl, teaching = null) {
   const find = (selector) => root.querySelector(selector);
   const params = new URLSearchParams(location.search);
   const drafts = new Map(), requests = new Map(), media = new Map();
@@ -82,7 +82,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
   }
   const abort = new AbortController();
   let day = params.get('day'), active, loadId = 0, timer, busy = false;
-  if (!/^\d{4}-\d\d-\d\d$/.test(day) || !allTasks.some((t) => dayOf(t.due_at) === day)) day = null;
+  if (!/^\d{4}-\d\d-\d\d$/.test(day) || (!teaching && !allTasks.some((t) => dayOf(t.due_at) === day))) day = null;
   let followToday = !day;
 
   function release(container) {
@@ -109,6 +109,13 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     clear();
   }
 
+  function teacherOverview(data) {
+    const dates=[...new Set([day,...data.days])].sort().reverse();
+    return `<div class="wf-tools"><label>${dateLabel(day)} ${ico('down',14)}
+      <select aria-label="반 피드 날짜">${dates.map(d=>`<option value="${d}" ${day===d?'selected':''}>${d}</option>`).join('')}</select></label>
+      ${data.posts.length?`<button data-all>${ico('open',16)}<span>모두 펼치기</span></button>`:''}</div>
+      <div class="wf-posts"></div><div class="wf-tail">${ico('lock',14)}<span>같은 반 학생과 담당 선생님만 볼 수 있어요.</span><button data-reload>새로고침</button></div>`;
+  }
   function overview(data) {
     const { tasks, posts, start } = data;
     const today = dayOf(data.now), label = day === today ? '오늘' : dateLabel(day);
@@ -116,7 +123,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     const due = tasks.find((t) => t.status === 'upcoming') || tasks.at(-1);
     const multi = new Set(tasks.map((t) => t.due_at)).size > 1;
     const dayNumber = Math.round((Date.parse(day) - Date.parse(start)) / 86400000) + 1;
-    const notice = data.notice || '데일리 영상을 제출하면 같은 반에 자동으로 공유돼요. 내 과제에서 영상별로 공유를 끌 수 있어요.';
+    const notice = data.notice || '제출한 데일리 영상은 같은 반 학생과 담당 선생님이 볼 수 있어요. 내 과제에서 영상별로 공유를 끌 수 있어요.';
     const dates = [...new Set([today, day, ...allTasks.filter((t) => t.course_id === data.course).map((t) => dayOf(t.due_at))])].sort().reverse();
     return `<details class="wf-pin"><summary>${ico('pin')}<b>고정 공지</b><span>${h(notice.split('\n')[0])}</span>${ico('down',16)}</summary>
       <p>${h(notice)}</p></details>
@@ -133,7 +140,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
         <select aria-label="반 피드 날짜">${dates.map((d) => `<option value="${d}" ${day === d ? 'selected' : ''}>${d === today ? '오늘 · ' : ''}${d}</option>`).join('')}</select></label>
         ${posts.length ? `<button data-all>${ico('open',16)}<span>모두 펼치기</span></button>` : ''}</div>
       <div class="wf-posts"></div>
-      <div class="wf-tail">${ico('lock',14)}<span>같은 반끼리 댓글로 피드백해요.</span><button data-reload>새로고침</button></div>
+      <div class="wf-tail">${ico('lock',14)}<span>같은 반 학생과 담당 선생님이 피드백해요.</span><button data-reload>새로고침</button></div>
       <dialog aria-labelledby="wf-dialog-title"></dialog>`;
   }
 
@@ -183,7 +190,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     const id = ++loadId;
     clearTimeout(timer);
     try {
-      const data = await feed('list', { app, day: followToday ? null : day });
+      const data = teaching ? await feed('teacher_list', {...teaching,day}) : await feed('list', { app, day: followToday ? null : day });
       if (loadId !== id || !root.isConnected) return;
       data.tasks.sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at) || byTopic(a, b));
       for (const p of data.posts) p.items.sort(byTopic);
@@ -199,22 +206,27 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
       }
       active = data;
       day = data.day;
-      document.getElementById('student').innerHTML = ico('lock', 14) + ' ' + h(data.class_name);
+      if(!teaching) document.getElementById('student').innerHTML = ico('lock', 14) + ' ' + h(data.class_name);
       root.hidden = false;
-      root.innerHTML = overview(data);
-      find('.wf-pin').open = !!pin;
-      find('.wf-posts').innerHTML = data.posts.map((p) => postHtml(p, expanded.has(p.id), drafts.get(p.id))).join('') ||
-        '<p class="wf-empty">아직 공유한 과제가 없어요.</p>';
+      root.innerHTML = teaching ? teacherOverview(data) : overview(data);
+      if(!teaching) find('.wf-pin').open = !!pin;
+      find('.wf-posts').innerHTML = data.posts.map((p) => postHtml(p, expanded.has(p.id), drafts.get(p.id),teaching)).join('') ||
+        (teaching?'<p class="wf-empty">이 날짜에 공유된 영상이 없습니다.</p>':'<p class="wf-empty">아직 공유한 과제가 없어요.</p>');
       for(const post of root.querySelectorAll('[data-post]')){
         const point=stamps.get(post.dataset.post);
         if(point)stamp(post,[...post.querySelectorAll('[data-mark]')].some(b=>b.dataset.mark===point.clip)?point:null);
       }
       syncAll();
-      if (reopen) myTasks(message);
+      if (!teaching && reopen) myTasks(message);
       timer = nextCheck(data.tasks, data.now, () => load());
     } catch (err) {
       if (loadId !== id) return;
       clear();
+      if (teaching) {
+        root.hidden=false;
+        root.innerHTML=err?.code==='42501'?'<p class="wf-empty">이 반의 피드에 접근할 수 없습니다.</p>':'<p class="wf-empty">영상을 불러오지 못했어요. <button data-reload>다시 시도</button></p>';
+        return;
+      }
       root.hidden = ['42501', 'PGRST202', 'PGRST205', '42P01', '42883'].includes(err?.code);
       if (!root.hidden) root.innerHTML = '<p>반 피드를 불러오지 못했습니다. 아래에서 과제를 열 수 있어요. <button data-reload>다시 시도</button></p>';
     }
@@ -310,7 +322,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     requests.set(draft, { id: request, key });
     field.disabled = true;
     try {
-      await feed('comment', { app, class: active.class, day: active.day, post, body, request, ...point });
+      await feed(teaching?'teacher_comment':'comment', { ...(teaching || {app}), class: active.class, day: active.day, post, body, request, ...point });
       if(!parent)stamps.delete(post);
       drafts.delete(draft);
       requests.delete(draft);
@@ -319,7 +331,8 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
         const button=[...root.querySelectorAll('[data-reply]')].find(b=>b.dataset.reply===parent);
         button?.closest('.wf-comment').querySelector('.wf-reply:last-child')?.scrollIntoView({block:'nearest'});
       }
-    } catch {
+    } catch (error) {
+      if(teaching && error?.code==='42501'){await load();return;}
       form.nextElementSibling.textContent = parent ? '답글을 등록하지 못했어요. 공유 상태를 확인하고 다시 시도해 주세요.' : '댓글을 등록하지 못했어요. 공유 상태를 확인하고 다시 시도해 주세요.';
     } finally {
       field.disabled = false;
@@ -328,6 +341,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
   root.onclick = async (event) => {
     const b = event.target.closest('button');
     if (!b || (b.type === 'submit' && b.form)) return;
+    if(teaching && (b.dataset.toggle || b.dataset.confirm || b.hasAttribute('data-mine')))return;
     const dialog = find('dialog');
     const post = b.closest('[data-post]');
     if (b.hasAttribute('data-reload')) return load();
@@ -389,4 +403,38 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
   }
   load({ modal: allTasks.some((t) => t.id === params.get('mission')) });
   return { dispose, updateTasks };
+}
+
+export function teacherFeed(host,program,classes) {
+  const params = new URLSearchParams(location.search);
+  let selected=classes.find(g=>g.id===params.get('class'))||classes[0], current;
+  if (!selected) {
+    host.innerHTML='<p class="hint">이 기수에 담당하는 반이 없습니다.</p>';
+    return;
+  }
+  host.innerHTML=`<section class="wf-desk">
+    <h2>반 피드</h2>
+    <div class="wf-classes" role="group" aria-label="담당 반 선택">${classes.map(g=>
+      `<button type="button" data-feed-class="${h(g.id)}">${h(g.name)}</button>`).join('')}</div>
+    <div id="wmFeed"></div>
+  </section>`;
+  const root=host.querySelector('#wmFeed');
+  const buttons=host.querySelectorAll('[data-feed-class]');
+  function show(group,initial=false) {
+    current?.dispose();
+    selected=group;
+    const url=new URL(location.href);
+    url.searchParams.set('class',group.id);
+    if(!initial || params.get('class')!==group.id)url.searchParams.delete('day');
+    history.replaceState(null,'',url);
+    buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.feedClass===group.id)));
+    root.textContent='공유된 영상을 확인하고 있어요.';
+    current=dailyFeed(root,null,[],null,{program,class:group.id});
+  }
+  buttons.forEach(b=>b.onclick=()=>{
+    const group=classes.find(g=>g.id===b.dataset.feedClass);
+    if(group && group!==selected)show(group);
+  });
+  show(selected,true);
+  return ()=>current?.dispose();
 }

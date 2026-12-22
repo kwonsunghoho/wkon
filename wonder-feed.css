@@ -185,3 +185,21 @@
   #wmFeed .wf-post { padding-inline:11px }
   #wmFeed .wf-row { grid-template-columns:minmax(0,1fr) 58px 62px }
 }
+
+/* 담당 반 피드에서도 학생과 같은 영상 플레이어와 댓글을 사용한다. */
+#wmFeed .wf-teacher{display:inline-block;font-size:12px;line-height:1.5;font-weight:750;background:#1a437a;color:white;border-radius:6px;padding:1px 6px;margin-right:2px;vertical-align:1px}
+.wf-desk{max-width:730px;margin:22px auto 0}
+.wf-desk h2{font-size:22px;margin-bottom:14px;letter-spacing:-.04em}
+.wf-classes{display:flex;flex-wrap:wrap;gap:6px;background:#edf3fb;border:1px solid #d9e4f2;border-radius:14px;padding:5px}
+.wf-classes button{flex:1 0 65px;border:1px solid transparent;border-radius:10px;background:none;min-height:42px;color:#365478;font:inherit;font-weight:700}
+.wf-classes button[aria-pressed=true]{background:linear-gradient(#285896,#19396f);color:white;border-color:#18365e;box-shadow:0 2px 4px #15345c30}
+.wf-desk #wmFeed .wf-tools{margin-top:10px}
+.wf-desk #wmFeed .wf-tail span{flex:1;word-break:keep-all}
+.wf-desk #wmFeed .wf-empty{padding:24px 16px;text-align:center}
+@media(max-width:760px){
+ .wm-operating .wm-desk-views:has([data-tab="class-feed"]){display:flex;flex-wrap:wrap;gap:5px}
+ .wm-operating .wm-desk-views:has([data-tab="class-feed"]) button{flex:1 0 28%;font-size:14px;min-height:40px;padding:5px 2px;white-space:nowrap}
+ .wm-operating .wm-desk-views:has([data-tab="class-feed"]):has([data-tab="week-plan"]) button{flex-basis:22%;font-size:clamp(12px,3.6vw,14px)}
+ .wf-desk{margin-top:16px}
+ .wf-desk h2{font-size:20px;margin-bottom:10px}
+}

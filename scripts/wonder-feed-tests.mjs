@@ -1,6 +1,6 @@
 // 메모리 DB의 가상 반으로 학생 공유와 공식 판정이 서로 영향을 주지 않는지 확인한다.
 import { randomUUID } from 'node:crypto';
-export async function checkDailyFeed({ db, json, q, as, ids, yes, deny }) {
+export async function checkDailyFeed({ db, json, q, as, ids, yes, deny, teacherChecks }) {
   await db.exec('reset role');
   const program = await json(`insert into wonder_private.programs(slug,name,phase,policy)
     values('feed-test','피드 검증','finished','{}') returning id j`);
@@ -167,6 +167,60 @@ export async function checkDailyFeed({ db, json, q, as, ids, yes, deny }) {
   yes(both.items.some(t=>t.intro) && both.items.some(t=>t.fullbody && t.id===shared.share)
     && both.comments.some(c=>c.clip===shared.share && c.second===75),'같은 날 두 영상 구분·1분 15초 댓글');
   const answerRoot=both.comments.find(c=>c.clip===shared.share).id;
+  if (teacherChecks) {
+    await db.exec('reset role');
+    const [lead,co,other]=ids.slice(4,7);
+    await q('insert into wonder_private.class_teachers(group_id,member_id) values($1,$2),($1,$3),($4,$5)',[first,lead,co,second,other]);
+    const teacher=async(id,action='teacher_list',args={})=>{
+      await as(id);
+      return json('select public.wonder_feed($1,$2) j',[action,JSON.stringify({program,class:first,day,...args})]);
+    };
+    const play=async(id,share=both.items.find(t=>t.intro).id)=>{
+      await as(null,'service_role');
+      return json('select public.wonder_feed_media($1,$2) j',[id,share]);
+    };
+    const stats=async()=>JSON.stringify((await teacher(lead,'desk')).feedback);
+    const initialStats=await stats();
+    const root={post:shared.post,body:'자세 피드백',request:randomUUID(),clip:shared.share,second:73};
+    for(const id of [other,ids[0],peer.id]){
+      await deny(()=>teacher(id),'미배정자 목록 차단');
+      await deny(()=>teacher(id,'teacher_comment',root),'미배정자 댓글 차단');
+      if(id!==peer.id)yes(!(await play(id)),'미배정자 영상 재생 차단');
+    }
+    for (const id of [lead,co]) {
+      const classes=await teacher(id,'teacher_classes');
+      yes(classes.length===1 && classes[0].id===first,'각 담당자의 반 선택 범위');
+      const list=await teacher(id);
+      yes(list.posts.length===1 && list.posts[0].items.length===2 && !/개인 메모|비공개경로|refund|reviews/.test(JSON.stringify(list)),'공동 담당자 공유 영상만 열람');
+      yes((await play(id)).bytes===30 && (await play(id,shared.share)).bytes===42,'공동 담당자 자기소개·전신 영상 재생');
+      await deny(()=>teacher(id,'teacher_list',{class:second}),'다른 반 조회 차단');
+      await deny(()=>teacher(id,'teacher_comment',{...root,class:second}),'다른 반 댓글 차단');
+      await deny(()=>teacher(id,'teacher_comment',{...root,clip:both.items.find(t=>t.intro).id,second:61}),'자기소개 시간 범위 확인');
+    }
+    await teacher(lead,'teacher_comment',root);
+    await teacher(lead,'teacher_comment',root);
+    const fromTeacher=(await feed(peer,'list')).posts[0].comments.filter(c=>c.teacher);
+    yes(fromTeacher.length===1 && fromTeacher[0].second===73,'중복 방지와 선생님 표시');
+    const id=fromTeacher[0].id;
+    const response={post:shared.post,body:'선생님 답글',parent:id,request:randomUUID()};
+    await teacher(co,'teacher_comment',response);
+    await teacher(co,'teacher_comment',{...response,request:randomUUID(),parent:answerRoot});
+    await feed(peer,'comment',{...response,request:randomUUID(),body:'학생 답글'});
+    await teacher(co,'teacher_comment',{post:shared.post,body:'일반 댓글',request:randomUUID()});
+    const thread=(await teacher(co)).posts[0].comments;
+    const replies=thread.filter(c=>c.parent===id);
+    yes(replies.length===2 && replies.every(c=>c.clip===shared.share && c.second===73) &&
+      replies.some(c=>c.teacher&&c.own) && replies.some(c=>!c.teacher),'학생과 강사 간 장면 답글');
+    yes(thread.some(c=>c.parent===answerRoot&&c.teacher) && thread.some(c=>c.teacher&&!c.parent&&!c.clip),'학생 원댓글 답글과 일반 의견');
+    await deny(()=>teacher(co,'teacher_comment',{...response,request:randomUUID(),parent:replies[0].id}),'답글에 다시 답글 금지');
+    yes(await stats()===initialStats,'강사 댓글과 답글은 학생 피드백 실적 제외');
+    await db.exec('reset role');
+    await q('delete from wonder_private.class_teachers where group_id=$1 and member_id=$2',[first,lead]);
+    await deny(()=>teacher(lead),'해제 후 접근 차단');
+    await deny(()=>teacher(lead,'teacher_comment',root),'해제 후 작성 차단');
+    yes(!await play(lead) && !!await play(co),'한 명만 해제하면 다른 강사 권한 유지');
+    yes(!(await feed(peer,'list')).posts[0].comments.some(c=>c.id===id||c.parent===id),'배정 해제된 선생님의 댓글과 답글 숨김');
+  }
   const answerReply=reply(shared.post,answerRoot);
   await deny(()=>feed(peer,'comment',reply(shared.post,rootId)),'다른 글에 달린 원댓글 참조 차단');
   await deny(()=>feed(peer,'comment',reply(shared.post,randomUUID())),'없는 원댓글 차단');
@@ -179,6 +233,13 @@ export async function checkDailyFeed({ db, json, q, as, ids, yes, deny }) {
   await db.exec('reset role');
   await q('update wonder_private.applications set class_id=$1 where id=$2',[first,peer.app]);
   await feed(author,'withdraw',shared);
+  if(teacherChecks){
+    await as(null,'service_role');
+    yes(!(await json('select public.wonder_feed_media($1,$2) j',[ids[5],shared.share])),'공유 철회 후 담당 선생님도 재생 불가');
+    const data=await feed({id:ids[5],cls:first},'teacher_list',{program});
+    yes(data.posts.length===1 && data.posts[0].items.length===1 && !data.posts[0].comments.some(c=>c.clip===shared.share),'철회 영상과 장면별 답글 숨김');
+    await deny(()=>feed({id:ids[5],cls:first},'teacher_comment',{program,...reply(shared.post,answerRoot)}),'철회된 영상의 댓글에 선생님 답글 차단');
+  }
   await deny(()=>feed(author,'comment',reply(shared.post,answerRoot)),'다른 영상이 있어도 공유 철회한 영상에는 답글 불가');
   const remaining=(await feed(peer,'list')).posts[0];
   yes(remaining.items.length===1 && remaining.items[0].intro && !remaining.comments.some(c=>c.clip===shared.share),'전신만 철회하면 자기소개 유지');

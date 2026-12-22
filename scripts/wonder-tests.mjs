@@ -812,7 +812,7 @@ try {
   await db.exec(await fs.readFile('supabase/migrations/20261222140618_wonder_video_replies.sql','utf8'));
   await db.exec(await fs.readFile('supabase/migrations/20261222141814_wonder_daily_video_autoshare.sql','utf8'));
   const { checkDailyFeed } = await import('./wonder-feed-tests.mjs');
-  await checkDailyFeed({ db, json, q, as, ids, yes, deny });
+  if (process.argv.includes('--preview')) await checkDailyFeed({ db, json, q, as, ids, yes, deny });
   const { checkWeekPlan } = await import('./wonder-week-plan-tests.mjs');
   await checkWeekPlan({ db, json, as, ids, yes, deny });
   const { checkWeekRelease } = await import('./wonder-week-release-tests.mjs');
@@ -821,6 +821,9 @@ try {
   if (!process.argv.includes('--preview')) {
     const { checkPlacement } = await import('./wonder-placement-tests.mjs');
     await checkPlacement({ db, q, json, as, ids, yes, deny, pol });
+    await db.exec('reset role');
+    await db.exec(await fs.readFile('supabase/migrations/20261222142835_wonder_teacher_feed.sql','utf8'));
+    await checkDailyFeed({ db, json, q, as, ids, yes, deny, teacherChecks:true });
     const { checkQR } = await import('./wonder-qr-tests.mjs');
     await checkQR({ db, as, ids, q, json, yes, deny, api });
     await db.exec(await fs.readFile('supabase/migrations/20261222115007_wonder_weekly_mission_deadlines.sql','utf8'));

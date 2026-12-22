@@ -47,7 +47,7 @@ window.MONC_INTRO = (() => {
           <small>눈높이에 카메라를 맞춰 주세요</small>`}
         </div>
         <video hidden class="${full?'wi-answer':''}" id="wiReview" playsinline controls></video>
-        ${auto?'<div class="wi-sharing" id="wiSharing"><strong>제출하면 같은 반 피드에 영상이 올라가요</strong><span>개인 원고와 원더로그는 공유되지 않아요.</span></div>':''}
+        ${auto?'<div class="wi-sharing" id="wiSharing"><strong>제출하면 반 피드에 영상이 올라가요</strong><span>같은 반 학생과 담당 선생님만 볼 수 있어요. 개인 원고와 원더로그는 공유되지 않아요.</span></div>':''}
         <div class="wi-btns"><button class="ac-primary" id="wiOpen">${full?icon('upload')+' 영상 파일 선택':icon('camera')+' 카메라 연결'}</button>
           <button class="ac-primary" id="wiSubmit" hidden>이 영상 제출하기 ${icon('arrow')}</button></div>
         <button id="wiCancel" hidden>압축 취소</button>
