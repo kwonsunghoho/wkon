@@ -126,6 +126,8 @@
    const key=JSON.stringify([a,p]);
    if(!retry||retry.key!==key)retry={key,id:crypto.randomUUID()};
    const res=await apiCall(a,{...p,request_id:retry.id});retry=null;
+   if(a==='create'&&!draft?.skip)$('ctPlan')?.draft?.drop();
+   if(a==='inquiry'||a==='final')$('ctForm')?.draft?.drop();
    if(a==='create'){selected=res.course_id;if(res.practice?.count)ok='반을 개설하고 매일 과제 '+res.practice.count+'건을 자동 배정했습니다.';await reload();mode('term');}
    if(a==='inquiry'){filters={offset:0,query:'',filter:'open'};}
    if(a==='paid')filters={offset:0,query:p.code,filter:'all'};
@@ -140,14 +142,14 @@
   }
   function schedule(){
    const t=selectedTerm();
-   box.innerHTML=`<header class="ct-head"><h2>반 관리</h2>${state.plan?btn('새 반 편성','new','',true):''}</header>
+   box.innerHTML=`<header class="ct-head"><h2>내 반</h2>${state.plan?btn('새 반 편성','new','',true):''}</header>
     ${t?`${picker(t)}
      <div class="ct-overview">
       <strong>매주 ${'일월화수목금토'[new Date(t.starts+'T12:00:00Z').getUTCDay()]}요일 · ${period(t)} <span>(${minutes(t.track)}분)</span></strong>
       <span>${tracks[t.track]||tracks.regular} · ${t.lessons.filter(l=>!l.pause).length}회 · ${shortDay(t.starts)} – ${shortDay(t.lessons.at(-1).day)}${t.valid_until?' · 만료 '+esc(t.valid_until):''}</span>
      </div>
      ${regular&&state.simple&&(t.track==='regular'||Array.isArray(t.roster||t.roster_names))?regular.panel(t,state.manage_roster??state.register):''}
-     ${state.plan&&t.lessons.some(x=>x.seq>1&&x.day>=today())?'<div class="ct-manage">'+btn('휴강 일정 변경','pause')+'</div>':''}${agenda(t)}${caption('공휴일과 휴강은 이후 수업을 한 주씩 미룹니다. '+(t.valid_until?'지정한 수강 만료일은 유지됩니다.':'수강 만료일은 실제 개강일 기준입니다.'))}`:
+     ${state.plan&&t.lessons.some(x=>x.seq>1&&x.day>=today())?'<div class="ct-manage">'+btn('휴강 일정 변경','pause')+'</div>':''}<details class="rs-lessons"><summary>수업 일정 · 담당 선생님</summary>${agenda(t)}${caption('공휴일과 휴강은 이후 수업을 한 주씩 미룹니다. '+(t.valid_until?'지정한 수강 만료일은 유지됩니다.':'수강 만료일은 실제 개강일 기준입니다.'))}</details>`:
      `<div class="ct-empty"><h3>아직 편성된 수업이 없습니다.</h3>${caption(state.plan?'정규반은 주차별 선생님만 배정하면 됩니다.':'담당하는 수업이 이곳에 표시됩니다.')}</div>`}`;
    if(t){
     page.selected=selected=t.course_id;
@@ -210,6 +212,13 @@
     for(const p of pages.values())if(p.child==='preview'&&p.nodes.includes(planForm))p.invalid=true;
     if(page.child==='preview'&&!page.editing){page.editing=true;history.back();}
    };
+   window.MoncDraft?.bind(planForm,'new-class',{
+    prepare(data){
+     inputs.track.value=data.track[0];fields(true);
+     if(!inputs.count.disabled&&data.count?.[0]){inputs.count.value=data.count[0];fields(false);}
+    },
+    discard:()=>planForm.oninput()
+   });
    $('ctPlan').onsubmit=wrap(async e=>{
     const f=new FormData(e.target);
     await preview({track:f.get('track'),valid_until:f.get('valid_until'),title:f.get('title'),starts:f.get('starts'),time:f.get('time'),slots:f.getAll('subject').map((subject,i)=>({subject,staff:f.getAll('staff')[i]}))});
@@ -301,6 +310,7 @@
    box.innerHTML=start+`<form id="ctForm">${x?caption([x.code,x.course,x.final?courseLabel(x):'',x.final?'최종 상담 '+x.final:''].filter(Boolean).join(' · ')):''}${body}
     <div class="ac-actions"><button class="ac-primary" id="ctSubmit">${cta}</button></div></form>`;
    if(k==='assign')$('ctFind').oninput=()=>{$('ctMember').innerHTML='<option value="">다시 검색해 주세요</option>';};
+   if(k==='inquiry'||k==='final')window.MoncDraft?.bind($('ctForm'),k+(x?':'+x.id+':'+x.revision:''));
    $('ctForm').onsubmit=wrap(async e=>{
     const data=Object.fromEntries(new FormData(e.target));
     if(k==='final'&&tracks[data.months]){data.track=data.months;data.months=0;}
@@ -326,10 +336,12 @@
     return;
    }
    if(tab){
+    if(tab==='term'&&p.cached&&p.reload){p.cached=false;}
     if(same&&state&&tab!=='guide'&&p.cached){paint();return;}
     box.innerHTML=caption('불러오는 중…');await load();
    }else{
-    if(p.course)$('acCourse').value=p.course;
+    const chosen=p.course||(state?.terms?.some(t=>t.course_id===selected&&t.teach)?selected:null);
+    if(chosen&&Array.from($('acCourse').options).some(o=>o.value===chosen))$('acCourse').value=chosen;
     if($('acCourse').value&&!p.restore)$('acCourse').dispatchEvent(new Event('change'));
     if(p.restore)await p.restore();
    }
@@ -388,6 +400,13 @@
    const b=e.target.closest('[data-term]');if(!b)return;
    const {term:k,id}=b.dataset;
    if(k==='new'){create();detail(k);}
+   else if(k==='task-add'){
+    const t=selectedTerm();
+    if(!t?.teach||!Array.from($('acCourse').options).some(o=>o.value===t.course_id))throw Error('forbidden');
+    page.reload=true;await change('',t.course_id);
+    const card=$('acTaskForm').closest('details');card.open=true;
+    $('acTaskTitle').focus({preventScroll:true});card.scrollIntoView({block:'center'});
+   }
    else if(regular&&state.simple&&['roster','tasks','feedback'].includes(k)){
     await regular.open(k,selectedTerm());
     if(k!=='feedback')detail(k);

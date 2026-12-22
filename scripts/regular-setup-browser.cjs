@@ -44,7 +44,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
         lessons.push({...lesson,day:day(),end:null});week();
        }
        return {...source,title,starts,time,lessons,pauses:[],course_id:'demo'+index,roster:roster_names.map((name,i)=>({name,id:'sample'+i})),
-        enrolled:roster_names.length,teach:true,book_count:roster_names.length,book_linked:true,tasks:0};
+        enrolled:roster_names.length,teach:true,book_count:roster_names.length,book_linked:true,tasks:0,task_total:0};
       });
       return {data};
      }

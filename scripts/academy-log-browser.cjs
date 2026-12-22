@@ -82,7 +82,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.fill('#bkTitle','답변 연습');
    await p.fill('#bkBody','오늘의 질문\n좋은 팀워크를 경험한 적이 있나요?\n\n다음 수업 전까지\n내가 먼저 건넨 말과 그 뒤에 달라진 점을 한 문장씩 적어 보기.');
    await p.waitForFunction(()=>document.querySelector('#bkTabList').textContent==='답변 연습');
-   await p.click('#bkAdd');await p.waitForSelector('#bkTabList button:nth-child(2)[aria-current]');await p.fill('#bkTitle','보이스');
+   await p.click('#bkAdd');await p.waitForFunction(()=>document.querySelector('#bkTitle').value==='');await p.fill('#bkTitle','보이스');
    await p.fill('#bkBody','첫 문장을 천천히 읽기');
    await p.click('#bkTabList button:first-child');
    await p.waitForFunction(()=>document.querySelector('#bkBody').value.includes('팀워크'));

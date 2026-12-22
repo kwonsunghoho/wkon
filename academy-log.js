@@ -116,14 +116,22 @@
    if(!row)return;
    const key=enrollment, list=$('#bkTabList'), panel=$('#bkMemo'), status=$('#bkMemoStatus');
    const title=$('#bkTitle'), body=$('#bkBody'), alert=$('#bkMemoAlert');
-   let current=null,tabs=[],changed=false,stale=false,pending,delay,version=0,scroll=0;
+   let current=null,tabs=[],archived=[],copyId,changed=false,stale=false,pending,delay,version=0,scroll=0;
    const live=()=>row.isConnected&&dialog.open;
    const call=(op,data={})=>api('memo_'+op,{enrollment:key,...data});
    const mark=(text,error=false)=>{status.textContent=text;status.classList.toggle('bk-error',error);};
    const fields=()=>({title:title.value,body:body.value});
-   const render=items=>{
-    tabs=items;
-    row.hidden=!items.length;
+   const render=(items,removed=archived)=>{
+    tabs=items;archived=removed;
+    row.hidden=!items.length&&!removed.length;
+    $('#bkArchive').hidden=!current?.id;
+    const bin=$('#bkBin');
+    bin.hidden=!removed.length;bin.querySelector('summary').textContent='보관한 메모 '+removed.length;
+    bin.querySelector('div').replaceChildren(...removed.map(item=>{
+     const b=document.createElement('button');b.type='button';b.textContent=item.title+' · 복원';
+     b.onclick=()=>moveMemo(item,true);
+     return b;
+    }));
     list.replaceChildren(...items.map(item=>{
      const b=document.createElement('button');
      b.type='button';b.textContent=item.title;b.title=item.title;
@@ -157,10 +165,10 @@
     }
     if(active){
      title.value=current.title;body.value=current.body;body.scrollTop=0;
-     mark('저장됨');
+     mark(current.id?'저장됨':'새 메모');
     }
     alert.hidden=true;changed=stale=false;
-    render(data.tabs);
+    copyId=null;render(data.tabs,data.archived);
     dialog.scrollTop=active?0:scroll;
    }
    async function persist(copy=false){
@@ -168,13 +176,19 @@
     if(pending)return pending;
     if(!changed||stale&&!copy)return !changed;
     const data=fields();
+    if(!current.id&&!data.title.trim()&&!data.body.trim()&&!current.attempted){
+     changed=false;mark('새 메모');return true;
+    }
     const payload=copy?{title:(data.title.trim()||'새 메모').slice(0,54)+' (사본)',body:data.body}:data;
     mark('저장 중');
     pending=(async()=>{
      try{
-      const result=await call(copy?'create':'write',{id:current.id,revision:current.revision,...payload});
-      current=result.memo;stale=false;alert.hidden=true;render(result.tabs);
-      changed=title.value!==data.title||body.value!==data.body;
+      const creating=copy||!current.id;
+      if(creating)current.attempted=true;
+      const result=creating?await call('create',{request_id:copy?(copyId??=crypto.randomUUID()):current.request,...payload}):
+       await call('write',{id:current.id,revision:current.revision,...payload});
+      current=result.memo;copyId=null;stale=false;alert.hidden=true;render(result.tabs,result.archived);
+      changed=title.value!==data.title||body.value!==data.body||(creating&&(current.body!==payload.body||current.title!==(payload.title.replace(/^ +| +$/g,'')||'새 메모')));
       if(copy&&!changed)title.value=current.title;
       mark(changed?'편집 중':'저장됨');
       if(changed)delay=setTimeout(persist,650);
@@ -193,12 +207,25 @@
     if(changed&&!stale)await persist();
     return !changed;
    }
+   async function moveMemo(item,restore){
+    if(locked||(!restore&&!current?.id))return;
+    locked=true;version++;panel.inert=true;
+    try{
+     if(!await flush())return;
+     const target=restore?item:current;
+     display(await call(restore?'restore':'archive',{id:target.id,revision:target.revision}));
+     $('#bkBin').open=false;
+    }catch{
+     report('메모 상태를 확인할 수 없어요.','새로고침',sync);
+    }finally{panel.inert=false;locked=false;}
+   }
+   $('#bkArchive').onclick=()=>moveMemo(current,false);
    async function switchTo(id){
     if(locked||id===current?.id||(!current&&id==='lessons'))return;
     locked=true;version++;panel.inert=true;
     try{
      if(!await flush())return;
-     const result=id==='lessons'?{memo:null,tabs}:id==='new'?await call('create'):await call('read',{id});
+     const result=id==='lessons'?{memo:null,tabs}:id==='new'?{memo:{request:crypto.randomUUID(),title:'',body:''},tabs}:await call('read',{id});
      display(result);panel.inert=false;
      if(id==='new'){title.focus();title.select();}
      else if(current)body.focus({preventScroll:true});
@@ -207,20 +234,21 @@
     }finally{panel.inert=false;locked=false;}
    }
    async function sync(){
-    if(!live()||locked||changed||pending||document.hidden)return;
+    if(!live()||locked||changed||pending||document.hidden||(current&&!current.id))return;
     const ticket=++version;
     try{
      const result=await call('read',{id:current?.id});
      if(!live()||ticket!==version||changed||locked)return;
      $('#bkAdd').hidden=false;
-     if(current&&result.memo.revision!==current.revision){
+     if(current&&!result.memo)display(result);
+     else if(current&&result.memo.revision!==current.revision){
       display(result);mark('업데이트됨');
-     }else if(JSON.stringify(tabs)!==JSON.stringify(result.tabs))render(result.tabs);
+     }else if(JSON.stringify(tabs)!==JSON.stringify(result.tabs)||JSON.stringify(archived)!==JSON.stringify(result.archived||[]))render(result.tabs,result.archived);
      alert.hidden=true;
     }catch(e){
      if(!live()||ticket!==version||changed||locked)return;
      if(/forbidden/.test(e.message)){
-      display({memo:null,tabs:[]});title.value=body.value='';$('#bkAdd').hidden=true;stop();
+      display({memo:null,tabs:[],archived:[]});title.value=body.value='';$('#bkAdd').hidden=true;stop();
      }else report('공유 메모를 불러오지 못했어요.','다시 시도',sync);
     }
    }
@@ -228,7 +256,7 @@
     changed=true;version++;clearTimeout(delay);
     if(!stale){mark('편집 중');delay=setTimeout(persist,650);}
    };
-   title.onblur=()=>{if(!title.value.trim())title.value='새 메모';};
+   title.onblur=()=>{if(current?.id&&!title.value.trim())title.value='새 메모';};
    title.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();body.focus();}};
    $('#bkAdd').onclick=()=>switchTo('new');
    status.onclick=()=>changed?persist():sync();
@@ -344,10 +372,11 @@
     ${notes?`<nav id="bkTabs" aria-label="메모 탭" hidden>
      <strong>${enrollment==='admin-practice'?'연습 메모':'공유 메모'}</strong>
      <div id="bkTabList"></div>
+     <details id="bkBin" hidden><summary>보관한 메모</summary><div></div></details>
     </nav>`:''}
     </div>
     ${notes?`<article id="bkMemo" class="bk-paper" hidden>
-     <div class="bk-scope"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${enrollment==='admin-practice'?'관리자 연습용 · 나만 볼 수 있어요':t?'이 학생과 담당 선생님만 함께 편집해요':'나와 담당 선생님만 함께 편집해요'}</div>
+     <div class="bk-scope"><button type="button" id="bkArchive" hidden>보관</button><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${enrollment==='admin-practice'?'관리자 연습용 · 나만 볼 수 있어요':t?'이 학생과 담당 선생님만 함께 편집해요':'나와 담당 선생님만 함께 편집해요'}</div>
      <input id="bkTitle" aria-label="메모 제목" maxlength="60" placeholder="메모 제목">
      <textarea id="bkBody" aria-label="메모 내용" maxlength="30000" placeholder="여기에 자유롭게 적어 보세요."></textarea>
     </article>`:''}

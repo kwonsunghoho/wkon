@@ -92,11 +92,21 @@
   }
   document.addEventListener('visibilitychange',refreshReleased);
   window.addEventListener('pageshow',refreshReleased);
+  // 과제의 작성 대상과 저장 대상은 반드시 동일한 반이어야 한다.
+  function taskFor(course){
+    const form=$('acTaskForm');
+    if(!form||form.dataset.course===course)return;
+    form.draft?.detach();form.reset();form.dataset.course=course;
+    $('acTaskMessage').textContent='';
+    form.querySelector('[type=submit]').textContent=course?$('acCourse').selectedOptions[0].textContent+'에 과제 등록':'반을 선택해 주세요';
+    if(course)window.MoncDraft?.bind(form,'task:'+course);
+  }
   async function list(){
     const version=++listVersion;
     clearTimeout(releaseTimer);
     releaseAt=0;
     const id=desk?$('acCourse').value:$('acEnrollment').value;
+    if(desk)taskFor(id);
     if(boot.learning)globalThis.MONC_LEARN?.({api,boot,desk,id,open,esc,date,guarded,labels,valid:()=>version===listVersion});
     if(!desk)globalThis.MONC_TERM?.student(boot.timetables?.[id]);
     if(!id){$('acTasks').innerHTML='<li class="ac-muted">등록된 수업이 없어요. 수강 등록 여부를 확인해 주세요.</li>';$('acNext').disabled=true;$('acPrevious').disabled=true;return;}
@@ -251,11 +261,25 @@
   async function formWork(form,fn,target){const buttons=form.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);try{await guarded(fn,target);}finally{buttons.forEach(b=>b.disabled=false);}}
   function setupDesk(){
     $('acCourse').onchange=()=>guarded(async()=>{offset=0;await list();});$('acFilter').onchange=$('acCourse').onchange;
-    $('acTaskForm').onsubmit=ev=>{ev.preventDefault();formWork(ev.currentTarget,async()=>{
-      if(!$('acCourse').value)throw new Error('no_course');
-      await api('create_task',{course_id:$('acCourse').value,title:$('acTaskTitle').value,prompt:$('acTaskPrompt').value,kind:$('acTaskKind').value,due_at:$('acTaskDue').value+':00+09:00'});
-      msg('과제를 등록했어요. 학생의 내 수업에 표시됩니다.',false,'acTaskMessage');$('acTaskForm').reset();
-    },'acTaskMessage');};
+    const form=$('acTaskForm');
+    taskFor($('acCourse').value);
+    form.onsubmit=ev=>{
+      ev.preventDefault();
+      const course=form.dataset.course;
+      if(!course||course!==$('acCourse').value){
+        msg('담당 수업을 다시 확인해 주세요.',true,'acTaskMessage');return;
+      }
+      const payload={course_id:course,title:$('acTaskTitle').value,prompt:$('acTaskPrompt').value,kind:$('acTaskKind').value,due_at:$('acTaskDue').value+':00+09:00'};
+      const draft=form.draft;
+      form.inert=true;$('acCourse').disabled=true;
+      formWork(form,async()=>{
+        await api('create_task',payload);
+        draft?.drop();
+        if(course!==form.dataset.course)return;
+        form.reset();
+        msg('과제를 등록했어요. 학생의 내 수업에 표시됩니다.',false,'acTaskMessage');
+      },'acTaskMessage').finally(()=>{form.inert=false;$('acCourse').disabled=false;});
+    };
     const message=text=>msg(text,false,'acAdminMessage');
     const activeCourse=()=>$('acManageCourse').value;
     const resetMember=()=>{$('acMember').replaceChildren();$('acEnrollForm').hidden=true;};
@@ -356,7 +380,7 @@
   async function init(){
     const session=await MONC.requireSession();if(!session||!(await MONC.requireConsent()))return;user=session.user.id;
     if(!await fillBoot())return;
-    if(desk){window.StaffNav?.academy(boot);setupDesk();if(boot.stage3)MONC_TERM.desk({api,guideAccess:boot.usage_admin,reload:async()=>{await fillBoot();await list();}});if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
+    if(desk){window.MoncDraft?.identify(user);window.StaffNav?.academy(boot);setupDesk();if(boot.stage3)MONC_TERM.desk({api,guideAccess:boot.usage_admin,reload:async()=>{await fillBoot();await list();}});if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
     else $('acEnrollment').onchange=()=>guarded(async()=>{offset=0;await list();});
     $('acPrevious').onclick=()=>guarded(async()=>{offset=Math.max(0,offset-30);await list();});$('acNext').onclick=()=>guarded(async()=>{offset+=30;await list();});
     if(!desk){

@@ -6,7 +6,7 @@ export async function installClassRoster(f){
  }
 }
 export async function installBookMemos(f){
- for(const file of ['20261218130000_monc_full_logbook','20261218133000_monc_admin_book_practice','20261218180000_monc_logbook_memos']){
+ for(const file of ['20261218130000_monc_full_logbook','20261218133000_monc_admin_book_practice','20261218180000_monc_logbook_memos','20261222131500_monc_memo_recovery','20261222131600_monc_class_task_totals']){
   await f.db.exec((await readFile('supabase/migrations/'+file+'.sql','utf8')).replaceAll('now()','public.class_now()'));
  }
 }

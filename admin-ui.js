@@ -62,7 +62,7 @@ const wonderSections = [
   ['wonder-desk.html?tab=settings','모집 설정','기수별 공고와 접수 일정']
  ]]
 ];
-const ops = [['operations.html','학원 운영 열기','오늘 · 통합 일정 · 수업·과제 · 상담·등록 · 직원 업무'],['talent-admin.html','인재 채용','채용 지원서 확인']];
+const ops = [['operations.html','학원 운영 열기','오늘 · 반 관리 · 상담·등록 · 직원 업무 · 설정'],['talent-admin.html','인재 채용','채용 지원서 확인']];
 const extra = [['members/students','재학생 승인','회원 관리'],['community/studies','스터디·활동','커뮤니티','지원자 참여자 관리'],['community/proofs','면접 경험 인증','커뮤니티 · 회원·인증'],['community/profiles','몬크 실력검증','커뮤니티 · 회원·인증'],['reviews/pending','후기 승인 대기','홈 편집'],['community/history','처리 이력','커뮤니티'],
  ['labfiles/form','자료 등록','자료실'],['labfiles/log','열람 기록','자료실'],['rounds/upload','영상 업로드','챌린지']];
 const arr='<span class="arr">'+icon('next')+'</span>';
@@ -373,13 +373,14 @@ async function staffHome(profile){
  if(error||!d||typeof d.plan_class!=='boolean')return;
  const school=d.plan_class||d.register||d.teacher;
  const links=[];
- if(d.work)links.push(['operations.html#work','업무·공지','cal',d.targets>1?'배정 가능 '+d.targets+'명':'본인 업무 등록']);
- if(d.schedule)links.push(['operations.html#schedule','학원 일정','cal','일정 확인·등록']);
- if(d.teacher)links.push(['academy-desk.html','수업 피드백','book','담당 일반반 '+d.courses.length+'개']);
- if(d.plan_class)links.push(['academy-desk.html#term','시간표','layout','새 반 편성·강사 배정']);
+ if(d.allowed)links.push(['operations.html#today','오늘','cal','수업 일정·내 업무 확인']);
+ if(school)links.push(['academy-desk.html#term','반 관리','book','학생·과제·로그북']);
  if(d.register)links.push(['academy-desk.html#intake','상담·등록','users','접수·반 배정']);
+ if(d.work)links.push(['operations.html#work','직원 업무','cal',d.targets>1?'배정 가능 '+d.targets+'명':'본인 업무 등록']);
  if(d.staff_admin)links.push(['operations.html#staff','직원 권한','approve','계정·업무 설정']);
  staffLinks=links.map(([url,label,,desc])=>[url,label,'내 업무',desc]);
+ if(d.schedule)staffLinks.push(['operations.html#schedule','통합 일정','내 업무','일정 확인·등록']);
+ if(d.teacher)staffLinks.push(['academy-desk.html','과제·피드백','내 업무','담당 수업 제출물']);
  if(!d.allowed){
   ops.splice(0,ops.length,...ops.filter(([id])=>id!=='operations.html'));
   document.querySelectorAll('a[href="operations.html"]').forEach(a=>a.hidden=true);

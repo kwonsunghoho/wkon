@@ -3,7 +3,6 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
  const $=id=>document.getElementById(id);
  const action=(text,key,primary=false)=>btn(text,key,'',primary);
  const head=(t,title)=>`<header class="ct-head"><div><small class="rs-sub">${esc(t.title)} · ${day(t.starts)} 개강</small><h2>${title}</h2></div>${action('반으로','back')}</header>`;
- const line=(n,title,hint,control,done)=>`<div class="rs-step"><span class="${done?'done':''}">${done?'✓':n}</span><div><b>${title}</b><small>${hint}</small></div>${control}</div>`;
  function canOpen(t,s){
   return t.track==='regular'&&t.teach&&window.MONC_BOOK&&!!s.id;
  }
@@ -33,14 +32,21 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
   }).join('')+'</ul>':'';
   const hint=!n?'아직 등록된 학생이 없습니다.':!rows?'명단은 등록 담당자와 담당 강사만 볼 수 있습니다.':
    rows.length<n?'현재 열람할 수 있는 학생만 표시됩니다.':'';
-  const prompt=hasBooks?'<small>이름을 누르면 승준로그북이 열립니다.</small>':'';
+  const prompt=hasBooks?'<small>학생 이름을 눌러 로그북 열기</small>':'';
   const roster=`<section class="rs-roster"><div><b>수강생 ${n}명</b>${students}</div>${prompt}${list}${hint?'<small>'+hint+'</small>':''}</section>`;
-  if(t.track!=='regular')return roster;
-  const tasks=t.teach?(t.tasks?action('피드백 보기','feedback'):closed||t.book_linked?'':action('직접 설정','tasks')):'';
+  const total=t.task_total??t.tasks??0;
+  const actions=[];
+  if(t.teach){
+   if(!closed)actions.push(action('＋ 과제 등록','task-add',true));
+   if(total)actions.push(action('피드백 보기','feedback'));
+   if(t.track==='regular'&&!closed&&!t.book_linked&&!t.tasks)actions.push(action('매일 과제 설정','tasks'));
+  }
+  const label=total?'제출 과제 '+total+'건':t.book_linked?'로그북만 사용':'제출 과제 0건';
+  const taskHint=total?(t.tasks?'자동 배정 '+t.tasks+'건':'직접 등록한 과제입니다.'):closed?'수업 종료':t.book_linked?'제출 과제 0건':'과제를 등록하면 학생에게 표시됩니다.';
   return `<div class="rs-steps">
    ${roster}
-   ${line(1,'반 편성','8회 수업과 담당 강사가 일정에 연결됐습니다.','',true)}
-   ${line(2,'매일 과제',t.tasks?(t.book_linked?'자동 배정 ':'배정 완료 ')+t.tasks+'건':closed?'수업 종료':t.book_linked?'로그북에만 표시 · 제출 과제 없음':'저장된 로그북 과제 없음',tasks,t.tasks||t.book_linked)}
+   <section class="rs-actions"><div><b>${label}</b><small>${taskHint}</small></div>
+   ${actions.length?'<div class="rs-buttons">'+actions.join('')+'</div>':''}</section>
   </div>`;
  }
  async function roster(t){

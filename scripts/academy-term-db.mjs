@@ -7,6 +7,8 @@ export async function termFixture(){
  const f=await staffFixture({names:['한지우','윤서진','이가람','정다온']});
  const {db,run,staff,people,student,ac,op}=f;
  await db.exec(await readFile('supabase/migrations/20261217155212_monc_work_flow.sql','utf8'));
+ // 과거 모의 수업일보다 먼저 직원 직무를 부여한다.
+ await db.exec("update monc_access.grants set granted_at='2026-12-10 13:00+09'");
  await deadlines(db);
  if(process.env.MONC_ACADEMY_BASELINE)await db.exec(await readFile(process.env.MONC_ACADEMY_BASELINE,'utf8'));
  await db.exec(await readFile('supabase/migrations/20261218031905_monc_academy_intake.sql','utf8'));
