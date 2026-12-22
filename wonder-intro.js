@@ -43,7 +43,7 @@ window.MONC_INTRO = (() => {
           </svg>
           <small>눈높이에 카메라를 맞춰 주세요</small>`}
         </div>
-        <video hidden id="wiReview" playsinline controls></video>
+        <video hidden class="${full?'wi-answer':''}" id="wiReview" playsinline controls></video>
         <div class="wi-btns"><button class="ac-primary" id="wiOpen">${full?icon('upload')+' 영상 파일 선택':icon('camera')+' 카메라 연결'}</button>
           <button class="ac-primary" id="wiSubmit" hidden>이 영상 제출하기 ${icon('arrow')}</button></div>
         <button id="wiCancel" hidden>압축 취소</button>
@@ -106,6 +106,7 @@ window.MONC_INTRO = (() => {
         if(r.expired){box.textContent='보관 기간이 끝난 영상이에요.';return;}
         const video=document.createElement('video');
         video.playsInline=video.controls=true;
+        if(full)video.classList.add('wi-answer');
         video.src=r.url;
         box.replaceChildren(video);
         await video.play().catch(()=>{});

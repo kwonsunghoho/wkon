@@ -22,6 +22,10 @@
 .wi #wiCancel{margin-top:10px}
 .wi .wi-person{position:absolute;inset:5% 10% auto;width:80%;height:70%}
 .wi #wiReview,.wi #wiPlayer video{width:100%;max-height:50dvh;object-fit:contain}
+.wi #wiReview.wi-answer,.wi #wiPlayer video.wi-answer{width:auto;height:auto;max-width:100%;max-height:74dvh;margin-inline:auto}
+@media(max-width:540px){
+  .wi #wiReview.wi-answer,.wi #wiPlayer video.wi-answer{width:100vw;max-width:none;max-height:none;margin-inline:calc(50% - 50vw);border-radius:0}
+}
 .wi [hidden]{display:none!important}
 .wi section{margin-top:24px;padding-top:20px;border-top:1px solid var(--border-soft)}
 .wi .wi-line label{margin:0;font-size:17px}

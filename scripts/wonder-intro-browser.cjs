@@ -138,10 +138,16 @@ const config=full=>{
     console.log({original,...result});
     assert(result.private && result.size<original && result.audio==='aac' && result.width===720 && result.height===1280 && result.duration>=4);
     await page.waitForTimeout(500);
+    await page.locator('#wiReview').evaluate(v=>v.scrollIntoView({block:'start'}));
+    await page.waitForTimeout(450);
+    assert(await page.locator('#wiReview').evaluate(v=>Math.abs(v.clientHeight-v.clientWidth*v.videoHeight/v.videoWidth)<2 && v.clientWidth===innerWidth && document.documentElement.scrollWidth<=innerWidth));
     await shot('full-ready');
     await click('#wiSubmit');await wait('#wiFeed');
     assert(await page.evaluate(size=>clip.size===size && requests[0].body==='' && !calls.includes('draft'),result.size));
     await shot('full-sent');
+    await click('#wiPlay');
+    await page.waitForFunction(()=>document.querySelector('#wiPlayer video')?.readyState>=2);
+    assert(await page.locator('#wiPlayer video').evaluate(v=>Math.abs(v.clientHeight-v.clientWidth*v.videoHeight/v.videoWidth)<2 && v.clientWidth===innerWidth && document.documentElement.scrollWidth<=innerWidth));
   }else{
     assert.equal(await page.locator('#acBody').inputValue(),'안녕하세요. 만나서 반갑습니다.');
     for(const width of [1280,768,375]){
@@ -235,6 +241,7 @@ const config=full=>{
   if(at>1)assert((await page.textContent('[data-jump]')).includes('01:15'));
   await reached();
   assert((await page.textContent('[data-jump]')).includes(full?'전신 답변 영상':'1분 자기소개'));
+  if(full)assert(await page.locator('.wf-item video').evaluate(v=>Math.abs(v.clientHeight-v.clientWidth*v.videoHeight/v.videoWidth)<2));
   await page.locator('[data-jump]').scrollIntoViewIfNeeded();
   await shot(full?'full-peer':'peer');
   await page.evaluate(async()=>{

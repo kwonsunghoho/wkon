@@ -221,6 +221,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
       node.src = URL.createObjectURL(new Blob(parts, { type: item.mime }));
       media.set(node, node.src);
       node.playsInline = true;
+      if(item.fullbody)node.classList.add('wf-answer');
       node.controls = true;
       node.setAttribute('aria-label', item.title);
       node.onerror = () => {
