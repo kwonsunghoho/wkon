@@ -7,7 +7,7 @@ const firstSchedules = new Map([
 ]);
 
 function availability(r, first) {
-  const day = first
+  const day = r.direct_joined_at ? '<span class="wp-day">직접 초대</span>' : first
     ? `<span class="wp-day${r.preferred_day ? '' : ' empty'}">${r.preferred_day ? h(r.preferred_day) + ' 희망' : '요일 미기재'}</span>`
     : '';
   const bands = (r.availability || '')
@@ -288,14 +288,14 @@ export function registration(host, desk, person, refresh, settingsUrl) {
         label(r.tuition_pay),
         r.number,
         r.payer,
-        label(r.entry_pay),
+        r.direct_joined_at ? '해당 없음' : label(r.entry_pay),
         r.attempts,
         r.video_total,
         r.video_maximum,
         r.reviewed,
         r.assigned,
         r.score,
-        label(r.first_result),
+        r.direct_joined_at ? '직접 초대' : label(r.first_result),
         label(r.final_result),
         r.refund_amount,
       ]),

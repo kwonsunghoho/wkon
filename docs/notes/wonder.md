@@ -31,6 +31,12 @@
 
 마감한 기수에서 추가 지원자를 받을 때는 비공개 지원 링크를 발급한다. 링크를 받은 사람은 MONC 회원으로 로그인한 뒤 기존 지원서를 작성하며 제출 건은 원래 기수에 들어간다. 공개 공고의 일정은 유지한다. 링크의 접수 기간이 끝나면 임시 저장한 지원서, 영상 예약 및 최종 제출도 닫힌다. 관리자 계정의 테스트 접수는 지원자 목록에서 삭제할 수 있다.
 
+### 선발자 직접 초대
+
+[1기 합류 링크](../../wonder-join.html)는 지원서·영상 제출이 필요 없는 기존 회원용이다. [직접 초대](../../supabase/migrations/20261222062500_wonder_direct_join.sql)의 비공개 대상 명단에 오너가 승인한 1기와 회원 계정, 초대 기한을 등록한다. 같은 링크를 공유해도 로그인한 본인에게만 수락 버튼이 열린다. 운영 대상 식별자나 입력문은 저장소에 남기지 않는다. 아직 수락하지 않은 초대는 revoked_at을 기록해 철회할 수 있다.
+
+학생이 수락하면 기존 임시저장 행을 재사용하거나 새 행을 만들고, 지원번호·제출 버전·1차 심사 없이 최종 선발과 등록 수락을 기록한다. 이미 제출한 지원서나 전형 결과는 이 링크로 바꿀 수 없다. 관리자는 등록·반 배정에서 ‘직접 초대’ 표시를 확인하고 수강료 확인과 정식 배정을 별도로 처리한다. 학생은 같은 링크나 내 원더몬크에서 반 배정 상태를 확인한다.
+
 1. [데이터베이스 마이그레이션](../../supabase/migrations/20261203152702_wonder_programs.sql)을 적용한다. 기존 회원, 재학생 승인, 재학생 수업·제출·피드백 스키마를 사용한다. 첫 기수는 준비 중으로 생성된다.
 2. [원더몬크 비공개 영상 저장소](../../supabase/migrations/20261204121730_wonder_private_video_storage.sql)를 적용한 후 Supabase에 [wonder-video](../../supabase/functions/wonder-video/index.ts)와 [wonder-operations](../../supabase/functions/wonder-operations/index.ts)를 배포한다. 두 함수 모두 JWT 검증을 켠다. 브라우저에서 영상을 H.264·AAC MP4로 압축하거나 변환한 뒤, 50MB 이내 파일을 전용 비공개 버킷에 이어 올린다. 서버에서 포맷과 길이를 확인하고 권한이 있는 사람에게만 단기 재생 주소를 발급한다. YouTube 링크는 키 없이 접수할 수 있으며, 심사자가 원본의 재생 여부와 일부 공개 설정, 길이를 확인한다. 자동 검사가 필요한 경우 WONDER_YOUTUBE_API_KEY에 YouTube Data API v3 키를 설정한다. [YouTube 동영상 정보](https://developers.google.com/youtube/v3/docs/videos)
 3. 메일을 쓸 기수는 Resend의 인증 발신자 WONDER_MAIL_FROM과 RESEND_API_KEY를 설정하고 해당 기수의 이메일 발송을 켠다. 기존 발신 설정 ONLINE_FEEDBACK_MAIL_FROM도 사용할 수 있다. [운영 예약 SQL](../../supabase/wonder-operations.sql)은 기존 Vault 운영 인증과 연결해 5분마다 발송 대기, 미제출 알림, 만료 영상 정리를 실행한다. 기수의 발표 시각은 한국 시간 기준이며 홈페이지 결과는 발표 시각부터 열린다.

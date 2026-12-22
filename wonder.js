@@ -222,6 +222,10 @@ async function openApplication() {
     notice('현재 접수 기간이 아닙니다.');
     return;
   }
+  if (record.direct) {
+    location.replace('wonder-join.html');
+    return;
+  }
   if (record.number) {
     receipt();
     return;

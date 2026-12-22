@@ -108,4 +108,75 @@ export async function checkPlacement({ db, q, json, as, ids, yes, deny, pol }) {
     '수강 등록·가배정 정리',
   );
   await deny(() => call('confirm', planned), '이중 확정 차단');
+
+  await db.exec('reset role');
+  await db.exec(await readFile('supabase/migrations/20261222062500_wonder_direct_join.sql', 'utf8'));
+  const [fresh, draft, outsider, expired] = ids.slice(4);
+  const join = (act = 'status', ticket = null) => json('select public.wonder_direct_join($1,$2) j', [act, ticket]);
+  const api = (act, p) => json('select public.wonder_api($1,$2) j', [act, JSON.stringify(p)]);
+  await q("update wonder_private.programs set phase='closed',policy=policy-'seats' where id=$1", [program]);
+  await q('update wonder_private.groups set capacity=3 where id=$1', [group]);
+  await q(
+    `insert into wonder_private.applications(program_id,member_id,draft)
+    values($1,$2,'{"availability":"평일 오후"}')`,
+    [program, draft],
+  );
+  for (const id of [fresh, draft, expired, student]) {
+    await q(
+      'insert into wonder_private.direct_invites(program_id,member_id,expires_at) values($1,$2,now()+$3::interval)',
+      [program, id, id === expired ? '-1 hour' : '1 day'],
+    );
+  }
+  await as(null, 'anon');
+  await deny(() => join(), '익명 초대 차단');
+  await as(fresh);
+  const invite = await join();
+  yes(invite.state === 'invited' && invite.ticket, '초대 대상만 본인 초대 확인');
+  await deny(() => q('select * from wonder_private.direct_invites'), '초대 명단 비공개');
+  await deny(() => join('accept', randomUUID()), '다른 초대로 수락 불가');
+  await as(outsider);
+  yes((await join('accept', invite.ticket)).state === 'unavailable', '전달받은 비대상자 차단');
+  await as(student);
+  yes((await join()).state === 'unavailable', '기존 지원자 전형 보존');
+  await as(expired);
+  yes((await join()).state === 'unavailable', '만료 차단');
+  await as(draft);
+  await deny(() => join('accept', invite.ticket), '계정 전환 후 재확인');
+  const accepted = await join('accept', (await join()).ticket);
+  yes(accepted.state === 'joined' && accepted.seq === 4, '작성 중 기록으로 수락');
+  await as(fresh);
+  const freshResult = await join('accept', invite.ticket);
+  assert.deepEqual(await join('accept', invite.ticket), freshResult);
+  yes(freshResult.seq === 5 && (await api('start', { program })).direct, '직접 합류와 내 원더몬크 재진입');
+  await deny(() => api('draft', { program, revision: 1, answers: {} }), '합류 후 지원서 덮어쓰기 차단');
+  await as(admin);
+  const direct = (await call()).rows.filter((r) => r.direct_joined_at);
+  yes(
+    direct.length === 2 &&
+      direct.every(
+        (r) =>
+          !r.number &&
+          !r.version &&
+          !r.first_result &&
+          r.reply === 'accepted' &&
+          r.tuition_pay === 'pending' &&
+          !r.enrollment_id,
+      ) &&
+      direct.some((r) => r.availability === '평일 오후'),
+    '영상·심사·결제·수강 미생성, 임시저장 보존',
+  );
+  const item = [{ id: freshResult.app }];
+  await call('plan', item);
+  await assert.rejects(call('confirm', [{ ...item[0], planned: group }]), /수강료/);
+  await deny(
+    () => api('payment', { kind: 'entry', app: freshResult.app, value: 'confirmed' }),
+    '신청비 확인 대상 제외',
+  );
+  await api('payment', { kind: 'tuition', app: freshResult.app, value: 'confirmed' });
+  await call('confirm', [{ ...item[0], planned: group }]);
+  await as(fresh);
+  yes(
+    (await join()).state === 'enrolled' && (await api('training', { app: freshResult.app })).receipt.enrolled,
+    '관리자 배정 후 훈련 기록 연결',
+  );
 }

@@ -15,7 +15,7 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261208-review-submission-order';
-import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-slots';
+import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-join';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-slots';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261216-week-plan';
@@ -80,7 +80,7 @@ const rosterViews = {
   final: { title: '최종 결과 명단', matches: (r) => r.first_result === 'passed' || !!r.final_result, filters: ['all', 'passed', 'waiting'], columns: ['평가', '면접 출결', '최종 결과'] },
   registration: { title: '등록 명단', matches: (r) => r.final_result === 'passed' || !!r.enrollment_id, filters: ['all', 'enrolled'], columns: ['등록 응답', '수강료', '클래스'] },
 };
-const scopedRows = () => desk.rows.filter(rosterViews[tab].matches);
+const scopedRows = () => desk.rows.filter(r => (tab === 'registration' || !r.direct_joined_at) && rosterViews[tab].matches(r));
 const jointVideo = () => desk.program.policy.joint_video_review === true;
 const bySubmission = (a, b) =>
   (a.submission_order ?? Infinity) - (b.submission_order ?? Infinity) || (a.number ?? Infinity) - (b.number ?? Infinity);
@@ -656,9 +656,11 @@ function person(id) {
     ]),
   ];
   const payOpts = ['pending', 'investigate', 'confirmed', 'returned'].map((v) => [v, label(v)]);
-  const heading = '<div class="wm-paper"><div class="wm-line"><h2>' + h(r.seq ? selectedTitle(r) + ' · 지원번호 WM-' + r.number : applicantTitle(r)) +
-    '</h2><a href="' + h(reviewUrl(tab === 'interview' || tab === 'final' ? 'interview' : 'video', id)) +
-    '">영상·평가 보기</a></div><p>' + h([r.preferred_day && r.preferred_day + ' 희망', r.availability].filter(Boolean).join(' · ')) +
+  const title = r.direct_joined_at ? selectedTitle(r) + ' · 직접 초대' :
+    r.seq ? selectedTitle(r) + ' · 지원번호 WM-' + r.number : applicantTitle(r);
+  const heading = '<div class="wm-paper"><div class="wm-line"><h2>' + h(title) +
+    '</h2>' + (r.direct_joined_at ? '' : '<a href="' + h(reviewUrl(tab === 'interview' || tab === 'final' ? 'interview' : 'video', id)) +
+    '">영상·평가 보기</a>') + '</div><p>' + h([r.preferred_day && r.preferred_day + ' 희망', r.availability].filter(Boolean).join(' · ')) +
     '</p><div class="wm-row wm-gap" data-applicant-phone></div><form id="ops" data-applicant="' + h(id) + '">';
   const payment = (kind, title) =>
     '<section class="wm-check"><h3>' + title + ' 확인</h3><p class="hint">입금자명 ' + h(r.payer) +
@@ -721,7 +723,8 @@ function person(id) {
       phoneBox.querySelector('button').onclick = loadPhone;
     }
   }
-  void loadPhone();
+  if (r.direct_joined_at) phoneBox.textContent = '초대 수락 · ' + when(r.direct_joined_at, true);
+  else void loadPhone();
   box.querySelectorAll('[data-op]').forEach((b) =>
     b.onclick = run(async () => {
       const d = new FormData(byId('ops')), k = b.dataset.op;
