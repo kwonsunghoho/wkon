@@ -1,10 +1,20 @@
 import { byId, csv, h, label, notice, options, rpc, won } from './wonder-common.js?v=20261208-review-submission-order';
 
-export const firstSchedules = new Map([
+const firstSchedules = new Map([
   ['1반', { time: '화 15–17시', band: '평일 오후' }],
   ['2반', { time: '토 14–16시', band: '주말 오후' }],
   ['3반', { time: '토 19–21시', band: '주말 저녁' }],
 ]);
+
+// 1기 수업은 2시간이다. 반 설정에 저장한 한국 시각을 명단과 배정표에서 함께 사용한다.
+export function firstSchedule(group) {
+  if (!group.starts_at) return firstSchedules.get(group.name);
+  const start = new Date(Date.parse(group.starts_at) + 9 * 3600000);
+  const day = start.getUTCDay(), hour = start.getUTCHours(), minute = start.getUTCMinutes();
+  const time = (h) => (h % 24) + (minute ? ':' + String(minute).padStart(2,'0') : '');
+  const band = ([0,6].includes(day) ? '주말 ' : '평일 ') + (hour < 12 ? '오전' : hour < 18 ? '오후' : '저녁');
+  return { time: '일월화수목금토'[day] + ' ' + time(hour) + '–' + time(hour+2) + (minute ? '' : '시'), band };
+}
 
 function availability(r, first) {
   const day = r.direct_joined_at ? '<span class="wp-day">직접 초대</span>' : first
@@ -31,7 +41,7 @@ export async function placementDesk(program) {
   if (!desk.placements) return desk;
   desk.groups = desk.groups.filter((g) => g.kind !== 'class' || desk.classes.includes(g.id));
   if (desk.program.slug === 'wonder-1') {
-    for (const g of desk.groups) if (g.kind === 'class') g.schedule = firstSchedules.get(g.name);
+    for (const g of desk.groups) if (g.kind === 'class') g.schedule = firstSchedule(g);
   }
   for (const r of desk.rows) Object.assign(r, desk.placements[r.id]);
   return desk;

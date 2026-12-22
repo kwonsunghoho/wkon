@@ -1,7 +1,7 @@
 import { field, h, isoKst, label, localKst, notice, options, rpc, run, when } from './wonder-common.js?v=20261204-video-storage';
 
 import { feed, clock, dayOf, nextCheck } from './wonder-feed-api.js?v=20261215a';
-import { missionCalendar, missionSummary, states, dayName, shortDate } from './wonder-mission-periods.js?v=20261215a';
+import { missionCalendar, missionSummary, states, dayName, shortDate } from './wonder-mission-periods.js?v=20261222-break';
 const attendanceChoices = [['present', '출석'], ['absent', '결석'], ['excused', '예외 인정']];
 const picker = (caption, key, choices, selected) =>
   '<label class="wm-field"><span>' + caption + '</span><span class="wm-picker-value">' +
@@ -15,12 +15,12 @@ export const missionLabel = (task) => ({
   excused: '예외 인정',
 })[task.status] || (task.ok ? '인정 완료' : '미완료');
 
-export async function classTraining(host, program, showMissions = false, policy, groups = [], first = false) {
+export async function classTraining(host, program, showMissions = false, policy, groups = []) {
   const panel = document.createElement('section');
   panel.className = 'wm-panel wm-class-training';
   panel.textContent = '반을 불러오는 중입니다.';
   host.replaceChildren(panel);
-  const classes = (await rpc('training_classes', { program })).filter((g) => !first || g.name !== '4반');
+  const classes = await rpc('training_classes', { program });
   if (!panel.isConnected) return;
   const heading = showMissions ? '미션 현황' : '출석 체크';
   if (!classes.length) {
@@ -101,6 +101,11 @@ export async function classTraining(host, program, showMissions = false, policy,
       status.textContent = '미션을 등록하고 있습니다.';
       try {
         const due = values.get('deadline');
+        const gap = Date.parse(due.slice(0,10)) - Date.parse(data.break_start);
+        if (gap >= 0 && gap < 7 * 86400000) {
+          status.textContent = '이 반의 휴강 주입니다. 다른 주차의 마감일을 선택해 주세요.';
+          return;
+        }
         const { error } = await MONC.sb.rpc('academy_api', {
           p_action: 'create_task',
           p: { course_id: selectedClass.course_id, title, prompt: values.get('prompt'), kind: values.get('kind'), due_at: isoKst(due) },
@@ -361,7 +366,7 @@ export async function classTraining(host, program, showMissions = false, policy,
     const rev = ++deskId, classId = group;
     const box = find('[data-work]'), context = find('[data-context]');
     const today = dayOf(new Date(Date.now() + serverOffset).toISOString());
-    const calendar = missionCalendar(data.students, policy, today);
+    const calendar = missionCalendar(data.students, { ...policy, break_start:data.break_start }, today);
     const { ordered, dates, assigned, weeks, weekOf, defaultDay } = calendar;
     if (!dates.includes(cursor)) cursor = null;
     const day = cursor || defaultDay, week = weekOf(day);

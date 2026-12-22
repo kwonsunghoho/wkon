@@ -1,6 +1,6 @@
 import { h, options } from './wonder-common.js?v=20261208-review-submission-order';
-import { shortDate, dayName } from './wonder-mission-periods.js?v=20261215a';
-import { formats, calendarFor, dateTitle, newItem } from './wonder-week-plan.js?v=20261216a';
+import { shortDate, dayName } from './wonder-mission-periods.js?v=20261222-break';
+import { formats, calendarFor, dateTitle, newItem } from './wonder-week-plan.js?v=20261222-break';
 
 import { activeRows, slot, edits, checkRows, combine, sheetHeader, parseSheet, exportSheet } from './wonder-plan-editor.js?v=20261216-six';
 
@@ -36,7 +36,7 @@ export async function weekPlan(host, desk) {
   const all=s=>[...panel.querySelectorAll(s)];
   const weekOptions=i=>options(weeks.map(w=>[w.index,w.title]),i);
   const weekOf=d=>weeks.findIndex(w=>w.days.includes(d));
-  const startOf=i=>new Date(Date.parse(plan.start)+i*604800000).toISOString().slice(0,10);
+  const startOf=i=>weeks[i].start;
   const savePoint=()=>{
     undo.push(rows.map(t=>({...t})));
     if (undo.length>30) undo.shift();
@@ -83,7 +83,7 @@ export async function weekPlan(host, desk) {
       <div class="wp-tools"><button data-bulk>일괄 편집</button><button data-sheet>엑셀 붙여넣기</button><button data-copy>복사·반복</button></div>
       <div class="wp-columns">
         <div class="wp-calendar">
-          <div class="wp-band"><div><strong>${weeks.length}주 미션표</strong><small>${shortDate(plan.start)} – ${shortDate(new Date(Date.parse(plan.start)+(weeks.length*7-1)*86400000).toISOString().slice(0,10))} · 한국 시간</small></div>
+          <div class="wp-band"><div><strong>${weeks.length}주 미션표</strong><small>${shortDate(plan.start)} – ${shortDate(weeks.at(-1).end)} · 한국 시간</small></div>
           <div data-count></div></div>
           <div class="wp-grid"><span>주차</span>${weeks[0].days.map(d=>`<span>${dayName(d)}</span>`).join('')}
           ${weeks.map(w=>`<strong>${w.index+1}주</strong>`+w.days.map(d=>`<button data-planned="${d}"><time datetime="${d}">${shortDate(d).replace(/^0/,'').replace('/0','/')}</time><b></b></button>`).join('')).join('')}</div>
@@ -246,7 +246,7 @@ export async function weekPlan(host, desk) {
   function copyHint() {
     const same=find('[data-from]').value===group, select=find('[data-origin]');
     const source=select.value==='all' && same ? weekIndex : select.value;
-    select.innerHTML=(same?'':'<option value="all">전체 주차</option>')+weekOptions(-1);
+    select.innerHTML=(same?'':'<option value="all">전체 주차</option>')+(same?weekOptions(-1):options(weeks.map(w=>[w.index,(w.index+1)+'주차']),-1));
     select.value=source;
     const whole=select.value==='all';
     find('[data-receive]').hidden=whole;
@@ -291,11 +291,12 @@ export async function weekPlan(host, desk) {
       if(!targets.length) throw Error('붙여넣을 주차를 선택해 주세요.');
       const origin=same?plan:await request(from);
       if(origin.start!==plan.start || origin.weeks!==plan.weeks) throw Error('교육 기간이 달라 다시 확인해 주세요.');
+      const sourceWeeks=same?weeks:calendarFor(origin);
       const list=activeRows(same?rows:origin.items);
       const copies=new Map();
       if(same) method='repeat';
       for(const i of targets) {
-        const src=weeks[whole?i:Number(source)];
+        const src=sourceWeeks[whole?i:Number(source)];
         for(const t of list) {
           const index=src.days.indexOf(t.day);
           if(index<0)continue;

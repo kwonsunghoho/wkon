@@ -15,11 +15,11 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261208-review-submission-order';
-import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-ops';
-import { classList } from './wonder-class-list.js?v=1';
+import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-break';
+import { classList } from './wonder-class-list.js?v=20261222-break';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-ops';
 import { bankPage } from './wonder-bank.js';
-import { classTraining } from './wonder-class-training.js?v=20261222-ops';
+import { classTraining } from './wonder-class-training.js?v=20261222-break';
 import { downloadIntakeContacts, downloadInterviewContacts } from './wonder-roster-export.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
@@ -171,9 +171,6 @@ async function render() {
     const program = gid, view = tab;
     const fresh = ['registration', 'classes'].includes(view) ? await placementDesk(program) : await rpc('desk', { program });
     if (program !== gid || view !== tab) return;
-    if (isTeaching(view) && fresh.program.slug === 'wonder-1') {
-      fresh.groups = fresh.groups.filter((g) => g.kind !== 'class' || g.name !== '4반' || g.course_id || g.capacity);
-    }
     desk = fresh;
   }
   renderNavigation();
@@ -218,7 +215,7 @@ async function render() {
   }
   if (tab === 'week-plan') {
     const program = gid;
-    const { weekPlan } = await import('./wonder-week-manager.js?v=20261218-credit');
+    const { weekPlan } = await import('./wonder-week-manager.js?v=20261222-break');
     if (tab === 'week-plan' && gid === program) await weekPlan(host, desk);
     return;
   }
@@ -238,8 +235,7 @@ async function render() {
       }
     }
     if (gid === program && tab === view) {
-      const first = me.desks.some((p) => p.id === program && p.slug === 'wonder-1');
-      await classTraining(host, program, view === 'missions', policy, me.admin && view === 'missions' ? desk.groups : [], first);
+      await classTraining(host, program, view === 'missions', policy, me.admin && view === 'missions' ? desk.groups : []);
     }
     return;
   }

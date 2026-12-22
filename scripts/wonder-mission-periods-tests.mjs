@@ -2,6 +2,21 @@
 import assert from 'node:assert/strict';
 import { missionCalendar, missionSummary } from '../wonder-mission-periods.js';
 
+import { calendarFor } from '../wonder-week-plan.js';
+
+for (const [pause, fifth] of [['2027-02-09','2027-02-02'],['2027-02-02','2027-02-09']]) {
+  const config = { training_start:'2027-01-05', weeks:6, break_start:pause };
+  const calendar = missionCalendar([], config, pause);
+  assert.equal(calendar.weeks.size,6);
+  assert.equal(calendar.dates.length,42);
+  assert.equal(calendar.weeks.has(pause),false);
+  assert.equal(calendar.weeks.get(fifth).label,'5주차');
+  assert.equal(calendar.weeks.get('2027-02-16').label,'6주차');
+  const weeks = calendarFor({ ...config, start:config.training_start, today:pause });
+  assert.equal(weeks[4].start,fifth);
+  assert.equal(weeks[5].end,'2027-02-22');
+  assert.equal(weeks[5].days.length,5);
+}
 const policy = { training_start:'2026-12-29', weeks:3 };
 const tasks = [
   { id:'a', title:'답변', due_at:'2026-12-29T14:59:59Z', status:'submitted' },

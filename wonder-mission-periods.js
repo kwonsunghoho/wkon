@@ -5,6 +5,14 @@ export const shortDate = (date) => date.slice(5).replace('-', '/');
 export const dayName = (date) => '일월화수목금토'[new Date(date).getUTCDay()];
 const shift = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
 
+// 휴강 주는 실제 달력에서만 건너뛴다. 수업·미션 주차는 1부터 연속이다.
+export function weekStarts(start, count, pause) {
+  return Array.from({ length:count }, (_, i) => {
+    const first = shift(start, i * 7);
+    return pause && first >= pause ? shift(first, 7) : first;
+  });
+}
+
 // 한국 날짜로 바꾼 뒤 날짜끼리만 연산한다. 개강 요일과 관계없이 개강일부터 7일이 1주차다.
 export function missionCalendar(students, policy, today) {
   const tasks = new Map();
@@ -19,9 +27,10 @@ export function missionCalendar(students, policy, today) {
   const start = policy?.training_start;
   const scheduled = /^\d{4}-\d\d-\d\d$/.test(start) && Number.isFinite(Date.parse(start));
   const count = Math.min(52, Math.max(0, Number(policy?.weeks) || 0));
+  const starts = scheduled ? weekStarts(start, count, policy.break_start) : [];
   const days = new Set(assigned);
   if (scheduled) {
-    for (let i = 0; i < count * 7; i++) days.add(shift(start, i));
+    for (const first of starts) for (let i = 0; i < 7; i++) days.add(shift(first, i));
   }
   if (!days.size) days.add(today);
   const dates = [...days].sort();
@@ -34,11 +43,12 @@ export function missionCalendar(students, policy, today) {
   for (const date of dates) {
     const first = weekOf(date);
     if (weeks.has(first)) continue;
-    const number = scheduled ? 1 + (Date.parse(first) - Date.parse(start)) / 604800000 : 0;
+    const number = starts.length ? starts.indexOf(first) + 1 : scheduled ? 1 + (Date.parse(first) - Date.parse(start)) / 604800000 : 0;
     const label = number > 0 && (!count || number <= count) ? number + '주차' : '';
     weeks.set(first, { label, days: Array.from({length: 7}, (_, i) => shift(first, i)) });
   }
-  const defaultDay = dates.includes(today) ? today : ordered.filter((t) => t.day <= today).at(-1)?.day ||
+  const defaultDay = dates.includes(today) ? today : policy?.break_start && weekOf(today) === policy.break_start ?
+    dates.find((d) => d > today) || dates.at(-1) : ordered.filter((t) => t.day <= today).at(-1)?.day ||
     ordered[0]?.day || dates[0];
   return { ordered, dates, assigned, weeks, weekOf, scheduled, defaultDay };
 }

@@ -1,6 +1,7 @@
 import { byId, field, h, label, notice, options, player, rpc, run, when, won } from './wonder-common.js?v=20261204-video-storage';
 import { careServices } from './wonder-services.js';
-import { missionLabel } from './wonder-class-training.js?v=20261215-feed';
+import { weekStarts } from './wonder-mission-periods.js?v=20261222-break';
+import { missionLabel } from './wonder-class-training.js?v=20261222-break';
 import { dailyFeed } from './wonder-feed.js?v=20261218-credit';
 import { dayOf } from './wonder-feed-api.js?v=20261215a';
 const app = new URLSearchParams(location.search).get('app'), host = byId('content');
@@ -104,7 +105,8 @@ async function refresh() {
   function studentMissions(data, historyOpen) {
     const start = Date.parse(data.mission_start);
     const numbered = Number.isFinite(start) && data.mission_now && data.week_count;
-    const weekOf = day => Math.max(1,Math.min(data.week_count,1 + Math.floor((Date.parse(day)-start)/604800000)));
+    const starts = numbered ? weekStarts(data.mission_start, data.week_count, data.break_start) : [];
+    const weekOf = day => Math.max(1, starts.filter((first) => first <= day).length);
     const serverDay = numbered && dayOf(data.mission_now);
     if (numbered && serverDay < data.mission_start) {
       return '<h2>주차별 미션</h2><p class="hint">1주차 미션은 ' + h(data.mission_start) + ' 00:00에 공개됩니다. (한국 시간)</p>';
@@ -117,7 +119,7 @@ async function refresh() {
     const heading = numbered ? '<div class="wf-week-heading"><h2>주차별 미션</h2>' +
       '<select aria-label="미션 주차" data-mission-week>' +
       options(Array.from({ length:latest },(_,i) => {
-        const n = latest-i, date = start + (n-1)*604800000;
+        const n = latest-i, date = Date.parse(starts[n-1]);
         const short = at => new Date(at).toISOString().slice(5,10).replace("-","/");
         return [n,n+'주차 · '+short(date)+' ~ '+short(date+6*86400000)];
       }),selected) + '</select></div>' : '<h2>해야 할 미션</h2>';

@@ -1,11 +1,11 @@
 import { h, options, rpc, run, when, notice } from './wonder-common.js?v=20261208-review-submission-order';
-import { firstSchedules } from './wonder-placement.js?v=20261222-ops';
+import { firstSchedule } from './wonder-placement.js?v=20261222-break';
 
 // 배정 화면을 열 때의 선발번호 부여 작업 없이 기존 수강 기록만 읽는다.
 export function classList(host, desk, url, refresh) {
   const first = desk.program.slug === 'wonder-1';
   const classes = desk.groups.filter((group) => group.kind === 'class');
-  const time = (group) => (first && firstSchedules.get(group.name)?.time) || group.schedule?.time || when(group.starts_at);
+  const time = (group) => (first && firstSchedule(group)?.time) || group.schedule?.time || when(group.starts_at);
   const students = desk.rows.filter((r) => r.enrollment_id && classes.some((g) => g.id === r.class_id))
     .sort((a, b) => String(a.name).localeCompare(b.name, 'ko'));
   const link = (key, g) => h(url(key) + '&class=' + encodeURIComponent(g.id));

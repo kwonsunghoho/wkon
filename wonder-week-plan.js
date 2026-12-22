@@ -1,10 +1,10 @@
-import { missionCalendar, shortDate, dayName } from './wonder-mission-periods.js?v=20261215a';
+import { missionCalendar, shortDate, dayName } from './wonder-mission-periods.js?v=20261222-break';
 
 export const formats = { text:'글', audio:'음성', video:'영상' };
 export function calendarFor(plan) {
-  const calendar = missionCalendar([], { training_start:plan.start, weeks:plan.weeks }, plan.today);
+  const calendar = missionCalendar([], { training_start:plan.start, weeks:plan.weeks, break_start:plan.break_start }, plan.today);
   return [...calendar.weeks.values()].map(({ days, label }, index) => ({
-    days:days.filter(d => ![0,6].includes(new Date(d).getUTCDay())), index, title:label + ' · ' + shortDate(days[0]) + ' – ' + shortDate(days[6]),
+    start:days[0], end:days[6], days:days.filter(d => ![0,6].includes(new Date(d).getUTCDay())), index, title:label + ' · ' + shortDate(days[0]) + ' – ' + shortDate(days[6]),
   }));
 }
 export const dateTitle = (day) => shortDate(day) + ' (' + dayName(day) + ')';
