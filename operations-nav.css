@@ -302,3 +302,29 @@ body:has(#staffTop) #navbar,#main[data-workspace=personal] .ops-back{display:non
  #main .sales-view>p{margin:12px 2px 16px;font-size:13px}
  .sales-list strong,.sales-list b{font-size:15px}
 }
+/* 수업·업무 양쪽에서 같은 한글 글꼴과 숫자 폭을 사용한다. */
+@font-face{font-family:MoncDesk;src:url("fonts/classroom/PretendardVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:is(#staffTop,#main.ops-main,.ac-desk,#opsDialog),:is(#staffTop,#main.ops-main,.ac-desk,#opsDialog) :is(h1,h2,h3,h4,button,input,select,textarea,a,label,summary,th,td){
+ font-family:MoncDesk,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+#staffNav nav a,#main .day-top :is(a,button){font-family:MoncDesk,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+#main .ops-panel,.sales-grid>*,.sales-list li>div,.sale-net>div,.day-event button>span,.day-event button,.ac-desk #ctBody{min-width:0;overflow-wrap:anywhere}
+#main .sales-list strong,#main .sale-net dd,#main .sale-net strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+#main .sale-net strong{font-size:clamp(22px,7.5vw,34px)}
+#main .sale-net dl{min-width:0;flex-wrap:wrap;row-gap:12px}
+#main .sale-net dd{font-size:clamp(14px,4.1vw,19px)}
+#main .day-event time,.sale-head a,.sale-head h2,#main .day-top h2,#main .day-top a,#main .day-top button{white-space:nowrap}
+@media(max-width:365px){
+ #main .day-top{gap:9px}
+ #main .day-top>div:last-child{margin-left:auto}
+ #main .sale-net{padding:16px}
+ #main .sale-net dl{gap:12px 8px}
+ #main .sale-head{gap:6px}
+ #main .sale-head>div{gap:4px}
+ #main .sale-head a{padding-inline:9px}
+ #main .ops-tabs{gap:10px;flex-wrap:wrap}
+}
+@media(min-width:761px) and (max-width:1050px){
+ #staffNav nav{gap:clamp(12px,2.5vw,24px)}
+ #staffNav nav a{padding-inline:1px}
+}

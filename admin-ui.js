@@ -50,7 +50,8 @@ const wonderSections = [
  ['lessons','수업·학생 관리','book',lessons],
  ['mission','미션','cal',[
   ['wonder-desk.html?tab=week-plan','미션 관리','주차별 편성·반 복사·마감 수정'],
-  ['wonder-desk.html?tab=missions','미션 현황','제출과 피드백 확인']
+  ['wonder-desk.html?tab=missions','미션 현황','제출과 피드백 확인'],
+  ['wonder-desk.html?tab=issues','제출 오류 현황','데일리 과제와 주간 미션 오류·제출 확인']
  ]],
  ['material','소재','folder',[
   ['sojae.html?category=wonder&view=questions','소재 문제 관리','원더몬크 전용 문항'],

@@ -5,7 +5,8 @@ import { missionLabel } from './wonder-class-training.js?v=20261222-break';
 import { dailyFeed } from './wonder-feed.js?v=20261218-credit';
 import { dayOf } from './wonder-feed-api.js?v=20261215a';
 const app = new URLSearchParams(location.search).get('app'), host = byId('content');
-let week, stopFeed, missionWeek;
+const issueParams = new URLSearchParams(location.search);
+let week=Number(issueParams.get('issueWeek'))||undefined, stopFeed, missionWeek;
 const parts = [['summary', '이번 주 배운 점'], ['review', '이번 주 수업 후기'], ['change', '나의 변화'], [
   'goal',
   '다음 주 훈련 목표',
@@ -17,7 +18,9 @@ const missionUrl = (task) => task.challenge?.mission && (!task.submitted_at || t
   course: task.course_id, task: task.id, due: koreaDate(task.due_at), wonder: app,
 });
 async function init() {
-  if (!await MONC.requireSession() || !await MONC.requireConsent()) return;
+  const session=await MONC.requireSession();
+  if (!session || !await MONC.requireConsent()) return;
+  window.WonderSubmission?.start(session.user?.id);
   if (!app) throw Error('마이페이지에서 수강 기록을 선택해 주세요.');
   await refresh();
 }
@@ -255,7 +258,11 @@ async function refresh() {
   }
   const formData = (id) => Object.fromEntries(new FormData(byId(id)));
   async function update(action, args, msg) {
-    await rpc(action, { app, ...args });
+    const send=()=>rpc(action,{app,...args});
+    if(action==='report' && window.WonderSubmission) {
+      try { await WonderSubmission.submit({source:'weekly',app,week:args.week},{app,...args},send); }
+      catch(e) { throw Error(/^[가-힣]/.test(e.message)?e.message:'주간 미션 제출을 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.'); }
+    } else await send();
     await refresh();
     notice(msg);
   }
@@ -303,6 +310,8 @@ async function refresh() {
       update('exception', { week, ...formData('reportException') }, '예외 사유를 기록했습니다.')
     );
     if (byId('taskException')) {
+      const target=issueParams.get('issueTask');
+      if(target && d.tasks.some(t=>t.id===target)) byId('taskException').elements.task.value=target;
       byId('taskException').onsubmit = run(() =>
         update('task_exception', formData('taskException'), '과제 예외를 승인했습니다.')
       );

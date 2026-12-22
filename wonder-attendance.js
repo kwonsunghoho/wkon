@@ -11,7 +11,7 @@ export async function attendance(act, ticket, sid) {
 }
 
 // QR에 학생 정보나 계정은 담지 않는다. 화면 공유 중에는 이름 대신 인원만 표시한다.
-export function mountQR(host, session, refresh, dirty) {
+export function mountQR(host, session, refresh, dirty, warn) {
   const start = Date.parse(session.starts_at), end = start + 7200000;
   if (session.cancelled || Date.now() >= end) return;
   host.innerHTML = '<div class="wq-strip"><div><strong>학생 QR 출석</strong><p></p></div><button type="button" data-open-qr>QR 열기</button></div>' +
@@ -91,8 +91,8 @@ export function mountQR(host, session, refresh, dirty) {
       modal.showModal();
       update(data); tick();
       timer=setInterval(tick,500); poll=setTimeout(()=>check(data.code),3000);
-    } catch(error) {
-      note.textContent=error.message;
+    } catch {
+      note.textContent='QR을 열지 못했습니다. 아래 명단에서 직접 체크해 주세요.';
       open.disabled=false;
     }
   };
@@ -100,15 +100,23 @@ export function mountQR(host, session, refresh, dirty) {
   stop.onclick=async()=>{
     stopping=true; stop.disabled=true;
     clearTimeout(poll); clearInterval(timer);
+    let warning='';
     try {
       if (!canvas.hidden) await attendance('close',ticket,session.id);
-      ticket=null;
-      modal.close();
+    } catch {
+      warning='QR 종료를 확인하지 못했습니다. 만료 전까지 QR 출석이 추가될 수 있으니 저장 후 명단을 확인해 주세요.';
+    }
+    ticket=null;
+    modal.close();
+    try {
       await refresh(session.id);
-    } catch(error) {
-      if (!modal.open) { note.textContent='명단을 새로고침해 주세요.'; open.disabled=false; return; }
-      message.textContent=error.message;
-      timer=setInterval(tick,500);
-    } finally { stopping=false;stop.disabled=false; }
+    } catch {
+      warning+=' 최신 명단을 받지 못했습니다. 연결을 확인한 뒤 출석 기록을 저장해 주세요.';
+    } finally {
+      stopping=false;
+      stop.disabled=false;
+      if (host.isConnected) availability();
+      if (warning) warn(warning.trim());
+    }
   };
 }

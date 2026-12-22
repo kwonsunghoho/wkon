@@ -2,7 +2,13 @@
 
 운영에서 마지막으로 확인한 함수 버전, SQL 적용 근거와 남은 작업을 기록한다. GitHub Pages 배포, Supabase 콘솔 적용, 실제 회원 동작은 각각 확인한다. SQL 파일 이름이나 저장소의 버전만으로 운영 적용을 판단하지 않는다. 답변 프로그램 전용 상태는 [별도 원장](../monc-answer-program/implementation-status.md), 배포 순서는 [Supabase 변경·적용 절차](supabase.md)를 따른다.
 
+## 학원 운영 · 직원별 화면
+
+2026-12-22 운영 DB에 [공유 메모 보관·복원](../../supabase/migrations/20261222131500_monc_memo_recovery.sql), [반별 과제 수](../../supabase/migrations/20261222131600_monc_class_task_totals.sql), [직원별 업무·매출](../../supabase/migrations/20261222143000_monc_staff_desks.sql)을 monc_memo_recovery_class_totals_staff_desks 한 건으로 적용했다. 세 파일은 다시 실행하지 않는다. 운영 함수의 메모 복원·과제 수·상담자별 조회 범위와 직접 호출 제한을 확인했다. 금액 및 화면 예시는 가상 계정으로 검증했다.
+
 ## 원더몬크 수업 일정
+
+2026-12-22 운영 DB에 [1기 제출 오류 기록 및 조회](../../supabase/migrations/20261222131000_wonder_submission_issues.sql)를 적용했다(이력 20261222131829). 비공개 기록은 직접 읽을 수 없으며 관리자와 담당 반 선생님이 조회한다. 자동 인정은 보류했다.
 
 2026-12-22 운영 DB에 [관리자용 반별 수강료 조회·완료 처리](../../supabase/migrations/20261222121855_wonder_class_tuition.sql)를 적용했다. 결제수단은 비공개 수강료 이력에 보관한다. 단말기 승인이나 자동 출금 기능은 없다.
 

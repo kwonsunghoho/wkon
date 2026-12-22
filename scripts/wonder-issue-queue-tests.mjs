@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const src=readFileSync('wonder-submission.js','utf8'),local=new Map(),logs=[];
+function create(uid,online=false) {
+  const events={},navigator={userAgent:'iPhone Safari',onLine:online};
+  const localStorage={getItem:key=>local.get(key),removeItem:key=>local.delete(key),setItem:(k,v)=>local.set(k,v)};
+  const window={addEventListener:(name,f)=>events[name]=f};
+  let response;
+  const MONC={sb:{rpc(name,{act,p}) {
+    assert.equal(name,'wonder_submission');
+    if(act==='scope')return {data:{enabled:uid!=='outside'}};
+    if(act==='log')return {abortSignal:async()=>{logs.push(p);return {data:{logged:true}};}};
+    return response;
+  }}};
+  vm.runInNewContext(src,{window,navigator,localStorage,MONC,clearTimeout,setTimeout,AbortSignal,crypto});
+  window.WonderSubmission.start(uid);
+  return {events,navigator,...window.WonderSubmission,reply:value=>response=value};
+}
+const outside=create('outside',true);await new Promise(resolve=>setImmediate(resolve));
+assert.equal(await outside.submit({source:'daily'},{},()=>123),123);
+const first=create('a'),target={source:'daily',work:crypto.randomUUID()};
+const file=first.attempt(target,'upload');
+file.pct=87;file.fail(Error('private.mov'));file.fail(Error('duplicate'));
+assert.equal(local.size,1);assert.equal(logs.length,0);
+assert(!JSON.stringify([...local.values()]).includes('private'));
+create('b',true);assert.equal(logs.length,0);
+const page=create('a');
+page.navigator.onLine=true;await page.events.online();
+assert.equal(logs.length,1);assert.equal(logs[0].reason,'offline');assert.equal(logs[0].pct,87);assert.equal(logs[0].device,'ios-safari');
+assert.equal(local.size,0);
+let fallback=0;
+const send=()=>page.submit({source:'weekly',app:'a',week:1},{report:{review:'private'}},()=>++fallback);
+page.reply({data:{failed:true}});await assert.rejects(send);assert.equal(logs.length,1);
+page.reply({error:{status:503,message:'private'}});await assert.rejects(send);assert.equal(logs[1].reason,'server');
+assert(!JSON.stringify(logs).includes('private'));assert.equal(fallback,0);
+page.reply({error:{code:'PGRST202'}});await send();assert.equal(fallback,1);
+page.reply({data:{skip:true}});await send();assert.equal(fallback,2);
+page.reply({data:{saved:true,result:'ok'}});assert.equal(await send(),'ok');
+page.attempt(target,'finish').fail({kind:'upload_incomplete',status:400});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(logs.at(-1).reason,'incomplete');
+page.attempt(target,'upload');page.events.pagehide({persisted:false});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(logs.at(-1).reason,'interrupted');
+console.log('제출 오류 재접속·중복·계정 분리·개인정보 제외·기존 제출 호환 검증 통과');

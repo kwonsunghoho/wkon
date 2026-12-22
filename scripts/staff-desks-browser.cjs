@@ -89,12 +89,38 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
     // 실제 인증 코드와 외부 요청은 불러오지 않는다.
     if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};window.MONC={requireAdmin:async()=>({name:'검수 담당자',role:'admin'}),requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 담당자',role:'admin'}),sb:{rpc:window.localCall,auth:{onAuthStateChange(){}}}};`});
-    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio)\.js|monc-hub\.(js|css)|operations(-nav|-utils|-slots|-team|-center)?\.(html|js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio)\.js|monc-hub\.(js|css)|operations(-nav|-utils|-slots|-team|-center)?\.(html|js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|wonder-submission.js|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
     await r.fulfill({path:path.resolve(file)});
    });
+   const layout=[];
    const shot=async key=>{
     await p.waitForTimeout(480);
     await p.evaluate(async()=>{await document.fonts.ready;window.scrollTo({top:0,behavior:'instant'})});
+    if(width===375){
+     for(const size of [320,360,390,600,768,820,1024,1280,1440,375]){
+      await p.setViewportSize({width:size,height:size<600?812:900});
+      const bad=await p.evaluate(async()=>{
+       await document.fonts.ready;
+       const problems=[];
+       if(![...document.fonts].some(f=>f.family==='MoncDesk'&&f.status==='loaded'))problems.push('글꼴');
+       if(document.documentElement.scrollWidth>innerWidth+1)problems.push('본문 폭');
+       const controls='#staffNav a,#main button,#main input,#main select,#main textarea,#main .sale-head a,#main .sale-net dd,#main .sale-net strong,#main .sales-list strong,#main .ops-tabs button,.ac-desk button,.ac-desk select,.ac-desk input';
+       for(const x of document.querySelectorAll(controls)){
+        const r=x.getBoundingClientRect();
+        if(!r.width||!r.height||r.width<4||x.closest('dialog:not([open])'))continue;
+        if(r.left < -1 || r.right>innerWidth+1 || (x.clientWidth>0&&x.scrollWidth>x.clientWidth+2&&!x.matches('input,select,textarea'))||x.scrollHeight>x.clientHeight+3&&!x.matches('input,select,textarea')){
+         problems.push((x.id||x.textContent.trim().slice(0,15))+' '+[r.left,r.right,x.clientWidth,x.scrollWidth,x.clientHeight,x.scrollHeight].map(Math.round).join('/'));
+        }
+       }
+       for(const group of document.querySelectorAll('#staffNav nav,.sale-net dl,.day-top,.sale-head,.job-switch,.ct-actions,#ctTools,.ops-tabs,.rs-buttons')){
+        const rects=[...group.children].map(x=>x.getBoundingClientRect()).filter(r=>r.width>0);
+        if(rects.some((a,i)=>rects.slice(i+1).some(b=>Math.min(a.right,b.right)>Math.max(a.left,b.left)+1&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+1)))problems.push(group.className+' 겹침');
+       }
+       return problems;
+      });
+      if(bad.length)layout.push([key,size,bad]);
+     }
+    }
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'가로 넘침 '+key);
     if(process.env.MONC_CLASS_SHOTS)await p.screenshot({path:path.join(process.env.MONC_CLASS_SHOTS,key+width+'.png')});
    };
@@ -138,6 +164,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await post(1,'refund',{id,revision:4,sale_version:1,amount:1600000});
    assert.equal((await sales(3)).net,1650000);
    assert.equal((await sales(3)).registrations,1);
+   if(layout.length){
+    if(process.env.MONC_CLASS_SHOTS)fs.writeFileSync(path.join(process.env.MONC_CLASS_SHOTS,'layout.json'),JSON.stringify(layout));
+    console.log(layout.slice(0,4));throw new Error('배치 오류 '+layout.length);
+   }
    assert.deepEqual(errors,[]);console.log(width,'관리자·일반 연구원·결제 담당자 화면 통과');
   }catch(e){console.log(errors,(await p.locator('body').innerText()).slice(-285));throw e;}finally{await p.close();await f.db.close()}
  }
