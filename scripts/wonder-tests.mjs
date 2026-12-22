@@ -822,6 +822,8 @@ try {
     await db.exec(await fs.readFile('supabase/migrations/20261222115007_wonder_weekly_mission_deadlines.sql','utf8'));
     const { checkWeeklyMission } = await import('./wonder-weekly-mission-tests.mjs');
     await checkWeeklyMission({ db, as, ids, q, json, yes, deny, api });
+    const { checkTuition } = await import('./wonder-class-tuition-tests.mjs');
+    await checkTuition({ db, as, ids, q, json, yes, deny });
   }
   console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
   if (process.argv.includes('--preview')) {

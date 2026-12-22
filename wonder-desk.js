@@ -16,7 +16,7 @@ import {
   won,
 } from './wonder-common.js?v=20261208-review-submission-order';
 import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-break';
-import { classList } from './wonder-class-list.js?v=20261222-break';
+import { classList } from './wonder-class-list.js?v=20261222-tuition';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-qr';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261222-qr';
@@ -178,7 +178,7 @@ async function render() {
   practice.hidden = !isPractice(me.desks.find((program) => program.id === gid));
   practice.querySelector('a').href = 'wonder-desk.html?tab=' + encodeURIComponent(tab);
   if (tab === 'class-list') {
-    classList(host, desk, deskUrl, render);
+    await classList(host, desk, deskUrl, render);
     return;
   }
   if (tab === 'settings') {

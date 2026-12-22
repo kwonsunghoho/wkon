@@ -36,3 +36,42 @@
   .wo-grid { gap: 12px; }
   .wo-grid article { padding: 14px 16px 0; }
 }
+
+/* 반별 수강료 현황 */
+.wm .wo-list, .wm .wo-list :is(button,select,dialog) { font-family:WonderPretendard,sans-serif }
+.wo-totals,.wo-counts,.wo-bill,.wo-confirm form>div { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.wo-totals { margin-top:12px; background:#fff; border:1px solid #ceddee; padding:12px 16px; border-radius:15px; box-shadow:0 4px 10px #15356208 }
+.wo-totals strong { color:var(--navy); font-size:17px }
+.wo-totals div>span { display:block; font-size:14px; color:#48607f; margin-top:1px }
+.wo-totals .wo-wait, .wo-counts .wo-wait,.wo-method [data-status=pending] { color:#904207; background:#fff1da }
+.wo-totals .wo-wait { padding:5px 11px; border-radius:10px; font-size:15px }
+.wo-counts { display:inline-flex; margin-left:6px; gap:4px }
+.wo-counts span, .wo-method b { display:inline-block; font-weight:700; font-size:13px; line-height:1.45; padding:3px 7px; border-radius:8px; background:#eef2f7; color:#466082 }
+.wo-method [data-status=confirmed],.wo-counts span:first-child { color:#0c6654; background:#e4f6ef }
+.wo-grid .wo-person { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 10px; padding:6px 0 }
+.wo-person>a { font-size:16px; color:var(--navy); line-height:1.35 }
+.wo-method { display:flex; gap:6px; align-items:center; color:#324965; font-size:14px; flex-wrap:wrap; max-width:112px; font-weight:600 }
+.wo-method small { flex-basis:100%; font-size:13px; line-height:1.2; color:#904207; text-align:center }
+.wo-person .wo-move { grid-column:1/-1 }
+.wo-grid .is-waiting { padding-block:12px }
+.wo-grid .wo-person [data-move] { color:#49617e; padding-inline:2px; text-decoration:underline; text-underline-offset:3px }
+.wo-grid [data-tuition] { grid-column:1/-1; border-radius:11px; border:1px solid #b8d0ed; color:#164581; background:#edf5ff; margin-top:5px; min-height:44px; font-size:15px; font-weight:750; box-shadow:0 2px 3px #142d5510 }
+.wo-grid [data-tuition]:hover { background:#dcecff }
+.wo-grid article .wo-done { padding:9px 12px; color:#0a6352; background:#e6f7f0; font-weight:700; border-radius:10px; margin:0 0 8px; scroll-margin-block:105px }
+.wm .wo-confirm { width:min(410px,calc(100vw - 32px)); margin:auto; padding:22px; border:none; border-radius:20px; box-shadow:0 12px 50px #0d234551 }
+.wm .wo-confirm::backdrop { background:#091d3ca6 }
+.wo-bill { padding:14px; border-radius:13px; background:#f0f5fc; margin:15px 0; color:var(--navy) }
+.wo-bill b { font-size:19px; margin-left:auto }
+.wo-confirm label { display:grid; gap:5px; font-size:15px; font-weight:700 }
+.wo-confirm select { width:100% }
+.wo-confirm form>div { margin-top:17px; flex-wrap:nowrap }
+.wo-confirm form button { min-height:48px; border-radius:12px; padding-inline:12px }
+.wo-confirm form .primary { flex:1; font-weight:750 }
+.wo-confirm form p { margin-top:12px; font-size:14px; color:#47607e }
+.wo-warning,.wo-confirm [role=alert]:not(:empty) { color:#95381c; font-size:14px; margin-top:10px }
+.wo-confirm [role=alert]:empty { display:none }
+@media(max-width:355px) {
+  .wo-grid .wo-person { column-gap:6px }
+  .wo-method { max-width:101px; font-size:13px; gap:4px }
+  .wm .wo-confirm { padding:17px }
+}

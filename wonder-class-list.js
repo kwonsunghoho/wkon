@@ -1,33 +1,140 @@
-import { h, options, rpc, run, when, notice } from './wonder-common.js?v=20261208-review-submission-order';
+import { h, options, rpc, run, when, notice, won } from './wonder-common.js?v=20261208-review-submission-order';
 import { firstSchedule } from './wonder-placement.js?v=20261222-break';
 
-// 배정 화면을 열 때의 선발번호 부여 작업 없이 기존 수강 기록만 읽는다.
-export function classList(host, desk, url, refresh) {
+const methods = { card:'카드', transfer:'계좌이체' };
+const statuses = { confirmed:'완료', pending:'대기', investigate:'확인 필요', returned:'반환' };
+
+async function tuition(program, change) {
+  const { data, error } = await MONC.sb.rpc('wonder_class_tuition', {
+    act:change ? 'confirm' : 'list', p:{program, ...change},
+  });
+  if (error || !data?.items) {
+    if (error?.code === '42501') throw Error('관리자만 수강료를 확인할 수 있습니다.');
+    if (['40001','P0001'].includes(error?.code)) throw Error(error.message);
+    throw Error('수강료 기록을 확인할 수 없습니다. 명단을 다시 불러와 주세요.');
+  }
+  return data;
+}
+
+// 배정 화면에서 선발번호를 부여하는 작업과 분리한다.
+export async function classList(host, desk, url, refresh) {
+  const root = document.createElement('section');
+  root.textContent = '반별 명단을 불러오고 있습니다.';
+  host.replaceChildren(root);
+  let payments;
+  try { payments = await tuition(desk.program.id); } catch { payments = null; }
+  if (!root.isConnected) return;
+  root.className = 'wo-list';
+  showRoster(root,desk,url,refresh,payments);
+}
+
+function showRoster(host, desk, url, refresh, payments, expanded) {
   const first = desk.program.slug === 'wonder-1';
   const classes = desk.groups.filter((group) => group.kind === 'class');
   const time = (group) => (first && firstSchedule(group)?.time) || group.schedule?.time || when(group.starts_at);
-  const students = desk.rows.filter((r) => r.enrollment_id && classes.some((g) => g.id === r.class_id))
-    .sort((a, b) => String(a.name).localeCompare(b.name, 'ko'));
+  const students = desk.rows.filter(r => r.enrollment_id && classes.some(g => g.id === r.class_id));
+  const payment = r => {
+    const item = payments?.items[r.id];
+    return item && item.group === r.class_id && item.enrollment === r.enrollment_id ? item : null;
+  };
+  const status = r => payment(r)?.status || r.tuition_pay;
+  const count = (rows, value) => rows.filter(r => status(r) === value).length;
+  const paidBy = method => students.filter(r => status(r)==='confirmed' && payment(r)?.method===method).length;
+  const complete = count(students,'confirmed'), pending = count(students,'pending');
+  const missing = students.some(r => !payment(r));
+  const overview = members => {
+    const done = count(members,'confirmed'), waiting = count(members,'pending');
+    const rest = members.length - done - waiting;
+    return `<span class="wo-counts"><span>완료 ${done}</span>${waiting ? `<span class="wo-wait">대기 ${waiting}</span>` : ''}${rest ? `<span>기타 ${rest}</span>` : ''}</span>`;
+  };
   const link = (key, g) => h(url(key) + '&class=' + encodeURIComponent(g.id));
-  const row = (r) => `<li>
-    <a href="wonder-training.html?app=${h(encodeURIComponent(r.id))}">${h(r.name)}</a>
-    <button type="button" data-move="${h(r.id)}" aria-label="${h(r.name)} 반 변경">반 변경</button>
-  </li>`;
-  host.innerHTML = `<section class="wo-list">
-    <div class="wm-line"><h2>수강생 ${students.length}명</h2>
+  const row = r => {
+    const info=payment(r), state=status(r);
+    const method = methods[info?.method] || '수단 미확인';
+    const day = info?.planned?.split('-').map(Number);
+    return `<li class="wo-person ${state==='pending' ? 'is-waiting' : ''}">
+      <a href="wonder-training.html?app=${h(encodeURIComponent(r.id))}">${h(r.name)}</a>
+      <span class="wo-method"><b data-status="${h(state)}">${h(statuses[state] || '미확인')}</b>${h(method)}${day ? `<small>${day[1]}/${day[2]} 결제 예정</small>` : ''}</span>
+      <button type="button" data-move="${h(r.id)}" aria-label="${h(r.name)} 반 변경">반 변경</button>
+      ${state==='pending' && info?.can_confirm ? `<button type="button" data-tuition="${h(r.id)}" aria-label="${h(r.name)} 결제 완료 처리">결제 완료 처리</button>` : ''}
+    </li>`;
+  };
+  host.innerHTML = `<div class="wm-line"><h2>수강생 ${students.length}명</h2>
       <a class="wm-btn" data-desk-view="classes" href="${h(url('classes'))}">반·선생님 설정</a></div>
+    <div class="wo-totals" aria-label="수강료 현황">
+      <div><strong>결제 완료 ${complete}명</strong><span>계좌이체 ${paidBy('transfer')} · 카드 ${paidBy('card')}${complete-paidBy('transfer')-paidBy('card') ? ' · 미확인 '+(complete-paidBy('transfer')-paidBy('card')) : ''}</span></div>
+      <strong class="wo-wait">대기 ${pending}명</strong>
+    </div>
+    ${missing ? '<div class="wo-warning" role="alert">결제수단을 불러오지 못한 학생이 있습니다. <button data-reload>다시 불러오기</button></div>' : ''}
     <div class="wo-grid">${classes.map((g) => {
-      const members = students.filter((r) => r.class_id === g.id);
+      const members = students.filter(r => r.class_id === g.id)
+        .sort((a,b) => Number(status(b)==='pending')-Number(status(a)==='pending') || String(a.name).localeCompare(b.name,'ko'));
+      const open = expanded ? expanded.has(g.id) : count(members,'pending')>0 || matchMedia('(min-width: 1000px)').matches;
       return `<article>
         <div class="wo-title"><h3>${h(g.name)}</h3><strong>${h(time(g))}</strong><span>${members.length}명</span></div>
         <p>담당 선생님 · ${h(g.teachers?.map((t) => t.name).join(', ') || '미지정')}</p>
         <div class="wo-actions">
           <a href="${link('class-training', g)}">출석 체크</a><a href="${link('missions', g)}">미션 현황</a>
         </div>
-        ${members.length ? `<details><summary>${h(g.name)} 명단</summary><ul>${members.map(row).join('')}</ul></details>`
+        ${members.length ? `<details data-roster="${h(g.id)}" ${open?'open':''}><summary>${h(g.name)} 명단 ${overview(members)}</summary><ul>${members.map(row).join('')}</ul></details>`
           : '<p>정식 배정된 학생이 없습니다.</p>'}
       </article>`;
-    }).join('') || '<p>등록된 반이 없습니다.</p>'}</div></section>`;
+    }).join('') || '<p>등록된 반이 없습니다.</p>'}</div>
+    <dialog class="wo-confirm" aria-labelledby="tuitionHeading"></dialog>`;
+  const reload = host.querySelector('[data-reload]');
+  if (reload) reload.onclick=run(refresh);
+  const dialog = host.querySelector('dialog');
+  for (const button of host.querySelectorAll('[data-tuition]')) {
+    button.onclick = () => {
+      const r = students.find(s=>s.id===button.dataset.tuition);
+      const item = payment(r), group = classes.find(g=>g.id===r.class_id);
+      if (!item?.can_confirm) return;
+      dialog.innerHTML=`<h2 id="tuitionHeading">수강료 결제 확인</h2>
+        <div class="wo-bill"><strong>${h(r.name)} 님 · ${h(group.name)}</strong><b>${h(won(payments.amount))}</b></div>
+        <form><label>결제수단<select name="method" required>
+        ${options([['','결제수단 선택'], ...Object.entries(methods)],item.method || '')}</select></label>
+        <p>실제 결제를 마친 뒤 눌러 주세요. 여기서는 결제 완료 사실만 기록합니다.</p>
+        <p role="alert"></p><div><button type="button" data-cancel autofocus>취소</button>
+        <button class="primary" type="submit">결제 완료 저장</button></div></form>`;
+      const form=dialog.querySelector('form'), method=form.elements.method;
+      const save=form.querySelector('[type=submit]'), cancel=form.querySelector('[data-cancel]');
+      let saving=false;
+      cancel.onclick=()=>dialog.close();
+      dialog.oncancel=e=>{if(saving)e.preventDefault();};
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        if (saving || !method.value) return;
+        const chosen=method.value;
+        saving=method.disabled=cancel.disabled=save.disabled=true;
+        let updated;
+        try {
+          updated=await tuition(desk.program.id,{app:r.id,group:group.id,enrollment:r.enrollment_id,
+            method:chosen,revision:item.revision,amount:payments.amount});
+          if (updated.items[r.id]?.status!=='confirmed' || updated.items[r.id]?.method!==chosen) {
+            throw Error('저장 결과를 확인하지 못했습니다. 명단을 다시 불러와 주세요.');
+          }
+        } catch (error) {
+          saving=cancel.disabled=false;
+          form.querySelector('[role=alert]').textContent=error.message;
+          cancel.textContent='명단 새로고침';
+          cancel.onclick=run(async()=>{dialog.close();await refresh();});
+          return;
+        }
+        if (!host.isConnected) return;
+        const expanded = new Set([...host.querySelectorAll('details[open]')].map(el=>el.dataset.roster));
+        dialog.close();
+        showRoster(host,desk,url,refresh,updated,expanded);
+        const panel=host.querySelector('[data-roster="'+CSS.escape(group.id)+'"]');
+        const done=document.createElement('p');
+        done.className='wo-done';
+        done.setAttribute('role','status');
+        done.textContent=r.name+' 님 · '+methods[chosen]+' 결제 완료';
+        panel.querySelector('summary').after(done);
+        done.scrollIntoView({block:'nearest'});
+      };
+      dialog.showModal();
+    };
+  }
   for (const button of host.querySelectorAll('[data-move]')) {
     button.onclick = () => {
       const r = students.find((s) => s.id === button.dataset.move);
@@ -39,7 +146,7 @@ export function classList(host, desk, url, refresh) {
       box.className = 'wo-move';
       box.dataset.app = r.id;
       button.parentElement.append(box);
-      if (r.reply !== 'accepted' || r.tuition_pay !== 'confirmed' || !r.final_at || Date.parse(r.final_at) > Date.now()) {
+      if (r.reply !== 'accepted' || status(r) !== 'confirmed' || !r.final_at || Date.parse(r.final_at) > Date.now()) {
         box.textContent = '기존 배정 기준에 따라 합격 발표·등록 수락·수강료 확인 후 반을 변경할 수 있습니다.';
         return;
       }
