@@ -30,7 +30,7 @@
    let [start,end]=monthBounds();start=U.shift(start,-7);end=U.shift(end,7);
    if(S.view==='slots'&&S.tab==='schedule'){start=S.date;end=U.shift(start,90);}
    const jobs=[];
-   if(S.tab==='staff'&&S.staff_profiles){
+   if(S.tab==='staff'&&canOpen('staff')){
     jobs.push(api('staff_profiles').then(r=>S.profiles=r));
    }else if(S.tab==='content'){
     jobs.push(api('access').then(r=>{if(!r.content)throw Error('forbidden');}));
@@ -46,7 +46,7 @@
   finally{$('#opsTools').removeAttribute('aria-busy');S.loading=false;$('#opsRefresh').disabled=false;if(S.again){S.again=false;await refresh();}}
  }
  function render(){
-  document.querySelectorAll('[data-tab]').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');b.hidden=b.dataset.tab==='staff'?!(S.staff_admin??S.admin):b.dataset.tab==='schedule'?!S.schedule:['work','learn','report'].includes(b.dataset.tab)?!S.work:false;});
+  document.querySelectorAll('[data-tab]').forEach(b=>{b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');b.hidden=b.dataset.tab==='staff'?!canOpen('staff'):b.dataset.tab==='schedule'?!S.schedule:['work','learn','report'].includes(b.dataset.tab)?!S.work:false;});
   window.StaffNav?.paint(S,S.tab);
   $('#main').classList.toggle('profiles-mode',S.tab==='staff'&&!!S.staff_profiles);
   $('#opsTitle').textContent={content:'홈페이지 편집',sales:(S.sales_all??S.management)?'매출 관리':'내 실적',today:'오늘',schedule:'학원 일정',work:'업무·공지',learn:'매뉴얼·교육',report:'성과·보고',staff:'직원 권한'}[S.tab];
@@ -86,7 +86,7 @@
   $('#opsTools').innerHTML=`<div class="day-top">
     <div><h2>오늘</h2><span>${E(dateLabel(U.today()))}</span><button id="dayRefresh" type="button" aria-label="새로고침">↻</button></div>
     <div>${S.researcher?(S.intake?'<a href="academy-desk.html#intake">상담·등록</a>':''):(S.schedule?'<a href="#schedule">통합 일정</a>':'')}${S.work?button('＋ 업무 등록','id="opAddWork" class="primary"'):''}</div>
-   </div>${S.content||S.researcher&&S.staff_admin?'<div class="pf-links">'+(S.content?'<a href="#content">홈 편집 ›</a>':'')+(S.researcher&&S.staff_admin?'<a href="#staff">직원 권한 ›</a>':'')+'</div>':''}${team.headsUp()}<span id="opsFollow"></span>`;
+   </div>${S.content?'<div class="pf-links"><a href="#content">홈 편집 ›</a></div>':''}${team.headsUp()}<span id="opsFollow"></span>`;
   $('#dayRefresh').onclick=refresh;
   const follow=$('#opsFollow');
   if(S.work&&window.MONC?.sb)Promise.resolve(MONC.sb.rpc('academy_api',{p_action:'learn_inbox',p:{}})).then(({data})=>{
@@ -196,9 +196,8 @@
  }
 
  function renderStaff(){
-  if(S.staff_profiles)return window.MoncProfiles({S,$,E,api,write,show,close,refresh,message}).render();
-  $('#opsTools').innerHTML=`<form id="opMemberSearch" class="ops-filter"><label>홈페이지 회원 찾기<input name="query" minlength="2" required placeholder="이름 또는 이메일"></label><button class="primary">회원 검색</button></form><div id="opMembers"></div>`;
-  $('#opsContent').innerHTML=panel('등록된 직원',S.staff.map(s=>`<div class="ops-staff-row ops-row"><div><strong>${E(s.name)}</strong><p class="ops-caption">${s.active?[s.schedule?'일정':'',s.work?'업무·공지':''].filter(Boolean).join(' · ')||'메뉴 미부여':'비활성'}${!s.member_id?' · 계정 연결 없음':''}</p></div>${s.member_id?button('권한 수정',`data-staff="${s.id}"`):''}</div>`).join(''));
+  if(!canOpen('staff')||S.profiles?.owner!==true)return;
+  window.MoncProfiles({S,$,E,api,write,show,close,refresh,message}).render();
  }
  // 일정·업무 창은 같은 탭에서 한 단계만 차지한다. 창 안의 내용 변경은 기록을 늘리지 않는다.
  let layer=0,closing=null,submitted=false;
@@ -439,7 +438,6 @@
   if($('#opComment'))$('#opComment').onsubmit=e=>{e.preventDefault();save('work_comment',Object.fromEntries(new FormData(e.target)));};
  }
 
- function editStaff(m,s){show('직원 권한',`<form id="opStaffForm" class="ops-form"><label>표시 이름<input name="name" maxlength="80" required value="${E(s?.name||m.name||'')}"></label><label class="ops-checkrow"><input name="active" type="checkbox" ${s?.active!==false?'checked':''}>활성 직원</label><label class="ops-checkrow"><input name="schedule" type="checkbox" ${s?.schedule?'checked':''}>일정 공유</label><label class="ops-checkrow"><input name="work" type="checkbox" ${s?.work?'checked':''}>업무·공지 공유</label><button class="primary">권한 저장</button></form>`);$('#opStaffForm').onsubmit=ev=>{ev.preventDefault();const d=new FormData(ev.target);run(()=>write('staff_save',{member_id:s?.member_id||m.id,revision:s?.revision,name:d.get('name'),active:d.has('active'),schedule:d.has('schedule'),work:d.has('work')}),async()=>{Object.assign(S,await api('bootstrap'));await close();render();});};}
  $('#opsClose').onclick=close;$('#opsRefresh').onclick=refresh;
  document.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
@@ -461,7 +459,6 @@
    if(S.view!=='week'&&matchMedia('(max-width:900px)').matches) $('.tm-agenda')?.scrollIntoView({block:'nearest'});
   }
   if(b.dataset.batch)batch(b.dataset.batch);
-  if(b.dataset.staff){const s=S.staff.find(x=>x.id===b.dataset.staff);editStaff({},s);}
   if(b.id==='opAddEvent')safe(()=>editEvent());if(b.id==='opAddWork')editWork();
   if(['opPrev','opNext','opToday'].includes(b.id)){if(b.id==='opToday')S.date=U.today();else{const dir=b.id==='opPrev'?-1:1;if(S.view==='month'){const d=U.parseYmd(S.date);S.date=U.ymd(new Date(d.getFullYear(),d.getMonth()+dir,1));}else S.date=U.shift(S.date,dir*(S.view==='week'?7:1));}refresh();}
  });
@@ -476,10 +473,10 @@
   if(t.id==='opMonth'&&t.value){S.date=t.value+'-01';refresh();}if(t.id==='opArchived'){S.archived=t.checked;refresh();}
  });
 
- document.addEventListener('submit',async ev=>{if(ev.target.id!=='opMemberSearch')return;ev.preventDefault();try{const r=await api('members',{query:new FormData(ev.target).get('query')});$('#opMembers').innerHTML=r.items.length?`<ul class="ops-list">${r.items.map((m,i)=>`<li><button class="ops-card" data-member-index="${i}"><strong>${E(m.name)}</strong><span>${E(m.email)}</span></button></li>`).join('')}</ul>`:empty('일치하는 회원이 없습니다.');$('#opMembers').querySelectorAll('button').forEach(b=>b.onclick=()=>{const m=r.items[+b.dataset.memberIndex];editStaff(m,S.staff.find(s=>s.member_id===m.id));});}catch(e){message(errorText(e),true);}});
  window.addEventListener('hashchange',()=>{
   const view=location.hash.slice(1)||'today';
   if(!S.me||dialog.open||view===S.tab)return;
+  if(view==='staff'&&!canOpen(view))history.replaceState(history.state,'','#'+S.tab);
   if(canOpen(view)){
    S.tab=view;S.bulk=false;S.archived=false;S.date=U.today();refresh();
   }
@@ -487,12 +484,13 @@
  window.addEventListener('pageshow',e=>{if(e.persisted&&!dialog.open&&S.me)refresh();});
  function canOpen(view){
   return view==='today'||(view==='content'&&S.content)||(view==='schedule'&&S.schedule)||(view==='work'&&S.work)||
-    (view==='sales'&&typeof S.management==='boolean'&&S.work)||(['learn','report'].includes(view)&&S.work&&!S.researcher)||(view==='staff'&&S.staff_admin);
+    (view==='sales'&&typeof S.management==='boolean'&&S.work)||(['learn','report'].includes(view)&&S.work&&!S.researcher)||(view==='staff'&&S.staff_admin===true&&S.staff_profiles===true);
  }
  async function init(){try{if(!await MONC.requireSession()||!await MONC.requireConsent())return;Object.assign(S,await api('bootstrap'));window.MoncDraft?.identify(S.me);$('#opsIdentity').textContent=name(S.me);$('#opsAdmin').hidden=!S.management;
   $('#opsSchool').hidden=!(S.plan_class||S.register||S.teacher);
   const view=location.hash.slice(1);
   if(canOpen(view))S.tab=view;
+  else if(view==='staff')history.replaceState(history.state,'','#'+S.tab);
   $('#opsApp').hidden=false;window.MoncHub?.staff();await refresh();}catch(e){message(errorText(e),true);}}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&S.me&&S.tab!=='content')refresh();});
  init();
