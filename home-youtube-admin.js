@@ -5,10 +5,13 @@ export async function initVideoEditor(host) {
   host.dataset.ready = 'true';
   host.classList.add('video-editor');
   host.innerHTML = `
-    <p class="ve-help">유튜브 링크를 붙여넣고 홈에 보여줄 순서대로 정렬하세요. 최대 4편까지 표시합니다.</p>
+    <p class="ve-help">새 영상은 자동으로 올라오지 않습니다. 홈에 보여 줄 영상을 최대 4편까지 골라 순서대로 저장하세요.</p>
     <fieldset class="ve-fieldset" disabled><legend class="ve-sr">홈 유튜브 영상 편집</legend>
-      <ol class="ve-list"></ol><button type="button" class="ve-add">＋ 영상 추가</button>
-      <div class="ve-savebar"><button type="button" class="ve-save">홈에 저장</button></div>
+      <ol class="ve-list"></ol>
+      <div class="ve-savebar">
+        <button type="button" class="ve-add">＋ 영상 추가</button>
+        <button type="button" class="ve-save">홈에 저장</button>
+      </div>
     </fieldset>
     <p class="ve-status" role="status" aria-live="polite"></p>
     <button type="button" class="ve-reload" hidden>저장본 다시 불러오기</button>`;
@@ -54,7 +57,6 @@ export async function initVideoEditor(host) {
       form.hidden = expanded !== row.key;
       toggle.setAttribute('aria-expanded', String(!form.hidden)); toggle.setAttribute('aria-controls', form.id);
       li.querySelector('.ve-position').textContent = String(i+1);
-      li.querySelector('.ve-caret').textContent = form.hidden ? '⌄' : '⌃';
       if (row.id) {
         const im = document.createElement('img'); im.src = posterUrl(row.id); im.alt = '';
         im.addEventListener('error',()=>{im.hidden = true;},{once:true});

@@ -238,18 +238,14 @@ body:not(.authed) #opsSections{display:none}
 .ops #opsTasks>p,.ops #trend>p{padding-top:10px}
 .ops #opsTasks>button,.ops #trend>button{color:var(--bl);font-weight:700}
 .ops #opsLogout{color:var(--muted)}
-#opsSections>[data-section]{padding:30px 24px 0}
-#opsSections .tabs{margin-bottom:0}
 #opsSections .tabs button{white-space:nowrap}
 #opsSections .tabs[hidden]{display:none}
-#opsSections .tabs button.active{border-bottom:3px solid #244f91}
 @media(max-width:880px){
  body.authed .shell{display:block}
  .shell>#tabs{position:sticky;top:0;z-index:9}
  .shell>#main{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
  html:has(.shell),html:has(body.admin-desk){scroll-padding:66px 0 calc(85px + env(safe-area-inset-bottom))}
  .ops .ops-content{padding-bottom:10px}
- #opsSections>[data-section]{padding:20px 16px 0}
  #opsSections .tabs{gap:0 16px}
  #opsSections .tabs button{font-size:14px}
 }
@@ -489,12 +485,11 @@ body.authed .smain{--shadow:var(--desk-shadow);--text-muted:#526279;--text-dim:#
 #ops-alerts[data-state="clear"]:not(:has(details)) button{grid-column:3;grid-row:1}
 
 /* 업무별 탭과 목록, 입력 면 */
-#opsSections>[data-section]{padding:28px 24px 0}
 #opsSections .tabs{margin:14px 0 0;border:0;gap:6px 8px}
 #opsSections .tabs button{padding:0 14px;border:none;border-radius:10px;color:#41526c;min-height:44px;font-weight:620}
 #opsSections .tabs button.active{border:0;background:var(--desk-blue);color:white;box-shadow:var(--desk-glow)}
 #opsSections .tabs button:not(.active):hover{background:#e0e7f2}
-#main .tab-panel>:is(.rounds-wrap,.reviews-wrap,.apps-wrap){padding:22px 24px 40px}
+#main .tab-panel>:is(.rounds-wrap,.reviews-wrap,.apps-wrap){padding-bottom:40px}
 #main .tab-panel :is(.round-form,.round-list,.adm-help,.btn,.ad-sq,.af-select,input,textarea,select){font-family:inherit}
 #main .tab-panel :is(.rounds-wrap,.reviews-wrap)>.adm-help,
 #main .tab-panel :is(.rounds-wrap,.apps-wrap,.reviews-wrap)>.adm-fold,
@@ -512,9 +507,6 @@ body.authed .smain{--shadow:var(--desk-shadow);--text-muted:#526279;--text-dim:#
 #main .hb-list{padding:0 16px}
 #main .hb-foot{border:1px solid var(--desk-line);border-radius:14px;padding-inline:16px}
 #main .adm-help>summary:after{flex-shrink:0}
-#panel-creditsettings summary{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:14px 16px;font-size:15px;line-height:1.5;word-break:keep-all}
-#panel-creditsettings summary:after{grid-column:2;grid-row:1/3}
-#panel-creditsettings summary .adm-help-v{font-size:13px;grid-column:1}
 #panel-creditsettings .adm-help-body>div{box-shadow:none!important;padding:14px 2px!important;border:none!important;border-top:1px solid var(--desk-line)!important;border-radius:0!important}
 #panel-creditsettings .field label{font-size:14px;font-weight:600}
 #main .apps-toolbar{align-items:center}
@@ -549,8 +541,7 @@ body.authed .smain{--shadow:var(--desk-shadow);--text-muted:#526279;--text-dim:#
 }
 @media(max-width:880px){
  .ops .ops-content{padding:24px 22px 8px}
- #opsSections>[data-section]{padding:20px 16px 0}
- #main .tab-panel>:is(.rounds-wrap,.reviews-wrap,.apps-wrap){padding:20px 16px 12px}
+ #main .tab-panel>:is(.rounds-wrap,.reviews-wrap,.apps-wrap){padding-bottom:12px}
  #main #layout{margin:20px 16px}
  #opsSections .tabs{gap:6px 4px;margin-top:12px}
  #opsSections .tabs button{padding-inline:10px;font-size:14px}
@@ -673,3 +664,229 @@ body.authed .smain{--shadow:var(--desk-shadow);--text-muted:#526279;--text-dim:#
 }
 @media(max-width:1050px){.ops .staff-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.ops .staff-launch{padding:16px;margin:0 0 18px}.ops .staff-title{display:grid;margin-bottom:12px}.ops .staff-links{gap:8px}.ops .staff-links a{display:block;padding:11px 12px}.ops .staff-links .arr,.ops .staff-links a>svg{display:none}.ops .staff-links b{font-size:15px}.ops .staff-links small{font-size:12px}}
+
+/* 공용 업무 화면의 기준선과 글자 단계 */
+body.authed, body.admin-desk {
+  --desk-gutter: 24px;
+  --desk-top: 28px;
+  --desk-title: 30px;
+  --desk-heading: 22px;
+  --desk-font: OpsPretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --desk-copy: -.015em;
+  --desk-tracking: -.03em;
+}
+body.authed .smain, .admin-desk :is(.wm-wrap, .ops-main, .ac-desk, #main:has(>#adminGate)) {
+  font-family: var(--desk-font);
+  letter-spacing: var(--desk-copy);
+  font-variant-numeric: tabular-nums;
+}
+body.authed #main :is(input, select, textarea, button),
+.admin-desk :is(.wm-wrap, .ops-main, .ac-desk, #talentAdmin) :is(input, select, textarea, button) {
+  font-family: var(--desk-font);
+  letter-spacing: var(--desk-copy);
+}
+#main .ops .ops-content, #opsSections>[data-section],
+#panel-community .op-wrap {
+  padding-inline: var(--desk-gutter);
+  padding-top: var(--desk-top);
+}
+#main .ops .ops-inner { margin-inline: 0; }
+#main .ops .period button { min-width: 44px; }
+#main .ops .period button:focus-visible { outline-offset:-3px; }
+#main #layout { margin: 20px var(--desk-gutter); }
+#main .ops .head { min-height: 0; margin-inline: 0; }
+#main .ops .head h1 { margin: 0; }
+#main .ops h1, #panel-community .op-header h1,
+.admin-desk #main.ops-main>.ops-heading h1, .admin-desk :is(.wm-heading, .ac-intro) h1, .admin-desk #main:has(>#adminGate)>h1 {
+  font-family: var(--desk-font);
+  font-size: var(--desk-title);
+  font-weight: 750;
+  letter-spacing: -.035em;
+  line-height: 1.3;
+}
+#main .tab-panel>:is(.rounds-wrap,.apps-wrap,.reviews-wrap,.oca-root) {
+  padding-inline: var(--desk-gutter);
+  padding-top: 20px;
+}
+#main :is(.rounds-wrap,.reviews-wrap,.apps-wrap) { max-width: 984px; }
+#main .rounds-wrap>h2, #main .lec-heading h2, #main .oca-header h2, #main .ca-work-heading h2 {
+  font-size: var(--desk-heading);
+  font-weight: 750;
+  letter-spacing: var(--desk-tracking);
+  line-height: 1.35;
+  color: #192638;
+}
+#main .rounds-wrap>h2 { margin: 0 0 14px; }
+#main .ap-sum::after { flex: none; white-space: nowrap; }
+#main .ap-sum { overflow-wrap: anywhere; word-break: keep-all; }
+#main .adm-help>summary:not(:has(.adm-help-v)) { padding-block: 10px; font-size: 14px; font-weight: 650; }
+#main .adm-help>summary:not(:has(.adm-help-v)) b { font-weight: 800; }
+#main .ops .subhead h2, .ops .staff-title h2, #main .hb-head h3, #main .oca-section h3, #main .ad-section-head h2 {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: var(--desk-tracking);
+  line-height: 1.4;
+}
+#main :is(.adm-fold>summary h3, .rounds-wrap>h3, .side h2) {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.45;
+}
+#main .adm-help>summary, #main .adm-fold>summary {
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#main :is(.adm-help, .adm-fold)>summary::after { flex: none; white-space: nowrap; }
+#main .adm-help>summary:has(.adm-help-v) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 2px 12px;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-weight: 700;
+}
+#main .adm-help>summary .adm-help-v { grid-column: 1; font-size: 13px; font-weight: 500; }
+#main .adm-help>summary:has(.adm-help-v)::after { grid-column: 2; grid-row: 1 / 3; }
+#main .tab-panel :is(.round-form,.round-list,.adm-fold,.adm-help,.oca-section,.ca-navigation,.ca-queue,.ca-metrics), #main .staff-launch {
+  border-radius: 14px;
+}
+#main .tab-panel .round-form .field>label { font-size: 14px; font-weight: 650; line-height: 1.45; }
+#main .round-form :is(input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea), #main .oca-section :is(select,textarea,input:not([type=checkbox],[type=radio])) {
+  min-height: 44px;
+  min-width: 0;
+  border-radius: 8px;
+}
+#main .tab-panel input[type=file] {
+  padding: 4px;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 14px;
+  color: #485a73;
+}
+#main .tab-panel input::file-selector-button {
+  min-height: 36px;
+  background: #eaf0f9;
+  color: #173960;
+  border: 0;
+  border-radius: 6px;
+  margin-inline-end: 8px;
+  padding: 6px 10px;
+  font: 650 14px/1.4 var(--desk-font);
+  cursor: pointer;
+}
+#main :is(.btn, .ad-sq, .af-select, .oca-button, .op-button, .hb-save) { border-radius: 8px; }
+#main .tab-panel :is(button,a,summary,input,select,textarea):focus-visible {
+  outline: 3px solid #2765a2;
+  outline-offset: 2px;
+}
+#main #flightAdmin {
+  margin-block: 0 24px;
+  font-family: var(--desk-font);
+  border-color: var(--desk-line);
+  border-radius: 14px;
+  box-shadow: var(--desk-shadow);
+}
+#main #flightAdmin .fl-note { margin-bottom: 14px; }
+#main #flightAdmin .fl-head h2 { font-size: 19px; letter-spacing: var(--desk-tracking); }
+#main .staff-launch { margin-bottom: var(--desk-gap); box-shadow: var(--desk-shadow); border-color: var(--desk-line); }
+#main .staff-links, #main .tiles, #main .ca-queues { grid-auto-rows: 1fr; }
+#main .staff-links a { border-radius: 8px; }
+#main .staff-links small { font-size: 13px; }
+#main .ca-metrics>div { text-align: center; padding-inline: 8px; }
+#main .ca-metrics span { display: grid; align-content: center; text-wrap: balance; }
+#main .ca-metrics strong { overflow-wrap: anywhere; line-height: 1.3; }
+#main .ca-queue b { font-variant-numeric: tabular-nums; }
+#main .ca-navigation button { border-radius: 8px; }
+#main .ca-nav-group>div { grid-auto-rows: 1fr; }
+#main .ca-queues .ca-queue { padding: 16px; }
+#main .oca-course-bar { row-gap: 10px; }
+#main .oca-course-bar a.oca-button { text-decoration: none; display:inline-flex; align-items:center; justify-content:center; }
+#main .oca-course-bar a.oca-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+#main .ca-overview-grid .ad-section-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-bottom:12px;
+  min-height:44px;
+}
+#main .ca-overview-grid .ad-section-head h2 { margin:0; }
+#main .oca-header { align-items: center; flex-direction: row; flex-wrap: wrap; gap: 12px; }
+#main .oca-header>div { flex: 1 1 180px; }
+#main .oca-header p { line-height: 1.5; }
+#main .oca-header h2 { margin: 0; }
+#main .oca-header .oca-kicker { margin: 0 0 4px; color: #55647a; }
+#opsSections .tabs button { justify-content: center; font-weight: 650; border-radius: 8px; }
+#opsSections .tabs button.active { font-weight: 700; }
+#main .ops .quick a:focus-visible { outline-color: #fff; outline-offset: -3px; }
+@media (max-width: 960px) {
+  #main .tab-panel input[type=file] { font-size: 16px; }
+}
+@media (max-width: 880px) {
+  body.authed,body.admin-desk { --desk-gutter: 16px; --desk-title: 25px; --desk-heading: 20px; --desk-top: 20px; }
+  .ops .phone { padding-inline: var(--desk-gutter); }
+  .ops .phone .brand { padding-inline: 0; }
+  .ops .phone .phone-tools { margin-inline-end: -8px; flex: none; }
+  .ops .phone .phone-tools button { margin-inline-end: 0; }
+  #main .ops .period button { min-height:44px; }
+  #main .oca-course-bar .oca-state { margin-inline:0; }
+  #main .staff-title { margin-bottom: 12px; }
+  #main .oca-course-bar { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:center; gap:8px; }
+  #main .oca-course-bar>:is(select,label,span) { grid-column: 1/-1; min-width: 0; max-width: 100%; }
+  #main .oca-course-bar :is(button,a) { width: 100%; min-width: 0; white-space:normal; text-align:center; justify-content:center; }
+  #main .ca-metrics span { min-height: 2.9em; line-height: 1.45; }
+  #main .ca-metrics strong { font-size: 21px; }
+  #main .ca-nav-group button { padding: 6px 3px; line-height: 1.4; }
+  #main .ca-nav-group>div:has(>button:nth-child(4)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 700px) {
+  #main .ops .quick a { justify-content: center; }
+  #main .ops .quick b { text-align: center; text-wrap: balance; }
+  #main .ops .quick { align-items: start; }
+  #main .ops .subhead h2 { font-size: 17px; }
+  #main .ops .head { margin-bottom: 16px; }
+  #main .staff-links a { padding: 12px; }
+  #main .staff-links a:last-child:nth-child(odd)>span:first-of-type { flex-wrap: wrap; }
+  #main .staff-links a:last-child:nth-child(odd)>span small { margin-top: 0; }
+}
+@media (max-width: 560px) {
+  .admin-desk #staffNav nav { gap: 0; flex-wrap: wrap; }
+  .admin-desk #staffNav nav a { flex: 1 0 auto; min-width: 44px; padding-inline: 4px; font-family: var(--desk-font); }
+  .admin-desk #staffNav nav:not(:has(a:nth-child(4))) a { flex-basis: 0; font-size: 15px; }
+  #opsSections .tabs:not([hidden]) { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 6px; }
+  #opsSections .tabs button { padding: 6px 2px; white-space: normal; text-wrap: balance; line-height: 1.35; }
+}
+@media (max-width: 359px) {
+  #main .staff-links small { font-size: 12px; }
+  #main .ops .quick { row-gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #main .ops .quick a { flex-direction: row; justify-content: start; padding-inline: 4px; }
+  #main .ops .quick i { width: 30px; height: 30px; }
+  #main .ca-metrics strong { font-size: 18px; }
+  #main .ca-metrics>div { padding-inline: 4px; }
+  #main .ca-queues .ca-queue { padding-inline: 12px; }
+  #main .oca-header>div { flex-basis: 100%; }
+}
+
+/* 공용 메뉴가 붙은 전용 관리자 화면에만 적용한다. */
+body.admin-desk { background: var(--desk-base); }
+.admin-desk .wm-wrap.wide, .admin-desk .ac-desk, .admin-desk #main:has(>#adminGate) {
+  padding-top: var(--desk-top);
+  padding-inline: var(--desk-gutter);
+}
+.admin-desk .ops-main { margin-top: var(--desk-top); padding-inline: var(--desk-gutter); }
+.admin-desk .ops-main .ops-heading { flex-wrap: wrap; gap: 8px; }
+.admin-desk .ac-desk .ac-intro { border-top: 1px solid var(--desk-line); padding-top: 16px; }
+.admin-desk #main:has(>#adminGate) { max-width: 1152px; margin-inline: 0; }
+.admin-desk #main:has(>#adminGate)>h1 { margin: 6px 0 10px; }
+.admin-desk #main:has(>#adminGate)>.intro { font-size: 15px; line-height: 1.6; margin: 0 0 20px; }
+.admin-desk #talentAdmin .admin-tools { margin: 18px 0; gap: 10px; }
+.admin-desk #talentAdmin .application-card { background: white; box-shadow: var(--desk-shadow); border: 1px solid var(--desk-line); border-radius: 14px; padding: 12px 16px; }
+.admin-desk #talentAdmin summary { padding-block: 10px; line-height: 1.5; }
+.admin-desk #talentAdmin .button { min-height: 44px; line-height: 1.5; }
+.admin-desk :is(.wm-wrap,.ops-main,.ac-desk,#talentAdmin) :is(button,a,summary,input,select,textarea):focus-visible {
+  outline: 3px solid #2765a2;
+  outline-offset: 2px;
+}

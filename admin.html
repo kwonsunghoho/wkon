@@ -776,7 +776,7 @@
        막대는 최대값 기준 비례다 — '가입만'이 압도적이면 그대로 보여야 한다. */
     .dist { border: 1px solid var(--border-soft); border-radius: var(--radius-xs); background: var(--surface);
             box-shadow: var(--shadow); padding: 10px 12px; margin-bottom: 12px; }
-    .dist h4 { font-size: 12px; font-weight: 800; color: var(--text-dim); letter-spacing: .03em; margin-bottom: 8px; }
+    .dist h3 { font-size: 14px; font-weight: 700; color: var(--text-muted); letter-spacing: -.015em; margin: 0 0 8px; }
     .dist-row { display: grid; grid-template-columns: 58px 1fr 40px; align-items: center; gap: 8px; padding: 3px 0; }
     .dist-row .lab { font-size: 12px; font-weight: 700; color: var(--text-muted); }
     .dist-row .bar { height: 8px; border-radius: 2px; background: var(--surface2); overflow: hidden; }
@@ -1215,9 +1215,9 @@
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
-  <link rel="stylesheet" href="admin-ui.css?v=20261222-ops">
-  <link rel="stylesheet" href="home-youtube-admin.css">
-  <link rel="stylesheet" href="home-banners-admin.css">
+  <link rel="stylesheet" href="admin-ui.css?v=20261223-align">
+  <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-align">
+  <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script><script src="monc-promo.js?v=1" defer></script></head>
 <body>
   <!-- 라인 아이콘 스프라이트(9대 원칙 3 — 이모지 혼용 금지, currentColor 리컬러) -->
@@ -1299,7 +1299,7 @@
 
       <!-- 회원 현황 분포 — **읽기 전용**이다(고르기는 위 셀렉트 하나. 같은 일을 두 벌로 두지 않는다). -->
       <div class="dist" id="mDist" hidden>
-        <h4>회원 현황</h4>
+        <h3>회원 현황</h3>
         <div id="mDistRows"></div>
         <div class="dist-note" id="mDistNote" hidden></div>
       </div>
@@ -2413,7 +2413,7 @@
       <!-- ⚠️ 가장 중요한 한 줄은 summary 에 남긴다(항상 보임). 나머지는 접는다 —
            구 문단은 393px 에서 166px 였다(2026-08-02). -->
       <details class="adm-help">
-        <summary>표현은 <b>글에 그대로 나오는 문자열</b>로 · 짧고 흔한 말은 넣지 마세요</summary>
+        <summary><span>표현은 <b>글에 그대로 나오는 문자열</b>로 · 짧고 흔한 말은 넣지 마세요</span></summary>
         <div class="adm-help-body">
           <p>2026-08-12 판정 교체로 <b>킬러 판정에는 더 안 쓰여요.</b> 지금 쓰임은 셋:
             ① 킬러·첨삭 AI 가 자기 진단 문장에 상투어를 쓰면 다시 쓰게 하는 재검사
@@ -2644,7 +2644,7 @@
 <script src="online-course-admin.js?v=20261104-course-delete"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261128-common-reuse"></script>
-  <script src="admin-ui.js?v=20261222-owner"></script>
+  <script src="admin-ui.js?v=20261223-align"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
   <script src="refund-details.js?v=1"></script>
@@ -4371,7 +4371,7 @@
         }
       },
       homevideos: async () => {
-        const {initVideoEditor} = await import('./home-youtube-admin.js');
+        const {initVideoEditor} = await import('./home-youtube-admin.js?v=20261223-align');
         await initVideoEditor(document.getElementById('homeVideoEditor'));
       },
       reccal:    () => loadRecCal(),
