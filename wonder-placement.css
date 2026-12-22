@@ -1,3 +1,76 @@
+.wm-class-staff {
+  margin: 6px 0;
+  color: var(--navy);
+  font-weight: 650;
+}
+.wm .wm-teachers {
+  min-width: 0;
+  margin: 14px 0 10px;
+  padding: 14px;
+  border: 1px solid #c9d7e9;
+  border-radius: 14px;
+  background: #f6f9fe;
+  font-family: WonderPretendard, sans-serif;
+}
+.wm-teachers legend {
+  padding: 0 6px;
+  font-weight: 750;
+  color: var(--navy);
+}
+.wm-teachers output {
+  margin-left: 6px;
+  color: #2059bb;
+  font-size: 15px;
+}
+.wm-teachers div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  gap: 8px;
+}
+.wm .wm-teachers label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1px solid #ced9e8;
+  border-radius: 10px;
+  box-shadow: 0 2px 3px #1332640d;
+  background: white;
+  cursor: pointer;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.wm-teachers label:has(:checked) {
+  background: #e8f1ff;
+  border-color: #4076cd;
+  color: #174595;
+}
+.wm .wm-teachers input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  accent-color: #2059bb;
+}
+.wm .wm-teachers p {
+  color: #4c607c;
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 10px 0 0;
+}
+.wm #groupForm:has(.wm-teachers) .wm-actions button:first-child {
+  background: var(--navy);
+  color: white;
+}
+@media (max-width: 580px) {
+  .wm #groupForm:has(.wm-teachers) .wm-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+  .wm #groupForm:has(.wm-teachers) .wm-field:last-child {
+    grid-column: 1/-1;
+  }
+}
 .wm .wp {
   font-family: WonderPretendard, sans-serif;
   box-shadow: 0 4px 16px #1332640a;

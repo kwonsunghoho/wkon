@@ -100,7 +100,33 @@ export async function checkPlacement({ db, q, json, as, ids, yes, deny, pol }) {
     "update wonder_private.applications set final_at=now(),reply='accepted',tuition_pay='confirmed' where id=$1",
     [[a, b].sort()[1]],
   );
+  await db.exec(await readFile('supabase/migrations/20261222062500_wonder_direct_join.sql', 'utf8'));
+  const api = (act, p) => json('select public.wonder_api($1,$2) j', [act, JSON.stringify(p)]);
+  const teachers = [randomUUID(), randomUUID(), randomUUID()];
+  const [first, second, third] = teachers;
+  for (const id of teachers) {
+    await q("insert into public.members(id,name,role,verified_at,agreed_at) values($1,'담당자','member',now(),now())", [
+      id,
+    ]);
+    await q('insert into wonder_private.reviewers(program_id,member_id) values($1,$2)', [program, id]);
+  }
+  await q('update wonder_private.groups set teacher=$1 where id=$2', [first, group]);
+  await db.exec(await readFile('supabase/migrations/20261222083500_wonder_class_teachers.sql', 'utf8'));
+  const form = { program, id: group, name: '1반', capacity: 2, kind: 'class' };
+  const save = (previous_teachers, teachers) => api('group', { ...form, previous_teachers, teachers });
+  const assigned = async () =>
+    (await call()).groups
+      .find((x) => x.id === group)
+      .teachers.map((t) => t.id)
+      .sort();
   await as(admin);
+  assert.deepEqual(await assigned(), [first]);
+  await deny(() => save([first], [first, student]), '기수 미등록 담당자 차단');
+  await deny(() => save([first], [first, first]), '중복 담당자 차단');
+  await save([first], [first, second]);
+  await deny(() => save([first], [third]), '동시 수정 차단');
+  await deny(() => api('group', { ...form, teacher: first }), '이전 화면의 복수 배정 덮어쓰기 차단');
+  assert.deepEqual(await assigned(), [first, second].sort());
   await call('confirm', planned);
   const done = await call();
   yes(
@@ -109,11 +135,64 @@ export async function checkPlacement({ db, q, json, as, ids, yes, deny, pol }) {
   );
   await deny(() => call('confirm', planned), '이중 확정 차단');
 
+  const staff = async () => {
+    await db.exec('reset role');
+    return (
+      await q(
+        'select member_id from academy_private.staff s join wonder_private.groups g on g.course_id=s.course_id where g.id=$1',
+        [group],
+      )
+    )
+      .map((r) => r.member_id)
+      .sort();
+  };
+  assert.deepEqual(await staff(), [first, second].sort());
+  const feed = () => json("select public.wonder_feed('desk',$1) j", [{ class: group }]);
+  for (const id of [first, second]) {
+    await as(id);
+    yes((await api('students', { program })).length === 2, '담당 학생 확인');
+    yes((await api('training', { app: a })).can_teach, '공동 담당 기록 권한');
+    yes((await api('training_classes', { program })).length === 1, '담당 반만 표시');
+    await api('training_class', { program, class: group });
+    await feed();
+    await deny(() => api('training_class', { program, class: groups[1].id }), '다른 반 차단');
+    await deny(() => save([first, second], []), '관리자만 담당자 수정');
+    await deny(() => q('select * from wonder_private.class_teachers'), '담당자 원본 비공개');
+  }
+  await api('guidance', { app: a, note: '공동 지도', previous: '' });
+  await as(first);
+  yes((await api('training', { app: a })).guidance === '공동 지도', '공동 지도 기록 반영');
+  await as(admin);
+  await save([second, first], teachers);
+  assert.deepEqual(await staff(), [...teachers].sort());
+  await as(admin);
+  await save(teachers, [third]);
+  assert.deepEqual(await staff(), [third]);
+  await as(second);
+  await deny(() => api('training', { app: a }), '담당 해제 후 기록 차단');
+  await deny(feed, '담당 해제 후 피드 차단');
+  await as(admin);
+  await save([third], []);
+  assert.deepEqual(await staff(), []);
+  await q(
+    'insert into academy_private.staff(course_id,member_id) select course_id,$1 from wonder_private.groups where id=$2',
+    [third, group],
+  );
+  await as(admin);
+  await save([], [third, second]);
+  await save([third, second], []);
+  assert.deepEqual(await staff(), [third]);
+  await as(admin);
+  const slot = { program, name: '면접', capacity: 3, kind: 'slot', teacher: first };
+  await api('group', slot);
+  yes(
+    (await call()).groups.some((x) => x.kind === 'slot' && x.teacher === first),
+    '면접 시간 단일 담당 유지',
+  );
+
   await db.exec('reset role');
-  await db.exec(await readFile('supabase/migrations/20261222062500_wonder_direct_join.sql', 'utf8'));
   const [fresh, draft, outsider, expired] = ids.slice(4);
   const join = (act = 'status', ticket = null) => json('select public.wonder_direct_join($1,$2) j', [act, ticket]);
-  const api = (act, p) => json('select public.wonder_api($1,$2) j', [act, JSON.stringify(p)]);
   await q("update wonder_private.programs set phase='closed',policy=policy-'seats' where id=$1", [program]);
   await q('update wonder_private.groups set capacity=3 where id=$1', [group]);
   await q(
