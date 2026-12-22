@@ -23,7 +23,8 @@ const dateLabel = (d) => Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8)) + '
 const order = new Map(['보이스', '스피치', '답변', '기업분석'].map((name, i) => [name, i]));
 const byTopic = (a, b) => (order.get(a.title) ?? order.size) - (order.get(b.title) ?? order.size);
 
-const clipTime = n => n===60?'01:00':'00:'+String(n).padStart(2,'0');
+const clipTime = n => [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
+const clipTitle = (post,id) => post.items.find(i=>i.id===id)?.fullbody?'전신 답변 영상':'1분 자기소개';
 function postHtml(post, open, draft) {
   const title = post.name + (post.own ? ' (나)' : '');
   return `<details class="wf-post" data-post="${post.id}" ${open ? 'open' : ''}>
@@ -37,11 +38,11 @@ function postHtml(post, open, draft) {
       ? `<div class="wf-item"><b>${typeIcon(s)} ${h(s.title)}</b><p>${h(s.body)}</p></div>`
       : `<div class="wf-item"><button data-play="${s.id}">${typeIcon(s)} ${h(s.title)}
         <span>재생 · ${(s.bytes / 1048576).toFixed(1)} MB</span>${ico('play', 16)}</button>
-        ${s.intro?'<button type="button" data-mark="'+s.id+'" hidden>이 장면에 댓글 쓰기</button>':''}</div>`).join('')}
+        ${s.intro||s.fullbody?'<button type="button" data-mark="'+s.id+'" hidden>이 장면에 댓글 쓰기</button>':''}</div>`).join('')}
     <div class="wf-talk">${ico('chat')} 댓글 ${post.comments.length}개<button data-focus>댓글 쓰기</button></div>
     ${post.comments.map((c) => `<div class="wf-comment">
       <b>${h(c.name)}${c.own ? ' (나)' : ''}</b> <time>${dateLabel(dayOf(c.sent))} ${time(c.sent)}</time>
-      <p>${c.clip?`<button data-jump="${h(c.clip)}" data-second="${Number(c.second)}">1분 자기소개 ${clipTime(c.second)}</button> `:''}${h(c.body)}</p></div>`).join('')}
+      <p>${c.clip?`<button data-jump="${h(c.clip)}" data-second="${Number(c.second)}">${clipTitle(post,c.clip)} ${clipTime(c.second)}</button> `:''}${h(c.body)}</p></div>`).join('')}
     <button data-stamp hidden></button>
     <form><textarea rows="2" maxlength="1200" required placeholder="팀원의 과제에 피드백을 남겨 주세요" aria-label="${h(title)}에게 댓글 쓰기">${h(draft)}</textarea>
       <button aria-label="댓글 등록">${ico('send', 20)}</button></form><p class="wf-error" role="status"></p>
@@ -57,7 +58,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     const label=post.querySelector('[data-stamp]');
     if(point){
       stamps.set(post.dataset.post,point);
-      label.textContent='1분 자기소개 '+clipTime(point.second)+' · 취소 ×';
+      label.textContent=clipTitle(active.posts.find(p=>p.id===post.dataset.post),point.clip)+' '+clipTime(point.second)+' · 취소 ×';
     }else stamps.delete(post.dataset.post);
     label.hidden=!point;
   }
@@ -106,7 +107,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
           <span class="wf-day">${dayNumber > 0 ? dayNumber + '일 차 · ' : ''}${dateLabel(day)}</span>
           <span class="wf-title">내 과제 <strong>${n}<small> / ${tasks.length}</small></strong>${ico('right',18)}</span>
           <span class="wf-due">${ico('clock',15)}<span>${due ? (multi ? (due.status === 'upcoming' ? '다음 마감 ' : '마지막 마감 ') + clock(due.due_at) : label + ' ' + clock(due.due_at) + ' 마감') : '마감 과제 없음'}</span></span>
-          <img class="wf-project-logo" src="images/home-wonder-title.webp" width="120" height="67" alt="신인감독 김몬크">
+          <img class="wf-project-logo" src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" width="320" height="91" alt="MONC">
         </span>
         ${tasks.length ? `<span class="wf-ticks">${tasks.map((t) => `<span><i class="${t.submitted_at ? 'done' : ''}" role="img" aria-label="${h(state[t.status])}">${t.submitted_at ? ico('check',13) : ''}</i>${h(t.title)}</span>`).join('')}</span>` : ''}
       </button>
@@ -141,7 +142,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
             ${m && (shared || m.available)
               ? `<button role="switch" aria-checked="${shared}" aria-label="${h(t.title)} 반 공유" data-toggle="${t.id}"><i></i></button>`
               : m ? '<small>보관 종료</small>' : t.status === 'excused' ? '' : t.challenge?.at ? '<small>자동 반영</small>'
-              : `<a class="wf-link" href="${h(missionUrl(t))}">${t.intro ? '촬영하기' : t.challenge?.mission ? '챌린지' : '미션 열기'}</a>`}
+              : `<a class="wf-link" href="${h(missionUrl(t))}">${t.fullbody ? '영상 올리기' : t.intro ? '촬영하기' : t.challenge?.mission ? '챌린지' : '미션 열기'}</a>`}
             ${shared && m.shared_version !== m.version ? '<small class="wf-old">이전 제출본 공유 중 · 새 제출본은 공유를 껐다가 다시 켜 주세요.</small>' : ''}
           </div>`;
         }).join('') || '<p>이날 마감하는 과제가 없습니다.</p>'}
@@ -304,7 +305,10 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
       const video=b.parentElement.querySelector('video');
       if(!video)return;
       video.pause();
-      stamp(post,{clip:b.dataset.mark,second:Math.min(60,Math.floor(video.currentTime))});
+      const item=active.posts.find(p=>p.id===post.dataset.post)?.items.find(i=>i.id===b.dataset.mark);
+      if(!item)return;
+      const second=Math.floor(video.currentTime);
+      stamp(post,{clip:item.id,second:item.fullbody?second:Math.min(60,second)});
       post.querySelector('textarea').focus();
     } else if(b.hasAttribute('data-stamp')){
       stamp(post,null);

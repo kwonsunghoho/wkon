@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Conversion, Input } from '../vendor/wonder-video-codecs.mjs?v=1.66.5';
-import { compressStudyVideo, prepareInterviewFile } from '../wonder-video-file.js';
+import { compressStudyVideo, prepareInterviewFile, prepareMissionVideo } from '../wonder-video-file.js';
 
 const file = new File(['영상'], '면접.mov', { type: 'video/quicktime' });
 const limit = 40 * 1024 * 1024;
@@ -81,6 +81,19 @@ test('무음 영상은 스터디에서만 허용한다', async t => {
   fixture(t, [1000], {audio:false});
   assert.equal((await compressStudyVideo(file, limit, () => {})).size, 1000);
   await assert.rejects(prepareInterviewFile(file, 120, 50, () => {}), /영상과 음성/);
+  await assert.rejects(prepareMissionVideo(file, () => {}), /영상과 음성/);
+});
+
+test('전신 답변은 1분 뒤도 유지하고 50MB를 넘기면 재압축한다', async t => {
+  const rounds=fixture(t,[52428801,12000000],{duration:145});
+  const source=new File(['개인 영상'],'답변.mov',{type:'video/quicktime'});
+  Object.defineProperty(source,'size',{value:103000000});
+  const result=await prepareMissionVideo(source,()=>{});
+  assert.equal(result.name,'answer.mp4');
+  assert.equal(result.size,12000000);
+  assert.equal(rounds.length,2);
+  assert.equal(rounds[0].video.width,720);
+  assert.ok(rounds.every(o=>o.audio.codec==='aac' && o.video.codec==='avc' && !o.trim));
 });
 
 test('원더몬크 영상 심사의 기존 길이 제한을 유지한다', async t => {

@@ -15,6 +15,11 @@ export function prepareInterviewFile(file, maxSeconds, maxMB, report) {
   });
 }
 
+// 짧은 영상도 전송량을 줄이되, 긴 답변은 전체 길이에 맞춰 저장 한도 안에서 다시 계산한다.
+export function prepareMissionVideo(file, report, signal) {
+  return prepareVideo(file, storageLimit, report, { study: true, mission: true, name: 'answer.mp4', signal });
+}
+
 export function compressStudyVideo(file, limit, report, signal) {
   const stem = file.name.replace(/\.[^.]+$/, '').slice(0, 248) || '스터디 영상';
   return prepareVideo(file, limit, report, { study: true, name: stem + '.mp4', signal });
@@ -66,13 +71,13 @@ async function encodeMp4(input, track, audio, options, report, signal) {
   return target.buffer;
 }
 
-async function encodeStudyVideo(input, track, audio, { width, height, encodeAudio, duration, limit, report, signal }) {
+async function encodeStudyVideo(input, track, audio, { width, height, encodeAudio, duration, limit, report, signal, mission }) {
   const { averagePacketRate } = await track.computePacketStats(60);
   const copiedAudioRate = audio && !encodeAudio ? (await audio.computePacketStats(60)).averageBitrate : 0;
   // MP4 헤더와 인코더 오차를 위해 1/8을 남기고, 재시도 때도 원본의 전체 길이와 음성을 유지한다.
   const budget = Math.floor(limit * 7 / duration - copiedAudioRate);
   const minimum = 24000 + (encodeAudio ? 16000 : 0);
-  let rate = Math.max(minimum, Math.min(budget, 2200000 + (encodeAudio ? 96000 : 0)));
+  let rate = Math.max(minimum, Math.min(budget, (mission ? 1150000 : 2200000) + (encodeAudio ? 96000 : 0)));
   let attempt = 1;
   while (true) {
     signal?.throwIfAborted();
@@ -206,7 +211,7 @@ async function recordStudyVideo(file, {name, duration, audio, limit, report, sig
   }
 }
 
-async function prepareVideo(file, limit, report, { maxSeconds, study = false, name, signal }) {
+async function prepareVideo(file, limit, report, { maxSeconds, study = false, mission = false, name, signal }) {
   const input = new Input({ source: new BlobSource(file), formats });
   try {
     signal?.throwIfAborted();
@@ -214,8 +219,8 @@ async function prepareVideo(file, limit, report, { maxSeconds, study = false, na
     const [track, audio, duration] = await Promise.all([
       input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack(), input.computeDuration(),
     ]);
-    if (!track || (!study && !audio) || !Number.isFinite(duration) || duration <= 0) {
-      throw Error(study ? '재생할 수 있는 동영상 파일을 선택해 주세요.' : '영상과 음성이 모두 들어 있는 동영상을 선택해 주세요.');
+    if (!track || ((!study || mission) && !audio) || !Number.isFinite(duration) || duration <= 0) {
+      throw Error(study && !mission ? '재생할 수 있는 동영상 파일을 선택해 주세요.' : '영상과 음성이 모두 들어 있는 동영상을 선택해 주세요.');
     }
     if (maxSeconds != null && duration > maxSeconds + .5) throw Error('영상 길이 제한을 확인해 주세요.');
     let buffer;
@@ -223,7 +228,19 @@ async function prepareVideo(file, limit, report, { maxSeconds, study = false, na
       try {
         const [width,height] = await Promise.all([track.getDisplayWidth(),track.getDisplayHeight()]);
         const encodeAudio = audio && (await audio.getCodec() !== 'aac' || await audio.canDecode());
-        buffer = await encodeStudyVideo(input, track, audio, { width, height, encodeAudio, duration, limit, report, signal });
+        // 이미 가벼운 H.264/AAC는 화질 손실 없이 컨테이너와 메타데이터만 정리한다.
+        const compatible = mission && file.size <= limit && await track.getCodec() === 'avc' && await audio.getCodec() === 'aac';
+        const remux = compatible && file.size <= duration * 165000 && Math.min(width,height) <= 720;
+        if (remux) {
+          buffer = await encodeMp4(input, track, audio, { video:{codec:'avc'}, audio:{codec:'aac'} }, report, signal);
+        }
+        if (!buffer || buffer.byteLength > limit) {
+          buffer = await encodeStudyVideo(input, track, audio, { width, height, encodeAudio, duration, limit, report, signal, mission });
+        }
+        if (compatible && !remux && buffer.byteLength > file.size) {
+          const copy = await encodeMp4(input, track, audio, { video:{codec:'avc'}, audio:{codec:'aac'} }, report, signal);
+          if (copy.byteLength < buffer.byteLength) buffer = copy;
+        }
       } catch (failure) {
         signal?.throwIfAborted();
         if (typeof document === 'undefined' || failure instanceof VideoSizeError) throw failure;

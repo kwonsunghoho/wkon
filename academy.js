@@ -125,6 +125,7 @@
     $('acTasks').querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>guarded(()=>open(r.items[Number(b.dataset.task)].task_id||r.items[Number(b.dataset.task)].id,desk?r.items[Number(b.dataset.task)].enrollment_id:id)));
   }
   function taskLabel(t,state){
+    if(t.fullbody)return (state==='draft'?'영상 올리기':'제출 완료')+' · 전신 답변 영상';
     if(t.intro)return (state==='draft'?'촬영하기':'제출 완료')+' · 1분 자기소개';
     if(!desk&&t.challenge?.at&&state==='draft')
       return '챌린지 자동 반영 · '+(Date.parse(t.challenge.at)<=Date.parse(t.due_at)?'정시':'지각');
@@ -160,8 +161,8 @@
   function renderEditor(){
     const {task:t,work:w,versions:vs}=current,v=vs[0],linked=!desk&&t.challenge?.mission&&!v,canEdit=!linked&&!desk&&current.writable&&['draft','revision_requested'].includes(w.state);
     const r=mine();
-    const canReview=desk&&!t.intro&&vs.length&&!r?.published_at;
-    if(!desk&&t.intro){
+    const canReview=desk&&!t.intro&&!t.fullbody&&vs.length&&!r?.published_at;
+    if(!desk&&(t.intro||t.fullbody)){
       window.MONC_INTRO.mount({root:$('acEditor'),task:t,work:w,version:v,canEdit,esc,date,changed,flush,api,
         leave:async()=>{current=null;dirty=false;$('acEditor').hidden=true;$('acList').hidden=false;await list();},
         done:async()=>{clearBackup();dirty=false;await open(t.id,current.enrollment_id);},

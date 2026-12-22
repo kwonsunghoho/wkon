@@ -808,6 +808,7 @@ try {
   const { installCredit, checkCredit } = await import('./wonder-credit-tests.mjs');
   await installCredit(db);
   await db.exec(await fs.readFile('supabase/migrations/20261222131727_wonder_intro_peer.sql','utf8'));
+  await db.exec(await fs.readFile('supabase/migrations/20261222134302_wonder_fullbody_video.sql','utf8'));
   const { checkDailyFeed } = await import('./wonder-feed-tests.mjs');
   await checkDailyFeed({ db, json, q, as, ids, yes, deny });
   const { checkWeekPlan } = await import('./wonder-week-plan-tests.mjs');

@@ -3,6 +3,7 @@ window.MONC_INTRO = (() => {
   'use strict';
   const time = n => String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
   const icons = {
+    upload:'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',
     camera:'M3 6h12v12H3z M15 10l6-3v10l-6-3',
     check:'M4 12l5 5L20 6', arrow:'M5 12h14m-6-6 6 6-6 6',
     back:'M19 12H5m6-6-6 6 6 6', mic:'M9 5a3 3 0 1 1 6 0v6a3 3 0 1 1-6 0zM5 10a7 7 0 0 0 14 0m-7 7v5',
@@ -12,6 +13,7 @@ window.MONC_INTRO = (() => {
   function mount({root,task,work,version,canEdit,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
     const $ = id => root.querySelector('#'+id);
     const abort = new AbortController(), events = {signal:abort.signal};
+    const full = !!task.fullbody;
     const day = new Date(Date.parse(task.due_at)+9*3600000).toISOString().slice(0,10);
     const feedUrl = task.intro_app && 'wonder-training.html?'+new URLSearchParams({app:task.intro_app,day,mission:task.id});
     const prev = task.previous, first = task.first_clip;
@@ -22,37 +24,45 @@ window.MONC_INTRO = (() => {
     root.classList.add('wi');
     root.innerHTML=`
       <div class="wi-top"><button id="wiBack">${icon('back')} ${feedUrl?'내 원더몬크':'과제 목록'}</button><span>${esc(date(task.due_at))} 마감</span></div>
-      <h1>1분 자기소개</h1>
-      ${live ? `<p class="wi-copy">${esc(task.prompt || '가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.')}</p>
+      <h1>${full?'전신 답변 영상':'1분 자기소개'}</h1>
+      ${live ? `<p class="wi-copy">${esc(task.prompt || (full?'전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.':'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.'))}</p>
       <div id="wiStudio">
         <div id="wiSlate">
+          ${full?`<input type="file" id="wiFile" accept="video/*,.mp4,.mov,.webm" hidden>
+          <svg class="wi-person" viewBox="0 0 200 145" fill="none" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+            <path stroke="#a8c7f0" stroke-width="2" d="M47 29V10h19m68 0h19v19M47 113v19h19m68 0h19v-19"/>
+            <g stroke="#d3e4f9" stroke-width="2"><circle cx="100" cy="24" r="10"/>
+            <path d="M90 42l-1 28 3 49h6l2-43 2 43h6l3-49-1-28m-21 25-7 8-4-3 5-28q2-6 12-7l5 6 5-6q10 1 12 7l5 28-4 3-7-8M89 70h22"/></g>
+            <path stroke="#a8c7f0" d="M75 121h50" stroke-dasharray="3 4"/>
+          </svg><small>머리부터 발끝까지 화면에 담아 주세요</small>`:`
           <div class="wi-line"><span>${icon('camera')} 가로 촬영</span><b>01:00</b></div>
           <svg class="wi-guide" viewBox="0 0 300 150" fill="none" aria-hidden="true" stroke-linecap="round">
             <path stroke="#a8c7f0" stroke-width="2" d="M17 37V18h20m226 0h20v19M17 113v19h20m226 0h20v-19"/>
             <path stroke="#d3e4f9" stroke-width="1.7" d="M88 143c4-22 35-21 43-36l1-10m36 0 1 10c8 15 39 14 43 36M123 63c0-45 54-45 54 0 0 22-13 39-27 39s-27-17-27-39Z"/>
             <path stroke="#a8c7f0" stroke-dasharray="3 5" d="M32 64h236"/><circle fill="#fff" cx="150" cy="15" r="3"/>
           </svg>
-          <small>눈높이에 카메라를 맞춰 주세요</small>
+          <small>눈높이에 카메라를 맞춰 주세요</small>`}
         </div>
         <video hidden id="wiReview" playsinline controls></video>
-        <div class="wi-btns"><button class="ac-primary" id="wiOpen">${icon('camera')} 카메라 연결</button>
+        <div class="wi-btns"><button class="ac-primary" id="wiOpen">${full?icon('upload')+' 영상 파일 선택':icon('camera')+' 카메라 연결'}</button>
           <button class="ac-primary" id="wiSubmit" hidden>이 영상 제출하기 ${icon('arrow')}</button></div>
-        <progress id="wiProgress" max="100" value="0" hidden></progress>
+        <button id="wiCancel" hidden>압축 취소</button>
+        <progress aria-label="영상 처리 진행률" id="wiProgress" max="100" value="0" hidden></progress>
         <p id="wiStatus" role="status"></p>
-        <p class="ac-meta" id="wiHelp">5초간 장비를 점검한 뒤 촬영할 수 있어요. 제출 전에는 몇 번이든 다시 찍을 수 있어요.</p>
+        <p class="ac-meta" id="wiHelp">${full?'파일을 선택하면 기기에서 자동으로 압축해요. 미리 본 뒤 제출할 수 있어요.':'5초간 장비를 점검한 뒤 촬영해요. 촬영 중 자동으로 압축하며 제출 전까지 다시 찍을 수 있어요.'}</p>
       </div>` : version ? `<div class="wi-result"><strong>${icon('check')} 제출 완료${version.late?' · 지각':''}</strong>
         <p>${esc(date(version.submitted_at))} 제출</p>
         <button id="wiPlay">내 영상 보기</button><div id="wiPlayer"></div>
-        ${feedUrl?`<p>반 공유를 켜면 같은 반 친구들이 영상에 댓글을 남길 수 있어요. 원고는 공유되지 않아요.</p><button id="wiFeed" class="ac-primary">제출 확인 · 반 공유 ${icon('arrow')}</button>`:''}
+        ${feedUrl?`<p>반 공유를 켜면 같은 반 친구들이 영상에 댓글을 남길 수 있어요.${full?'':' 원고는 공유되지 않아요.'}</p><button id="wiFeed" class="ac-primary">제출 확인 · 반 공유 ${icon('arrow')}</button>`:''}
       </div>`:'<p>지금은 제출할 수 없는 미션이에요.</p>'}
-      ${live || saved?`<section class="wi-script">
+      ${!full && (live || saved)?`<section class="wi-script">
         <div class="wi-line"><label for="acBody">자기소개 원고</label><span>나만 보기</span></div>
         <textarea id="acBody" maxlength="30000" rows="5" placeholder="표정과 시선을 연습할 자기소개를 적어 보세요." ${live?'':'readonly'}>${esc(saved)}</textarea>
         <p id="acSaveStatus" role="status" class="ac-meta">${live ? (!work.revision && prev?.body?'직전 원고를 불러왔어요. 수정하면 자동 저장돼요.':'선택 사항 · 입력하면 자동 저장돼요.') : ''}</p>
       </section>`:''}
       ${clips.length?`<section class="wi-history"><h2>지난 자기소개</h2>
         ${clips.map((c,i)=>`<button data-history="${i}">${c.label} · ${esc(date(c.due_at).split('일')[0])}일 ${icon('arrow')}</button><div id="wiOld${i}"></div>`).join('')}</section>`:''}
-      ${live?`<dialog id="wiCamera" aria-label="1분 자기소개 촬영">
+      ${live && !full?`<dialog id="wiCamera" aria-label="1분 자기소개 촬영">
         <div class="wi-frame">
           <video id="wiLive" autoplay muted playsinline></video>
           <video id="wiTest" playsinline controls hidden></video>
@@ -73,7 +83,7 @@ window.MONC_INTRO = (() => {
     };
     const protect = e => {if(busy || chosen || $('wiCamera')?.open){e.preventDefault();e.returnValue='';}};
     window.addEventListener('beforeunload',protect,events);
-    const camera=live ? cameraRoom($,events,accept,status) : null;
+    const camera=live && !full ? cameraRoom($,events,accept,status) : null;
     function reset(){
       camera?.close();
       if(chosen)URL.revokeObjectURL(chosen.url);
@@ -109,8 +119,8 @@ window.MONC_INTRO = (() => {
     if($('wiPlay'))$('wiPlay').onclick=()=>watch(version.media.id,$('wiPlayer'));
     if(!live)return;
     const body=$('acBody');
-    body.oninput=changed;
-    try {
+    if(body)body.oninput=changed;
+    if(body)try {
       const kept=JSON.parse(sessionStorage.getItem(backupKey));
       if(kept?.revision===work.revision && typeof kept.body==='string' && kept.body!==body.value){
         const b=document.createElement('button');
@@ -121,24 +131,65 @@ window.MONC_INTRO = (() => {
     }catch{}
     $('wiOpen').onclick=()=>{
       root.querySelectorAll('video').forEach(v=>v.pause());
+      if(full){$('wiFile').click();return;}
       if(chosen)status('다시 촬영을 마칠 때까지 '+take+'번째 영상이 유지돼요.');
       camera.open();
     };
-    function accept(file){
+    if(full)$('wiFile').onchange=e=>{
+      const file=e.target.files[0];
+      e.target.value='';
+      if(file)accept(file);
+    };
+    const size=n=>n<104858 ? Math.ceil(n/1024)+' KB' : (n/1048576).toFixed(1)+' MB';
+    async function accept(source){
+      if(busy)return;
+      let file=source;
+      // 카메라는 촬영 중에 압축한다. 기기가 비트율 설정을 무시한 경우에만 재압축한다.
+      if(full || source.size>10*1024*1024){
+        busy=true;
+        const controller=new AbortController(), progress=$('wiProgress');
+        const stop=()=>controller.abort();
+        abort.signal.addEventListener('abort',stop,{once:true});
+        $('wiOpen').disabled=$('wiBack').disabled=$('wiSubmit').disabled=true;
+        $('wiCancel').onclick=stop;
+        $('wiCancel').hidden=progress.hidden=false;
+        progress.value=0;
+        status('영상을 확인하고 있어요. 화면을 켜 두세요.');
+        try{
+          const {prepareMissionVideo}=await import('./wonder-video-file.js?v=20261222-full');
+          file=await prepareMissionVideo(source,(fraction,attempt)=>{
+            progress.value=Math.floor(fraction*100);
+            status((attempt>1?'다시 압축 중 ':'압축 중 ')+progress.value+'% · 화면을 켜 두세요.');
+          },controller.signal);
+          controller.signal.throwIfAborted();
+        }catch(e){
+          const reason=controller.signal.aborted?'압축을 취소했어요.':/^[가-힣]/.test(e.message)?e.message:'영상을 준비하지 못했어요. 다시 시도해 주세요.';
+          status(reason+(chosen?' 이전 영상이 유지돼요.':''),!controller.signal.aborted);
+          return;
+        }finally{
+          busy=false;
+          abort.signal.removeEventListener('abort',stop);
+          if(!abort.signal.aborted){
+            $('wiCancel').hidden=progress.hidden=true;
+            $('wiOpen').disabled=$('wiBack').disabled=$('wiSubmit').disabled=false;
+          }
+        }
+      }
       if(chosen)URL.revokeObjectURL(chosen.url);
       take++;
       chosen={file,url:URL.createObjectURL(file)};
-      $('wiSubmit').textContent=take+'번째 영상 제출';
-      $('wiReview').setAttribute('aria-label',take+'번째 자기소개 영상');
+      $('wiSubmit').textContent=full?'이 영상 제출하기':take+'번째 영상 제출';
+      $('wiReview').setAttribute('aria-label',full?'전신 답변 영상 미리보기':take+'번째 자기소개 영상');
       pending=null;
       $('wiProgress').value=0;
       $('wiReview').src=chosen.url;
       $('wiSlate').hidden=true;
       $('wiReview').hidden=$('wiSubmit').hidden=false;
       $('wiOpen').classList.remove('ac-primary');
-      $('wiOpen').textContent='다시 촬영';
+      $('wiOpen').textContent=full?'다시 선택':'다시 촬영';
       $('wiHelp').textContent='제출 후에는 바꿀 수 없어요. 영상은 2개월간 보관되며 반 공유는 제출 후에 선택해요.';
-      status(take+'번째 영상의 소리와 화면을 확인해 주세요.');
+      const amount=file.size<source.size ? size(source.size)+' → '+size(file.size) : size(file.size);
+      status(amount+' · 소리와 화면을 확인해 주세요.');
     }
     $('wiSubmit').onclick=async()=>{
       if(!chosen||busy)return;
@@ -146,7 +197,8 @@ window.MONC_INTRO = (() => {
       const progress=$('wiProgress'),target={source:'daily',work:work.id};
       let trace;
       $('wiReview').pause();
-      $('wiOpen').disabled=$('wiBack').disabled=$('wiSubmit').disabled=body.readOnly=true;
+      $('wiOpen').disabled=$('wiBack').disabled=$('wiSubmit').disabled=true;
+      if(body)body.readOnly=true;
       try {
         await flush();
         pending ||= {request_id:crypto.randomUUID()};
@@ -168,7 +220,7 @@ window.MONC_INTRO = (() => {
           trace=null;
           status('제출을 확인하고 있어요.');
           p.submitting=true;
-          const payload={work_id:work.id,revision:work.revision,body:body.value,media_id:p.media.id,request_id:p.request_id};
+          const payload={work_id:work.id,revision:work.revision,body:body?.value||'',media_id:p.media.id,request_id:p.request_id};
           const send=()=>api('submit',payload);
           if(window.WonderSubmission)await WonderSubmission.submit(target,payload,send);
           else await send();
@@ -188,7 +240,8 @@ window.MONC_INTRO = (() => {
         progress.hidden=true;
         if(!abort.signal.aborted){
           $('wiBack').disabled=$('wiSubmit').disabled=false;
-          $('wiOpen').disabled=body.readOnly=!!pending?.submitting;
+          $('wiOpen').disabled=!!pending?.submitting;
+          if(body)body.readOnly=!!pending?.submitting;
         }
       }
     };
@@ -288,7 +341,7 @@ window.MONC_INTRO = (() => {
       tip.textContent=trial?'안녕하세요. 만나서 반갑습니다.':'카메라를 보며 이야기해 주세요.';
       const type=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
       try{
-        const r=rec=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:2500000});
+        const r=rec=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:1100000,audioBitsPerSecond:96000});
         r.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
         r.onerror=()=>{if(id===generation)fail('촬영에 실패했어요. 장비 연결을 확인해 주세요.');};
         r.onstop=()=>{
@@ -298,7 +351,6 @@ window.MONC_INTRO = (() => {
           }
           const mime=(chunks[0].type||r.mimeType||type||'video/webm').split(';')[0];
           const file=new File(chunks,'1분-자기소개.'+(mime==='video/mp4'?'mp4':'webm'),{type:mime});
-          if(file.size>50*1024*1024){fail('영상이 50MB를 넘었어요. 해상도를 낮춰 다시 촬영해 주세요.');return;}
           if(trial){
             stage='tested';mode.textContent='점검 영상';clock.textContent='00:05';
             live.hidden=true;test.hidden=false;

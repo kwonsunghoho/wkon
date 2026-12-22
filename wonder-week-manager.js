@@ -93,6 +93,7 @@ export async function weekPlan(host, desk) {
           <p class="wp-release"></p>
           <div data-rows></div>
           <button data-add>+ 미션 추가</button>
+          <button data-fullbody hidden>+ 전신 답변 영상</button>
           <button data-intro>+ 1분 자기소개 (가로모드)</button>
         </section>
       </div>
@@ -155,6 +156,7 @@ export async function weekPlan(host, desk) {
     find('.wp-release').textContent=release>plan.today?`${dateTitle(release)} 00:00 학생 공개 예정`:'공개된 주차입니다. 저장하면 바로 반영됩니다.';
     find('[data-rows]').innerHTML=rows.map((t,i)=>t.day===d&&!t.cancelled?rowHtml(t,i):'').join('')||'<p class="wp-empty">이날은 편성된 미션이 없습니다.</p>';
     find('[data-add]').disabled=d<plan.today;
+    find('[data-fullbody]').hidden=weekIndex<1 || d<plan.today || activeRows(rows).some(t=>t.day===d && t.title.replace(/\s/g,'')==='전신답변영상');
     find('[data-intro]').hidden=d<plan.today || activeRows(rows).some(t=>t.day===d && /^1분자기소개(\(가로모드\))?$/.test(t.title.replace(/\s/g,'')));
     find('[data-add]').textContent=d<plan.today?'지난 날짜':'+ 미션 추가';
     refreshGrid();
@@ -222,9 +224,9 @@ export async function weekPlan(host, desk) {
       if(k.planned)selectDay(k.planned,true);
       else if(k.step)selectDay(days[days.indexOf(activeDay)+Number(k.step)]);
       else if('top' in k)panel.scrollIntoView({block:'start'});
-      else if('add' in k || 'intro' in k){
+      else if('add' in k || 'intro' in k || 'fullbody' in k){
         savePoint();
-        const preset='intro' in k ? {title:'1분 자기소개 (가로모드)',kind:'video',prompt:'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.'} : {};
+        const preset='fullbody' in k ? {title:'전신 답변 영상',kind:'video',prompt:'전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.'} : 'intro' in k ? {title:'1분 자기소개 (가로모드)',kind:'video',prompt:'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.'} : {};
         rows.push({...newItem(activeDay,preset),open:true});
         selectDay(activeDay);
         find(`[data-row="${rows.length-1}"] input`).focus();

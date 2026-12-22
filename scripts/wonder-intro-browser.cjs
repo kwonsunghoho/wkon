@@ -3,10 +3,13 @@ const {chromium}=require(process.env.ACADEMY_RUNTIME_MODULES+'/playwright-core')
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const base='http://localhost:32971';
 const out=process.env.INTRO_OUT;
-const config=()=>{
+const config=full=>{
   const task={id:'task',title:'1분 자기소개 (가로모드)',kind:'video',intro:true,intro_app:'app',due_at:'2027-01-07T14:59:00Z',
     prompt:'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.',
     previous:{body:'안녕하세요. 만나서 반갑습니다.',media_id:'prev',due_at:'2027-01-06T14:59:00Z'},first_clip:{media_id:'first',due_at:'2027-01-05T14:59:00Z'}};
+  if(full){
+    Object.assign(task,{due_at:'2027-01-12T14:59:00Z',title:'전신 답변 영상',fullbody:true,intro:false,prompt:'전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.',previous:null,first_clip:null});
+  }
   const versions=[],work={id:'work',draft:'',revision:0,state:'draft'},comments=[];
   window.calls=[];window.requests=[];
   window.MONC={requireSession:async()=>({user:{id:'student'}}),requireConsent:async()=>true,sb:{
@@ -33,7 +36,7 @@ const config=()=>{
         return {data:{ok:true}};
       }
       if(a==='comment'){comments.push({...p,name:'김하늘',own:true,sent:task.due_at});return {data:{}};}
-      if(a==='list')return {data:{tasks:[task],day:'2027-01-07',start:'2027-01-05',class:'a',class_name:'원더몬크 1반',now:'2027-01-07T10:00:00Z',
+      if(a==='list')return {data:{tasks:full?[{...task,id:'intro',intro:true,fullbody:false,title:'1분 자기소개 (가로모드)'},task]:[task],day:task.due_at.slice(0,10),start:'2027-01-05',class:'a',class_name:'원더몬크 1반',now:task.due_at.slice(0,10)+'T10:00:00Z',
         posts:[{name:'이서윤',id:'post',posted:task.due_at,comments,items:[{...task,id:'share',bytes:clip.size,mime:clip.type}]}]}};
       throw Error(a);
     },functions:{invoke:async(_,{body})=>({data:clip.slice(body.offset,body.offset+4*1024*1024)})}
@@ -62,69 +65,136 @@ const config=()=>{
       const doc=fs.readFileSync(f,'utf8').replace(/<script[^>]*>[\s\S]*?<\/script>/gi,'');
       return route.fulfill({contentType:'text/html',body:doc+'<script src="wonder-submission.js"></script><script src="wonder-intro.js"></script><script src="academy.js"></script>'});
     }
+    if(f==='vendor/wonder-video-codecs.mjs')return route.fulfill({path:path.resolve(f),contentType:'text/javascript'});
     if(!/^(wonder-[\w-]+\.js|academy\.js|[\w.-]+\.css|fonts\/.*|images\/.*)$/.test(f))return route.abort();
     return route.fulfill({path:path.resolve(f)});
   });
-  await page.addInitScript(config);
-  await page.goto(base+'/academy.html?course=co&task=task&due=2027-01-07');
+  const full=!!process.env.FULLBODY;
+  await page.addInitScript(config,full);
+  await page.goto(base+'/academy.html?course=co&task=task&due='+(full?'2027-01-12':'2027-01-07'));
   await wait('#wiOpen');
-  assert.equal(await page.locator('#acBody').inputValue(),'안녕하세요. 만나서 반갑습니다.');
-  for(const width of [1280,768,375]){
-    await page.setViewportSize({width,height:812});
-    await page.evaluate(()=>window.scrollTo(0,0));
-    await page.evaluate(()=>document.fonts.ready);
-    await shot('intro-'+width);
-    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  }
-  await page.fill('#acBody','오늘은 조금 천천히 말하겠습니다.');
-  await page.evaluate(()=>{window.gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('','NotAllowedError')};});
-  await click('#wiOpen');await wait('#wiStatus.ac-error');await shot('denied');
-  await page.evaluate(()=>navigator.mediaDevices.getUserMedia=window.gum);
-  await click('#wiOpen');await wait('#wiCheck');await shot('rotate');
-  assert(await page.isDisabled('#wiCheck'));
-  await page.setViewportSize({width:812,height:375});
-  await click('#wiCheck');await wait('#wiStart');
-  assert(await page.evaluate(()=>!calls.includes('prepare')));
-  await page.evaluate(()=>document.querySelector('#wiTest').play());
-  await click('#wiStart');await wait('#wiStop');
-  await page.waitForTimeout(1500);await shot('recording');
-  assert(await page.evaluate(()=>document.querySelector('#wiStop').getBoundingClientRect().bottom<=innerHeight));
-  await click('#wiStop');await wait('#wiSubmit');
-  assert(await page.evaluate(()=>!document.querySelector('#wiLive').srcObject && !calls.includes('prepare')));
-  await click('#wiOpen');await click('#wiCheck');
-  await page.setViewportSize({width:375,height:812});
-  await wait('#wiStatus.ac-error');
-  assert(await page.evaluate(()=>!document.querySelector('#wiLive').srcObject && document.querySelector('#wiSubmit').textContent==='1번째 영상 제출'));
-  await page.setViewportSize({width:812,height:375});
-  await click('#wiOpen');await click('#wiCheck');await wait('#wiStart');await click('#wiStart');await wait('#wiStop');
-  if(process.env.INTRO_FULL){
-    await page.waitForSelector('#wiCamera',{state:'hidden',timeout:70000});
-    assert.equal(await page.locator('#wiStatus.ac-error').count(),0);
+  if(full){
+    assert.equal(await page.locator('#wiCamera,#acBody').count(),0);
+    for(const width of [1280,768,375]){
+      await page.setViewportSize({width,height:812});
+      await page.evaluate(()=>{window.scrollTo(0,0);return document.fonts.ready;});
+      await shot('full-'+width);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await page.setInputFiles('#wiFile',{name:'error.mp4',mimeType:'video/mp4',buffer:Buffer.from('error')});
+    await wait('#wiStatus.ac-error');
+    assert(await page.isHidden('#wiSubmit'));
+    const original=await page.evaluate(async duration=>{
+      const logo=new Image();logo.src='images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp';await logo.decode();
+      const canvas=document.createElement('canvas');
+      canvas.width=900;canvas.height=1600;
+      const ctx=canvas.getContext('2d'),stream=canvas.captureStream(25);
+      const audio=new AudioContext(),osc=audio.createOscillator(),sink=audio.createMediaStreamDestination();
+      osc.connect(sink);osc.start();stream.addTrack(sink.stream.getAudioTracks()[0]);
+      const recorder=new MediaRecorder(stream,{mimeType:'video/mp4;codecs=avc1.42E028,mp4a.40.2',videoBitsPerSecond:12000000});
+      const parts=[];
+      recorder.ondataavailable=e=>parts.push(e.data);
+      const done=new Promise(y=>recorder.onstop=y);
+      recorder.start();
+      const draw=setInterval(()=>{
+        ctx.fillStyle='#102849';ctx.fillRect(0,0,900,1600);
+        for(let i=0;i<500;i++){
+          ctx.fillStyle=i%2?'#60a5fa':'#e2e8f0';ctx.fillRect(Math.random()*900,Math.random()*1600,12,12);
+        }
+        ctx.fillStyle='#fffdf8';ctx.fillRect(130,660,640,280);
+        ctx.drawImage(logo,180,720,540,540*logo.naturalHeight/logo.naturalWidth);
+      },40);
+      await new Promise(y=>setTimeout(y,duration));clearInterval(draw);recorder.stop();await done;
+      stream.getTracks().forEach(t=>t.stop());await audio.close();
+      window.sourceFile=new File(parts,'sample.mp4',{type:'video/mp4'});
+      window.pick=()=>{
+        const transfer=new DataTransfer();transfer.items.add(sourceFile);
+        const input=document.querySelector('#wiFile');input.files=transfer.files;input.dispatchEvent(new Event('change'));
+      };
+      pick();document.querySelector('#wiCancel').click();
+      return sourceFile.size;
+    },process.env.LONG_VIDEO?78500:4400);
+    if(process.env.LONG_VIDEO)assert(original>52428800);
+    await wait('#wiOpen:enabled');
+    assert(await page.isHidden('#wiSubmit'));
+    await page.evaluate(()=>pick());
+    await wait('#wiSubmit:enabled,#wiStatus.ac-error',60000);
+    assert(await page.isVisible('#wiSubmit'),await page.textContent('#wiStatus'));
+    const result=await page.evaluate(async()=>{
+      const v=document.querySelector('#wiReview');await v.play();
+      const blob=await (await fetch(v.src)).blob();
+      const {Input,BlobSource,MP4}=await import('./vendor/wonder-video-codecs.mjs?v=1.66.5');
+      const input=new Input({source:new BlobSource(blob),formats:[MP4]});
+      const audio=await (await input.getPrimaryAudioTrack()).getCodec();
+      input.dispose();
+      return {size:blob.size,audio,width:v.videoWidth,height:v.videoHeight,duration:v.duration,private:!calls.includes('prepare')};
+    });
+    console.log({original,...result});
+    assert(result.private && result.size<original && result.audio==='aac' && result.width===720 && result.height===1280 && result.duration>=4);
+    await page.waitForTimeout(500);
+    await shot('full-ready');
+    await click('#wiSubmit');await wait('#wiFeed');
+    assert(await page.evaluate(size=>clip.size===size && requests[0].body==='' && !calls.includes('draft'),result.size));
+    await shot('full-sent');
   }else{
-    await page.waitForTimeout(2400);await click('#wiStop');
+    assert.equal(await page.locator('#acBody').inputValue(),'안녕하세요. 만나서 반갑습니다.');
+    for(const width of [1280,768,375]){
+      await page.setViewportSize({width,height:812});
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.evaluate(()=>document.fonts.ready);
+      await shot('intro-'+width);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await page.fill('#acBody','오늘은 조금 천천히 말하겠습니다.');
+    await page.evaluate(()=>{window.gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('','NotAllowedError')};});
+    await click('#wiOpen');await wait('#wiStatus.ac-error');await shot('denied');
+    await page.evaluate(()=>navigator.mediaDevices.getUserMedia=window.gum);
+    await click('#wiOpen');await wait('#wiCheck');await shot('rotate');
+    assert(await page.isDisabled('#wiCheck'));
+    await page.setViewportSize({width:812,height:375});
+    await click('#wiCheck');await wait('#wiStart');
+    assert(await page.evaluate(()=>!calls.includes('prepare')));
+    await page.evaluate(()=>document.querySelector('#wiTest').play());
+    await click('#wiStart');await wait('#wiStop');
+    await page.waitForTimeout(1500);await shot('recording');
+    assert(await page.evaluate(()=>document.querySelector('#wiStop').getBoundingClientRect().bottom<=innerHeight));
+    await click('#wiStop');await wait('#wiSubmit');
+    assert(await page.evaluate(()=>!document.querySelector('#wiLive').srcObject && !calls.includes('prepare')));
+    await click('#wiOpen');await click('#wiCheck');
+    await page.setViewportSize({width:375,height:812});
+    await wait('#wiStatus.ac-error');
+    assert(await page.evaluate(()=>!document.querySelector('#wiLive').srcObject && document.querySelector('#wiSubmit').textContent==='1번째 영상 제출'));
+    await page.setViewportSize({width:812,height:375});
+    await click('#wiOpen');await click('#wiCheck');await wait('#wiStart');await click('#wiStart');await wait('#wiStop');
+    if(process.env.INTRO_FULL){
+      await page.waitForSelector('#wiCamera',{state:'hidden',timeout:70000});
+      assert.equal(await page.locator('#wiStatus.ac-error').count(),0);
+    }else{
+      await page.waitForTimeout(2400);await click('#wiStop');
+    }
+    await page.waitForSelector('#wiCamera',{state:'hidden'});
+    await wait('#wiSubmit:enabled',45000);
+    await page.setViewportSize({width:375,height:812});
+    assert.equal(await page.textContent('#wiSubmit'),'2번째 영상 제출');
+    await page.evaluate(()=>{window.scrollTo(0,0);return document.querySelector('#wiReview').play();});
+    await page.waitForTimeout(350);
+    await shot('review');
+    await page.evaluate(()=>{window.failUpload=true;window.failOnce=true;});
+    await click('#wiSubmit');await wait('#wiStatus.ac-error');
+    assert.equal(await page.evaluate(()=>requests.length),0);
+    await click('#wiSubmit');await wait('#wiStatus.ac-error');
+    await click('#wiSubmit');await wait('#wiFeed');await shot('submitted');
+    const {calls,requests,size,mime,duration}=await page.evaluate(async()=>{
+      const v=document.createElement('video');v.src=URL.createObjectURL(clip);await new Promise((y,n)=>{v.onloadedmetadata=y;v.onerror=n;});
+      return {calls,requests,size:clip.size,mime:clip.type,duration:v.duration};
+    });
+    console.log({calls,size,mime,duration});
+    assert(size>0&&size<52428800);
+    assert.equal(calls.filter(x=>x==='wonder_submit').length,2);
+    assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);assert.equal(requests[0].body,'오늘은 조금 천천히 말하겠습니다.');
+    assert.equal(calls.filter(x=>x==='prepare').length,1);assert(calls.includes('resume'));
+    if(process.env.INTRO_FULL)assert(duration>=59 && duration<61);
   }
-  await page.waitForSelector('#wiCamera',{state:'hidden'});
-  await wait('#wiSubmit');
-  await page.setViewportSize({width:375,height:812});
-  assert.equal(await page.textContent('#wiSubmit'),'2번째 영상 제출');
-  await page.evaluate(()=>{window.scrollTo(0,0);return document.querySelector('#wiReview').play();});
-  await page.waitForTimeout(350);
-  await shot('review');
-  await page.evaluate(()=>{window.failUpload=true;window.failOnce=true;});
-  await click('#wiSubmit');await wait('#wiStatus.ac-error');
-  assert.equal(await page.evaluate(()=>requests.length),0);
-  await click('#wiSubmit');await wait('#wiStatus.ac-error');
-  await click('#wiSubmit');await wait('#wiFeed');await shot('submitted');
-  const {calls,requests,size,mime,duration}=await page.evaluate(async()=>{
-    const v=document.createElement('video');v.src=URL.createObjectURL(clip);await new Promise((y,n)=>{v.onloadedmetadata=y;v.onerror=n;});
-    return {calls,requests,size:clip.size,mime:clip.type,duration:v.duration};
-  });
-  console.log({calls,size,mime,duration});
-  assert(size>0&&size<52428800);
-  assert.equal(calls.filter(x=>x==='wonder_submit').length,2);
-  assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);assert.equal(requests[0].body,'오늘은 조금 천천히 말하겠습니다.');
-  assert.equal(calls.filter(x=>x==='prepare').length,1);assert(calls.includes('resume'));
-  if(process.env.INTRO_FULL)assert(duration>=59 && duration<61);
   await page.evaluate(async()=>{
     document.body.className='wm';
     document.body.innerHTML='<main class="wm-wrap public wm-training" style="padding-top:12px"><header class="wm-heading"><div><h1>내 원더몬크</h1><p id="student"></p></div></header><div id="wmFeed"></div></main>';
@@ -134,27 +204,43 @@ const config=()=>{
     const {dailyFeed}=await import('./wonder-feed.js');
     window.feed=dailyFeed(document.getElementById('wmFeed'),'app',[],()=>'/');
   });
+  await wait('.wf-project-logo');
+  await page.locator('.wf-project-logo').evaluate(img=>img.decode());
+  assert.equal(await page.locator('.wf-project-logo').getAttribute('src'),'images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp');
+  await shot(full?'full-brand':'intro-brand');
   await click('.wf-post summary');await click('[data-play]');await wait('[data-mark]');
-  await page.waitForTimeout(1250);
+  const at=full&&process.env.LONG_VIDEO?75:1;
+  const reached=()=>page.waitForFunction(sec=>{
+    const video=document.querySelector('.wf-item video');
+    return video?.readyState>=2 && !video.seeking && video.currentTime>=sec;
+  },at,{timeout:12000});
+  if(at>1)await page.locator('.wf-item video').evaluate(async v=>{
+    await v.play();v.pause();v.currentTime=75.25;
+  });
+  await reached();
   await click('[data-mark]');await page.fill('.wf-post textarea','첫인사할 때 시선이 자연스러워요.');
   await click('button[aria-label="댓글 등록"]');await wait('[data-jump]');
   await click('[data-jump]');await wait('.wf-item video');
-  await page.waitForTimeout(400);
-  assert(await page.evaluate(()=>document.querySelector('.wf-item video').currentTime>=1));
-  await shot('peer');
+  if(at>1)assert((await page.textContent('[data-jump]')).includes('01:15'));
+  await reached();
+  assert((await page.textContent('[data-jump]')).includes(full?'전신 답변 영상':'1분 자기소개'));
+  await page.locator('[data-jump]').scrollIntoViewIfNeeded();
+  await shot(full?'full-peer':'peer');
   await page.evaluate(async()=>{
     window.feed.dispose();
     const {weekPlan}=await import('./wonder-week-manager.js');
     MONC.sb.rpc=async()=>({data:{start:'2027-01-05',today:'2027-01-05',weeks:6,items:[]}});
     await weekPlan(document.getElementById('wmFeed'),{groups:[{name:'1반',id:'g',kind:'class'}],program:{id:'p'}});
   });
-  await click('[data-intro]');
+  assert(await page.isHidden('[data-fullbody]'));
+  if(full)await click('[data-planned="2027-01-12"]');
+  await click(full?'[data-fullbody]':'[data-intro]');
   assert.equal(await page.locator('[name=kind]').inputValue(),'video');
   assert.equal(await page.locator('[name=time]').inputValue(),'23:59');
-  await shot('schedule');
+  await shot(full?'full-plan':'schedule');
   await click('[data-preview]');await wait('[data-save]');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
-  console.log('원고·권한·가로모드·점검·재촬영·제출 재시도·시점 댓글·편성 확인');
+  console.log(full?'개인 파일·압축 취소·음성·재생·전신 제출·장면 댓글·편성 확인':'원고·권한·가로모드·점검·재촬영·제출 재시도·시점 댓글·편성 확인');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
