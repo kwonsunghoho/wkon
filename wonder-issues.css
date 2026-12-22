@@ -1,0 +1,32 @@
+.wm .wi { font-family:WonderPretendard,Pretendard,sans-serif; color:#152e52; font-size:15px; line-height:1.5; word-break:keep-all; overflow-wrap:anywhere }
+.wi-top,.wi-card header,.wi-tabs { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.wi-top { justify-content:space-between }
+.wm .wi-top h2 { font-size:21px; margin:0 }
+.wm .wi button { min-height:44px; padding:8px 12px; font:inherit; font-weight:700; border:1px solid #cdd9e8; border-radius:12px; background:white; color:#1b3a6b }
+.wm .wi p { margin:8px 0; color:#50637e; font-size:14px }
+.wi-tabs { margin:16px 0 10px;gap:5px }
+.wm .wi-tabs button { flex:1 0 auto; padding:8px 5px; font-size:14px }
+.wm .wi-tabs button[aria-pressed=true] { background:linear-gradient(#254d85,#193864);border-color:#193864;color:#fff;box-shadow:0 3px 7px #17396820 }
+.wm .wi input { width:100%; border:1px solid #c4d3e6; border-radius:12px; padding:12px 14px; font:inherit; font-size:16px; color:inherit; background:#fbfdff }
+.wi-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr)); gap:14px; margin-top:16px; align-items:start }
+.wi-card { background:#fff; border:1px solid #cedbeb; border-radius:17px; padding:16px; box-shadow:0 5px 12px #1434600c,0 2px 0 #e2eaf5 }
+.wm .wi-card header { font-size:14px; color:#586984 }
+.wi-card header strong { font-size:19px; color:#163156 }
+.wi-card header b { margin-left:auto; padding:4px 10px; border-radius:9px; font-size:14px }
+.wi-card .pending { color:#993a16; background:#fff1e8 }
+.wi-card .ok { color:#096551; background:#e2f6ef }
+.wm .wi-card h3 { font-size:16px; margin:9px 0 }
+.wi-cause { padding:12px; border:1px solid #dfebf7; border-radius:12px; background:#f3f7fd }
+.wi-cause span { display:block; color:#475e80; font-size:14px; margin-top:2px }
+.wm .wi-card details { margin-top:10px; border-top:1px solid #dce5ef }
+.wi-card summary { cursor:pointer; padding:12px 0; font-weight:700; min-height:44px }
+.wm .wi-card ol { padding-left:20px; color:#41597d; font-size:14px }
+.wi-card li { margin-bottom:12px }
+.wm .wi-card a { display:flex; align-items:center; justify-content:space-between; min-height:44px; padding:8px 13px; background:#eff5fd; border:1px solid #d6e3f4; border-radius:11px; font-weight:700; color:#1b457d; text-decoration:none }
+@media(max-width:375px){.wm .wi { padding:12px }.wi-card { padding:12px }.wm .wi-tabs button { padding-inline:3px }}
+.wm .wi-tabs button b { margin-left:4px }
+@media(max-width:600px){
+  .wm-operating .wm-desk-views:has([data-tab="issues"]) { grid-template-columns:repeat(3,minmax(0,1fr));gap:3px }
+  .wm-operating .wm-desk-views:has([data-tab="issues"]) button { min-height:44px }
+  .wm-operating .wm-desk-views:has([data-tab="issues"]):not(:has([data-tab="week-plan"])) { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}

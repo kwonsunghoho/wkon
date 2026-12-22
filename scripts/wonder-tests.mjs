@@ -824,6 +824,8 @@ try {
     await checkWeeklyMission({ db, as, ids, q, json, yes, deny, api });
     const { checkTuition } = await import('./wonder-class-tuition-tests.mjs');
     await checkTuition({ db, as, ids, q, json, yes, deny });
+    const { checkIssues } = await import('./wonder-issue-tests.mjs');
+    await checkIssues({ db, as, ids, q, json, yes, deny });
   }
   console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
   if (process.argv.includes('--preview')) {
