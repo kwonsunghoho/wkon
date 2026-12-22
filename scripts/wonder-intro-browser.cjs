@@ -97,13 +97,15 @@ const config=full=>{
       const done=new Promise(y=>recorder.onstop=y);
       recorder.start();
       const draw=setInterval(()=>{
-        const sky=ctx.createLinearGradient(0,0,0,1600);
+        const sky=ctx.createLinearGradient(0,0,0,1600+250*Math.sin(performance.now()/1300));
         sky.addColorStop(0,'#91badf');sky.addColorStop(.4,'#ffe0bc');sky.addColorStop(1,'#193d6b');
         ctx.fillStyle=sky;ctx.fillRect(0,0,900,1600);
         ctx.globalAlpha=.48;
-        ctx.drawImage(logo,12,285,876,876*logo.naturalHeight/logo.naturalWidth);
+        const logoWidth=canvas.width*.92;
+        const logoHeight=logoWidth*logo.naturalHeight/logo.naturalWidth;
+        ctx.drawImage(logo,(canvas.width-logoWidth)/2,(canvas.height-logoHeight)/2,logoWidth,logoHeight);
         ctx.globalAlpha=.25;
-        for(let i=0;i<500;i++){
+        for(let i=0;duration>60000 && i<500;i++){
           ctx.fillStyle=i%2?'#60a5fa':'#e2e8f0';ctx.fillRect(Math.random()*900,Math.random()*1600,12,12);
         }
         ctx.globalAlpha=1;
