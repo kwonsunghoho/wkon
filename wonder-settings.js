@@ -456,7 +456,7 @@ export function groups(host, desk, refresh, kind) {
     groups.map((x) =>
       '<li><button data-group="' + h(x.id) + '">' + h(x.name) + '</button> ' +
       (x.capacity ? '잔여 ' + (x.capacity - members(x).length - planned(x).length) + ' / ' + h(x.capacity) + '석' : '정원 미정') +
-      ' · ' + h(when(x.starts_at)) +
+      ' · ' + h(x.schedule?.time || when(x.starts_at)) +
       (planned(x).length ? '<details><summary>가배정 ' + planned(x).length + '명</summary>' +
         planned(x).map(a => '<p>' + h(String(a.seq).padStart(2,'0')) + '번 · ' + h(a.name) + '</p>').join('') + '</details>' : '') +
       '<details><summary>배정 명단 ' + members(x).length + '명</summary>' + members(x).map((a) =>

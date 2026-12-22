@@ -15,8 +15,8 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261208-review-submission-order';
-import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222';
-import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-placement';
+import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-slots';
+import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-slots';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261216-week-plan';
 import { downloadIntakeContacts, downloadInterviewContacts } from './wonder-roster-export.js';
@@ -651,14 +651,14 @@ function person(id) {
     ['', '선택'],
     ...desk.groups.filter((x) => x.kind === kind && x.capacity > 0).map((x) => [
       x.id,
-      x.name + ' · ' + desk.rows.filter((r) => (kind === 'slot' ? r.slot_id : r.class_id) === x.id).length + '/' +
+      x.name + (x.schedule ? ' · ' + x.schedule.time : '') + ' · ' + desk.rows.filter((r) => (kind === 'slot' ? r.slot_id : r.class_id) === x.id).length + '/' +
       x.capacity + '명',
     ]),
   ];
   const payOpts = ['pending', 'investigate', 'confirmed', 'returned'].map((v) => [v, label(v)]);
   const heading = '<div class="wm-paper"><div class="wm-line"><h2>' + h(r.seq ? selectedTitle(r) + ' · 지원번호 WM-' + r.number : applicantTitle(r)) +
     '</h2><a href="' + h(reviewUrl(tab === 'interview' || tab === 'final' ? 'interview' : 'video', id)) +
-    '">영상·평가 보기</a></div><p>' + h(r.availability || '') +
+    '">영상·평가 보기</a></div><p>' + h([r.preferred_day && r.preferred_day + ' 희망', r.availability].filter(Boolean).join(' · ')) +
     '</p><div class="wm-row wm-gap" data-applicant-phone></div><form id="ops" data-applicant="' + h(id) + '">';
   const payment = (kind, title) =>
     '<section class="wm-check"><h3>' + title + ' 확인</h3><p class="hint">입금자명 ' + h(r.payer) +

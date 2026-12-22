@@ -1,5 +1,23 @@
 import { byId, csv, h, label, notice, options, rpc, won } from './wonder-common.js?v=20261208-review-submission-order';
 
+const firstSchedules = new Map([
+  ['1반', { time: '화 15–17시', band: '평일 오후' }],
+  ['2반', { time: '토 14–16시', band: '주말 오후' }],
+  ['3반', { time: '토 19–21시', band: '주말 저녁' }],
+]);
+
+function availability(r, first) {
+  const day = first
+    ? `<span class="wp-day${r.preferred_day ? '' : ' empty'}">${r.preferred_day ? h(r.preferred_day) + ' 희망' : '요일 미기재'}</span>`
+    : '';
+  const bands = (r.availability || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const times = bands.map((s) => `<span data-band="${h(s)}">${h(s)}</span>`).join(' · ');
+  return `<div class="wp-availability">${day}<span>${times || '시간대 미기재'}</span></div>`;
+}
+
 async function placement(p) {
   const { data, error } = await MONC.sb.rpc('wonder_placement', { p });
   if (!error) return data;
@@ -12,6 +30,9 @@ export async function placementDesk(program) {
   const desk = await placement({ action: 'load', program });
   if (!desk.placements) return desk;
   desk.groups = desk.groups.filter((g) => g.kind !== 'class' || desk.classes.includes(g.id));
+  if (desk.program.slug === 'wonder-1') {
+    for (const g of desk.groups) if (g.kind === 'class') g.schedule = firstSchedules.get(g.name);
+  }
   for (const r of desk.rows) Object.assign(r, desk.placements[r.id]);
   return desk;
 }
@@ -32,6 +53,9 @@ export function registration(host, desk, person, refresh, settingsUrl) {
     .sort((a, b) => (a.seq ?? Infinity) - (b.seq ?? Infinity));
   const classId = (r) => r.class_id || r.planned;
   const name = (id) => groups.find((g) => g.id === id)?.name || '';
+  const first = desk.program.slug === 'wonder-1';
+  const schedule = (id) => groups.find((g) => g.id === id)?.schedule;
+  const fullName = (id) => [name(id), schedule(id)?.time].filter(Boolean).join(' · ');
   const count = (id) => rows.filter((r) => classId(r) === id).length;
   const choices = groups.map((g) => [g.id, g.name]);
   const selected = new Set();
@@ -42,18 +66,18 @@ export function registration(host, desk, person, refresh, settingsUrl) {
     <div class="wm-line"><h2>반 배정 <span>${rows.length}명</span></h2>
       <div class="wm-row"><a class="wm-btn" data-desk-view="classes" href="${h(settingsUrl)}">반 설정</a>
       <button id="reload">새로고침</button></div></div>
-    <div class="wp-counts" aria-label="반별 명단">
+    <div class="wp-counts${first ? ' wp-scheduled' : ''}" aria-label="반별 명단">
       ${[['all', '전체'], ['none', '미배정'], ...choices]
         .map(
           ([id, text]) =>
             `<button data-show="${h(id)}" aria-pressed="${id === 'all'}">${h(text)}<strong>${
               id === 'all' ? rows.length : id === 'none' ? rows.filter((r) => !classId(r)).length : count(id)
-            }명</strong></button>`,
+            }명</strong>${schedule(id) ? '<span>' + h(schedule(id).time) + '</span>' : ''}</button>`,
         )
         .join('')}
     </div>
     <div class="wp-filters">
-      <input type="search" id="search" aria-label="이름·선발번호·입금자명 검색" placeholder="이름·선발번호·입금자명">
+      <input type="search" id="search" aria-label="이름·선발번호·입금자명·희망 요일·시간대 검색" placeholder="이름·선발번호·요일·시간대">
       <select id="filter" aria-label="배정 상태">${options([
         ['all', '전체 상태'],
         ['plan', '가배정'],
@@ -75,7 +99,7 @@ export function registration(host, desk, person, refresh, settingsUrl) {
           ['confirm', '정식 배정'],
           ['clear', '가배정 해제'],
         ])}</select>
-        <select id="wpGroup" aria-label="배정할 반">${options([['', '반 선택'], ...choices])}</select>
+        <select id="wpGroup" aria-label="배정할 반">${options([['', '반 선택'], ...groups.map((g) => [g.id, fullName(g.id)])])}</select>
         <button id="wpSave" class="primary">저장</button>
       </div>
       <p id="wpHelp" role="status"></p>
@@ -101,6 +125,9 @@ export function registration(host, desk, person, refresh, settingsUrl) {
   const picked = () => rows.filter((r) => selected.has(r.id));
   function update() {
     const group = groups.find((g) => g.id === target.value);
+    for (const slot of list.querySelectorAll('[data-band]')) {
+      slot.classList.toggle('wp-match', slot.dataset.band === group?.schedule?.band);
+    }
     const clear = mode.value === 'clear',
       formal = mode.value === 'confirm';
     const chosen = picked(),
@@ -126,7 +153,7 @@ export function registration(host, desk, person, refresh, settingsUrl) {
       (clear
         ? '선택한 학생의 가배정만 해제합니다.'
         : (group
-            ? group.name +
+            ? fullName(group.id) +
               ' · ' +
               total +
               '명' +
@@ -145,7 +172,14 @@ export function registration(host, desk, person, refresh, settingsUrl) {
         (filter === 'all' ||
           (filter === 'plan' ? r.planned : filter === 'enrolled' ? r.enrollment_id : stage(r) === '확정 가능')) &&
         (!term ||
-          [r.name, selectionNumber(r), r.payer, 'WM-' + r.number].some((s) =>
+          [
+            r.name,
+            selectionNumber(r),
+            r.payer,
+            'WM-' + r.number,
+            r.preferred_day || (first ? '요일 미기재' : ''),
+            r.availability,
+          ].some((s) =>
             String(s || '')
               .toLowerCase()
               .includes(term),
@@ -161,6 +195,7 @@ export function registration(host, desk, person, refresh, settingsUrl) {
       <label><input type="checkbox" data-pick="${h(r.id)}" aria-label="${h(selectedTitle(r))} 선택"
         ${eligible(r) ? '' : 'disabled'} ${selected.has(r.id) ? 'checked' : ''}><b>${selectionNumber(r)}</b></label>
       <button data-app="${h(r.id)}">${h(r.name)}</button>
+      ${availability(r, first)}
       <span class="wp-state">${h(stage(r))}</span>
       <span class="wp-pay">${r.reply ? h(label(r.reply)) : '등록 대기'} · 수강료 ${h(label(r.tuition_pay))}</span>
       <strong class="wp-class">${classId(r) ? h(name(classId(r))) + (r.planned ? ' 가배정' : ' 확정') : '미배정'}</strong>
@@ -223,6 +258,8 @@ export function registration(host, desk, person, refresh, settingsUrl) {
       [
         '선발번호',
         '이름',
+        '희망 요일',
+        '참여 가능 시간대',
         '가배정',
         '정식 배정',
         '등록 응답',
@@ -243,8 +280,10 @@ export function registration(host, desk, person, refresh, settingsUrl) {
       ...visible.map((r) => [
         selectionNumber(r),
         r.name,
-        name(r.planned),
-        name(r.class_id),
+        r.preferred_day,
+        r.availability,
+        fullName(r.planned),
+        fullName(r.class_id),
         label(r.reply),
         label(r.tuition_pay),
         r.number,
@@ -266,7 +305,7 @@ export function registration(host, desk, person, refresh, settingsUrl) {
     const chosen = picked(),
       action = mode.value,
       group = target.value || null;
-    const desc = (group ? name(group) + ' ' : '') + mode.selectedOptions[0].text;
+    const desc = (group ? fullName(group) + ' ' : '') + mode.selectedOptions[0].text;
     if (
       !confirm(
         chosen.length +

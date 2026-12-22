@@ -40,6 +40,48 @@
 .wp-counts strong {
   font-size: 18px;
 }
+.wp .wp-scheduled button {
+  display: grid;
+  align-self: stretch;
+  align-content: center;
+  grid-template-columns: auto auto;
+  gap: 2px 8px;
+}
+.wp-scheduled button span {
+  grid-column: 1/-1;
+  font-size: 15px;
+  font-weight: 560;
+}
+.wp-availability {
+  display: flex;
+  gap: 6px 10px;
+  align-items: center;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.wp-availability [data-band] {
+  display: inline-block;
+}
+.wp-day {
+  border: 1px solid #b3cae8;
+  color: var(--navy);
+  background: #f3f8ff;
+  padding: 1px 7px;
+  border-radius: 7px;
+  flex: none;
+  font-weight: 660;
+}
+.wp-day.empty {
+  color: var(--muted);
+  background: #fafbfd;
+  border-color: #dee4ed;
+  font-weight: 500;
+}
+.wp-match {
+  color: #124d83;
+  font-weight: 780;
+  box-shadow: inset 0 -7px #c3e4ff;
+}
 .wp .wp-filters {
   grid-template-columns: 2fr 1fr 1fr;
 }
@@ -107,7 +149,7 @@
   min-width: 80px;
 }
 .wp-person {
-  grid-template-columns: 84px 1fr 1.2fr 2fr 1fr;
+  grid-template-columns: 62px 1fr minmax(0, 4fr) 1.1fr 1.9fr 1.1fr;
   padding: 6px 16px;
   border-bottom: 1px solid var(--line);
 }
@@ -135,7 +177,7 @@
 .wp-person:has(:disabled) label {
   cursor: default;
 }
-@media (max-width: 960px) {
+@media (max-width: 1120px) {
   .wm .wp {
     padding: 14px;
   }
@@ -153,6 +195,23 @@
     flex-direction: column;
     gap: 2px;
     padding: 7px 1px;
+    font-size: 15px;
+  }
+  .wp .wp-scheduled {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .wp .wp-scheduled button {
+    grid-column: span 2;
+    gap: 0 6px;
+  }
+  .wp .wp-scheduled button:nth-child(-n + 2) {
+    grid-column: span 3;
+    padding-block: 3px;
+  }
+  .wp .wp-scheduled strong {
+    font-size: 16px;
+  }
+  .wp .wp-scheduled button span {
     font-size: 15px;
   }
   .wp .wp-filters {
@@ -178,6 +237,12 @@
   .wp .wp-controls button {
     min-width: 55px;
   }
+  .wp-scheduled ~ .wp-tools .wp-controls:not(:has(select[hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  }
+  .wp-scheduled ~ .wp-tools .wp-controls:not(:has(select[hidden])) .primary {
+    grid-column: 1/-1;
+  }
   .wp .wp-person {
     grid-template-columns: 58px minmax(0, 1fr) auto;
     padding: 7px 6px 11px;
@@ -186,17 +251,24 @@
   }
   .wp-person .wp-state {
     grid-column: 1/3;
-    grid-row: 2;
+    grid-row: 3;
     color: var(--muted);
   }
   .wp-person .wp-pay {
     grid-column: 3;
-    grid-row: 2;
+    grid-row: 3;
     text-align: right;
   }
   .wp-person .wp-class {
     grid-column: 3;
     grid-row: 1;
+  }
+  .wp-availability {
+    grid-column: 1/-1;
+    grid-row: 2;
+    margin: 0 0 6px;
+    flex-wrap: wrap;
+    gap: 3px 8px;
   }
   .wp .wp-person button {
     font-size: 17px;
@@ -217,7 +289,7 @@
   }
   .wp .wp-person .wp-pay {
     grid-column: 1/-1;
-    grid-row: 3;
+    grid-row: 4;
     text-align: left;
   }
 }

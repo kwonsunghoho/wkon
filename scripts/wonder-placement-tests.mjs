@@ -34,6 +34,14 @@ export async function checkPlacement({ db, q, json, as, ids, yes, deny, pol }) {
     ),
   );
   await db.exec(await readFile('supabase/migrations/20261222055200_wonder_placement.sql', 'utf8'));
+  await db.exec(await readFile('supabase/migrations/20261222060500_wonder_placement_availability.sql', 'utf8'));
+  const day = '수업 희망 요일 : 화요일  or 토요일 중 택1 (복수 선택가능합니다)';
+  await q(
+    `with video as (insert into wonder_private.videos(app_id,expires_at) values($1,now()) returning id)
+    insert into wonder_private.versions(app_id,version,answers,policy,video_id)
+    select $1,1,$2,'{}',id from video`,
+    [a, { extra: { [day]: '토요일', 기타: '비공개 답변' } }],
+  );
   const call = (action = 'load', items, target = group) =>
     json('select public.wonder_placement($1) j', [JSON.stringify({ program, action, items, group: target })]);
   const pair = [{ id: a }, { id: b }],
@@ -44,6 +52,12 @@ export async function checkPlacement({ db, q, json, as, ids, yes, deny, pol }) {
   await deny(() => q('select * from wonder_private.placements'), '원본 비공개');
   await as(admin);
   const initial = await call();
+  yes(
+    initial.placements[a].preferred_day === '토요일' &&
+      initial.placements[b].preferred_day === null &&
+      !JSON.stringify(initial).includes('비공개 답변'),
+    '제출본의 희망 요일만 표시하고 미기재와 구분',
+  );
   yes(
     initial.placements[b].seq === 1 && initial.placements[a].seq === 2 && !initial.placements[c],
     '최종 합격자만 가나다순',
