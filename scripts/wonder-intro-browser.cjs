@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const base='http://localhost:32971';
 const out=process.env.INTRO_OUT;
 const config=full=>{
-  const task={id:'task',title:'1분 자기소개 (가로모드)',kind:'video',intro:true,intro_app:'app',due_at:'2027-01-07T14:59:00Z',
+  const task={id:'task',title:'1분 자기소개 (가로모드)',kind:'video',intro:true,intro_app:'app',feed_class:'my-class',due_at:'2027-01-07T14:59:00Z',
     prompt:'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.',
     previous:{body:'안녕하세요. 만나서 반갑습니다.',media_id:'prev',due_at:'2027-01-06T14:59:00Z'},first_clip:{media_id:'first',due_at:'2027-01-05T14:59:00Z'}};
   if(full){
@@ -29,8 +29,10 @@ const config=full=>{
       if(a==='open')return {data:structuredClone({task,work,versions,writable:true})};
       if(a==='draft'){work.draft=p.body;return {data:{revision:++work.revision}};}
       if(a==='submit'){
+        if(p.feed_class!=='my-class')throw Error('반 정보 누락');
         requests.push(p);
         if(window.failOnce){window.failOnce=false;throw Error('network');}
+        task.feed_shared=true;
         work.state='submitted';
         versions.push({id:'v',body:p.body,submitted_at:task.due_at,media:{id:p.media_id},reviews:[]});
         return {data:{ok:true}};
@@ -152,7 +154,7 @@ const config=full=>{
     await page.waitForTimeout(450);
     assert(await page.locator('#wiReview').evaluate(v=>Math.abs(v.clientHeight-v.clientWidth*v.videoHeight/v.videoWidth)<2 && v.clientWidth===innerWidth && document.documentElement.scrollWidth<=innerWidth));
     await shot('full-ready');
-    await click('#wiSubmit');await wait('#wiFeed');
+    await click('#wiSubmit');await wait('#wiFeed');assert.match(await page.innerText('.wi-result'),/같은 반 피드에 영상을 공유했어요/);
     assert(await page.evaluate(size=>clip.size===size && requests[0].body==='' && !calls.includes('draft'),result.size));
     await shot('full-sent');
     await click('#wiPlay');
@@ -200,12 +202,13 @@ const config=full=>{
     assert.equal(await page.textContent('#wiSubmit'),'2번째 영상 제출');
     await page.evaluate(()=>{window.scrollTo(0,0);return document.querySelector('#wiReview').play();});
     await page.waitForTimeout(350);
+    assert.match(await page.innerText('#wiSharing'),/개인 원고와 원더로그/);
     await shot('review');
     await page.evaluate(()=>{window.failUpload=true;window.failOnce=true;});
     await click('#wiSubmit');await wait('#wiStatus.ac-error');
     assert.equal(await page.evaluate(()=>requests.length),0);
     await click('#wiSubmit');await wait('#wiStatus.ac-error');
-    await click('#wiSubmit');await wait('#wiFeed');await shot('submitted');
+    await click('#wiSubmit');await wait('#wiFeed');assert.match(await page.innerText('.wi-result'),/같은 반 피드에 영상을 공유했어요/);await shot('submitted');
     const {calls,requests,size,mime,duration}=await page.evaluate(async()=>{
       const v=document.createElement('video');v.src=URL.createObjectURL(clip);await new Promise((y,n)=>{v.onloadedmetadata=y;v.onerror=n;});
       return {calls,requests,size:clip.size,mime:clip.type,duration:v.duration};

@@ -2,7 +2,7 @@ import { byId, field, h, label, notice, options, player, rpc, run, when, won } f
 import { careServices } from './wonder-services.js';
 import { weekStarts } from './wonder-mission-periods.js?v=20261222-break';
 import { missionLabel } from './wonder-class-training.js?v=20261222-break';
-import { dailyFeed } from './wonder-feed.js?v=20261222-reply';
+import { dailyFeed } from './wonder-feed.js?v=20261222-feedauto';
 import { dayOf } from './wonder-feed-api.js?v=20261215a';
 const app = new URLSearchParams(location.search).get('app'), host = byId('content');
 const issueParams = new URLSearchParams(location.search);

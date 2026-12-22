@@ -221,7 +221,7 @@ async function render() {
   }
   if (tab === 'week-plan') {
     const program = gid;
-    const { weekPlan } = await import('./wonder-week-manager.js?v=20261222-full');
+    const { weekPlan } = await import('./wonder-week-manager.js?v=20261222-feedauto');
     if (tab === 'week-plan' && gid === program) await weekPlan(host, desk);
     return;
   }

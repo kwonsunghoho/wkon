@@ -116,7 +116,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     const due = tasks.find((t) => t.status === 'upcoming') || tasks.at(-1);
     const multi = new Set(tasks.map((t) => t.due_at)).size > 1;
     const dayNumber = Math.round((Date.parse(day) - Date.parse(start)) / 86400000) + 1;
-    const notice = data.notice || '제출한 과제 중 원하는 항목만 같은 반에 공유해 주세요. 이름을 누르면 공유한 과제와 댓글이 펼쳐집니다.';
+    const notice = data.notice || '데일리 영상을 제출하면 같은 반에 자동으로 공유돼요. 내 과제에서 영상별로 공유를 끌 수 있어요.';
     const dates = [...new Set([today, day, ...allTasks.filter((t) => t.course_id === data.course).map((t) => dayOf(t.due_at))])].sort().reverse();
     return `<details class="wf-pin"><summary>${ico('pin')}<b>고정 공지</b><span>${h(notice.split('\n')[0])}</span>${ico('down',16)}</summary>
       <p>${h(notice)}</p></details>
@@ -149,7 +149,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
         ${current.kind === 'text' ? `<p class="wf-preview">${h(current.body)}</p>` : '<p>함께 남긴 글은 공유되지 않아요.</p>'}
         <p>개인정보와 비공개 소재가 없는지 확인해 주세요.</p>
         <button class="wf-main" data-confirm="${current.task}">같은 반에 공유</button><button class="wf-cancel" data-cancel>취소</button>`
-      : `<p>제출 상태는 나와 운영진만 볼 수 있어요. 공유를 꺼도 제출 기록은 남아요.</p>
+      : `<p>데일리 영상만 자동으로 공유돼요. 공유를 꺼도 제출 기록은 남아요. 개인 원고와 원더로그는 비공개예요.</p>
         <div class="wf-head">제출 ${tasks.filter((t) => t.submitted_at).length} / ${tasks.length}<span>${h(group)} 공유</span></div>
         ${tasks.map((t) => {
           const m = mine.find((x) => x.task === t.id);

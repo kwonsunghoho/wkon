@@ -226,7 +226,7 @@ export async function weekPlan(host, desk) {
       else if('top' in k)panel.scrollIntoView({block:'start'});
       else if('add' in k || 'intro' in k || 'fullbody' in k){
         savePoint();
-        const preset='fullbody' in k ? {title:'전신 답변 영상',kind:'video',prompt:'전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.'} : 'intro' in k ? {title:'1분 자기소개 (가로모드)',kind:'video',prompt:'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.'} : {};
+        const preset='fullbody' in k ? {title:'전신 답변 영상',kind:'video',prompt:'전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요.'} : 'intro' in k ? {title:'1분 자기소개 (가로모드)',kind:'video',prompt:'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요.'} : {};
         rows.push({...newItem(activeDay,preset),open:true});
         selectDay(activeDay);
         find(`[data-row="${rows.length-1}"] input`).focus();

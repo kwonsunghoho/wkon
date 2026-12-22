@@ -61,3 +61,7 @@ body:has(#wiCamera[open]){overflow:hidden}
   .wi .wi-controls p{flex:none;font-size:14px}
   .wi .wi-livebar{inset:8px 10px auto}
 }
+
+.wi .wi-sharing{display:grid;gap:3px;padding:12px 14px;margin:14px 0 10px;border:1px solid #c4d8f2;border-radius:12px;box-shadow:0 2px 0 #deebfa;background:#f1f7ff;color:#193f74;line-height:1.5}
+.wi .wi-sharing strong{font-size:15px;letter-spacing:-.035em}
+.wi .wi-sharing span{font-size:13px;color:#415d7e}

@@ -65,6 +65,22 @@ export async function checkIssues({db,as,ids,json,q,yes,deny}) {
   yes(await json('select count(*)::int j from wonder_private.weeks where app_id=$1 and exception_note is not null',[app])===0,'주간 예외 생성 금지');
   const progress=await json('select wonder_private.progress(a,g) j from wonder_private.applications a join wonder_private.programs g on g.id=a.program_id where a.id=$1',[app]);
   yes(progress.reports===0&&progress.tasks_done===1,'환급 원장과 일치');
+  // 1기 학생 화면이 사용하는 실제 오류 기록 경로에서도 영상만 같은 반에 연결한다.
+  const video=await json("insert into academy_private.tasks(course_id,title,kind,due_at) values($1,'1분 자기소개','video',now()) returning id j",[course]);
+  const academy=(action,p)=>json('select public.academy_api($1,$2) j',[action,JSON.stringify(p)]);
+  await as(student);
+  const opened=await academy('open',{task_id:video,enrollment_id:en});
+  const work=opened.work.id;
+  const file=await academy('media_prepare',{work_id:work,name:'practice.mp4',mime:'video/mp4',bytes:42});
+  await db.exec('reset role');
+  await q("insert into storage.objects(bucket_id,name,metadata) values('academy-media',$1,$2)",[file.object_path,{size:42,mimetype:'video/mp4'}]);
+  await as(student);
+  await academy('media_finish',{id:file.id});
+  const packet={source:'daily',work,payload:{work_id:work,feed_class:opened.task.feed_class,media_id:file.id,body:'비공개 대본',revision:opened.work.revision,request_id:crypto.randomUUID()}};
+  yes((await call('submit',packet)).saved,'1기 오류 기록 경로로 영상 제출');
+  yes((await academy('open',{task_id:video,enrollment_id:en})).task.feed_shared,'다시 열어 공유 상태 확인');
+  await db.exec('reset role');
+  yes(await json("select count(*)=1 and bool_and(body is null) j from wonder_private.feed_visible where app_id=$1",[app]),'같은 반 피드의 영상 1건과 비공개 원고 분리');
   await q("update wonder_private.programs set slug='tested-issues' where id=$1",[program]);
   await q("update wonder_private.programs set slug='wonder-1' where slug='before-issues'");
 }

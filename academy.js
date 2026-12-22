@@ -8,6 +8,7 @@
   const msg=(text,error=false,id='acMessage')=>{const el=$(id);if(el){el.textContent=text;el.classList.toggle('ac-error',error);}};
   let boot,user,offset=0,current=null,dirty=false,blocked=false,timer,saveTail=Promise.resolve(),uploadTicket=null,uploadedId=null,resumeUpload=null,recorder=null,recordStream=null,busyUpload=false,submitRequest=null;
   const friendly=e=>e.message==='use_admission'?'정규반 기존 결제자는 반 관리에서 학생 추가를, 신규 결제는 상담·등록을 이용하세요.':e.message==='linked_teacher'?'시간표에 배정된 강사입니다. 수업 담당을 해제할 수 없습니다.':/PGRST202|PGRST205|42P01/.test(e.code||'')?'수업 기능을 준비하고 있어요. 등록이 끝나면 이용할 수 있어요.':
+    /video_feed_refresh/.test(e.message)?'반 배정이나 공유 설정이 바뀌었어요. 과제를 다시 열어 공유할 반을 확인해 주세요.':
     /mission_unreleased/.test(e.message)?'아직 공개되지 않은 미션입니다. 해당 주차가 시작되면 열 수 있어요.':
     /existing_enrollment_conflict/.test(e.message)?'같은 개강일의 수강 내역이 있습니다. 종료일과 수강 상태를 확인해 주세요.':
     /invalid_period|member_unavailable|selection_required/.test(e.message)?'수업과 회원, 수강 기간을 확인해 주세요.':
@@ -173,7 +174,7 @@
       ${linked?`<div class="ac-card"><h2>${t.challenge.at?'챌린지 제출 자동 반영':'챌린지에서 제출하기'}</h2><p>${t.challenge.at?esc(date(t.challenge.at))+'에 저장한 기록을 반영했어요. 다시 제출할 필요가 없어요.':'이 DAY에 답변, 녹음 또는 연습 메모를 최종 저장하면 자동으로 반영돼요.'}</p><a class="ac-primary" href="challenge-mission.html?id=${encodeURIComponent(t.challenge.mission)}">DAY ${esc(t.challenge.day)} 열기</a></div>`:!desk&&t.challenge&&!v?'<p class="ac-muted">아직 연결된 DAY가 없어요. 공개 시간과 참여 기수를 확인하거나 아래에서 직접 제출하세요.</p>':''}
       <div class="${desk?'ac-split':''}"><div>
       ${vs.length?`<div class="ac-card"><h2>제출</h2><p class="ac-meta">${esc(date(v.submitted_at))}${v.late?' · 지각':''}</p><label for="acSource">학생 원문</label><textarea id="acSource" class="ac-source" readonly>${esc(v.body)}</textarea>${v.media?`<div class="ac-file"><p>${esc(v.media.name)}</p><p class="ac-meta">${esc(date(v.media.expires_at))}까지 보관</p><div id="acPlayer"><button type="button" id="acPlay">제출 파일 열기</button></div></div>`:''}${publishedHtml(v)}</div>`:''}
-      ${!desk&&!linked?`<div class="ac-card"><h2>${canEdit?(w.state==='revision_requested'?'피드백을 반영해 수정하기':'과제 작성'):'제출 상태'}</h2>${canEdit?`<label for="acBody">${t.kind==='text'?'내 글':'함께 남길 글 · 선택'}</label><textarea id="acBody" maxlength="30000">${esc(w.draft)}</textarea>${t.kind!=='text'?`<div class="ac-file"><label for="acFile">${esc(labels[t.kind])} 파일 · 최대 50MB</label><input id="acFile" type="file" accept="${esc(t.kind)}/*"><p class="ac-meta">${t.regular?'제출한 파일은 수강 만료일까지 볼 수 있어요. 만료 30일 후 삭제돼요.':'영상·음성은 업로드일부터 2개월 보관해요.'}</p>${t.kind==='audio'?'<div class="ac-actions"><button id="acRecord" type="button">음성 녹음 시작</button><button id="acStopRecord" type="button" disabled>녹음 종료</button></div>':''}<progress id="acProgress" max="100" value="0" aria-label="파일 업로드 진행률" hidden></progress><p id="acUploadStatus" class="ac-notice" role="status"></p><button id="acRetryUpload" type="button" hidden>업로드 다시 시도</button></div>`:''}<p id="acSaveStatus" class="ac-notice" role="status" aria-live="polite">저장됨</p><div class="ac-actions"><button id="acSave" type="button">임시 저장</button><button id="acSubmit" class="ac-primary" type="button">제출</button></div>`:`<p class="ac-muted">${w.state==='submitted'?'선생님이 확인 중이에요. 피드백이 도착하면 이곳에서 확인할 수 있어요.':w.state==='approved'?'피드백이 완료됐어요. 원문과 피드백은 위 기록에서 확인할 수 있어요.':'제출 기간이 끝나 기록만 확인할 수 있어요.'}</p>`}</div>`:''}
+      ${!desk&&!linked?`<div class="ac-card"><h2>${canEdit?(w.state==='revision_requested'?'피드백을 반영해 수정하기':'과제 작성'):'제출 상태'}</h2>${canEdit?`<label for="acBody">${t.kind==='text'?'내 글':'함께 남길 글 · 선택'}</label><textarea id="acBody" maxlength="30000">${esc(w.draft)}</textarea>${t.kind!=='text'?`<div class="ac-file"><label for="acFile">${esc(labels[t.kind])} 파일 · 최대 50MB</label><input id="acFile" type="file" accept="${esc(t.kind)}/*"><p class="ac-meta">${t.regular?'제출한 파일은 수강 만료일까지 볼 수 있어요. 만료 30일 후 삭제돼요.':'영상·음성은 업로드일부터 2개월 보관해요.'}</p>${t.kind==='audio'?'<div class="ac-actions"><button id="acRecord" type="button">음성 녹음 시작</button><button id="acStopRecord" type="button" disabled>녹음 종료</button></div>':''}<progress id="acProgress" max="100" value="0" aria-label="파일 업로드 진행률" hidden></progress><p id="acUploadStatus" class="ac-notice" role="status"></p><button id="acRetryUpload" type="button" hidden>업로드 다시 시도</button></div>`:''}<p id="acSaveStatus" class="ac-notice" role="status" aria-live="polite">저장됨</p>${t.feed_class?'<p class="ac-notice">제출하면 같은 반 피드에 영상만 자동으로 공유돼요. 함께 남긴 글과 원더로그는 공유되지 않아요.</p>':''}<div class="ac-actions"><button id="acSave" type="button">임시 저장</button><button id="acSubmit" class="ac-primary" type="button">제출</button></div>`:`<p class="ac-muted">${w.state==='submitted'?'선생님이 확인 중이에요. 피드백이 도착하면 이곳에서 확인할 수 있어요.':w.state==='approved'?'피드백이 완료됐어요. 원문과 피드백은 위 기록에서 확인할 수 있어요.':'제출 기간이 끝나 기록만 확인할 수 있어요.'}</p>`}</div>`:''}
       </div>${desk?`<div class="ac-card"><h2>피드백</h2>${canReview?`<label for="acFeedback">피드백</label>${t.regular?'<p class="ac-meta">강점, 보완점, 다음 연습을 한 줄씩 해당 단어로 시작하면 월간 리포트에 그대로 표시됩니다.</p>':''}<textarea id="acFeedback" maxlength="16000">${esc(feedbackText(r))}</textarea><p id="acSaveStatus" class="ac-notice" role="status" aria-live="polite">${r?'임시 저장된 피드백':'학생에게 전달하기 전까지 선생님만 볼 수 있어요.'}</p><div class="ac-actions"><button id="acSave" type="button">임시 저장</button><button id="acRevision" type="button">수정 요청 전달</button><button id="acApprove" class="ac-primary" type="button">피드백 전달</button></div>`:'<p class="ac-muted">학생에게 피드백을 전달했어요.</p>'}</div>`:''}</div>`;
     const source=new URLSearchParams(location.search), wonder=source.get('wonder');
     const intro=document.querySelector('.ac-intro .ac-muted');
@@ -184,7 +185,7 @@
     if(!desk&&source.get('task')===t.id&&/^[a-f0-9-]{36}$/i.test(wonder)){
       const back=document.createElement('button');
       back.type='button';
-      back.textContent=v?'제출 확인·반 공유':'내 원더몬크';
+      back.textContent=v?'반 피드에서 공유 관리':'내 원더몬크';
       if(v)back.className='ac-primary';
       back.onclick=()=>guarded(async()=>{
         if(busyUpload||recorder?.state==='recording'){msg('업로드 또는 녹음이 끝난 뒤 이동해 주세요.',true);return;}
@@ -232,7 +233,7 @@
     $('acSubmit').disabled=true;
     try{
       await flush();submitRequest=submitRequest||crypto.randomUUID();
-      const data={work_id:current.work.id,revision:current.work.revision,body:$('acBody').value,media_id:uploadedId,request_id:submitRequest};
+      const data={feed_class:current.task.feed_class,work_id:current.work.id,revision:current.work.revision,body:$('acBody').value,media_id:uploadedId,request_id:submitRequest};
       const send=()=>api('submit',data);
       if(window.WonderSubmission)await WonderSubmission.submit({source:'daily',work:data.work_id},data,send);
       else await send();

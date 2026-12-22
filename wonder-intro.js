@@ -14,6 +14,9 @@ window.MONC_INTRO = (() => {
     const $ = id => root.querySelector('#'+id);
     const abort = new AbortController(), events = {signal:abort.signal};
     const full = !!task.fullbody;
+    const auto = !!task.feed_class;
+    const prompt = (task.prompt || (full?'전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요.':'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요.'))
+      .replace(' 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.', '');
     const day = new Date(Date.parse(task.due_at)+9*3600000).toISOString().slice(0,10);
     const feedUrl = task.intro_app && 'wonder-training.html?'+new URLSearchParams({app:task.intro_app,day,mission:task.id});
     const prev = task.previous, first = task.first_clip;
@@ -25,7 +28,7 @@ window.MONC_INTRO = (() => {
     root.innerHTML=`
       <div class="wi-top"><button id="wiBack">${icon('back')} ${feedUrl?'내 원더몬크':'과제 목록'}</button><span>${esc(date(task.due_at))} 마감</span></div>
       <h1>${full?'전신 답변 영상':'1분 자기소개'}</h1>
-      ${live ? `<p class="wi-copy">${esc(task.prompt || (full?'전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.':'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.'))}</p>
+      ${live ? `<p class="wi-copy">${esc(prompt)}</p>
       <div id="wiStudio">
         <div id="wiSlate">
           ${full?`<input type="file" id="wiFile" accept="video/*,.mp4,.mov,.webm" hidden>
@@ -44,6 +47,7 @@ window.MONC_INTRO = (() => {
           <small>눈높이에 카메라를 맞춰 주세요</small>`}
         </div>
         <video hidden class="${full?'wi-answer':''}" id="wiReview" playsinline controls></video>
+        ${auto?'<div class="wi-sharing" id="wiSharing"><strong>제출하면 같은 반 피드에 영상이 올라가요</strong><span>개인 원고와 원더로그는 공유되지 않아요.</span></div>':''}
         <div class="wi-btns"><button class="ac-primary" id="wiOpen">${full?icon('upload')+' 영상 파일 선택':icon('camera')+' 카메라 연결'}</button>
           <button class="ac-primary" id="wiSubmit" hidden>이 영상 제출하기 ${icon('arrow')}</button></div>
         <button id="wiCancel" hidden>압축 취소</button>
@@ -53,7 +57,7 @@ window.MONC_INTRO = (() => {
       </div>` : version ? `<div class="wi-result"><strong>${icon('check')} 제출 완료${version.late?' · 지각':''}</strong>
         <p>${esc(date(version.submitted_at))} 제출</p>
         <button id="wiPlay">내 영상 보기</button><div id="wiPlayer"></div>
-        ${feedUrl?`<p>반 공유를 켜면 같은 반 친구들이 영상에 댓글을 남길 수 있어요.${full?'':' 원고는 공유되지 않아요.'}</p><button id="wiFeed" class="ac-primary">제출 확인 · 반 공유 ${icon('arrow')}</button>`:''}
+        ${feedUrl?`<p>${task.feed_shared?'같은 반 피드에 영상을 공유했어요. 공유를 꺼도 제출 기록은 남아요.':'이 영상은 현재 반 피드에 공유되지 않아요.'}</p><button id="wiFeed" class="ac-primary">반 피드에서 공유 관리 ${icon('arrow')}</button>`:''}
       </div>`:'<p>지금은 제출할 수 없는 미션이에요.</p>'}
       ${!full && (live || saved)?`<section class="wi-script">
         <div class="wi-line"><label for="acBody">자기소개 원고</label><span>나만 보기</span></div>
@@ -188,7 +192,7 @@ window.MONC_INTRO = (() => {
       $('wiReview').hidden=$('wiSubmit').hidden=false;
       $('wiOpen').classList.remove('ac-primary');
       $('wiOpen').textContent=full?'다시 선택':'다시 촬영';
-      $('wiHelp').textContent='제출 후에는 바꿀 수 없어요. 영상은 2개월간 보관되며 반 공유는 제출 후에 선택해요.';
+      $('wiHelp').textContent='제출 후에는 영상을 바꿀 수 없어요. 보관 기간은 2개월이에요.';
       const amount=file.size<source.size ? size(source.size)+' → '+size(file.size) : size(file.size);
       status(amount+' · 소리와 화면을 확인해 주세요.');
     }
@@ -221,7 +225,7 @@ window.MONC_INTRO = (() => {
           trace=null;
           status('제출을 확인하고 있어요.');
           p.submitting=true;
-          const payload={work_id:work.id,revision:work.revision,body:body?.value||'',media_id:p.media.id,request_id:p.request_id};
+          const payload={feed_class:task.feed_class,work_id:work.id,revision:work.revision,body:body?.value||'',media_id:p.media.id,request_id:p.request_id};
           const send=()=>api('submit',payload);
           if(window.WonderSubmission)await WonderSubmission.submit(target,payload,send);
           else await send();
@@ -234,7 +238,7 @@ window.MONC_INTRO = (() => {
         trace?.fail(e);
         if(e.resume && pending)pending.resume=e.resume;
         $('wiSubmit').textContent=confirmed?'제출 기록 열기':'다시 시도';
-        status(confirmed?'제출됐어요. 기록을 다시 열어 주세요.':pending?.submitting?'제출 확인이 지연되고 있어요. 같은 영상으로 다시 시도해 주세요.':
+        status(confirmed?'제출됐어요. 기록을 다시 열어 주세요.':/video_feed_refresh/.test(e.message)?friendly(e):pending?.submitting?'제출 확인이 지연되고 있어요. 같은 영상으로 다시 시도해 주세요.':
           pending?'업로드를 완료하지 못했어요. 이 화면에서 다시 시도해 주세요.':friendly(e),true);
       }finally{
         busy=false;
