@@ -16,6 +16,26 @@ async function tuition(program, change) {
   return data;
 }
 
+// 수업 담당과 원더로그 권한은 별개다. 명단이 늦게 와도 결제와 반 변경을 막지 않는다.
+async function linkLogs(host) {
+  const entries = [...host.querySelectorAll('[data-log-student]')];
+  try {
+    const {data,error}=await MONC.sb.rpc('wonder_log',{act:'list',p:{}});
+    if (error || !Array.isArray(data)) return;
+    const access=new Map(data.filter(x=>!x.trial && !x.mine).map(x=>[x.app,x.group]));
+    for (const item of entries) {
+      const id=item.dataset.logStudent;
+      if (!item.isConnected || access.get(id)!==item.closest('[data-roster]').dataset.roster) continue;
+      const link=document.createElement('a');
+      link.className='wo-log';
+      link.href='wonder-log.html?app='+encodeURIComponent(id);
+      link.setAttribute('aria-label',item.firstElementChild.textContent+' 원더로그');
+      link.textContent='원더로그';
+      item.append(link);
+    }
+  } catch { /* 권한을 확인하지 못한 경우 바로가기를 표시하지 않는다. */ }
+}
+
 // 배정 화면에서 선발번호를 부여하는 작업과 분리한다.
 export async function classList(host, desk, url, refresh) {
   const root = document.createElement('section');
@@ -53,7 +73,7 @@ function showRoster(host, desk, url, refresh, payments, expanded) {
     const method = methods[info?.method] || '수단 미확인';
     const day = info?.planned?.split('-').map(Number);
     return `<li class="wo-person ${state==='pending' ? 'is-waiting' : ''}">
-      <a href="wonder-training.html?app=${h(encodeURIComponent(r.id))}">${h(r.name)}</a>
+      <span class="wo-links" data-log-student="${h(r.id)}"><a href="wonder-training.html?app=${h(encodeURIComponent(r.id))}">${h(r.name)}</a></span>
       <span class="wo-method"><b data-status="${h(state)}">${h(statuses[state] || '미확인')}</b>${h(method)}${day ? `<small>${day[1]}/${day[2]} 결제 예정</small>` : ''}</span>
       <button type="button" data-move="${h(r.id)}" aria-label="${h(r.name)} 반 변경">반 변경</button>
       ${state==='pending' && info?.can_confirm ? `<button type="button" data-tuition="${h(r.id)}" aria-label="${h(r.name)} 결제 완료 처리">결제 완료 처리</button>` : ''}
@@ -81,6 +101,7 @@ function showRoster(host, desk, url, refresh, payments, expanded) {
       </article>`;
     }).join('') || '<p>등록된 반이 없습니다.</p>'}</div>
     <dialog class="wo-confirm" aria-labelledby="tuitionHeading"></dialog>`;
+  if (first) void linkLogs(host);
   const reload = host.querySelector('[data-reload]');
   if (reload) reload.onclick=run(refresh);
   const dialog = host.querySelector('dialog');

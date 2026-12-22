@@ -286,11 +286,12 @@ function draw(){
 function bindWonderLog(profile){
  if(profile?.role!=='admin')return;
  let seq=0;
- function display(entry){
-  const pos=lessons.findIndex(([,label])=>label==='원더로그 관리');
-  if((pos<0&&!entry)||(pos>=0&&lessons[pos][0]===entry?.[0]))return;
-  if(pos>=0)lessons.splice(pos,1);
-  if(entry)lessons.unshift(entry);
+ function display(teacher,owner=false){
+  const links=lessons.filter(([path])=>!path.startsWith('wonder-log.html'));
+  if(teacher)links.splice(1,0,['wonder-log.html','원더로그','담당 학생 기록 확인·공동 편집']);
+  if(owner)links.push(['wonder-log.html?manage=1','원더로그 권한 설정','반별 선생님 권한 부여·회수']);
+  if(links.length===lessons.length&&links.every(([path],i)=>path===lessons[i][0]))return;
+  lessons.splice(0,lessons.length,...links);
   if(!desk){
    const box=wonderRoot.querySelector('[data-group="lessons"]');
    box.querySelector('.item-count').textContent=lessons.length;
@@ -300,14 +301,11 @@ function bindWonderLog(profile){
  }
  async function check(){
   const token=++seq;
-  if(profile.is_owner===true){
-   display(['wonder-log.html?manage=1','원더로그 관리','반별 선생님 권한 부여·회수']);
-   return;
-  }
+  const owner=profile.is_owner===true;
   try{
    const {data,error}=await MONC.sb.rpc('wonder_log',{act:'teacher_home',p:{}});
-   if(token===seq)display(!error&&data===true?['wonder-log.html','원더로그 관리','담당 학생 기록 확인·공동 편집']:null);
-  }catch{if(token===seq)display(null)}
+   if(token===seq)display(!error&&data===true,owner);
+  }catch{if(token===seq)display(false,owner)}
  }
  function refreshLog(){if(!document.hidden)check()}
  function stop(){
