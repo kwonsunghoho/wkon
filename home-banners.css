@@ -16,6 +16,29 @@
 }
 .banner-stage .recruit-panel[inert] { visibility: hidden; pointer-events: none; }
 .banner-stage .recruit-heading { text-wrap: balance; }
+/* 원더몬크의 기본 사진만 기내 창처럼 안쪽에 앉힌다. 등록 포스터는 원본 비율을 유지한다. */
+.recruit-visual:has(.recruit-photo[src*="home-recruit-wonder.webp"]) {
+  --rim: clamp(12px, 2vw, 24px);
+  width: calc(100% - var(--rim) * 2);
+  margin: var(--rim) var(--rim) 0;
+  border-radius: clamp(24px, 4vw, 52px);
+  box-shadow: 0 2px 1px #fff, 0 -2px 3px #18335242, 0 0 0 5px #ffffff54;
+}
+.recruit-visual:has(.recruit-photo[src*="home-recruit-wonder.webp"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 4px 14px #0c264b55, inset 0 0 0 1px #10243b40;
+  pointer-events: none;
+}
+@media (min-width: 680px) {
+  .recruit-visual:has(.recruit-photo[src*="home-recruit-wonder.webp"]) {
+    width: auto;
+    min-height: 0;
+    margin: var(--rim) var(--rim) var(--rim) 0;
+  }
+}
 .banner-stage .recruit-copy { min-width: 0; }
 .banner-stage .recruit-actions a { max-width: 100%; }
 .banner-stage .recruit-photo.banner-artwork { object-fit: contain; object-position: center; background: #e5ebef; }
@@ -73,12 +96,12 @@
   flex: 1 0 auto;
   padding: 0 7px;
   font-size: clamp(14px,1.4vw,17px);
-  letter-spacing: -.025em;
-  font-weight: 570;
+  letter-spacing: var(--tracking-title);
+  font-weight: 600;
   color: var(--subtext);
   overflow-wrap: anywhere;
 }
-.release .banner-tab[aria-selected="true"] { color: var(--ink); font-weight: 760; }
+.release .banner-tab[aria-selected="true"] { color: var(--ink); font-weight: 750; }
 .release .banner-tab[aria-selected="true"]::after {
   content: "";
   position: absolute;
@@ -87,18 +110,21 @@
   background: var(--accent);
 }
 .banner-tab:hover { background: var(--soft); }
+@media (max-width: 679px) {
+  .release .banner-tab { flex-basis: 0; min-width: min(112px, 33.33%); }
+}
 @media (min-width: 680px) {
-  .release .banner-tab { flex-grow: 0; min-width: 148px; padding: 0 24px; }
+  .release .banner-tab { flex: 0 0 168px; min-width: 0; padding: 6px 12px; }
 }
 
 /* 다음 포스터의 일부를 옆에 남겨 넘길 수 있음을 보여준다. */
 .release[data-mode="peek"] { grid-template-columns: minmax(0, 1fr) clamp(44px,12vw,155px); }
 .release[data-mode="peek"] .banner-controls { grid-column: 1 / -1; }
-.release[data-mode="peek"] .banner-stage { overflow: hidden; border-radius: 14px; }
+.release[data-mode="peek"] .banner-stage { overflow: hidden; border-radius: 20px; }
 .release .banner-preview {
   position: relative;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 20px;
   background: #263948;
   isolation: isolate;
 }

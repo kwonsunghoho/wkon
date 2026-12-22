@@ -69,7 +69,7 @@ function mount(root) {
     previous.disabled = index <= 0;
     next.disabled = index >= lastIndex();
     controls.hidden = lastIndex() === 0;
-    count.textContent = [index + 1, track.children.length].map(n => String(n).padStart(2, '0')).join(' / ');
+    count.textContent = (index + 1) + ' / ' + track.children.length;
     position.textContent = slide ? slide.getAttribute('aria-label') + ' · ' + slide.querySelector('.mhv-caption').textContent : '';
     if (moveFocus && slide) slide.querySelector('.mhv-card').focus({preventScroll: true});
   }
@@ -230,7 +230,13 @@ function mount(root) {
     const arrow = document.createElement('i');
     arrow.className = 'arrow';
     arrow.setAttribute('aria-hidden', 'true');
-    choice.append(title, arrow);
+    const photo = new Image(160, 90);
+    photo.alt = '';
+    photo.loading = 'lazy';
+    photo.decoding = 'async';
+    photo.addEventListener('error', () => { photo.hidden = true; });
+    photo.src = posterUrl(video.id);
+    choice.append(photo, title, arrow);
     return choice;
   }
 

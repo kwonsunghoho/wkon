@@ -65,16 +65,16 @@
   <meta name="theme-color" content="#102B56">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="nav.css?v=home-logo-3">
-  <link rel="stylesheet" href="home-programs.css?v=20261221-speed">
-  <link rel="stylesheet" href="home-banners.css?v=1">
+  <link rel="stylesheet" href="home-programs.css?v=20261223-home">
+  <link rel="stylesheet" href="home-banners.css?v=20261223-home">
   <link rel="preload" as="image" href="images/home-recruit-wonder.webp?v=engine-1" referrerpolicy="no-referrer" fetchpriority="high">
   <link rel="modulepreload" href="wonder-common.js">
   <link rel="modulepreload" href="home-banners-data.js">
   <link rel="preconnect" href="https://apzwauiumhmsvrgffjis.supabase.co" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="modulepreload" href="home-banners.js">
-  <link rel="stylesheet" href="home-community.css?v=home-focus-2">
-  <link rel="stylesheet" href="home-youtube.css?v=home-focus-3">
+  <link rel="stylesheet" href="home-community.css?v=20261223-home">
+  <link rel="stylesheet" href="home-youtube.css?v=20261223-home">
   <script src="nav.js?v=20261221-speed" async></script>
   <script src="inapp.js?v=10" defer></script>
   <script src="review-rich.js?v=20261017" defer></script>
@@ -233,8 +233,8 @@
           <div class="faculty-controls" hidden>
             <span class="faculty-count" aria-hidden="true"></span>
             <button type="button" class="faculty-play" aria-controls="faculty-profiles"><span class="faculty-play-icon" aria-hidden="true"></span><span class="faculty-play-label">일시정지</span></button>
-            <button type="button" class="faculty-prev" aria-label="이전 연구진" aria-controls="faculty-profiles"><i aria-hidden="true"></i></button>
-            <button type="button" class="faculty-next" aria-label="다음 연구진" aria-controls="faculty-profiles"><i aria-hidden="true"></i></button>
+            <button type="button" class="faculty-prev" aria-label="이전 연구진" aria-controls="faculty-profiles"><i class="arrow" aria-hidden="true"></i></button>
+            <button type="button" class="faculty-next" aria-label="다음 연구진" aria-controls="faculty-profiles"><i class="arrow" aria-hidden="true"></i></button>
           </div>
           <span class="accessible-text faculty-announcement" aria-live="polite" aria-atomic="true"></span>
         </div>
@@ -342,7 +342,7 @@
       started=true;
       import('./home-community.js?v=home-focus-1');
       import('./home-preparation.js?v=review-carousel-1');
-      import('./home-youtube.js?v=home-focus-1');
+      import('./home-youtube.js?v=20261223-home');
     }
     if(location.hash || !document.documentElement.classList.contains('pending-banner'))startFeed();
     else {
