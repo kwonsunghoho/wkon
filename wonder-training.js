@@ -2,7 +2,7 @@ import { byId, field, h, label, notice, options, player, rpc, run, when, won } f
 import { careServices } from './wonder-services.js';
 import { weekStarts } from './wonder-mission-periods.js?v=20261222-break';
 import { missionLabel } from './wonder-class-training.js?v=20261222-break';
-import { dailyFeed } from './wonder-feed.js?v=20261218-credit';
+import { dailyFeed } from './wonder-feed.js?v=20261222-intro';
 import { dayOf } from './wonder-feed-api.js?v=20261215a';
 const app = new URLSearchParams(location.search).get('app'), host = byId('content');
 let week, stopFeed, missionWeek;
@@ -105,8 +105,8 @@ async function refresh() {
       (t.reason ? '<p class="hint wm-record-reason">' + h(t.reason) + '</p>' : '') +
       (d.own && (t.status !== 'excused' || t.submitted_at) ? '<a class="wm-btn ' + (primary ? 'primary' : 'quiet') +
         ' wm-mission-action" href="' + h(missionUrl(t)) +
-        '" aria-label="' + h(t.title + (submitted ? ' 제출·피드백 보기' : ' 미션 열기')) + '">' +
-        (submitted ? '제출본 보기' : t.challenge?.mission ? '챌린지 열기' : '미션 열기') + '</a>' : '') +
+        '" aria-label="' + h(t.title + (submitted ? ' 제출본 보기' : t.intro ? ' 촬영하기' : ' 미션 열기')) + '">' +
+        (submitted ? '제출본 보기' : t.intro ? '촬영하기' : t.challenge?.mission ? '챌린지 열기' : '미션 열기') + '</a>' : '') +
       (d.admin && !r.refund_state
         ? '<button class="wm-mission-action" data-task="' + h(t.id) + '" data-required="' + t.required + '">' +
           (t.required ? '선택 미션으로 변경' : '필수 미션으로 변경') + '</button>' : '') + '</li>';

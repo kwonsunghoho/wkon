@@ -112,6 +112,7 @@
     $('acTasks').querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>guarded(()=>open(r.items[Number(b.dataset.task)].task_id||r.items[Number(b.dataset.task)].id,desk?r.items[Number(b.dataset.task)].enrollment_id:id)));
   }
   function taskLabel(t,state){
+    if(t.intro)return (state==='draft'?'촬영하기':'제출 완료')+' · 1분 자기소개';
     if(!desk&&t.challenge?.at&&state==='draft')
       return '챌린지 자동 반영 · '+(Date.parse(t.challenge.at)<=Date.parse(t.due_at)?'정시':'지각');
     if(!desk&&t.challenge?.mission&&state==='draft')return '챌린지 · DAY '+t.challenge.day;
@@ -146,7 +147,14 @@
   function renderEditor(){
     const {task:t,work:w,versions:vs}=current,v=vs[0],linked=!desk&&t.challenge?.mission&&!v,canEdit=!linked&&!desk&&current.writable&&['draft','revision_requested'].includes(w.state);
     const r=mine();
-    const canReview=desk&&vs.length&&!r?.published_at;
+    const canReview=desk&&!t.intro&&vs.length&&!r?.published_at;
+    if(!desk&&t.intro){
+      window.MONC_INTRO.mount({root:$('acEditor'),task:t,work:w,version:v,canEdit,esc,date,changed,flush,api,
+        leave:async()=>{current=null;dirty=false;$('acEditor').hidden=true;$('acList').hidden=false;await list();},
+        done:async()=>{clearBackup();dirty=false;await open(t.id,current.enrollment_id);},
+        backupKey:backupKey(),friendly});
+      return;
+    }
     $('acEditor').innerHTML=`<div class="ac-actions"><button id="acBack" type="button">← 과제 목록</button></div><div class="ac-card"><span class="ac-status">${esc(taskLabel(t,w.state))}</span><h1>${esc(t.title)}</h1><p class="ac-meta">${desk?esc(current.student)+' · ':''}마감 ${esc(date(t.due_at))}</p><p class="ac-prompt">${instructions(t)}</p></div>
       ${linked?`<div class="ac-card"><h2>${t.challenge.at?'챌린지 제출 자동 반영':'챌린지에서 제출하기'}</h2><p>${t.challenge.at?esc(date(t.challenge.at))+'에 저장한 기록을 반영했어요. 다시 제출할 필요가 없어요.':'이 DAY에 답변, 녹음 또는 연습 메모를 최종 저장하면 자동으로 반영돼요.'}</p><a class="ac-primary" href="challenge-mission.html?id=${encodeURIComponent(t.challenge.mission)}">DAY ${esc(t.challenge.day)} 열기</a></div>`:!desk&&t.challenge&&!v?'<p class="ac-muted">아직 연결된 DAY가 없어요. 공개 시간과 참여 기수를 확인하거나 아래에서 직접 제출하세요.</p>':''}
       <div class="${desk?'ac-split':''}"><div>

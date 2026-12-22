@@ -73,7 +73,7 @@
 .wm-plan .wp-nav [data-step] { font-size:24px; padding:0; width:44px; line-height:1 }
 .wm-plan [data-top] { display:none }
 .wm-plan .wp-release { font-size:14px; margin:7px 0 12px; text-align:center }
-.wm-plan [data-add] { width:100%; margin-top:8px; font-size:15px; font-weight:700; border:1px dashed #89a7c9; color:var(--wp-blue); background:#f6faff }
+.wm-plan [data-add],.wm-plan [data-intro] { width:100%; margin-top:8px; font-size:15px; font-weight:700; border:1px dashed #89a7c9; color:var(--wp-blue); background:#f6faff }
 .wm-plan :is(.wp-item,.wp-removed,dialog) { overflow-wrap:anywhere }
 .wm-plan .wp-foot[hidden],.wm-plan footer:has([data-status]:empty + .wp-foot[hidden]) { display:none }
 .wm-plan .wp-foot { display:grid; grid-template-columns:auto 1fr }

@@ -1,0 +1,55 @@
+.ac-main:has(.wi:not([hidden])) :is(.ac-top,.ac-intro,#acMessage:empty){display:none}
+.wi{scroll-margin-top:88px;padding-block:4px 20px;word-break:keep-all;overflow-wrap:anywhere}
+.wi .wi-line,.wi-top,.wi .wi-btns,.wi .wi-controls{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wi button,.wi-line span,.wi-result strong{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.wi button svg{flex:none}
+.wi .wi-top button{border:0;padding:0;background:none}
+.wi-top span,.wi-script span{font-size:13px;color:var(--text-muted)}
+.wi h1{margin:19px 0 8px;letter-spacing:-.045em}
+.wi-copy{margin:0 0 20px;font-size:15px;white-space:pre-wrap}
+.wi #wiSlate{position:relative;isolation:isolate;color:#fff;background:radial-gradient(ellipse at 50% 100%,#325682,#132b4b 85%);aspect-ratio:16/9;border-radius:18px;overflow:hidden}
+.wi #wiSlate .wi-line{position:absolute;inset:15px 18px auto;font-size:14px;font-weight:700}
+.wi #wiSlate b,.wi-livebar b{font-variant-numeric:tabular-nums;letter-spacing:.035em}
+.wi-guide{position:absolute;inset:19% 10% auto;width:80%;height:64%;z-index:-1}
+.wi #wiSlate small{position:absolute;bottom:8%;width:100%;text-align:center;color:#e1eeff;font-size:14px}
+.wi .wi-btns{margin-top:14px}
+.wi .wi-btns button,.wi-result .ac-primary{flex:1;padding:14px 8px;font-size:16px;border-radius:12px}
+.wi .wi-btns .ac-primary{flex:1.6}
+.wi #wiStatus,.wi #wiHelp,.wi #acSaveStatus{margin:10px 0 0;font-size:14px}
+.wi #wiStatus:empty,.wi #acSaveStatus:empty{display:none}
+.wi #wiStatus{font-weight:700}
+.wi #wiProgress{margin-top:10px}
+.wi section{margin-top:24px;padding-top:20px;border-top:1px solid var(--border-soft)}
+.wi .wi-line label{margin:0;font-size:17px}
+.wi textarea{margin-top:12px;min-height:130px;line-height:1.6;display:block}
+.wi .wi-history button,.wi .wi-result button{width:100%;margin-top:8px}
+.wi .wi-history h2{margin-bottom:6px}
+.wi .wi-result{padding:20px;border:1px solid var(--border);border-radius:16px;margin-top:22px}
+.wi-result strong{color:var(--accent-ink);font-size:18px}
+.wi-result p{font-size:15px;margin:10px 0 4px}
+.wi video{display:block;border-radius:12px;background:#0e1825}
+body:has(#wiCamera[open]){overflow:hidden}
+#wiCamera{position:fixed;inset:0;margin:auto;padding:0;border:0;border-radius:16px;background:#101e31;color:white;width:min(100%,1000px);max-width:none;max-height:100dvh;overflow:auto}
+#wiCamera::backdrop{background:#091326ed}
+.wi-frame{position:relative;display:grid;place-items:center;min-height:145px;background:#08101c}
+#wiCamera video{margin:0;border-radius:0;width:100%;height:min(56.25vw,560px,calc(100dvh - 100px));max-height:none;object-fit:contain}
+#wiLive{transform:scaleX(-1)}
+.wi-livebar{position:absolute;inset:12px 16px auto;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+.wi-livebar>*{background:#061326bc;padding:7px 12px;border-radius:10px;font-weight:700;font-size:14px}
+.wi-livebar b{font-size:22px}
+.wi-livebar span:before{content:"";display:inline-block;background:#ff6f65;border-radius:50%;width:9px;height:9px;margin-right:7px}
+#wiCount{position:absolute;display:grid;place-items:center;background:#07132588;inset:0;font-size:clamp(50px,15vh,100px);font-weight:800;pointer-events:none}
+.wi .wi-controls{padding:14px 20px max(14px,env(safe-area-inset-bottom));flex-wrap:wrap;gap:8px}
+.wi-controls p{flex:1 1 175px;margin:0;font-size:15px;line-height:1.4}
+.wi-controls button{padding:10px 14px;color:white;background:transparent;border:1px solid #8494aa;border-radius:24px}
+.wi-controls :is(#wiStart,#wiCheck){background:white;color:#1b3a6b;border-color:white}
+.wi-controls #wiStop{background:#bc302b;border-color:#bc302b}
+@media(max-width:600px){.wi .wi-controls p{flex-basis:100%}.wi .wi-controls{padding:12px}.wi .wi-controls button{padding-inline:10px}}
+@media(orientation:landscape) and (max-height:550px){
+  #wiCamera{width:100%;height:100dvh;border-radius:0;display:none}
+  #wiCamera[open]{display:grid;grid-template-columns:minmax(0,1fr) 170px;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+  #wiCamera video{height:100dvh}
+  .wi .wi-controls{flex-flow:column nowrap;justify-content:center;padding:12px;align-items:stretch}
+  .wi .wi-controls p{flex:none;font-size:14px}
+  .wi .wi-livebar{inset:8px 10px auto}
+}

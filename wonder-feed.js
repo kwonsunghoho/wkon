@@ -23,6 +23,7 @@ const dateLabel = (d) => Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8)) + '
 const order = new Map(['보이스', '스피치', '답변', '기업분석'].map((name, i) => [name, i]));
 const byTopic = (a, b) => (order.get(a.title) ?? order.size) - (order.get(b.title) ?? order.size);
 
+const clipTime = n => n===60?'01:00':'00:'+String(n).padStart(2,'0');
 function postHtml(post, open, draft) {
   const title = post.name + (post.own ? ' (나)' : '');
   return `<details class="wf-post" data-post="${post.id}" ${open ? 'open' : ''}>
@@ -35,11 +36,13 @@ function postHtml(post, open, draft) {
     ${post.items.map((s) => s.kind === 'text'
       ? `<div class="wf-item"><b>${typeIcon(s)} ${h(s.title)}</b><p>${h(s.body)}</p></div>`
       : `<div class="wf-item"><button data-play="${s.id}">${typeIcon(s)} ${h(s.title)}
-        <span>재생 · ${(s.bytes / 1048576).toFixed(1)} MB</span>${ico('play', 16)}</button></div>`).join('')}
+        <span>재생 · ${(s.bytes / 1048576).toFixed(1)} MB</span>${ico('play', 16)}</button>
+        ${s.intro?'<button type="button" data-mark="'+s.id+'" hidden>이 장면에 댓글 쓰기</button>':''}</div>`).join('')}
     <div class="wf-talk">${ico('chat')} 댓글 ${post.comments.length}개<button data-focus>댓글 쓰기</button></div>
     ${post.comments.map((c) => `<div class="wf-comment">
       <b>${h(c.name)}${c.own ? ' (나)' : ''}</b> <time>${dateLabel(dayOf(c.sent))} ${time(c.sent)}</time>
-      <p>${h(c.body)}</p></div>`).join('')}
+      <p>${c.clip?`<button data-jump="${h(c.clip)}" data-second="${Number(c.second)}">1분 자기소개 ${clipTime(c.second)}</button> `:''}${h(c.body)}</p></div>`).join('')}
+    <button data-stamp hidden></button>
     <form><textarea rows="2" maxlength="1200" required placeholder="팀원의 과제에 피드백을 남겨 주세요" aria-label="${h(title)}에게 댓글 쓰기">${h(draft)}</textarea>
       <button aria-label="댓글 등록">${ico('send', 20)}</button></form><p class="wf-error" role="status"></p>
   </details>`;
@@ -49,6 +52,15 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
   const find = (selector) => root.querySelector(selector);
   const params = new URLSearchParams(location.search);
   const drafts = new Map(), requests = new Map(), media = new Map();
+  const stamps=new Map();
+  function stamp(post,point){
+    const label=post.querySelector('[data-stamp]');
+    if(point){
+      stamps.set(post.dataset.post,point);
+      label.textContent='1분 자기소개 '+clipTime(point.second)+' · 취소 ×';
+    }else stamps.delete(post.dataset.post);
+    label.hidden=!point;
+  }
   const abort = new AbortController();
   let day = params.get('day'), active, loadId = 0, timer, busy = false;
   if (!/^\d{4}-\d\d-\d\d$/.test(day) || !allTasks.some((t) => dayOf(t.due_at) === day)) day = null;
@@ -58,6 +70,8 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     for (const [node, url] of media) {
       if (!container.contains(node)) continue;
       node.pause();
+      const marker=node.parentElement.querySelector('[data-mark]');
+      if(marker)marker.hidden=true;
       URL.revokeObjectURL(url);
       node.remove();
       media.delete(node);
@@ -127,7 +141,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
             ${m && (shared || m.available)
               ? `<button role="switch" aria-checked="${shared}" aria-label="${h(t.title)} 반 공유" data-toggle="${t.id}"><i></i></button>`
               : m ? '<small>보관 종료</small>' : t.status === 'excused' ? '' : t.challenge?.at ? '<small>자동 반영</small>'
-              : `<a class="wf-link" href="${h(missionUrl(t))}">${t.challenge?.mission ? '챌린지' : '미션 열기'}</a>`}
+              : `<a class="wf-link" href="${h(missionUrl(t))}">${t.intro ? '촬영하기' : t.challenge?.mission ? '챌린지' : '미션 열기'}</a>`}
             ${shared && m.shared_version !== m.version ? '<small class="wf-old">이전 제출본 공유 중 · 새 제출본은 공유를 껐다가 다시 켜 주세요.</small>' : ''}
           </div>`;
         }).join('') || '<p>이날 마감하는 과제가 없습니다.</p>'}
@@ -160,6 +174,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
       release(root);
       find('dialog')?.close();
       if (active && active.class !== data.class) {
+        stamps.clear();
         drafts.clear();
         requests.clear();
       }
@@ -171,6 +186,10 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
       find('.wf-pin').open = !!pin;
       find('.wf-posts').innerHTML = data.posts.map((p) => postHtml(p, expanded.has(p.id), drafts.get(p.id))).join('') ||
         '<p class="wf-empty">아직 공유한 과제가 없어요.</p>';
+      for(const post of root.querySelectorAll('[data-post]')){
+        const point=stamps.get(post.dataset.post);
+        if(point)stamp(post,[...post.querySelectorAll('[data-mark]')].some(b=>b.dataset.mark===point.clip)?point:null);
+      }
       syncAll();
       if (reopen) myTasks(message);
       timer = nextCheck(data.tasks, data.now, () => load());
@@ -183,7 +202,7 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
   }
 
   // 미디어는 재생을 누른 뒤에만 요청한다. 기기에 저장되는 공유 URL은 만들지 않는다.
-  async function play(button, post) {
+  async function play(button, post, second) {
     const item = active.posts.find((p) => p.id === post.dataset.post).items.find((s) => s.id === button.dataset.play);
     const label = button.querySelector('span');
     button.disabled = true;
@@ -208,6 +227,9 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
         release(button.parentElement);
       };
       button.after(node);
+      const mark=button.parentElement.querySelector('[data-mark]');
+      if(mark)mark.hidden=false;
+      if(second!=null)node.addEventListener('loadedmetadata',()=>{node.currentTime=second;},{once:true});
       await node.play().catch(() => {});
     } catch {
       label.textContent = '파일 확인 실패 · 재시도';
@@ -242,11 +264,14 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
     const post = form.closest('[data-post]').dataset.post;
     const field = form.querySelector('textarea'), body = field.value.trim();
     if (!body || field.disabled) return;
-    const request = requests.get(post)?.body === body ? requests.get(post).id : crypto.randomUUID();
-    requests.set(post, { id: request, body });
+    const point=stamps.get(post);
+    const key=JSON.stringify([body,point]);
+    const request = requests.get(post)?.key === key ? requests.get(post).id : crypto.randomUUID();
+    requests.set(post, { id: request, key });
     field.disabled = true;
     try {
-      await feed('comment', { app, class: active.class, day: active.day, post, body, request });
+      await feed('comment', { app, class: active.class, day: active.day, post, body, request, ...point });
+      stamps.delete(post);
       drafts.delete(post);
       requests.delete(post);
       await load();
@@ -275,9 +300,24 @@ export function dailyFeed(root, app, allTasks, missionUrl) {
       syncAll();
     } else if (b.hasAttribute('data-focus')) {
       post.querySelector('textarea').focus();
-    } else if (b.dataset.play) {
-      if (b.nextElementSibling) b.nextElementSibling.play().catch(() => {});
-      else await play(b, post);
+    } else if(b.dataset.mark){
+      const video=b.parentElement.querySelector('video');
+      if(!video)return;
+      video.pause();
+      stamp(post,{clip:b.dataset.mark,second:Math.min(60,Math.floor(video.currentTime))});
+      post.querySelector('textarea').focus();
+    } else if(b.hasAttribute('data-stamp')){
+      stamp(post,null);
+    } else if (b.dataset.play || b.dataset.jump) {
+      const button=b.dataset.jump?[...post.querySelectorAll('[data-play]')].find(el=>el.dataset.play===b.dataset.jump):b;
+      if(!button || button.disabled)return;
+      const mediaNode=button.parentElement.querySelector('video,audio');
+      const second=b.dataset.jump?Number(b.dataset.second):null;
+      if(b.dataset.jump)button.scrollIntoView({block:'center'});
+      if(mediaNode){
+        if(second!=null)mediaNode.currentTime=second;
+        mediaNode.play().catch(()=>{});
+      }else await play(button,post,second);
     } else if (!busy && (b.dataset.toggle || b.dataset.confirm)) {
       const m = active.mine.find((x) => x.task === (b.dataset.toggle || b.dataset.confirm));
       if (!m.share && !b.dataset.confirm) return myTasks('', m.task);

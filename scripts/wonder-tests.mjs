@@ -803,12 +803,13 @@ try {
   ), '연결 평가 삭제·파일 정리 예약·삭제 이력·회원 계정 유지');
   const { checkIntake } = await import('./wonder-intake-tests.mjs');
   await checkIntake({ db, q, as, api, admin, reviewer, second, setting, answers });
-  const { checkDailyFeed } = await import('./wonder-feed-tests.mjs');
-  await checkDailyFeed({ db, json, q, as, ids, yes, deny });
   await db.exec('reset role');
   await db.exec(await fs.readFile('supabase/migrations/20261216113729_wonder_week_plan.sql', 'utf8'));
   const { installCredit, checkCredit } = await import('./wonder-credit-tests.mjs');
   await installCredit(db);
+  await db.exec(await fs.readFile('supabase/migrations/20261222131727_wonder_intro_peer.sql','utf8'));
+  const { checkDailyFeed } = await import('./wonder-feed-tests.mjs');
+  await checkDailyFeed({ db, json, q, as, ids, yes, deny });
   const { checkWeekPlan } = await import('./wonder-week-plan-tests.mjs');
   await checkWeekPlan({ db, json, as, ids, yes, deny });
   const { checkWeekRelease } = await import('./wonder-week-release-tests.mjs');

@@ -117,6 +117,8 @@
 #wmFeed .wf-count, #wmFeed .wf-talk { display:flex; align-items:center; gap:4px; font-size:14px }
 #wmFeed .wf-item { padding:10px 12px; background:var(--soft); border-radius:14px; margin-bottom:10px }
 #wmFeed .wf-item b { font-size:14px }
+#wmFeed [data-stamp][hidden],#wmFeed [data-mark][hidden] { display:none }
+#wmFeed button:is([data-stamp],[data-mark],[data-jump]) { background:#eaf2fc; color:#1b3a6b; padding:8px 12px; margin:4px 0; border-radius:10px; font-size:14px; min-height:40px; font-weight:700 }
 #wmFeed .wf-item button { width:100%; justify-content:flex-start; text-align:left }
 #wmFeed .wf-item button span { margin-left:auto; font-size:13px; flex-shrink:0; color:#345780 }
 #wmFeed .wf-item button svg:last-child { background:var(--blueink); color:white; padding:6px; width:28px; height:28px; border-radius:50% }

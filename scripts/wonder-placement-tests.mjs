@@ -100,7 +100,7 @@ export async function checkPlacement({ db, q, json, as, ids, yes, deny, pol }) {
     "update wonder_private.applications set final_at=now(),reply='accepted',tuition_pay='confirmed' where id=$1",
     [[a, b].sort()[1]],
   );
-  await db.exec(await readFile('supabase/migrations/20261222062500_wonder_direct_join.sql', 'utf8'));
+  await db.exec((await readFile('supabase/migrations/20261222062500_wonder_direct_join.sql', 'utf8')).replaceAll('\r\n','\n'));
   const api = (act, p) => json('select public.wonder_api($1,$2) j', [act, JSON.stringify(p)]);
   const teachers = [randomUUID(), randomUUID(), randomUUID()];
   const [first, second, third] = teachers;

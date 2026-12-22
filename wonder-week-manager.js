@@ -93,6 +93,7 @@ export async function weekPlan(host, desk) {
           <p class="wp-release"></p>
           <div data-rows></div>
           <button data-add>+ 미션 추가</button>
+          <button data-intro>+ 1분 자기소개 (가로모드)</button>
         </section>
       </div>
       <footer><p data-status role="status"></p><div class="wp-foot"><button data-undo>되돌리기</button><button class="primary" data-preview>변경 내용 확인</button></div></footer>
@@ -154,6 +155,7 @@ export async function weekPlan(host, desk) {
     find('.wp-release').textContent=release>plan.today?`${dateTitle(release)} 00:00 학생 공개 예정`:'공개된 주차입니다. 저장하면 바로 반영됩니다.';
     find('[data-rows]').innerHTML=rows.map((t,i)=>t.day===d&&!t.cancelled?rowHtml(t,i):'').join('')||'<p class="wp-empty">이날은 편성된 미션이 없습니다.</p>';
     find('[data-add]').disabled=d<plan.today;
+    find('[data-intro]').hidden=d<plan.today || activeRows(rows).some(t=>t.day===d && /^1분자기소개(\(가로모드\))?$/.test(t.title.replace(/\s/g,'')));
     find('[data-add]').textContent=d<plan.today?'지난 날짜':'+ 미션 추가';
     refreshGrid();
     if (scroll && matchMedia('(max-width: 900px)').matches) find('.wp-editor').scrollIntoView({block:'nearest'});
@@ -220,9 +222,10 @@ export async function weekPlan(host, desk) {
       if(k.planned)selectDay(k.planned,true);
       else if(k.step)selectDay(days[days.indexOf(activeDay)+Number(k.step)]);
       else if('top' in k)panel.scrollIntoView({block:'start'});
-      else if('add' in k){
+      else if('add' in k || 'intro' in k){
         savePoint();
-        rows.push({...newItem(activeDay),open:true});
+        const preset='intro' in k ? {title:'1분 자기소개 (가로모드)',kind:'video',prompt:'가로로 1분 동안 자기소개를 촬영하세요. 제출 후 반에 공유하면 서로 댓글을 남길 수 있어요.'} : {};
+        rows.push({...newItem(activeDay,preset),open:true});
         selectDay(activeDay);
         find(`[data-row="${rows.length-1}"] input`).focus();
       } else if('restore' in k || 'remove' in k) {
