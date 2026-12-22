@@ -166,7 +166,7 @@ window.MoncHomeEditor=async function(host){
  host.innerHTML='<section class="ops-panel" id="panel-homebanners"><h3>메인 배너</h3><div id="homeBannerEditor"></div></section><section class="ops-panel"><h3>홈 유튜브</h3><div id="homeVideoEditor"></div></section>';
  const b=host.querySelector('#homeBannerEditor'),v=host.querySelector('#homeVideoEditor');
  try{
-  const [{initBannerEditor},{initVideoEditor}]=await Promise.all([import('./home-banners-admin.js'),import('./home-youtube-admin.js')]);
+  const [{initBannerEditor},{initVideoEditor}]=await Promise.all([import('./home-banners-admin.js'),import('./home-youtube-admin.js?v=20261223-sync')]);
   if(!b.isConnected)return;
   await Promise.all([initBannerEditor(b,(id,fn)=>{b.querySelector('#'+id).onsubmit=async e=>{e.preventDefault();await fn();};}),initVideoEditor(v)]);
  }catch{if(b.isConnected)host.textContent='홈 편집기를 불러올 수 없습니다. 새로고침해 주세요.';}

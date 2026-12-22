@@ -1,4 +1,4 @@
-import { readVideos, watchUrl, posterUrl } from './home-youtube-data.js';
+import { readVideos, watchUrl, posterUrl } from './home-youtube-data.js?v=20261223-sync';
 
 const section = document.getElementById('homeYoutube');
 if (section) mount(section);
@@ -244,7 +244,7 @@ function mount(root) {
     const id = ++request;
     try {
       const {videos} = await readVideos();
-      if (id !== request) return;
+      if (id !== request || player.isConnected || drag) return;
       notice.hidden = true;
       root.hidden = !videos.length;
       const newContent = JSON.stringify(videos);
@@ -279,6 +279,9 @@ function mount(root) {
   notice.querySelector('button').addEventListener('click', refresh);
   window.addEventListener('pageshow', event => { if (event.persisted) scheduleRefresh(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleRefresh(); });
-  window.addEventListener('monc:home-videos-changed', scheduleRefresh);
+  // 재생 중에는 현재 영상을 유지한다. 백그라운드에서는 복귀 시에만 확인한다.
+  setInterval(() => {
+    if (!document.hidden && !player.isConnected && !drag) scheduleRefresh();
+  }, 120_000);
   refresh();
 }

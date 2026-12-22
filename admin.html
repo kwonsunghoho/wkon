@@ -1216,7 +1216,7 @@
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
   <link rel="stylesheet" href="admin-ui.css?v=20261223-align">
-  <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-align">
+  <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync">
   <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script><script src="monc-promo.js?v=1" defer></script></head>
 <body>
@@ -4371,7 +4371,7 @@
         }
       },
       homevideos: async () => {
-        const {initVideoEditor} = await import('./home-youtube-admin.js?v=20261223-align');
+        const {initVideoEditor} = await import('./home-youtube-admin.js?v=20261223-sync');
         await initVideoEditor(document.getElementById('homeVideoEditor'));
       },
       reccal:    () => loadRecCal(),

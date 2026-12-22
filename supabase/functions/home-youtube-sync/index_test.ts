@@ -1,0 +1,25 @@
+import { channel, latest, handler } from './index.ts';
+
+function entry(n: number, day: number, owner = channel) {
+  return `<entry><yt:videoId>video_${String(n).padStart(5, '0')}</yt:videoId>
+    <yt:channelId>${owner}</yt:channelId><title>Q&amp;A &#39;영상&#x27; ${n}</title>
+    <published>2026-12-${String(day).padStart(2, '0')}T01:00:00Z</published></entry>`;
+}
+const now = Date.parse('2026-12-21T00:00:00Z');
+Deno.test('새 영상이 첫 칸으로 들어오고 중복·타 채널·미래 시각은 제외된다', () => {
+  const old = [1,3,4,2].map(n => entry(n,n)).join('');
+  const base = latest('<feed>' + old + '</feed>', now);
+  const result = latest('<feed>' + old + entry(5,5) + entry(5,5) + entry(6,22) + entry(7,7,'other') + '</feed>', now);
+  if (result[0].title !== "Q&A '영상' 5" || JSON.stringify(result.slice(1)) !== JSON.stringify(base.slice(0,3))) throw Error('순서 오류');
+});
+Deno.test('잘린 응답과 네 편 미만의 응답은 저장 전에 중단한다', () => {
+  for (const xml of ['<feed>' + [1,2,3,4].map(n=>entry(n,n)).join(''), '<feed>' + entry(1,1) + '</feed>']) {
+    let failed = false;
+    try { latest(xml, now); } catch { failed = true; }
+    if (!failed) throw Error('비정상 응답 허용');
+  }
+});
+Deno.test('예약 작업 토큰이 없는 요청은 거부한다', async () => {
+  const res = await handler(new Request('https://example.org', {method:'POST'}));
+  if (res.status !== 403) throw Error('권한 오류');
+});
