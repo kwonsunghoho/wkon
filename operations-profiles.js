@@ -1,24 +1,22 @@
 // 직급 기본값은 서버 응답과 공유한다. 계정을 열기만 해서는 어떤 권한도 변경하지 않는다.
 window.MoncProfiles=function({S,$,E,api,write,show,close,refresh,message}){
  const grades={teacher:'일반 연구원',manager:'경영관리자'};
- const names={teach:'수업·로그북 관리',plan_class:'반 개설·편성',register:'학생 등록·반 배정',consult:'상담 접수·관리',card:'카드 결제 확인',transfer:'계좌이체 확인',refund:'환불 기록',sales_all:'전체 매출 조회',assign_all:'다른 직원에게 업무 배정',content:'홈페이지 콘텐츠 편집',delegate:'직원 권한 관리'};
- const groups=[['수업·교육',['teach','plan_class','register']],['상담·매출',['consult','card','transfer','sales_all','refund']],['업무·운영',['assign_all','content','delegate']]];
- const special=['card','transfer','refund','sales_all','assign_all','content','delegate'];
+ const names={teach:'수업·로그북 관리',plan_class:'반 개설·편성',register:'학생 등록·반 배정',consult:'상담 접수·관리',card:'카드 결제 확인',transfer:'계좌이체 확인',refund:'환불 기록',sales_all:'전체 매출 조회',assign_all:'다른 직원에게 업무 배정',content:'홈페이지 콘텐츠 편집'};
+ const groups=[['수업·교육',['teach','plan_class','register']],['상담·매출',['consult','card','transfer','sales_all','refund']],['업무·운영',['assign_all','content']]];
  const eq=(a,b)=>a.length===b.length&&a.every(k=>b.includes(k));
  const button=(id,title)=>'<button type="button" id="'+id+'">'+title+'</button>';
  const note=(msg,bad=false)=>{const t=$('#opsDialogMessage');t.className=bad?'ops-error':'';t.textContent=msg;};
  function open(row){
-  const {defaults,owner,items}=S.profiles;
+  const {defaults,items}=S.profiles;
   const existing=!!row.id;
   const base=existing?{grade:row.grade,caps:row.caps,targets:row.targets,master:row.master}:null;
   let grade=row.grade||'teacher', caps=new Set(row.caps||defaults[grade]), targets=new Set(row.targets||[]);
   let live=row.active!==false, label=row.name||'', saving=false;
   const staff=id=>items.find(x=>x.id===id)?.name||'비활성 직원';
-  const custom=()=>!eq([...caps].filter(k=>!row.master||k!=='delegate'),defaults[grade])||targets.size>0;
+  const custom=()=>!eq([...caps],defaults[grade])||targets.size>0;
   const summary=()=>live?['일정','공지','내 업무',caps.has('sales_all')?'전체 매출':'내 실적'].join(' · '):'학원 운영에 접속할 수 없습니다.';
   const reset=g=>{
    grade=g;caps=new Set(defaults[g]);targets.clear();
-   if(row.master)caps.add('delegate');
   };
   const diff=()=>{
    const changes=[];
@@ -33,28 +31,28 @@ window.MoncProfiles=function({S,$,E,api,write,show,close,refresh,message}){
    if(!eq([...targets],row.targets||[]))changes.push('지정 배정 대상 · '+([...targets].map(staff).join(', ')||'없음'));
    return changes;
   };
-  const locked=k=>(!owner&&special.includes(k))||(k==='delegate'&&row.master)||(k==='refund'&&(grade!=='manager'||!caps.has('sales_all')));
+  const locked=k=>(k==='refund'&&(grade!=='manager'||!caps.has('sales_all')));
   function setting(k){
-   const hint=({teach:grade==='manager'?'일반반 전체':'담당 반만',sales_all:'다른 직원의 실적 포함',refund:'전체 매출 조회가 가능한 경영관리자만',content:'메인 배너·유튜브',delegate:row.master?'마스터 관리자 고정':'다른 연구원의 수업·상담 권한 편집'})[k];
+   const hint=({teach:grade==='manager'?'일반반 전체':'담당 반만',sales_all:'다른 직원의 실적 포함',refund:'전체 매출 조회가 가능한 경영관리자만',content:'메인 배너·유튜브'})[k];
    return `<label class="pf-option"><span>${names[k]}${hint?'<small>'+hint+'</small>':''}</span><input type="checkbox" role="switch" data-cap="${k}" aria-label="${names[k]}" ${caps.has(k)?'checked':''} ${locked(k)?'disabled':''}></label>`;
   }
   function assign(){
    const candidates=items.filter(x=>x.id!==row.id&&(x.active&&x.work||targets.has(x.id)));
-   return `<fieldset class="pf-assign" ${owner?'':'disabled'}><legend>업무 배정 대상</legend>
+   return `<fieldset class="pf-assign"><legend>업무 배정 대상</legend>
     <select aria-label="업무 배정 대상" id="pfRange"><option value="mine">본인만</option><option value="some">지정한 직원</option><option value="all">전 직원</option></select>
     <div id="pfTargets" hidden>${candidates.map(c=>`<label><input type="checkbox" value="${c.id}" ${targets.has(c.id)?'checked':''}>${E(c.name)}${c.active?'':' (비활성)'}</label>`).join('')||'지정할 직원이 없습니다.'}</div></fieldset>`;
   }
   function build(){
    const holder=$('#opsDialogBody');
    holder.innerHTML=`<div class="pf-editor">
-    <div class="pf-fields"><label>표시 이름<input id="pfName" maxlength="80" value="${E(label)}" ${owner?'':'readonly'}></label>
-    <label>재직 상태<select id="pfStatus" ${!existing||row.master||!owner?'disabled':''}><option value="on">재직 중</option><option value="off">근무 종료</option></select></label></div>
-    <div class="pf-sub"><strong>직급</strong>${owner?button('pfReset','직급 기본값으로'):'<small>직급 변경은 마스터만 가능</small>'}</div>
-    <div class="pf-grades">${Object.keys(grades).map(g=>`<button type="button" data-grade="${g}" aria-pressed="${g===grade}" ${row.master||!owner?'disabled':''}><b>${grades[g]}</b><small>${g==='manager'?'전체 수업·팀 업무':'담당 수업·내 업무'}</small></button>`).join('')}</div>
+    <div class="pf-fields"><label>표시 이름<input id="pfName" maxlength="80" value="${E(label)}"></label>
+    <label>재직 상태<select id="pfStatus" ${!existing||row.master?'disabled':''}><option value="on">재직 중</option><option value="off">근무 종료</option></select></label></div>
+    <div class="pf-sub"><strong>직급</strong>${button('pfReset','직급 기본값으로')}</div>
+    <div class="pf-grades">${Object.keys(grades).map(g=>`<button type="button" data-grade="${g}" aria-pressed="${g===grade}" ${row.master?'disabled':''}><b>${grades[g]}</b><small>${g==='manager'?'전체 수업·팀 업무':'담당 수업·내 업무'}</small></button>`).join('')}</div>
     <div class="pf-basics" id="pfBasic"></div>
     <div class="pf-sub"><strong>세부 권한</strong><span id="pfMode"></span></div>
     <div class="pf-note" id="pfNote" hidden></div><div class="pf-groups">${groups.map(([title,keys])=>`<section><h3>${title}</h3>${keys.map(k=>k==='assign_all'?assign():setting(k)).join('')}</section>`).join('')}</div>
-    <p class="pf-footnote">${owner?'직급을 바꾸면 기본값으로 다시 설정됩니다. 결제·환불 담당은 별도로 선택하세요.':'위임받은 관리자는 수업·교육과 상담 접수 권한만 편집할 수 있습니다.'}</p>
+    <p class="pf-footnote">직급을 바꾸면 기본값으로 다시 설정됩니다. 결제·환불 담당은 별도로 선택하세요.</p>
     <div class="pf-save"><span id="pfDiff" role="status"></span><button type="button" class="primary" id="pfCheck">변경 확인</button></div></div>`;
    const scope=$('#pfRange');
    scope.value=caps.has('assign_all')?'all':targets.size?'some':'mine';
@@ -126,26 +124,26 @@ window.MoncProfiles=function({S,$,E,api,write,show,close,refresh,message}){
   build();
  }
  function render(){
-  const {owner,items}=S.profiles;
+  if(S.staff_admin!==true||S.profiles?.owner!==true)return;
+  const {items}=S.profiles;
   const host=$('#opsContent');
   $('#opsTools').innerHTML='';
   host.innerHTML=`<section class="pf-board">
-   <div class="pf-heading"><div><h2>직원 권한</h2><p>재직 ${items.filter(x=>x.active).length}명 · ${owner?'직급 및 개인별 설정':'수업·상담 권한만 수정 가능'}</p></div>
-   ${owner?'<button class="primary" id="pfAdd">＋ 직원 등록</button>':''}</div>
+   <div class="pf-heading"><div><h2>직원 권한</h2><p>재직 ${items.filter(x=>x.active).length}명 · 직급 및 개인별 설정</p></div>
+   <button class="primary" id="pfAdd">＋ 직원 등록</button></div>
    <div class="pf-list">${items.map(row=>{
-    const delegate=!owner&&(row.master||row.grade!=='teacher'||row.caps.includes('delegate')||row.id===S.me||!row.active||!row.work||!row.schedule);
-    const extra=row.caps.filter(c=>!defaultsFor(row).includes(c)&&c!=='delegate');
+    const extra=row.caps.filter(c=>!defaultsFor(row).includes(c));
     const tags={card:'카드',transfer:'계좌이체',refund:'환불',plan_class:'반 편성',register:'학생 등록',sales_all:'전체 매출',content:'홈 편집',assign_all:'업무 배정',teach:'수업',consult:'상담'};
     const list=Object.keys(tags).filter(c=>row.caps.includes(c));
     const line=list.slice(0,3).map(k=>tags[k]).join(' · ')+(list.length>3?' 외 '+(list.length-3)+'개':'');
-    return `<button type="button" class="pf-person" data-person="${row.id}" ${delegate?'disabled':''}><span class="pf-initial">${E(row.name[0])}</span>
+    return `<button type="button" class="pf-person" data-person="${row.id}"><span class="pf-initial">${E(row.name[0])}</span>
      <span class="pf-person-info"><span><b>${E(row.name)}</b><em class="${row.grade}">${grades[row.grade]}</em>${row.master?'<small>마스터</small>':''}</span>
       <small>${row.active?(line||'기본 메뉴만 사용'):'근무 종료'}</small></span>
-     <span class="pf-tag">${row.active&&(extra.length||row.targets.length||!defaultsFor(row).every(c=>row.caps.includes(c))||!row.master&&row.caps.includes('delegate'))?'개별 설정':''}</span><span class="pf-next">${delegate?'읽기 전용':'수정 ›'}</span></button>`;
+     <span class="pf-tag">${row.active&&(extra.length||row.targets.length||!defaultsFor(row).every(c=>row.caps.includes(c)))?'개별 설정':''}</span><span class="pf-next">수정 ›</span></button>`;
    }).join('')}</div></section>`;
    function defaultsFor(row){return S.profiles.defaults[row.grade];}
    for(const b of host.querySelectorAll('[data-person]'))b.onclick=()=>open(items.find(x=>x.id===b.dataset.person));
-   if(owner)$('#pfAdd').onclick=()=>{
+   $('#pfAdd').onclick=()=>{
     show('새 직원 등록','<form class="pf-find pf-editor"><label>홈페이지 회원 찾기<input name="query" required minlength="2" placeholder="이름 또는 이메일"></label><button class="primary">회원 검색</button></form><div id="pfMatches"></div>');
     $('.pf-find').onsubmit=async e=>{
      e.preventDefault();

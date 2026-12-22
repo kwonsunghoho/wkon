@@ -21,6 +21,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
 await f.db.exec("create table if not exists public.site_config(key text primary key, value jsonb); create schema if not exists storage;create table if not exists storage.objects(bucket_id text,name text);");
 await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_profiles.sql','utf8').replaceAll("now()","public.class_now()"));
    const {staff}=f;
+   await f.run("insert into monc_access.staff_profiles values($1,$2,'teacher',false,false,true)",staff[3],people[3]);
+   assert.equal((await op(3,'access')).staff_admin,true);
+   await f.db.exec(fs.readFileSync('supabase/migrations/20261222143200_monc_owner_staff_only.sql','utf8').replaceAll("now()","public.class_now()"));
    await f.db.exec(`alter table public.site_config enable row level security;
      grant select,insert,update,delete on public.site_config to authenticated;
      create policy read_config on public.site_config for select using(true);
@@ -36,19 +39,31 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
    const save=(d,i=0)=>op(i,'staff_profile_save',d);
    const admin=await get(0),card=await get(2),normal=await get(3);
    assert.equal(admin.master,true);assert.equal(card.grade,'teacher');assert.ok(card.caps.includes('card'));
-   await assert.rejects(op(3,'staff_profiles'),/forbidden/);await assert.rejects(save(form(card),3),/forbidden/);
+   assert.equal((await op(0,'access')).staff_admin,true);
+   assert.equal((await op(1,'access')).management,true);
+   assert.ok(!(await list()).some(row=>row.caps.includes('delegate')));
+   for(const i of [1,2,3]){
+    assert.equal((await op(i,'bootstrap')).staff_admin,false);
+    assert.equal((await op(i,'access')).staff_admin,false);
+    await assert.rejects(op(i,'members',{query:'김하린'}),/forbidden/);
+    await assert.rejects(op(i,'staff_profiles'),/forbidden/);
+    await assert.rejects(save(form(card),i),/forbidden/);
+   }
+   await assert.rejects(save({...form(normal),caps:['teach','delegate']}),/bad_profile/);
    await assert.rejects(save({...form(admin),active:false}),/self_disable/);
    await assert.rejects(save({...form(normal),caps:['refund']}),/bad_profile/);
-   const grant={...form(normal),caps:['teach','consult','delegate','content','sales_all']};
+   await save(form(admin));
+   const grant={...form(normal),caps:['teach','consult','content','sales_all']};
    await assert.rejects(editHome(3),/row-level security/);
    await save(grant);await save(grant);await editHome(3);
-   assert.ok((await op(3,'bootstrap')).staff_admin);
+   assert.equal((await op(3,'bootstrap')).staff_admin,false);
    assert.ok((await op(3,'access')).content);assert.equal((await op(3,'work_sales_month')).team,true);
    await assert.rejects(save(form(normal)),/conflict/);
    await assert.rejects(save(form(await get(3)),3),/forbidden/);
    await assert.rejects(save({...form(card),caps:['transfer']},3),/forbidden/);
    await assert.rejects(save(form(admin),3),/forbidden/);
-   await save({...form(card),caps:card.caps.filter(c=>c!=='consult')},3);
+   await assert.rejects(save({...form(card),caps:card.caps.filter(c=>c!=='consult')},3),/forbidden/);
+   await save({...form(card),caps:card.caps.filter(c=>c!=='consult')});
    assert.equal((await f.post(2,'board')).consult,false);
    await save({...form(await get(2)),caps:card.caps});
    assert.deepEqual((await get(2)).targets,card.targets);
@@ -67,7 +82,7 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
    await save({...form(await get(3)),active:true});
    const newId=require('node:crypto').randomUUID();
    await f.run("insert into public.members(id,name,email,role,agreed_at) values($1,'김하린','harin@example.test','member',now())",newId);
-   console.log(width,'기존 권한·위임 범위·충돌·회수 검증 통과');
+   console.log(width,'마스터 전용·과거 위임 차단·충돌·회수 검증 통과');
    await p.exposeFunction('localCall',async (name,a)=>{
     try{
      if(name!=='operations_api')return {data:[]};
@@ -77,7 +92,7 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
    await p.route('**/*',async r=>{
     const url=new URL(r.request().url()),file=url.pathname.slice(1);
     if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
-    if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${people[role]}"}};window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'한지우',role:'admin'}),sb:{rpc:window.localCall,from:()=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:null,error:null})}),auth:{onAuthStateChange(){}}}};`});
+    if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${people[role]}"}};window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'한지우',role:'admin',is_owner:${role===0}}),sb:{rpc:window.localCall,from:()=>({select(){return this},eq(){return this},maybeSingle:async()=>({data:null,error:null})}),auth:{onAuthStateChange(){}}}};`});
     if(!/^(operations[-\w]*\.(html|js|css)|admin-ui\.(css|js)|nav\.(js|css)|monc-hub\.(js|css)|home-[\w-]+\.(js|css)|wonder-common\.js|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
     await r.fulfill({path:path.resolve(file)});
    });
@@ -97,6 +112,7 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
    };
    await p.goto(base+'operations.html#staff');await p.waitForSelector('.pf-person');
    await shot('list');
+   assert.equal(await p.locator('[data-tab=staff]').getAttribute('hidden'),null);
    await p.click('[data-person="'+staff[3]+'"]');await p.waitForSelector('#pfName');await shot('edit');
    await p.click('[data-grade=manager]');await shot('manager');
    assert.equal(await p.isChecked('[data-cap=sales_all]'),true);
@@ -106,6 +122,7 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
    await p.selectOption('#pfRange','some');await p.check('#pfTargets input[value="'+staff[2]+'"]');
    await p.evaluate(()=>{const d=document.querySelector('#opsDialog');d.scrollTop=d.scrollHeight;});
    await shot('details');
+   assert.equal(await p.locator('[data-cap=delegate]').count(),0);
    await p.click('#pfCheck');await shot('confirm');
    await p.click('#pfSave');await p.waitForSelector('#opsDialog',{state:'hidden'});
    assert.equal((await f.post(3,'board')).card,true);
@@ -127,10 +144,16 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
    const added=(await list()).find(s=>s.member_id===newId);
    await save({...form(added),caps:['teach','content']});
    await editHome(newId,'home_youtube_videos');await assert.rejects(editHome(newId,'other_key'),/row-level security/);
-   role=3;
-   await p.goto(base+'operations.html?role=teacher#staff');
-   await p.waitForSelector('.day-grid');
-   assert.equal(await p.locator('.pf-person,#pfAdd,.pf-links a[href="#content"]').count(),0);
+   for(role of [1,3]){
+    await p.goto(base+'operations.html?role='+role+'#staff');
+    await p.waitForSelector('.day-grid');
+    assert.equal(new URL(p.url()).hash,'#today');
+    await p.evaluate(()=>{location.hash='staff'});
+    await p.waitForFunction(()=>location.hash==='#today');
+    assert.equal(await p.locator('.pf-person,#pfAdd,a[href$="#staff"],[data-tab=staff]:visible').count(),0);
+    if(role===3)assert.equal(await p.locator('.pf-links a[href="#content"]').count(),0);
+    await shot(role===1?'manager':'teacher');
+   }
    assert.deepEqual(errors,[]);console.log(width,'저장·재조회·신규 직원 검증 통과');
   }catch(e){console.log(errors,(await p.locator('body').innerText()).slice(-225));throw e;}finally{await p.close();await f.db.close()}
  }
