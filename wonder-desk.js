@@ -19,7 +19,7 @@ import { placementDesk, registration, selectedTitle } from './wonder-placement.j
 import { classList } from './wonder-class-list.js?v=20261222-tuition';
 import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-qr';
 import { bankPage } from './wonder-bank.js';
-import { classTraining } from './wonder-class-training.js?v=20261222-qr';
+import { classTraining } from './wonder-class-training.js?v=20261222-manual';
 import { downloadIntakeContacts, downloadInterviewContacts } from './wonder-roster-export.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),

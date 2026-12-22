@@ -1,4 +1,3 @@
-import { mountQR } from './wonder-attendance.js?v=1';
 import { field, h, isoKst, label, localKst, notice, options, rpc, run, when } from './wonder-common.js?v=20261204-video-storage';
 
 import { feed, clock, dayOf, nextCheck } from './wonder-feed-api.js?v=20261215a';
@@ -47,10 +46,10 @@ export async function classTraining(host, program, showMissions = false, policy,
   const find = (selector) => panel.querySelector(selector);
   const classPicker = find('[data-class]');
 
-  async function refresh(session) {
+  async function refresh(session, keepEdits = false) {
     const revision = ++refreshNumber;
     const next = await rpc('training_class', { program, class: group, session });
-    if (!panel.isConnected || revision !== refreshNumber) return;
+    if (!panel.isConnected || revision !== refreshNumber || (keepEdits && dirty)) return;
     data = next;
     current = data.sessions.find((s) => s.id === data.current_session);
     dirty = false;
@@ -175,7 +174,7 @@ export async function classTraining(host, program, showMissions = false, policy,
     box.innerHTML = !current
       ? '<p class="wm-gap">등록된 수업이 없습니다.' + (data.admin ? ' 일정을 먼저 등록해 주세요.' : '') + '</p>'
       : (current.cancelled ? '<p class="hint wm-gap">휴강한 수업입니다.</p>' : '') +
-        (!current.cancelled && !editable ? '<p class="hint wm-gap">수업 시작 후 출석을 체크할 수 있습니다.</p>' : '') +
+        (!current.cancelled && !editable ? '<p class="hint wm-gap" data-before-start>수업 시작 후 출석을 체크할 수 있습니다.</p>' : '') +
         (data.attendance.length ? attendanceForm(editable) : '<p class="hint wm-gap">이 수업의 수강생이 없습니다.</p>');
     find('[data-schedule]').innerHTML = !data.admin ? '' : (current
       ? '<details class="wm-lesson-settings"><summary>수업 일정 편집</summary><div>' +
@@ -186,7 +185,21 @@ export async function classTraining(host, program, showMissions = false, policy,
     if (current && data.attendance.length && !current.cancelled) {
       const qr = document.createElement('div');
       box.prepend(qr);
-      mountQR(qr, current, refresh, () => dirty);
+      // QR 모듈을 받지 못해도 출석부는 독립적으로 동작한다.
+      const session = current;
+      const warn = (message) => {
+        if (!box.isConnected || current?.id !== session.id) return;
+        const hint = document.createElement('p');
+        hint.className = 'hint wm-gap';
+        hint.setAttribute('role', 'alert');
+        hint.textContent = message;
+        box.prepend(hint);
+      };
+      import('./wonder-attendance.js?v=20261222-manual').then(({ mountQR }) => {
+        if (qr.isConnected) mountQR(qr, session, (id) => refresh(id, true), () => dirty, warn);
+      }).catch(() => {
+        qr.textContent = 'QR을 불러오지 못했습니다. 수업 시작 후 아래 명단에서 직접 체크해 주세요.';
+      });
     }
     const selector = find('[data-session]');
     if (selector) selector.onchange = run(async () => {
@@ -203,6 +216,24 @@ export async function classTraining(host, program, showMissions = false, policy,
 
     const form = find('[data-attendance]');
     if (!form) return;
+    if (!editable && !current.cancelled) {
+      // 수업 전에 열어 둔 화면에서도 일정 편집 내용과 QR을 유지한 채 명단만 활성화한다.
+      const start = Date.parse(current.starts_at);
+      const enable = () => {
+        if (!form.isConnected || !Number.isFinite(start)) return;
+        const delay = start - Date.now();
+        if (delay > 0) return setTimeout(enable, Math.min(delay + 30, 2147483647));
+        find('[data-before-start]')?.remove();
+        form.outerHTML = attendanceForm(true);
+        bindAttendance(find('[data-attendance]'));
+      };
+      enable();
+      return;
+    }
+    bindAttendance(form);
+  }
+
+  function bindAttendance(form) {
     const rows = [...form.querySelectorAll('[data-attendee]')];
     const tracked = rows.map((row, index) => ({
       row, original: data.attendance[index], choices: [...row.querySelectorAll('[data-choice]')],

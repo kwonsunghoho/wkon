@@ -68,4 +68,11 @@ export async function checkQR({db,as,ids,q,json,yes,deny,api}) {
     } else await deny(open,'수업 전·종료·휴강 차단');
   }
   await db.exec('reset role');
+  const manual = await json("insert into wonder_private.class_sessions(id,group_id,starts_at,title) values(gen_random_uuid(),$1,now()-interval '3 hours','수동 출석') returning id j",[group]);
+  await as(teacher);
+  await deny(()=>call('open',null,manual),'종료된 수업의 QR 차단');
+  const saved = await api('training_attendance_save',{program,class:group,session:manual,revision:1,changes:[{app,status:'present'}]});
+  const roster = await api('training_class',{program,class:group,session:manual});
+  yes(saved.count===1 && roster.attendance.find(x=>x.app===app)?.status==='present','QR 없이 담당 선생님이 수업 종료 후 직접 출석 저장');
+  await db.exec('reset role');
 }
