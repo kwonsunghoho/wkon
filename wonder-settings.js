@@ -447,14 +447,20 @@ export function reviewers(host, desk, refresh) {
 export function groups(host, desk, refresh, kind) {
   const g = desk.program, isSlot = kind === 'slot', title = isSlot ? '면접 시간' : '클래스';
   const groups = desk.groups.filter((x) => x.kind === kind);
+  const fixed = !isSlot && g.slug === 'wonder-1' && !!desk.placements;
+  const planned = x => desk.rows.filter(a => a.planned === x.id);
   const members = (x) => desk.rows.filter((a) => (isSlot ? a.slot_id : a.class_id) === x.id);
-  host.innerHTML = '<section class="wm-panel"><h2>' + title + '</h2><ul class="wm-list">' +
+  host.innerHTML = '<section class="wm-panel"><h2>' + title + '</h2>' +
+    (isSlot ? '' : '<a class="wm-btn" data-desk-view="registration" href="?program=' + h(g.id) + '&amp;tab=registration">등록·반 배정으로 돌아가기</a>') +
+    '<ul class="wm-list">' +
     groups.map((x) =>
       '<li><button data-group="' + h(x.id) + '">' + h(x.name) + '</button> ' +
-      (x.capacity ? '잔여 ' + (x.capacity - members(x).length) + ' / ' + h(x.capacity) + '석' : '정원 미정') +
+      (x.capacity ? '잔여 ' + (x.capacity - members(x).length - planned(x).length) + ' / ' + h(x.capacity) + '석' : '정원 미정') +
       ' · ' + h(when(x.starts_at)) +
+      (planned(x).length ? '<details><summary>가배정 ' + planned(x).length + '명</summary>' +
+        planned(x).map(a => '<p>' + h(String(a.seq).padStart(2,'0')) + '번 · ' + h(a.name) + '</p>').join('') + '</details>' : '') +
       '<details><summary>배정 명단 ' + members(x).length + '명</summary>' + members(x).map((a) =>
-        '<p>WM-' + h(a.number) + ' · ' + h(a.name) + (isSlot ? ' · ' + h(label(a.attendance)) : '') + '</p>'
+        '<p>' + (a.seq ? h(String(a.seq).padStart(2,'0')) + '번' : 'WM-' + h(a.number)) + ' · ' + h(a.name) + (isSlot ? ' · ' + h(label(a.attendance)) : '') + '</p>'
       ).join('') + '</details></li>'
     ).join('') + '</ul>' +
     (isSlot ? '<div class="wm-actions"><button id="autoSlots">1차 합격자 빈 면접 시간에 자동 배정</button><button id="groupExport">조별 면접 명단 다운로드</button></div>' : '') +
@@ -490,19 +496,25 @@ export function groups(host, desk, refresh, kind) {
       '<label class="wm-field"><span>담당 강사</span><select name="teacher">' +
       options([['', '미지정'], ...desk.reviewers.map((r) => [r.id, r.name])], x.teacher) +
       '</select></label></div><div class="wm-actions"><button>' + title + ' 저장</button><button type="button" id="newGroup">새 ' + title + '</button></div>';
+    byId('newGroup').hidden = fixed;
     byId('newGroup').onclick = () => edit();
     f.elements.capacity.required = isSlot;
     f.elements.capacity.placeholder = isSlot ? '' : '미정';
     f.onsubmit = run(async () => {
       const d = Object.fromEntries(new FormData(f));
       if (!isSlot && !d.capacity) d.capacity = 0;
+      if (!isSlot && x.id && Number(d.capacity) && Number(d.capacity) < members(x).length + planned(x).length)
+        throw Error('정원이 가배정과 정식 배정 인원보다 적습니다.');
       await rpc('group', { ...d, kind, program: g.id, id: x.id, teacher: d.teacher || null, starts_at: isoKst(d.starts_at) });
       await refresh();
       notice('배정 그룹을 저장했습니다.');
     });
   }
   host.querySelectorAll('[data-group]').forEach((b) =>
-    b.onclick = () => edit(groups.find((x) => x.id === b.dataset.group))
+    b.onclick = () => {
+      edit(groups.find((x) => x.id === b.dataset.group));
+      if (!isSlot) byId('groupForm').scrollIntoView({block:'center'});
+    }
   );
-  edit();
+  if (!fixed || groups.length) edit(fixed ? groups[0] : undefined);
 }

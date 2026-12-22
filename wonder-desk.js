@@ -15,7 +15,8 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261208-review-submission-order';
-import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261216-log1';
+import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222';
+import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-placement';
 import { bankPage } from './wonder-bank.js';
 import { classTraining } from './wonder-class-training.js?v=20261216-week-plan';
 import { downloadIntakeContacts, downloadInterviewContacts } from './wonder-roster-export.js';
@@ -154,7 +155,7 @@ async function render() {
   if (!valid.includes(tab) || !canOpenView(tab)) tab = me.admin ? 'roster' : 'review';
   if (me.admin && tab !== 'video-totals') {
     const program = gid, view = tab;
-    const fresh = await rpc('desk', { program });
+    const fresh = ['registration', 'classes'].includes(view) ? await placementDesk(program) : await rpc('desk', { program });
     if (program !== gid || view !== tab) return;
     desk = fresh;
   }
@@ -237,6 +238,11 @@ async function render() {
         csv('동의한-글-후기', [['주차', '수업 후기'], ...fresh.map((x) => [x.week, x.review])]);
       });
     }
+    return;
+  }
+  if (tab === 'registration' && desk.placements) {
+    const current = desk;
+    registration(host, desk, person, () => current === desk && tab === 'registration' && current.program.id === gid ? render() : Promise.resolve(), deskUrl('classes'));
     return;
   }
   overview();
@@ -650,7 +656,7 @@ function person(id) {
     ]),
   ];
   const payOpts = ['pending', 'investigate', 'confirmed', 'returned'].map((v) => [v, label(v)]);
-  const heading = '<div class="wm-paper"><div class="wm-line"><h2>' + h(applicantTitle(r)) +
+  const heading = '<div class="wm-paper"><div class="wm-line"><h2>' + h(r.seq ? selectedTitle(r) + ' · 지원번호 WM-' + r.number : applicantTitle(r)) +
     '</h2><a href="' + h(reviewUrl(tab === 'interview' || tab === 'final' ? 'interview' : 'video', id)) +
     '">영상·평가 보기</a></div><p>' + h(r.availability || '') +
     '</p><div class="wm-row wm-gap" data-applicant-phone></div><form id="ops" data-applicant="' + h(id) + '">';
@@ -668,9 +674,11 @@ function person(id) {
       '</p><div class="wm-row">' + sel('slot', '면접 시간', groupSelect('slot'), r.slot_id) + btn('slot', '면접 배정') +
       sel('att', '면접 당일 참석', [['present', '출석'], ['absent', '결석']], r.attendance) + btn('att', '면접 출결 저장') + '</div></section>';
   } else if (tab === 'registration') {
-    controls = payment('tuition', '수강료') +
+    controls = payment('tuition', '수강료') + (desk.placements && !r.class_id
+      ? '<p class="hint">명단에서 학생을 선택한 뒤 가배정하거나 정식 배정해 주세요.</p>'
+      :
       '<section class="wm-check"><h3>클래스 배정</h3><p class="hint">등록 응답 ' + h(label(r.reply)) +
-      '</p><div class="wm-row">' + sel('class', '클래스', groupSelect('class'), r.class_id) + btn('class', '클래스 등록') + '</div></section>';
+      '</p><div class="wm-row">' + sel('class', '클래스', groupSelect('class'), r.class_id) + btn('class', '클래스 등록') + '</div></section>');
   } else {
     const k = tab;
     controls = '<section class="wm-check"><h3>' + (k === 'first' ? '1차 선발' : '최종 선발') + '</h3><div class="wm-row">' +

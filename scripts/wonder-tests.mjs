@@ -814,6 +814,10 @@ try {
   const { checkWeekRelease } = await import('./wonder-week-release-tests.mjs');
   await checkWeekRelease({ db, json, as, api, ids, yes, deny });
   await checkCredit({ db, json, as, api, ids, yes, deny });
+  if (!process.argv.includes('--preview')) {
+    const { checkPlacement } = await import('./wonder-placement-tests.mjs');
+    await checkPlacement({ db, q, json, as, ids, yes, deny, pol });
+  }
   console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
   if (process.argv.includes('--preview')) {
     const { servePreview } = await import('./wonder-preview.mjs');

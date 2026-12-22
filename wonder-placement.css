@@ -1,0 +1,223 @@
+.wm .wp {
+  font-family: WonderPretendard, sans-serif;
+  box-shadow: 0 4px 16px #1332640a;
+  --wp-shade: #edf4ff;
+}
+.wp .wm-line h2 {
+  margin: 0;
+}
+.wp h2 span {
+  font-size: 17px;
+  color: var(--muted);
+}
+.wp .wp-counts,
+.wp-filters,
+.wp-controls,
+.wp-person {
+  display: grid;
+  gap: 8px;
+  align-items: center;
+}
+.wp .wp-counts {
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  margin: 18px 0 12px;
+}
+.wp .wp-counts button {
+  gap: 8px;
+  padding: 10px 4px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 16px;
+  box-shadow: 0 2px 2px #1225420c;
+}
+.wp .wp-counts button[aria-pressed='true'] {
+  color: white;
+  background: var(--navy);
+  border-color: var(--navy);
+}
+.wp-counts strong {
+  font-size: 18px;
+}
+.wp .wp-filters {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+.wp .wp-tools {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  align-items: center;
+  gap: 6px 22px;
+  position: sticky;
+  top: 6px;
+  z-index: 3;
+  margin: 14px 0;
+  padding: 12px 16px;
+  background: #f6f9ff;
+  border: 1px solid #b5c8e2;
+  border-radius: 14px;
+  box-shadow: 0 4px 10px #0f2e6810;
+}
+.wp .wp-tools p {
+  grid-column: 1/-1;
+  font-size: 15px;
+  color: var(--muted);
+  margin: 0;
+}
+.wp .wp-tools p.wp-error {
+  color: #ac2727;
+  font-weight: 700;
+}
+.wp-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.wp label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.wp input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--navy);
+  width: 20px;
+  height: 20px;
+}
+.wp .wp-line button,
+.wp .wp-person button {
+  padding: 0 3px;
+  background: none;
+  border: 0;
+  font-size: 16px;
+}
+.wp button:disabled {
+  cursor: default;
+}
+.wp-controls {
+  grid-template-columns: 1.15fr 1fr auto;
+}
+.wp-controls:has(select[hidden]) {
+  grid-template-columns: 1fr auto;
+}
+.wp .wp-controls button {
+  min-width: 80px;
+}
+.wp-person {
+  grid-template-columns: 84px 1fr 1.2fr 2fr 1fr;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.wp-person:has(:checked) {
+  background: var(--wp-shade);
+}
+.wp-person b {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.wp .wp-person button {
+  justify-self: start;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #a1aec2;
+}
+.wp-person .wp-class {
+  text-align: right;
+  color: var(--navy);
+}
+.wp-person .wp-pay {
+  color: var(--muted);
+}
+.wp-person:has(:disabled) label {
+  cursor: default;
+}
+@media (max-width: 960px) {
+  .wm .wp {
+    padding: 14px;
+  }
+  .wp .wm-line .wm-row {
+    gap: 6px;
+  }
+  .wp .wm-line :is(button, .wm-btn) {
+    padding-inline: 10px;
+  }
+  .wp .wp-counts {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .wp .wp-counts button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 1px;
+    font-size: 15px;
+  }
+  .wp .wp-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .wp-filters input {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .wp .wp-tools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding: 4px 10px 10px;
+  }
+  .wp .wp-controls {
+    gap: 5px;
+  }
+  .wp .wp-controls :is(select, button) {
+    min-width: 0;
+    padding-inline: 5px;
+    font-size: 16px;
+  }
+  .wp .wp-controls button {
+    min-width: 55px;
+  }
+  .wp .wp-person {
+    grid-template-columns: 58px minmax(0, 1fr) auto;
+    padding: 7px 6px 11px;
+    gap: 0 6px;
+    font-size: 15px;
+  }
+  .wp-person .wp-state {
+    grid-column: 1/3;
+    grid-row: 2;
+    color: var(--muted);
+  }
+  .wp-person .wp-pay {
+    grid-column: 3;
+    grid-row: 2;
+    text-align: right;
+  }
+  .wp-person .wp-class {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .wp .wp-person button {
+    font-size: 17px;
+  }
+}
+@media (max-width: 880px) {
+  .admin-desk .wp .wp-tools {
+    top: 62px;
+  }
+}
+@media (max-width: 360px) {
+  .wp .wp-tools {
+    margin-inline: -8px;
+    padding-inline: 6px;
+  }
+  .wp .wp-controls {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr) auto;
+  }
+  .wp .wp-person .wp-pay {
+    grid-column: 1/-1;
+    grid-row: 3;
+    text-align: left;
+  }
+}
