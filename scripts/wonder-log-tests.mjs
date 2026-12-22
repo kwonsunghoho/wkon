@@ -143,6 +143,20 @@ await assign(groupC);
 assert.equal(await granted(pupil),true);
 assert.equal(await granted(first),true);
 console.log('확정 1·2·3반만 관리, 4반 학생·강사·추가 배정 차단');
+await db.exec(await readFile('supabase/migrations/20261222095700_wonder_log_admin_enrolled.sql','utf8'));
+await query("update wonder_private.applications set final_at=null,reply=null,tuition_pay='pending' where id=$1",[book]);
+assert.equal(await granted(pupil),false);
+await query(`insert into wonder_private.events(program_id,app_id,action,detail)
+ select program_id,id,'admin_confirm_class',jsonb_build_object('group',class_id,'enrollment',enrollment_id,'source','owner_requested_planned_roster')
+ from wonder_private.applications where id=$1`,[book]);
+assert.equal(await granted(pupil),true);
+assert.equal(await granted(first),true);
+assert.equal(await granted(outsider),false);
+assert.equal(await granted(peer),false);
+await query("update wonder_private.applications set tuition_pay='returned' where id=$1",[book]);
+assert.equal(await granted(pupil),false);
+await query("update wonder_private.applications set final_at=now(),reply='accepted',tuition_pay='confirmed' where id=$1",[book]);
+console.log('관리자 확정 수강생·담당자 허용, 타인·환불 차단');
 await assign(groupA);
 assert.equal((await rpc(pupil,'list')).length,1);
 assert.equal(await canEnterFromHome(pupil),false);
