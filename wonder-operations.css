@@ -1,0 +1,38 @@
+.wm-operating { background: #f5f8fc; --navy: #1b3a6b; }
+.wm-operating .wm-heading { margin-bottom: 10px; }
+.wm-operating .wm-heading h1 { font-size: clamp(25px, 3vw, 34px); }
+.wm-operating .wm-desk-views { gap: 4px; }
+.wm-operating .wm-desk-views button { padding-inline: 13px; font-size: 15px; }
+.wo-list h2 { font-size: 21px; }
+.wo-list .wm-line a { font-size: 14px; min-height: 44px; }
+.wo-grid { display: grid; gap: 16px; margin-top: 14px; grid-template-columns: repeat(auto-fit,minmax(min(270px,100%),1fr)); align-items: start; }
+.wo-grid article {
+  padding: 18px 18px 0; border: 1px solid #ccd9e9; border-radius: 16px;
+  background: white; box-shadow: 0 2px 1px #1839650a, 0 8px 22px -12px #18396530;
+}
+.wo-title, .wo-actions, .wo-grid li, .wo-move { display: flex; align-items: center; gap: 8px; }
+.wo-title h3 { color: var(--navy); font-size: 21px; }
+.wo-title strong { font-size: 16px; }
+.wo-title span { margin-left: auto; padding: 3px 10px; border-radius: 9px; color: var(--navy); background: #edf4ff; font-weight: 700; font-size: 14px; }
+.wo-grid article p { font-size: 14px; margin: 6px 0 14px; color: var(--muted); }
+.wo-actions { margin-bottom: 12px; }
+.wo-actions a {
+  flex: 1; padding: 10px 4px; text-align: center; font-size: 15px; font-weight: 700; text-decoration: none;
+  border: 1px solid #c6d5ea; border-radius: 10px; min-height: 44px; box-shadow: 0 2px 2px #0924490b;
+}
+.wo-actions a:first-child { background: var(--navy); color: white; border-color: var(--navy); }
+.wo-grid details { border-top: 1px solid #e2eaf5; }
+.wo-grid summary { padding: 13px 0; font-size: 15px; font-weight: 700; color: var(--navy); cursor: pointer; }
+.wo-grid ul { padding: 0; margin: 0 0 12px; }
+.wo-grid li { justify-content: space-between; flex-wrap: wrap; gap: 0; border-top: 1px solid #e2eaf5; }
+.wo-grid li a { padding-block: 11px; font-weight: 650; }
+.wo-grid [data-move] { font-size: 14px; padding: 6px; border: none; background: none; min-height: 44px; }
+.wo-move { width: 100%; flex-wrap: wrap; padding-bottom: 12px; color: var(--muted); font-size: 14px; }
+.wo-move select { min-width: 0; width: 0; flex: 1; }
+.wo-move p:empty { display: none; }
+@media (max-width: 600px) {
+  .wm-operating .wm-desk-views { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 2px; }
+  .wm-operating .wm-desk-views button { padding: 6px 1px; font-size: 14px; letter-spacing: -.04em; line-height: 1.35; }
+  .wo-grid { gap: 12px; }
+  .wo-grid article { padding: 14px 16px 0; }
+}

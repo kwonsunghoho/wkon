@@ -463,6 +463,8 @@ body.authed .smain{--shadow:var(--desk-shadow);--text-muted:#526279;--text-dim:#
 #opsWonder [open] .group-icon{background:var(--desk-blue);box-shadow:var(--desk-glow)}
 #opsWonder .entry small{font-size:14px}
 #opsWonder .group-list{padding-block:3px}
+#opsWonder [data-group="recruit"]{margin-top:26px;box-shadow:none}
+#opsWonder [data-group="recruit"]:not([open]) summary{color:#566881;background:#f7f9fc;border-radius:14px}
 
 /* 마스터 전용 오류 현황 */
 #ops-alerts{

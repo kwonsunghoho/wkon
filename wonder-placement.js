@@ -1,6 +1,6 @@
 import { byId, csv, h, label, notice, options, rpc, won } from './wonder-common.js?v=20261208-review-submission-order';
 
-const firstSchedules = new Map([
+export const firstSchedules = new Map([
   ['1반', { time: '화 15–17시', band: '평일 오후' }],
   ['2반', { time: '토 14–16시', band: '주말 오후' }],
   ['3반', { time: '토 19–21시', band: '주말 저녁' }],

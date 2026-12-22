@@ -42,14 +42,11 @@ const groups = [
  ['설정','more',[['creditsettings','크레딧 설정','무료 제공량 단가 상품'],['terms','첨삭 표현 사전','감점 사전']]]
 ];
 const lessons = [
+ ['wonder-desk.html?tab=class-list','반별 명단','수강생·담당 선생님·반 설정'],
  ['wonder-desk.html?tab=class-training','출석 체크','반별 수업과 출석'],
  ['wonder-desk.html?tab=students','교육·환급','학생별 진행 상황']
 ];
 const wonderSections = [
- ['recruit','모집·등록','approve',[
-  ['wonder-desk.html?tab=roster','모집·선발','지원자 목록, 영상 심사와 선발 결과'],
-  ['wonder-desk.html?tab=registration','등록·반 배정','기수별 등록과 반 편성']
- ]],
  ['lessons','수업·학생 관리','book',lessons],
  ['mission','미션','cal',[
   ['wonder-desk.html?tab=week-plan','미션 관리','주차별 편성·반 복사·마감 수정'],
@@ -58,6 +55,11 @@ const wonderSections = [
  ['material','소재','folder',[
   ['sojae.html?category=wonder&view=questions','소재 문제 관리','원더몬크 전용 문항'],
   ['sojae.html?category=wonder&view=staff','소재 피드백','학생별 소재 확인']
+ ]],
+ ['recruit','지난 모집','folder',[
+  ['wonder-desk.html?tab=roster','지원서·심사','접수, 영상면접, 대면면접과 선발 결과'],
+  ['wonder-desk.html?tab=registration','등록·반 배정','최초 배정과 수강료 확인'],
+  ['wonder-desk.html?tab=settings','모집 설정','기수별 공고와 접수 일정']
  ]]
 ];
 const ops = [['operations.html','학원 운영 열기','오늘 · 통합 일정 · 수업·과제 · 상담·등록 · 직원 업무'],['talent-admin.html','인재 채용','채용 지원서 확인']];
@@ -139,6 +141,7 @@ const wonderRoot=el('#opsWonder');
 const lastSection='monc_admin_wonder_section';
 let expanded='lessons';
 try{expanded=sessionStorage.getItem(lastSection)??expanded}catch{}
+if(expanded==='recruit')expanded='lessons';
 wonderRoot.innerHTML=head('원더몬크')+wonderSections.map(([id,title,key,items])=>
  '<details class="wonder-group" name="wonder-menu" data-group="'+id+'"'+(expanded===id?' open':'')+'>'+
  '<summary><span class="group-icon">'+icon(key)+'</span>'+title+'<span class="item-count">'+items.length+'</span>'+arr+'</summary>'+
@@ -147,15 +150,23 @@ wonderRoot.innerHTML=head('원더몬크')+wonderSections.map(([id,title,key,item
 wonderRoot.addEventListener('toggle',e=>{
  if(!e.target.matches('details.wonder-group'))return;
  const selected=wonderRoot.querySelector('details[open]')?.dataset.group||'';
- try{sessionStorage.setItem(lastSection,selected)}catch{}
+ try{sessionStorage.setItem(lastSection,selected==='recruit'?'lessons':selected)}catch{}
 },true);
+function closeRecruitment(){
+ const past=wonderRoot.querySelector('[data-group="recruit"]');
+ if(past.open){
+  past.open=false;
+  wonderRoot.querySelector('[data-group="lessons"]').open=true;
+ }
+}
+window.addEventListener('pageshow',closeRecruitment);
 el('#opsWork').innerHTML=hub('학원 운영',ops);
 
 // 탭 버튼은 초기화 전에 한 번만 생성한다. 보조 경로와 기존 주소도 같은 권한과 이동 규칙을 쓴다.
 const tabButton=([id,label])=>'<button type="button" class="tabbtn'+(id==='today'?' active':'')+'" data-tab="'+id+'">'+label+'</button>';
 el('#opsSections').innerHTML=groups.map(([name,,items])=>items[0][0].includes('.html')?'':'<div hidden data-section="'+items[0][0]+'"><h1>'+name+'</h1><nav class="tabs" aria-label="'+name+' 세부 메뉴">'+items.map(tabButton).join('')+'</nav></div>').join('')+
  '<div hidden>'+[['menu','전체'],['feedback','판정 피드백'],['approgram','일문일답']].map(tabButton).join('')+'</div>';
-const quick=[['wonder-desk.html?tab=roster','plane','모집·선발'],['community/studies','chat','스터디 관리'],['labfiles/form','upload','자료 등록'],['rounds/upload','video','영상 업로드']];
+const quick=[['wonder-desk.html?tab=class-list','plane','원더몬크 명단'],['community/studies','chat','스터디 관리'],['labfiles/form','upload','자료 등록'],['rounds/upload','video','영상 업로드']];
 el('#opsHome').innerHTML=head('운영 홈','<small><time>'+icon('cal')+'<span id="opsDate"></span></time></small>')+
  '<div class="pair"><section>'+sub('확인할 일<i hidden></i>')+'<div id="opsTasks" aria-live="polite">불러오는 중…</div></section><section>'+sub('빠른 작업')+
  '<div class="quick">'+quick.map(([id,k,name])=>go(id,'<i>'+icon(k)+'</i><b>'+name+'</b>')).join('')+'</div></section></div><section id="trend">운영 현황을 불러오는 중…</section><p id="opsStamp" class="foot"></p>';
@@ -163,6 +174,7 @@ function sync(){
  const current=el('#opsSections .active');
  const section=current.closest('[data-section]');
  const key=section?.dataset.section || current.dataset.tab;
+ if(key!=='wonder')closeRecruitment();
  document.querySelectorAll('#opsSections [data-section]').forEach(s=>{
    s.hidden=s!==section || (s.querySelectorAll('button').length===1 && key!=='labfiles');
    s.querySelector('nav').hidden=s.querySelectorAll('button').length===1;

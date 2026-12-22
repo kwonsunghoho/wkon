@@ -15,10 +15,11 @@ import {
   when,
   won,
 } from './wonder-common.js?v=20261208-review-submission-order';
-import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-pick';
-import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-teachers';
+import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-ops';
+import { classList } from './wonder-class-list.js?v=1';
+import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-ops';
 import { bankPage } from './wonder-bank.js';
-import { classTraining } from './wonder-class-training.js?v=20261216-week-plan';
+import { classTraining } from './wonder-class-training.js?v=20261222-ops';
 import { downloadIntakeContacts, downloadInterviewContacts } from './wonder-roster-export.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
@@ -66,10 +67,12 @@ const stages = [
   ['접수', [['roster', '지원자 목록'], ['application-settings', '지원서 수정'], ['bank', '입금 대조']]],
   ['영상면접', [['review', '영상 심사'], ['video-totals', '합산 점수'], ['first', '1차 결과'], ['reviewers', '심사위원 배정']]],
   ['대면면접', [['interview', '면접 평가'], ['slots', '면접 일정'], ['final', '최종 결과']]],
-  ['원더몬크', [['registration', '등록·반 배정'], ['class-training', '출석 체크'], ['week-plan', '미션 관리'], ['missions', '미션 현황'], ['students', '교육·환급']]],
+  ['등록·배정', [['registration', '등록·반 배정']]],
 ];
+const teaching = [['class-list', '반별 명단'], ['class-training', '출석 체크'], ['week-plan', '미션 관리'], ['missions', '미션 현황'], ['students', '교육·환급']];
 const staffViews = ['review', 'interview', 'class-training', 'missions', 'students'];
-const viewParents = { archive: 'students', classes: 'registration', scoring: 'review' };
+const viewParents = { archive: 'students', classes: 'class-list', scoring: 'review' };
+const isTeaching = (key) => teaching.some(([id]) => id === (viewParents[key] ?? key));
 const canSeeVideoTotals = () => me.desks.some((program) => program.id === gid && program.joint_video_review);
 const canDecideInterviewResults = () => me.desks.some((program) => program.id === gid && program.can_decide_interview_results);
 const canOpenView = (key) => key === 'video-totals' ? canSeeVideoTotals() : me.admin || staffViews.includes(key);
@@ -125,11 +128,22 @@ async function openView(key) {
   return true;
 }
 function renderNavigation() {
-  const available = stages.map(([title, views]) => [title, views.filter(([key]) => canOpenView(key))])
+  const operating = isTeaching(tab);
+  const title = operating ? '원더몬크 수업 운영' : '모집·선발 관리';
+  byId('deskTitle').textContent = title;
+  document.title = title + ' — MONC 몬크';
+  byId('cohortLabel').textContent = operating ? '수업 기수' : '모집 기수';
+  document.body.classList.toggle('wm-operating', operating);
+  const other = byId('switchDesk');
+  other.hidden = operating && me.admin;
+  other.href = deskUrl(operating ? 'review' : me.admin ? 'class-list' : 'class-training');
+  other.textContent = operating ? '심사 업무' : '수업 운영';
+  const available = (operating ? [[title, teaching]] : stages).map(([title, views]) => [title, views.filter(([key]) => canOpenView(key))])
     .filter(([, views]) => views.length);
   const active = viewParents[tab] ?? tab;
   const current = available.find(([, views]) => views.some(([key]) => key === active));
-  byId('tabs').innerHTML = available.map(([title, views]) =>
+  byId('tabs').hidden = operating;
+  byId('tabs').innerHTML = operating ? '' : available.map(([title, views]) =>
     '<button type="button" data-tab="' + views[0][0] + '" aria-current="' + (views === current?.[1] ? 'page' : 'false') +
     '">' + title + '</button>'
   ).join('');
@@ -139,7 +153,7 @@ function renderNavigation() {
     '<button type="button" data-tab="' + key + '" aria-current="' + (key === active) + '">' + title + '</button>'
   ).join('');
   const more = byId('deskMore');
-  more.hidden = !me.admin;
+  more.hidden = operating || !me.admin;
   [byId('tabs'), views, more].forEach((nav) => {
     nav.querySelectorAll('[data-tab]').forEach((button) => {
       button.onclick = run(async () => {
@@ -151,18 +165,25 @@ function renderNavigation() {
   });
 }
 async function render() {
-  const valid = [...stages.flatMap(([, views]) => views.map(([key]) => key)), ...Object.keys(viewParents), 'settings', 'quotes'];
+  const valid = [...stages.flatMap(([, views]) => views.map(([key]) => key)), ...teaching.map(([key]) => key), ...Object.keys(viewParents), 'settings', 'quotes'];
   if (!valid.includes(tab) || !canOpenView(tab)) tab = me.admin ? 'roster' : 'review';
-  if (me.admin && tab !== 'video-totals') {
+  if (me.admin && !['video-totals', 'class-training'].includes(tab)) {
     const program = gid, view = tab;
     const fresh = ['registration', 'classes'].includes(view) ? await placementDesk(program) : await rpc('desk', { program });
     if (program !== gid || view !== tab) return;
+    if (isTeaching(view) && fresh.program.slug === 'wonder-1') {
+      fresh.groups = fresh.groups.filter((g) => g.kind !== 'class' || g.name !== '4반' || g.course_id || g.capacity);
+    }
     desk = fresh;
   }
   renderNavigation();
   const practice = byId('practiceBanner');
   practice.hidden = !isPractice(me.desks.find((program) => program.id === gid));
   practice.querySelector('a').href = 'wonder-desk.html?tab=' + encodeURIComponent(tab);
+  if (tab === 'class-list') {
+    classList(host, desk, deskUrl, render);
+    return;
+  }
   if (tab === 'settings') {
     settings(host, desk, render);
     return;
@@ -203,7 +224,7 @@ async function render() {
   }
   if (tab === 'class-training' || tab === 'missions') {
     const program = gid, view = tab;
-    let policy = me.admin ? desk.program.policy : null;
+    let policy = me.admin && view === 'missions' ? desk.program.policy : null;
     if (view === 'missions' && !policy) {
       // 담당 강사에게는 모집 관리 데이터 대신 공개된 기수의 교육 일정만 사용한다.
       const slug = me.desks.find((p) => p.id === program)?.slug;
@@ -217,7 +238,8 @@ async function render() {
       }
     }
     if (gid === program && tab === view) {
-      await classTraining(host, program, view === 'missions', policy, me.admin ? desk.groups : []);
+      const first = me.desks.some((p) => p.id === program && p.slug === 'wonder-1');
+      await classTraining(host, program, view === 'missions', policy, me.admin && view === 'missions' ? desk.groups : [], first);
     }
     return;
   }
@@ -782,17 +804,20 @@ const isPractice = (program) => /^wonder-(?:qa-|attendance-verification$)/.test(
 async function init() {
   if (!await MONC.requireSession() || !await MONC.requireConsent()) return;
   me = await rpc('home');
+  if (me.admin && !params.has('tab') && !gid) tab = 'class-list';
   const select = byId('cohort');
   if (!me.desks.length) {
-    host.textContent = '배정된 모집 업무가 없습니다.';
+    host.textContent = '배정된 업무가 없습니다.';
     select.disabled = true;
     return;
   }
   if (!me.desks.some((x) => x.id === gid)) {
     const programs = (me.programs || []).filter((g) => (g.policy.course ?? g.slug) === 'wondermonc' || g.slug === 'wonder-1');
     const now = Date.now();
-    const primary = programs.find((g) => g.phase === 'open' && Date.parse(g.starts_at) <= now && now < Date.parse(g.closes_at))
-      || programs.find((g) => g.phase !== 'draft') || programs[0];
+    const open = (g) => g.phase === 'open' && Date.parse(g.starts_at) <= now && now < Date.parse(g.closes_at);
+    const primary = (isTeaching(tab)
+      ? programs.find((g) => !isPractice(g) && g.phase !== 'draft' && !open(g) && g.policy.training_start)
+      : programs.find(open)) || programs.find((g) => !isPractice(g) && g.phase !== 'draft') || programs[0];
     gid = primary?.id || (me.desks.find((program) => !isPractice(program)) ?? me.desks[0]).id;
   }
   const cohorts = [...me.desks].sort((a, b) => Number(isPractice(a)) - Number(isPractice(b)));

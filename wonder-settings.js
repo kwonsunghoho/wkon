@@ -463,7 +463,7 @@ export function groups(host, desk, refresh, kind) {
   const planned = x => desk.rows.filter(a => a.planned === x.id);
   const members = (x) => desk.rows.filter((a) => (isSlot ? a.slot_id : a.class_id) === x.id);
   host.innerHTML = '<section class="wm-panel"><h2>' + title + '</h2>' +
-    (isSlot ? '' : '<a class="wm-btn" data-desk-view="registration" href="?program=' + h(g.id) + '&amp;tab=registration">등록·반 배정으로 돌아가기</a>') +
+    (isSlot ? '' : '<a class="wm-btn" data-desk-view="class-list" href="?program=' + h(g.id) + '&amp;tab=class-list">반별 명단으로 돌아가기</a>') +
     '<ul class="wm-list">' +
     groups.map((x) =>
       '<li><button data-group="' + h(x.id) + '">' + h(x.name) + '</button> ' +

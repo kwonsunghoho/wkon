@@ -15,12 +15,12 @@ export const missionLabel = (task) => ({
   excused: '예외 인정',
 })[task.status] || (task.ok ? '인정 완료' : '미완료');
 
-export async function classTraining(host, program, showMissions = false, policy, groups = []) {
+export async function classTraining(host, program, showMissions = false, policy, groups = [], first = false) {
   const panel = document.createElement('section');
   panel.className = 'wm-panel wm-class-training';
   panel.textContent = '반을 불러오는 중입니다.';
   host.replaceChildren(panel);
-  const classes = await rpc('training_classes', { program });
+  const classes = (await rpc('training_classes', { program })).filter((g) => !first || g.name !== '4반');
   if (!panel.isConnected) return;
   const heading = showMissions ? '미션 현황' : '출석 체크';
   if (!classes.length) {

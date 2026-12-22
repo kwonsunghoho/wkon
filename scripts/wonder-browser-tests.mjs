@@ -18,7 +18,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       args: ['--disable-background-networking', '--no-sandbox'],
     });
   const errors = [];
-  const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
+  const ctx = await b.newContext({ viewport: { width: 375, height: 812 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', reducedMotion: 'reduce' });
   const pg = await ctx.newPage();
   if (process.env.WONDER_BROWSER === 'test-class') pg.setDefaultTimeout(10000);
   pg.on('pageerror', (e) => errors.push(e.message));
@@ -170,7 +170,8 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
     assert.equal((await api('home')).mine.length, 0);
     await pg.goto(mineUrl);
     await pg.waitForURL(origin + '/wonder-desk.html');
-    await pg.getByRole('heading', { name: '지원자 목록', exact: true }).waitFor();
+    await pg.locator('.wo-list').waitFor();
+    assert.equal(await pg.locator('#tabs button').count(), 0);
     actor = second;
     await pg.goto(mineUrl);
     await pg.getByText('이 계정의 원더몬크 기록이 없습니다.', { exact: false }).waitFor();
@@ -407,7 +408,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       assert.equal(await removeTest.count(), 0, '실제 지원자 목록에는 삭제 버튼이 없음');
       const stage = (name) => pg.locator('#tabs').getByRole('button', { name, exact: true });
       const view = (name) => pg.locator('#deskViews').getByRole('button', { name, exact: true });
-      assert.deepEqual(await pg.locator('#tabs button').allTextContents(), ['접수', '영상면접', '대면면접', '원더몬크']);
+      assert.deepEqual(await pg.locator('#tabs button').allTextContents(), ['접수', '영상면접', '대면면접', '등록·배정']);
       const checkStage = async (title, heading) => {
         await stage(title).click();
         await pg.getByRole('heading', { name: heading, exact: true }).waitFor();
@@ -434,13 +435,16 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       await pg.getByRole('heading', { name: '면접 시간', exact: true }).waitFor();
       await view('최종 결과').click();
       await pg.getByRole('heading', { name: '최종 결과 명단' }).waitFor();
-      await checkStage('원더몬크', '등록 명단');
+      await checkStage('등록·배정', '등록 명단');
       await pg.getByRole('link', { name: '반 설정', exact: true }).click();
       await pg.getByRole('heading', { name: '클래스', exact: true }).waitFor();
+      assert.equal(await pg.locator('#tabs').isVisible(), false);
+      assert.equal(await pg.locator('#deskMore').isVisible(), false);
       await view('교육·환급').click();
       await pg.getByRole('heading', { name: '수강생 훈련 기록' }).waitFor();
       await pg.getByRole('link', { name: '주간 리포트', exact: true }).click();
       await pg.getByRole('heading', { name: '주간 리포트', exact: true }).waitFor();
+      await pg.goto(origin + '/wonder-desk.html?program=' + program + '&tab=roster');
       await pg.locator('#deskMore summary').click();
       await pg.getByRole('button', { name: '홍보 동의 후기', exact: true }).click();
       await pg.getByRole('heading', { name: '홍보에 동의한 수업 후기' }).waitFor();
@@ -461,12 +465,16 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       actor = reviewer;
       await pg.goto(origin + '/wonder-desk.html?program=' + program + '&tab=first');
       await pg.getByRole('heading', { name: '영상면접 심사', exact: true }).waitFor();
-      assert.deepEqual(await pg.locator('#tabs button').allTextContents(), ['영상면접', '대면면접', '원더몬크']);
+      assert.deepEqual(await pg.locator('#tabs button').allTextContents(), ['영상면접', '대면면접']);
       assert.equal(await pg.locator('#deskMore').isVisible(), false);
       assert.equal(await pg.getByRole('button', { name: '1차 결과', exact: true }).count(), 0);
       if (classFixture) {
         actor = admin;
-        await pg.goto(origin + '/wonder-desk.html?program=' + classFixture.program + '&tab=class-training');
+        await pg.goto(origin + '/wonder-desk.html?program=' + classFixture.program + '&tab=class-list');
+        await pg.locator('.wo-list').waitFor();
+        assert.equal(await pg.locator('.wo-grid li').count(), 3);
+        await pg.locator('.wo-grid').getByRole('link', { name: '출석 체크' }).click();
+        assert.equal(new URL(pg.url()).searchParams.get('class'), classFixture.group);
         await pg.getByRole('button', { name: '수업 추가', exact: true }).click();
         const saveSession = async (name, starts) => {
           await pg.locator('input[name=title]').fill(name);
@@ -910,11 +918,12 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
     await shot('17-간소화-모집설정-375', 375);
     await pg.locator('#config summary').filter({ hasText: '교육 운영과 올케어 연결' }).click();
     await pg.getByText('정규반 권한 연결 준비 중입니다.', { exact: false }).waitFor();
-    await pg.locator('#tabs').getByRole('button', { name: '원더몬크', exact: true }).click();
+    await pg.locator('#switchDesk').click();
     await pg.getByRole('button', { name: '교육·환급', exact: true }).click();
     await pg.getByRole('button', { name: '환급 명단 다운로드', exact: true }).waitFor();
     assert.equal(await pg.locator('#bulkCare').count(), 0);
     standaloneDesk = false;
+    await pg.goto(origin + '/wonder-desk.html?program=' + program + '&tab=roster');
     await pg.locator('#tabs').getByRole('button', { name: '접수', exact: true }).click();
     await pg.getByRole('button', { name: '입금 대조', exact: true }).click();
     const statement = pg.locator('#statement'),
