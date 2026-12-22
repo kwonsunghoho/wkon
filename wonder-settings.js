@@ -509,7 +509,7 @@ export function groups(host, desk, refresh, kind) {
       field('시작 시각 (한국 시간)', 'starts_at', localKst(x.starts_at), { type: 'datetime-local' }) +
       (isSlot ? '<label class="wm-field"><span>담당 강사</span><select name="teacher">' +
         options([['', '미지정'], ...desk.reviewers.map((r) => [r.id, r.name])], x.teacher) +
-        '</select></label></div>' : '</div>' + teacherPicker(x, desk.reviewers)) +
+        '</select></label></div>' : '</div>' + teacherPicker(x, [...desk.reviewers, ...(desk.class_instructors || [])])) +
       '<div class="wm-actions"><button>' + (isSlot ? title : '반 설정') + ' 저장</button><button type="button" id="newGroup">새 ' + title + '</button></div>';
     if (!isSlot) f.querySelector('.wm-teachers').onchange = () => {
       f.querySelector('output').value = f.querySelectorAll('[name="teachers"]:checked').length + '명 선택';

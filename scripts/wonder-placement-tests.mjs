@@ -110,6 +110,12 @@ export async function checkPlacement({ db, q, json, as, ids, yes, deny, pol }) {
     ]);
     await q('insert into wonder_private.reviewers(program_id,member_id) values($1,$2)', [program, id]);
   }
+  const fourth = randomUUID();
+  await db.exec('create schema monc_access; create table monc_access.teachers(member_id uuid primary key,name text)');
+  await q("insert into public.members(id,name,role,verified_at,agreed_at) values($1,'강사','member',now(),now())", [
+    fourth,
+  ]);
+  await q("insert into monc_access.teachers values($1,'강사'),($2,'겸임')", [fourth, first]);
   await q('update wonder_private.groups set teacher=$1 where id=$2', [first, group]);
   await db.exec(await readFile('supabase/migrations/20261222083500_wonder_class_teachers.sql', 'utf8'));
   const form = { program, id: group, name: '1반', capacity: 2, kind: 'class' };
@@ -121,6 +127,10 @@ export async function checkPlacement({ db, q, json, as, ids, yes, deny, pol }) {
       .sort();
   await as(admin);
   assert.deepEqual(await assigned(), [first]);
+  assert.deepEqual(
+    (await call()).class_instructors.map((r) => r.id),
+    [fourth],
+  );
   await deny(() => save([first], [first, student]), '기수 미등록 담당자 차단');
   await deny(() => save([first], [first, first]), '중복 담당자 차단');
   await save([first], [first, second]);
@@ -166,9 +176,21 @@ export async function checkPlacement({ db, q, json, as, ids, yes, deny, pol }) {
   await save([second, first], teachers);
   assert.deepEqual(await staff(), [...teachers].sort());
   await as(admin);
-  await save(teachers, [third]);
+  const all = [...teachers, fourth];
+  await save(teachers, all);
+  assert.deepEqual(await assigned(), [...all].sort());
+  assert.deepEqual(await staff(), [...all].sort());
+  await as(fourth);
+  yes(
+    (await api('home', {})).desks.some((x) => x.id === program),
+    '심사위원이 아닌 공동 담당자 운영 화면 진입',
+  );
+  yes((await api('training', { app: a })).can_teach, '네 번째 강사도 담당 학생 지도');
+  await as(admin);
+  yes(!(await call()).reviewers.some((x) => x.id === fourth), '수업 담당자에게 심사 권한 추가 안 함');
+  await save(all, [third]);
   assert.deepEqual(await staff(), [third]);
-  await as(second);
+  await as(fourth);
   await deny(() => api('training', { app: a }), '담당 해제 후 기록 차단');
   await deny(feed, '담당 해제 후 피드 차단');
   await as(admin);

@@ -61,8 +61,8 @@ begin
   if cardinality(chosen)<>(select count(distinct t) from unnest(chosen) t) or exists(
     select from unnest(chosen) t where not (t=any(before_ids)) and not exists(
       select from wonder_private.reviewers r where r.program_id=g.id and r.member_id=t
-    )
-  ) then raise exception '이 기수의 담당 선생님을 중복 없이 선택해 주세요.'; end if;
+    ) and not exists(select from monc_access.teachers v where v.member_id=t)
+  ) then raise exception '담당 선생님 목록에서 중복 없이 선택해 주세요.'; end if;
   -- 기존 단일 담당자 필드는 이전 화면과의 호환을 위해 유지한다.
   legacy := case when gr.teacher=any(chosen) then gr.teacher else chosen[1] end;
   if gr.id is null then
@@ -97,10 +97,15 @@ begin
     ('manage(text,jsonb,uuid)', $a$elsif act='group' then$a$,
       $b$elsif act='group' then
     if p->>'kind'='class' then return wonder_private.save_class(g,p,u); end if;$b$),
-    ('dispatch(text,jsonb)', $a$to_jsonb(x) order by x.kind,x.name$a$,
-      $b$to_jsonb(x) || jsonb_build_object('teachers',coalesce((
-        select jsonb_agg(jsonb_build_object('id',t.member_id,'name',coalesce(r.display_name,m.name)) order by t.member_id)
+    ('dispatch(text,jsonb)', $a$'groups',coalesce((select jsonb_agg(to_jsonb(x) order by x.kind,x.name$a$,
+      $b$'class_instructors',coalesce((select jsonb_agg(jsonb_build_object('id',v.member_id,'name',v.name) order by v.name,v.member_id)
+        from monc_access.teachers v where v.member_id is not null and not exists(
+          select from wonder_private.reviewers r where r.program_id=gid and r.member_id=v.member_id
+        )),'[]'),
+    'groups',coalesce((select jsonb_agg(to_jsonb(x) || jsonb_build_object('teachers',coalesce((
+        select jsonb_agg(jsonb_build_object('id',t.member_id,'name',coalesce(r.display_name,v.name,m.name)) order by t.member_id)
         from wonder_private.class_teachers t join public.members m on m.id=t.member_id
+        left join monc_access.teachers v on v.member_id=t.member_id
         left join wonder_private.reviewers r on r.program_id=x.program_id and r.member_id=t.member_id
         where t.group_id=x.id),'[]')) order by x.kind,x.name$b$),
     ('dispatch(text,jsonb)', $a$from wonder_private.groups where program_id=g.id and teacher=u$a$,
