@@ -35,22 +35,31 @@ async function refresh() {
   const weekSessions = sessions.filter((s) => s.week === week);
   const attendanceTotal = d.attendance_total ?? d.week_count;
   const attendanceElapsed = d.attendance_elapsed ?? d.week_count;
+  const bySession = Object.hasOwn(w, 'report_opens_at') && !!w.report_opens_at;
+  const upcoming = bySession && Date.now() < Date.parse(w.report_opens_at);
+  const expired = bySession && Date.now() > Date.parse(w.deadline);
+  const canSend = !r.refund_state && !upcoming && !(expired && w.report_at);
+  const reportState = w.exception_note && w.report_at ? '예외 인정'
+    : w.report_at ? (w.deadline && Date.parse(w.report_at)>Date.parse(w.deadline) ? '마감 후 제출' : '제출 완료')
+    : upcoming ? '수업 예정' : w.deadline ? '미제출' : '마감 미정';
   const reportSection = '<details id="weekReport" class="wm-training-section"' +
-    (opened.has('weekReport') || !d.own ? ' open' : '') + '><summary><span>주간 리포트</span><small>' +
-    week + '주차 · ' + (w.report_at ? '제출 완료' : w.deadline ? '미제출' : '마감 미정') + '</small></summary>' +
+    (opened.has('weekReport') || !d.own ? ' open' : '') + '><summary><span>주간 미션</span><small>' +
+    week + '주차 · ' + reportState + '</small></summary>' +
     '<label class="wm-field wm-training-week"><span>주차</span><select id="week">' +
     options(d.weeks.map((v) => [v.week, v.week + '주차' + (v.report_at ? ' · 제출 완료' : '')]), week) + '</select></label>' +
     '<p class="hint">' + (w.deadline ? '마감 ' + h(when(w.deadline)) : '아직 마감일이 정해지지 않았습니다.') +
     (w.report_at ? ' · ' + h(when(w.report_at)) + ' 제출' : '') + '</p>' +
+    (upcoming ? '<p class="hint">' + h(when(w.report_opens_at)) + ' 수업 시작 후 제출할 수 있어요.</p>' : '') +
+    (expired && !w.report_at ? '<p class="hint">마감 후 제출은 선생님의 예외 인정이 있어야 환급에 반영됩니다.</p>' : '') +
     (w.exception_note ? '<p>예외 인정 · ' + h(w.exception_note) + '</p>' : '') +
     (d.own
-      ? '<form id="report">' + parts.map(([k, title]) =>
+      ? '<form id="report"><fieldset style="padding:0;border:0;min-width:0"' + (canSend ? '' : ' disabled') + '>' + parts.map(([k, title]) =>
         field(title, k, w.report?.[k], { required: true, long: true })
       ).join('') +
-        '<label class="choice"><input name="consent" id="consent" type="checkbox" ' + (w.consent_at ? 'checked' : '') +
+        '</fieldset><label class="choice"><input name="consent" id="consent" type="checkbox" ' + (w.consent_at ? 'checked' : '') +
         '>이번 수업 후기를 이름 없이 MONC 홈페이지·인스타그램에 소개하는 데 동의합니다. (선택)</label>' +
         '<p class="hint">후기 내용과 홍보 동의 여부는 과제 인정에 영향을 주지 않습니다.</p><div class="wm-actions">' +
-        (!r.refund_state ? '<button class="primary">' + (w.report_at ? '리포트 다시 제출' : '리포트 제출') + '</button>' : '') +
+        (canSend ? '<button class="primary">' + (w.report_at ? '주간 미션 다시 제출' : expired ? '마감 후 제출' : '주간 미션 제출') + '</button>' : '') +
         (w.report_at ? '<button type="button" id="saveConsent">홍보 동의 변경</button>' : '') +
         '</div></form>'
       : '<dl class="wm-data">' +
@@ -149,8 +158,9 @@ async function refresh() {
     '<details id="myRefund" class="wm-training-section"' + (opened.has('myRefund') || !d.own ? ' open' : '') +
     '><summary><span>환급·완주</span><small>' + h(refundStatus) + '</small></summary><dl class="wm-data">' +
     '<dt>출석 인정</dt><dd>' + d.present + ' / ' + attendanceTotal + '회</dd>' +
-    '<dt>필수 미션 인정</dt><dd>' + (d.tasks_total ? d.tasks_done + ' / ' + d.tasks_total + '개' : '등록 전') + '</dd>' +
-    '<dt>주간 리포트 인정</dt><dd>' + d.reports + ' / ' + d.week_count + '개</dd>' +
+    '<dt>필수 데일리 미션 인정</dt><dd>' + (d.tasks_total ? d.tasks_done + ' / ' + d.tasks_total + '개' : '등록 전') + '</dd>' +
+    '<dt>주간 미션 인정</dt><dd>' + d.reports + ' / ' + d.week_count + '개</dd>' +
+    (bySession ? '<dt>환급 기준</dt><dd>출석·필수 데일리 미션·주간 미션 모두 100% 인정 및 수강료 확인 후, 마지막 주간 미션 마감 뒤 승인</dd>' : '') +
     '<dt>환급</dt><dd>' + h(r.refund_state ? refundStatus + ' · ' + won(r.refund_amount) : refundStatus) + '</dd>' +
     '<dt>완주</dt><dd>' + (r.completed ? h(when(r.completed)) + ' 승인' : '확인 전') + '</dd><dt>올케어 기간</dt><dd>' +
     (r.care
@@ -251,16 +261,17 @@ async function refresh() {
   }
   if (d.own) {
     byId('report').onsubmit = run(async () => {
+      if (!canSend) return;
       const raw = formData('report');
       await update('report', {
         week,
         report: Object.fromEntries(parts.map(([k]) => [k, raw[k]])),
         consent: byId('consent').checked,
-      }, '주간 리포트를 제출했습니다.');
+      }, '주간 미션을 제출했습니다.');
     });
     if (byId('saveConsent')) {
       byId('saveConsent').onclick = run(() => {
-        if (byId('consent').checked && formData('report').review !== w.report.review) {
+        if (canSend && byId('consent').checked && formData('report').review !== w.report.review) {
           throw Error('수정한 후기 내용을 먼저 제출해 주세요.');
         }
         return update('consent', { week, consent: byId('consent').checked }, '이 후기의 홍보 동의를 변경했습니다.');
@@ -320,7 +331,7 @@ async function refresh() {
       box.innerHTML = studentMissions(latest,false);
       box.querySelector('select')?.focus({ preventScroll:true });
     };
-    // 0시 경계와 백그라운드 복귀 시 목록만 다시 받아 작성 중인 주간 리포트와 댓글을 보존한다.
+    // 0시 경계와 백그라운드 복귀 시 목록만 다시 받아 작성 중인 주간 미션과 댓글을 보존한다.
     function schedule() {
       clearTimeout(midnight);
       if (!latest.mission_now || !latest.mission_start) return;

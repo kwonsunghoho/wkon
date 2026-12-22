@@ -190,12 +190,12 @@ export function settings(host, desk, refresh) {
     options([['manual', '개인별 시작일 지정'], ['approval', '완주 승인 당일'], ['next', '완주 승인 다음 날'],
       ['date', '기수 지정일']], c.care_mode || 'manual') + '</select></label>' +
     field('올케어 기수 지정일', 'care_start', c.care_start, { type: 'date' }) +
-    field(
-      '주간 리포트 마감 (1주차부터 한 줄에 한국 시각 YYYY-MM-DDTHH:mm)',
+    (g.slug === 'wonder-1' ? '<p class="hint">주간 미션은 다음 수업 전날 23:59에 마감합니다. 마지막 주는 마지막 수업 6일 뒤 23:59까지입니다.</p>' : field(
+      '주간 미션 마감 (1주차부터 한 줄에 한국 시각 YYYY-MM-DDTHH:mm)',
       'report_deadlines',
       (c.report_deadlines || []).map(localKst).join('\n'),
       { long: true },
-    ) +
+    )) +
     '<label class="wm-field"><span>연결할 기존 정규반 올케어 수업</span><select name="care_course">' +
     options([['', '수업 선택'], ...desk.courses.map((x) => [x.id, x.name])], c.care_course) +
     '</select></label>') +
@@ -338,7 +338,7 @@ export function settings(host, desk, refresh) {
       byId('scoringSettingsLink').focus();
       throw Error('심사 항목 설정에서 평가 항목을 추가해 주세요.');
     }
-    policy.report_deadlines = v('report_deadlines').split('\n').map((x) => x.trim()).filter(Boolean).map(isoKst);
+    policy.report_deadlines = g.slug === 'wonder-1' ? c.report_deadlines : v('report_deadlines').split('\n').map((x) => x.trim()).filter(Boolean).map(isoKst);
     policy.methods = ['file', 'youtube'].filter((k) => d.has(k));
     policy.share_preview = v('share_preview') === 'course' ? 'course' : v('share_preview') === 'link';
     if (policy.share_preview === 'course' && policy.course !== 'wondermonc') {
@@ -386,7 +386,7 @@ export function settings(host, desk, refresh) {
       (preview.count ? '<button id="purge">확인한 기록 삭제</button>' : '');
     if (preview.count) {
       byId('purge').onclick = run(async () => {
-        if (!confirm('지원 기록 ' + preview.count + '건과 연결된 원더몬크 심사·리포트를 영구 삭제할까요?')) return;
+        if (!confirm('지원 기록 ' + preview.count + '건과 연결된 원더몬크 심사·주간 미션를 영구 삭제할까요?')) return;
         const result = await rpc('retention_purge', { program: g.id, check: preview.check });
         await refresh();
         notice(result.count + '건을 삭제했습니다.');

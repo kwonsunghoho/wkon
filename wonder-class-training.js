@@ -1,3 +1,4 @@
+import { mountQR } from './wonder-attendance.js?v=1';
 import { field, h, isoKst, label, localKst, notice, options, rpc, run, when } from './wonder-common.js?v=20261204-video-storage';
 
 import { feed, clock, dayOf, nextCheck } from './wonder-feed-api.js?v=20261215a';
@@ -182,6 +183,11 @@ export async function classTraining(host, program, showMissions = false, policy,
       : '<div class="wm-actions"><button type="button" class="primary" data-new-session>수업 추가</button></div>') +
       '<div data-session-editor></div>';
 
+    if (current && data.attendance.length && !current.cancelled) {
+      const qr = document.createElement('div');
+      box.prepend(qr);
+      mountQR(qr, current, refresh, () => dirty);
+    }
     const selector = find('[data-session]');
     if (selector) selector.onchange = run(async () => {
       const next = selector.value;

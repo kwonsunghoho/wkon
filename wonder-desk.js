@@ -17,9 +17,9 @@ import {
 } from './wonder-common.js?v=20261208-review-submission-order';
 import { placementDesk, registration, selectedTitle } from './wonder-placement.js?v=20261222-break';
 import { classList } from './wonder-class-list.js?v=20261222-break';
-import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-ops';
+import { formSettings, groups, reviewers, settings } from './wonder-settings.js?v=20261222-qr';
 import { bankPage } from './wonder-bank.js';
-import { classTraining } from './wonder-class-training.js?v=20261222-break';
+import { classTraining } from './wonder-class-training.js?v=20261222-qr';
 import { downloadIntakeContacts, downloadInterviewContacts } from './wonder-roster-export.js';
 const params = new URLSearchParams(location.search), host = byId('content');
 let gid = params.get('program'),
@@ -360,7 +360,7 @@ async function studentsPage() {
   const items = await rpc('students', { program: gid });
   host.innerHTML =
     '<section class="wm-panel"><div class="wm-line"><h2>수강생 훈련 기록</h2>' +
-    (me.admin ? '<a class="wm-btn" data-desk-view="archive" href="' + h(deskUrl('archive')) + '">주간 리포트</a>' : '') +
+    (me.admin ? '<a class="wm-btn" data-desk-view="archive" href="' + h(deskUrl('archive')) + '">주간 미션</a>' : '') +
     '</div><div class="wm-actions"><a href="academy-desk.html?scope=wonder">수업 과제·영상 피드백</a><a href="' +
     h('sojae.html?' + new URLSearchParams({ category: 'wonder', view: 'staff', program: gid })) +
     '">원더몬크 소재 아카이브</a></div><div class="wm-metrics"><div>환급 조건 충족<strong>' +
@@ -417,7 +417,7 @@ async function studentsPage() {
 }
 async function archivePage() {
   const items = await rpc('archive', { program: gid });
-  host.innerHTML = '<section class="wm-panel"><h2>주간 리포트</h2><p>제출 ' + items.filter((x) => x.at).length + ' / ' +
+  host.innerHTML = '<section class="wm-panel"><h2>주간 미션</h2><p>제출 ' + items.filter((x) => x.at).length + ' / ' +
     items.length + '건</p><div class="wm-row">' + field('수강생 이름', 'student', '') +
     '<label class="wm-field"><span>상태</span><select id="archiveFilter"><option value="all">전체</option><option value="missing">미제출</option><option value="done">제출 완료</option><option value="featured">우수 후기</option></select></label><label class="wm-field"><span>주차</span><select id="wk">' +
     options([['', '전체'], ...Array.from(new Set(items.map((x) => x.week))).map((n) => [n, n + '주차'])]) +

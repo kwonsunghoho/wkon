@@ -817,6 +817,11 @@ try {
   if (!process.argv.includes('--preview')) {
     const { checkPlacement } = await import('./wonder-placement-tests.mjs');
     await checkPlacement({ db, q, json, as, ids, yes, deny, pol });
+    const { checkQR } = await import('./wonder-qr-tests.mjs');
+    await checkQR({ db, as, ids, q, json, yes, deny, api });
+    await db.exec(await fs.readFile('supabase/migrations/20261222115007_wonder_weekly_mission_deadlines.sql','utf8'));
+    const { checkWeeklyMission } = await import('./wonder-weekly-mission-tests.mjs');
+    await checkWeeklyMission({ db, as, ids, q, json, yes, deny, api });
   }
   console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
   if (process.argv.includes('--preview')) {

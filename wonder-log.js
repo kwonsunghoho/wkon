@@ -775,7 +775,7 @@ document.addEventListener('click', async (e) => {
           '누가 볼 수 있나요?',
           '<p>학생 본인' +
             (info.teachers.length ? '과 담당 선생님 ' + h(info.teachers.join(', ')) : '') +
-            '만 볼 수 있어요.</p><p>반 피드와 주간 리포트에 공유되지 않아요.</p>',
+            '만 볼 수 있어요.</p><p>반 피드와 주간 미션에 공유되지 않아요.</p>',
         );
         break;
       case 'copy': {

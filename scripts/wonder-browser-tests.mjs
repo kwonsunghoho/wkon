@@ -442,8 +442,8 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
       assert.equal(await pg.locator('#deskMore').isVisible(), false);
       await view('교육·환급').click();
       await pg.getByRole('heading', { name: '수강생 훈련 기록' }).waitFor();
-      await pg.getByRole('link', { name: '주간 리포트', exact: true }).click();
-      await pg.getByRole('heading', { name: '주간 리포트', exact: true }).waitFor();
+      await pg.getByRole('link', { name: '주간 미션', exact: true }).click();
+      await pg.getByRole('heading', { name: '주간 미션', exact: true }).waitFor();
       await pg.goto(origin + '/wonder-desk.html?program=' + program + '&tab=roster');
       await pg.locator('#deskMore summary').click();
       await pg.getByRole('button', { name: '홍보 동의 후기', exact: true }).click();
@@ -579,7 +579,7 @@ export async function browserCheck({ as, api, json, admin, student, reviewer, se
         await pg.locator('#myAttendance > summary').click();
         await pg.locator('#weekReport > summary').click();
         await pg.locator('#week').waitFor();
-        assert.equal(await pg.getByRole('button', { name: '리포트 제출', exact: true }).isVisible(), true);
+        assert.equal(await pg.getByRole('button', { name: '주간 미션 제출', exact: true }).isVisible(), true);
         await pg.locator('#weekReport > summary').click();
         await taskLink.click();
         await pg.waitForURL((url) => url.pathname === '/academy.html' && url.searchParams.get('task') === classFixture.mission);

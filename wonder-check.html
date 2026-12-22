@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>원더몬크 출석 체크 · MONC</title>
+<link rel="stylesheet" href="wonder.css?v=20261216-training">
+<link rel="stylesheet" href="wonder-attendance.css?v=1">
+</head>
+<body class="wm wq-page">
+<main class="wq-card">
+  <span class="wq-label">원더몬크 · 출석 체크</span>
+  <h1 id="title">수업 확인 중</h1>
+  <p id="lesson"></p>
+  <p id="state" role="status">로그인과 수업 일정을 확인하고 있어요.</p>
+  <button id="submit" hidden>출석하기</button>
+  <a id="account" hidden href="login.html?choose=1&amp;returnTo=wonder-check.html">다른 계정으로 로그인</a>
+  <a href="wonder.html?program=wonder-1&amp;apply=1">내 원더몬크</a>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script>
+<script src="supabase-config.js"></script>
+<script type="module" src="wonder-check.js?v=1"></script>
+</body></html>
