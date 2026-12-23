@@ -30,14 +30,16 @@ d.applications.push(...[{member_id:'x13',pay_method:'test',payment_status:'paid'
 
 MONC.sb.from=k=>{
  if(!d[k])return old(k);
- let rows=d[k],patch;
+ let rows=d[k],patch,remove;
  const q=new Proxy({}, {get(_,key){
    if(key==='eq')return (col,v)=>{rows=rows.filter(r=>r[col]===v);return q};
    if(key==='in')return (col,vs)=>{rows=rows.filter(r=>vs.includes(r[col]));return q};
-   if(key==='insert')return row=>{d[k].push({...row,created_at:date});return q};
+   if(key==='insert')return row=>{rows=[{id:'new-'+k,...row,created_at:date}];d[k].push(...rows);return q};
+   if(key==='delete')return ()=>{remove=true;return q};
+   if(key==='upsert')return list=>{d[k].push(...list);return q};
    if(key==='update')return obj=>{patch=obj;return q};
    if(key==='then')return resolve=>{
-     if(patch)rows.forEach(r=>Object.assign(r,patch));
+     if(remove)d[k]=d[k].filter(r=>!rows.includes(r));if(patch)rows.forEach(r=>Object.assign(r,patch));
      resolve({data:rows,error:null,count:rows.length});
    };
    return ()=>q;
@@ -206,11 +208,50 @@ await scope('paid');assert(await p.isVisible('#mrStatus'));assert(await p.isDisa
 await scope('students');assert(await p.isDisabled('#selAll'));
 assert.deepEqual(errors,[]);await p.close();console.log(w,'passed');
 }
+async function extended(b,w){
+const p=await open(b,w);p.setDefaultTimeout(5000);
+const ids=()=>p.evaluate(()=>[...visibleIds].sort());
+await p.evaluate(()=>document.querySelector('.tabbtn[data-tab="members"]').click());
+await p.waitForFunction(()=>roster.finished&&tierReady());
+p.removeAllListeners('dialog');p.on('dialog',d=>d.type()==='prompt'?d.accept(d.message().includes('번호를 적어')?'2':'신규 조건'):d.accept());
+await p.click('[data-fold=mSegFold]');
+await p.check('#mSegNoSub');assert.equal((await ids()).length,83);
+await p.click('#mSegSave');await p.waitForFunction(()=>_mFilter==='seg:new-member_segments');
+await p.check('#mSegFup');await p.waitForFunction(()=>_segs.some(x=>x.followup));
+await p.selectOption('#mFilter','all');assert(!await p.isVisible('#mSegFup'));assert.equal((await ids()).length,125);
+await p.selectOption('#mFilter','seg:new-member_segments');assert(await p.isChecked('#mSegFup'));
+await p.uncheck('#mSegNoSub');assert(!await p.isVisible('#mSegFup'));
+await p.selectOption('#mFilter','seg:new-member_segments');assert.equal((await ids()).length,83);
+await p.selectOption('#mFilter','seg:del');await p.waitForFunction(()=>_segs.length===1);
+assert.equal((await ids()).length,125);await p.click('#mrReset');console.log(w,'segments ok');
+await p.click('[data-fold=mrCohortFold]');await p.fill('#cohortName','가상 3기');await p.click('#addCohortBtn');await p.waitForFunction(()=>cohorts.length===3);
+await p.click('[data-fold=mrCohortFold]');
+await p.click('[data-fold=stuFold]');await p.fill('#stuPaste','가상 010-0000-4834');await p.fill('#stuUntil','2099-12-31');await p.click('#stuAdd');
+await p.waitForFunction(()=>_students.length===7);
+await p.click('[data-stu-del="01000004834"]');await p.waitForFunction(()=>_students.length===6);
+await p.click('[data-stu-del="01000004828"]');await p.waitForFunction(()=>_students.length===5);
+await p.click('[data-fold=stuFold]');console.log(w,'cohort, student add remove reject ok');
+await p.click('.minfo[data-id=x1]');
+await p.click('[data-appfield=free]');await p.waitForFunction(()=>_apps.some(a=>a.member_id==='x1'&&a.payment_status==='free'));
+await p.click('[data-appfield=free]');await p.click('[data-appfield=paid]');await p.click('[data-appfield=refunded]');await p.waitForFunction(()=>_apps.some(a=>a.member_id==='x1'&&a.refunded));
+await p.fill('#mtagNew','상담');await p.click('#mtagAdd');await p.click('[data-tagdel]');await p.waitForFunction(()=>!document.querySelector('[data-tagdel]'));
+await p.fill('#mmemoBody','상담 확인');await p.click('#mmemoSave');await p.click('[data-notedel]');await p.waitForFunction(()=>!document.querySelector('[data-notedel]'));
+await p.evaluate(()=>document.querySelector('#roleToggle').click());await p.waitForFunction(()=>members.find(m=>m.id==='x1').role==='admin');
+await p.evaluate(()=>document.querySelector('#roleToggle').click());await p.waitForFunction(()=>members.find(m=>m.id==='x1').role==='member');
+await p.click('#mrClose');console.log(w,'toggle, role, tag and memo ok');
+await p.evaluate(()=>document.querySelector('.tabbtn[data-tab="credits"]').click());
+await p.fill('#credSearch','member2@example.org');await p.check('#credHasOnly');
+assert((await p.innerText('#credList')).includes('이지우'));
+await p.click('#credLogFold summary');await p.check('#credLogFree');assert(await p.isVisible('#credLog'));
+assert.deepEqual(errors,[]);await p.close();console.log(w,'credits ok')
+}
+
 (async()=>{
  if(tag)fs.mkdirSync(tag,{recursive:true});
  const b=await chromium.launch({headless:true,channel:process.argv[3]||undefined});
  try{
   const widths=[375,768,1280,320,1024,1440];
   for(let i=0;i<widths.length;i+=3)await Promise.all(widths.slice(i,i+3).map(w=>run(b,w)));
+  await Promise.all([1280,375].map(w=>extended(b,w)));
  }finally{await b.close()}
 })();

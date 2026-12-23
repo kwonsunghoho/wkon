@@ -3031,7 +3031,8 @@
     // 지금 화면에 걸린 조건을 rule 로. tier 는 '회원 보기' 셀렉트에서 온다.
     function currentRule() {
       const all = [];
-      const tier = _mFilter.indexOf('seg:') === 0 ? 'all' : _mFilter;
+      const saved = _segs.find(s => 'seg:' + s.id === _mFilter);
+      const tier = saved ? (saved.rule?.all || []).find(c => c.k === 'tier')?.v : _mFilter;
       if (TIER_BY[tier]) all.push({ k: 'tier', v: tier });
       if (_cond.cohort) all.push({ k: 'cohort', v: _cond.cohort });
       if (_cond.unpaid) all.push({ k: 'unpaid', v: true });
@@ -4042,11 +4043,12 @@
       if (_mFilter !== v) selected.clear();
       /* 저장한 조건에서 **손 조건으로 돌아올 때**는 걸려 있던 조건을 비운다.
          안 그러면 셀렉트는 '전체'인데 뒤에서 조건이 계속 걸려 있어, 왜 명단이 좁은지 알 수 없다. */
-      if (_mFilter.indexOf('seg:') === 0 && v.indexOf('seg:') !== 0) {
+      const leavingSegment = _mFilter.indexOf('seg:') === 0 && v.indexOf('seg:') !== 0;
+      _mFilter = v;
+      if (leavingSegment) {
         _cond = { cohort: '', unpaid: false, noSub: false, idleDays: 0, tag: '' };
         syncCondUI();
       }
-      _mFilter = v;
       if (v === 'archived') roster.scope = 'all';
       mReset();
     });
@@ -4067,6 +4069,7 @@
         const tier = ((seg && seg.rule && seg.rule.all) || []).filter(c => c.k === 'tier')[0];
         _mFilter = (tier && tier.v) || 'all';
         document.getElementById('mFilter').value = _mFilter;
+        syncCondUI();
       }
       const on = !!(_cond.cohort || _cond.unpaid || _cond.noSub || _cond.idleDays || _cond.tag);
       document.getElementById('mSegOn').hidden = !on;
@@ -4087,10 +4090,11 @@
       toast(on ? "'오늘' 할 일에 올렸어요" : "'오늘' 할 일에서 내렸어요");
       if (_appsLoaded) loadToday();   // 켠 즉시 '오늘'에 반영
     });
+    document.getElementById('mSegSave').addEventListener('click', saveSegment);
     document.getElementById('mSegClear').addEventListener('click', () => {
       _cond = { cohort: '', unpaid: false, noSub: false, idleDays: 0, tag: '' };
-      syncCondUI();
       if (_mFilter.indexOf('seg:') === 0) { _mFilter = 'all'; document.getElementById('mFilter').value = 'all'; }
+      syncCondUI();
       selected.clear();
       mReset();
     });
@@ -4131,7 +4135,13 @@
       if (!confirm('"' + target.name + '" 조건을 지울까요? 되돌릴 수 없습니다.\n(회원은 지워지지 않습니다 — 보는 방법만 지웁니다)')) return;
       const { error } = await sb().from('member_segments').delete().eq('id', target.id);
       if (error) { segError(error, '조건 삭제'); return; }
-      if (_mFilter === 'seg:' + target.id) { _mFilter = 'all'; document.getElementById('mFilter').value = 'all'; }
+      if (_mFilter === 'seg:' + target.id) {
+        _mFilter = 'all';
+        document.getElementById('mFilter').value = 'all';
+        _cond = { cohort: '', unpaid: false, noSub: false, idleDays: 0, tag: '' };
+        syncCondUI();
+        selected.clear();
+      }
       await loadSegments();
       toast('조건을 지웠어요');
     }
