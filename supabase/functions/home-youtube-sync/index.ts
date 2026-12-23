@@ -15,6 +15,9 @@ export function latest(xml: string, now = Date.now()) {
   for (const [, entry] of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
     const id = entry.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1] ?? '';
     const owner = entry.match(/<yt:channelId>([^<]+)<\/yt:channelId>/)?.[1];
+    // 제목의 해시태그나 재생 시간 대신 유튜브가 지정한 원본 링크의 경로로 구분한다.
+    const link = entry.match(/<link\b(?=[^>]*\brel=["']alternate["'])[^>]*\bhref=["']([^"']+)["']/)?.[1];
+    if (!link || decodeXml(link).split('&')[0] !== 'https://www.youtube.com/watch?v=' + id) continue;
     const title = decodeXml(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? '').trim();
     const date = Date.parse(entry.match(/<published>([^<]+)<\/published>/)?.[1] ?? '');
     if (owner === channel && validId.test(id) && title && date <= now) items.push({id, title, date});
@@ -27,12 +30,55 @@ export function latest(xml: string, now = Date.now()) {
   throw Error('incomplete_list');
 }
 
-async function sync() {
-  const response = await fetch('https://www.youtube.com/feeds/videos.xml?channel_id=' + channel, {
-    headers: {Accept: 'application/atom+xml, application/xml'}, signal: AbortSignal.timeout(12000), redirect: 'error'
+// 피드가 일시 중단되거나 최근 업로드에 쇼츠가 많으면 공식 동영상 탭의 최신순 목록을 쓴다.
+export function fromVideosTab(html: string) {
+  const json = html.match(/var ytInitialData\s*=\s*([\s\S]*?);<\/script>/)?.[1];
+  if (!json) throw Error('invalid_list');
+  const page = JSON.parse(json);
+  const tabs = page.contents?.twoColumnBrowseResultsRenderer?.tabs ?? [];
+  const tab = tabs.find((item: {tabRenderer?: {selected?: boolean}}) => item.tabRenderer?.selected)?.tabRenderer;
+  const grid = tab?.content?.richGridRenderer;
+  const first = grid?.header?.chipBarViewModel?.chips?.[0]?.chipViewModel;
+  if (page.metadata?.channelMetadataRenderer?.externalId !== channel ||
+      !tab?.endpoint?.commandMetadata?.webCommandMetadata?.url?.endsWith('/videos') ||
+      !first?.selected || !['최신순', 'Latest'].includes(first.text)) throw Error('invalid_list');
+
+  const videos = new Map<string, {id: string; title: string}>();
+  for (const row of grid.contents) {
+    const video = row.richItemRenderer?.content?.lockupViewModel;
+    if (video?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
+    const id = video.contentId;
+    const title = video.metadata?.lockupMetadataViewModel?.title?.content?.trim();
+    const command = video.rendererContext?.commandContext?.onTap?.innertubeCommand;
+    const url = command?.commandMetadata?.webCommandMetadata?.url;
+    const badges = video.contentImage?.thumbnailViewModel?.overlays ?? [];
+    const recorded = badges.some((overlay: {thumbnailBottomOverlayViewModel?: {badges?: {thumbnailBadgeViewModel?: {text?: string}}[]}}) =>
+      overlay.thumbnailBottomOverlayViewModel?.badges?.some(b => /^\d+(?::\d{2}){1,2}$/.test(b.thumbnailBadgeViewModel?.text ?? '')));
+    if (recorded && validId.test(id) && title && url?.split('&')[0] === '/watch?v=' + id) videos.set(id, {id, title});
+    if (videos.size === 4) return [...videos.values()];
+  }
+  throw Error('incomplete_list');
+}
+
+async function loadVideos() {
+  try {
+    const feed = await fetch('https://www.youtube.com/feeds/videos.xml?channel_id=' + channel, {
+      headers: {Accept: 'application/atom+xml, application/xml'}, signal: AbortSignal.timeout(9000), redirect: 'error'
+    });
+    if (feed.ok) return latest(await feed.text());
+    await feed.body?.cancel();
+  } catch {
+    // 피드만으로 검증할 수 없으면 아래에서 동영상 탭을 확인한다.
+  }
+  const response = await fetch('https://www.youtube.com/@monc_lab/videos?hl=ko', {
+    headers: {'Accept-Language': 'ko-KR'}, signal: AbortSignal.timeout(12000), redirect: 'error'
   });
   if (!response.ok) throw Error('youtube_' + response.status);
-  const videos = latest(await response.text());
+  return fromVideosTab(await response.text());
+}
+
+async function sync() {
+  const videos = await loadVideos();
 
   // 검증을 통과한 네 편만 한 번에 저장한다. updated_at은 마지막 정상 확인 시각이다.
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;

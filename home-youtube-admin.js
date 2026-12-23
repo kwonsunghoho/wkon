@@ -9,7 +9,7 @@ export async function initVideoEditor(host) {
   host.dataset.ready = 'true';
   host.classList.add('video-editor');
   host.innerHTML = `
-    <p class="ve-help">몬크 채널을 2분마다 확인해 쇼츠를 포함한 최신 공개 영상 4편을 홈에 표시합니다.</p>
+    <p class="ve-help">몬크 채널을 2분마다 확인해 최신 일반 영상 4편을 홈에 표시합니다. 쇼츠는 제외합니다.</p>
     <ol class="ve-list"></ol>
     <div class="ve-foot">
       <p class="ve-status" role="status">영상 목록을 불러오는 중입니다.</p>
