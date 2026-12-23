@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-member-page="wonder-review">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>영상면접 심사 — MONC 몬크</title>
@@ -10,6 +10,7 @@
 <link rel="icon" href="images/MONC_Logo_Full_Package/assets/favicon/favicon.ico">
 <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="nav.css?v=home-logo-3"><link rel="stylesheet" href="wonder.css?v=home-logo-1">
 
+  <link rel="stylesheet" href="member-ui.css?v=20261223-1">
 </head>
 <body class="wm">
 <main class="wm-wrap wide">
@@ -19,7 +20,7 @@
   </nav>
   <header class="wm-heading"><div><p id="round" class="wm-kicker"></p><h1 id="stageTitle">영상면접 심사</h1></div><label>심사 목록 <select id="filter"><option value="all">전체 배정자</option><option value="todo">미심사</option><option value="flag">보류·재검토</option></select></label></header>
   <div id="notice" class="wm-notice" role="status" hidden></div>
-  <div id="content">배정된 지원자를 확인하는 중입니다.</div>
+  <div id="content"><span class="wm-loading">배정된 지원자를 확인하는 중입니다.</span></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script><script src="supabase-config.js"></script>
 

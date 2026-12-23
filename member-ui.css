@@ -1,0 +1,429 @@
+/* 학생·지원자 화면 전용. 메인과 관리자에는 연결하지 않는다.
+   기존 SUIT 및 강의·원더몬크 전용 서체를 유지하고 같은 역할의 글자를 같은 기준선에 놓는다. */
+:root {
+  --page-edge: 20px;
+  --page-top: clamp(96px, 7vw + 64px, 128px);
+  --page-title: clamp(30px, 2.1vw + 22px, 44px);
+  --task-title: clamp(26px, 1.25vw + 21px, 34px);
+  --group-title: clamp(20px, .65vw + 17.5px, 24px);
+  --page-copy: clamp(15px, .3vw + 14px, 17px);
+  --page-ink: #1c2a3a;
+  --page-muted: #4d5c70;
+  --page-navy: #1b3a6b;
+  --page-line: #dce3ec;
+  --page-shadow: 0 2px 4px rgb(19 42 71 / 4%), 0 10px 24px -10px rgb(19 42 71 / 16%);
+  --page-raised: 0 3px 7px rgb(19 42 71 / 5%), 0 16px 38px -12px rgb(19 42 71 / 23%);
+  --page-button-shadow: 0 2px 4px rgb(27 58 107 / 12%), 0 7px 14px -6px rgb(27 58 107 / 28%);
+}
+body { letter-spacing: -.015em; }
+:where(main,article,section,header,footer,.wrap) :where(h1,h2,h3,p,li) { overflow-wrap: anywhere; }
+:where(h1,h2,h3) { text-wrap: balance; word-break: keep-all; }
+:where(button,select,textarea,input) { letter-spacing: inherit; }
+:where(input,textarea,select) { min-inline-size: 0; }
+:where(button,a,summary,input,textarea,select,[tabindex]):focus-visible {
+  outline: 3px solid #2861a4;
+  outline-offset: 3px;
+}
+@media (max-width:960px) {
+  body :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=hidden],[type=submit],[type=button]),textarea,select) {
+    font-size: 16px;
+  }
+}
+@media (min-width:780px) {
+  :root { --page-edge: 24px; }
+}
+@media (max-width:359px) {
+  :root { --page-edge: 16px; --page-title: 27px; --task-title: 24px; }
+}
+
+/* 도구, 뉴스, 특강, 상담, 후기와 연구진의 표제. 게임 진행 중에는 전용 헤더를 쓴다. */
+body:not(.gm-ingame) :is(.bf-head,.nw-hero,.lx-hero,.cs-hero,.rv-hero,.rs-hero,.chb-hero),
+[data-member-page=programs] .hero {
+  padding-top: var(--page-top);
+}
+:is(.bf-head,.nw-hero,.lx-hero,.cs-hero,.rv-hero,.rs-hero,.chb-hero)
+  :is(.bf-eyebrow,.nw-eyebrow,.lx-eyebrow,.cs-eyebrow,.rv-eyebrow,.section-label),
+[data-member-page=programs] .hero .eyebrow,
+[data-member-page=apply] .hero .eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  min-height: 18px;
+  color: var(--page-navy);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.chb-hero .chb-hero-inner .section-label { justify-content: flex-start; }
+:is(.bf-eyebrow,.nw-eyebrow,.lx-eyebrow,.cs-eyebrow,.rv-eyebrow)::before,
+:is(.chb-hero,.rs-hero) .section-label::before,
+[data-member-page=programs] .hero .eyebrow::before,
+[data-member-page=apply] .hero .eyebrow::before {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 2px;
+  background: #6d89ae;
+}
+body :is(.bf-title,.nw-title,.lx-title,.cs-title,.rv-title,.chb-title),
+.rs-hero .rs-hero-inner .section-title,
+[data-member-page=programs] .hero .title,
+[data-member-page=apply] .hero h1 {
+  font-size: var(--page-title);
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1.25;
+  margin: 10px 0 0;
+  color: var(--page-ink);
+  word-break: keep-all;
+  text-wrap: balance;
+}
+body :is(.bf-sub,.nw-sub,.lx-sub,.cs-lede,.rv-lede,.chb-sub),
+.rs-hero .rs-hero-inner .section-desc,
+[data-member-page=programs] .hero .sub,
+[data-member-page=apply] .hero > p {
+  margin: 12px auto 0;
+  font-size: var(--page-copy);
+  line-height: 1.65;
+  letter-spacing: -.018em;
+  color: var(--page-muted);
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.chb-hero .chb-hero-inner .chb-sub { margin-inline: 0; }
+body :is(.bf-head,.cs-hero,.rs-hero,.rv-hero,.chb-hero) { padding-bottom: 8px; }
+body :is(.nw-hero,.lx-hero) { padding-bottom: 24px; }
+body :is(.bf-head,.nw-hero,.lx-hero,.cs-hero,.rv-hero) > .container,
+body :is(.rs-hero-inner,.mi-root,.rv-total,.rv-summary),
+[data-member-page=programs] .hero > .container {
+  padding-inline: var(--page-edge);
+}
+
+/* 한 줄에서 문장이 길어져도 카드 하단의 행동과 수치는 같은 자리에 둔다. */
+body :is(.tl-card,.cs-card,.rv-card,.rv-sec,.nw-card,.p-card,.ch-card,.mi-panel.is-active) {
+  border-color: var(--page-line);
+  box-shadow: var(--page-shadow);
+}
+body :is(.tl-card,.cs-card,.rv-card,.rv-sec,.nw-card,.p-card) { border-radius: 14px; }
+body :is(.cs-sec-t,.rv-sec-title,.sec-t b,.sec-title,.lc-sec h2,.lab-next h2) {
+  font-size: var(--group-title);
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: -.03em;
+}
+body :is(.rv-foot-btn,.lx-cta,.mi-tab[aria-selected=true],.add-btn,.v2-cta,.sb-btn:not(.ghost)) {
+  box-shadow: var(--page-button-shadow);
+}
+@media (hover:hover) {
+  body :is(.tl-card,.ch-card,.nw-card,.rv-card,.rv-sec,.p-card):hover {
+    border-color: #b5c5d8;
+    box-shadow: var(--page-raised);
+  }
+}
+
+/* 승준 도구는 포스터와 아래 네 개의 행을 한 축에 맞춘다. */
+[data-member-page=tools] .np {
+  margin-top: 24px;
+  min-height: clamp(304px, 43vw, 364px);
+  border-radius: 20px;
+  box-shadow: var(--page-raised);
+}
+[data-member-page=tools] .np-tx { inset-inline: var(--page-edge); bottom: var(--page-edge); }
+[data-member-page=tools] .np-title { font-size: clamp(23px, 3vw, 30px); letter-spacing: -.03em; }
+[data-member-page=tools] .np-ds { font-size: 15px; max-width: 34em; line-height: 1.6; }
+[data-member-page=tools] .tl-list { margin-top: 20px; gap: 12px; }
+[data-member-page=tools] .tl-card { background: #fff; min-height: 94px; gap: 14px; padding: 16px; }
+[data-member-page=tools] .tl-ic { border-radius: 14px; background: #eff4fb; border-color: #dce5f2; }
+[data-member-page=tools] .tl-tx small { font-size: 14px; line-height: 1.5; margin-top: 4px; }
+[data-member-page=tools] .tl-tx b { font-size: 18px; letter-spacing: -.025em; }
+@media (max-width:420px) {
+  [data-member-page=tools] .tl-card { gap: 10px; padding: 14px 12px; min-height: 88px; }
+  [data-member-page=tools] .tl-ic { width: 48px; height: 48px; }
+  [data-member-page=tools] .tl-tx b { font-size: 17px; }
+  [data-member-page=tools] .tl-tx small { font-size: 13px; }
+}
+[data-member-page=games] .gm-grid .gm-card .nm { font-size: 14px; letter-spacing: -.02em; line-height: 1.45; }
+[data-member-page=games] .gm-grid .gm-card { min-width: 0; }
+[data-member-page=games] .gm-note { line-height: 1.65; }
+
+/* 화면에 있는 항목 수에 맞춰 후기와 특강 너비를 조절한다. */
+[data-member-page=reviews] .rv-hub {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-items: stretch;
+  gap: 20px;
+}
+[data-member-page=reviews] .rv-sec-head { padding: 20px; }
+[data-member-page=reviews] .rv-prev { padding-inline: 20px; }
+[data-member-page=reviews] .rv-sec-go { min-height: 44px; }
+[data-member-page=reviews] .rv-total-box,
+[data-member-page=reviews-list] .rv-sum-box { border-radius: 14px; background: #f4f7fb; border-color: #e2e9f3; }
+[data-member-page=reviews] body:has(.rv-sec:only-child) :is(main.container,.rv-total) { max-width: 768px; }
+[data-member-page=lectures] .lx-grid { align-items: stretch; }
+@media (min-width:640px) {
+  [data-member-page=lectures] .lx-grid:has(> .lx-card:only-child) { grid-template-columns: minmax(0, 400px); justify-content: center; }
+}
+@media (min-width:1024px) {
+  [data-member-page=lectures] .lx-grid:has(> .lx-card:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 360px)); justify-content: center; }
+}
+[data-member-page=researchers] .mi-tabs { gap: 8px; margin: 20px auto 28px; }
+[data-member-page=researchers] .mi-tab { box-shadow: none; min-height: 44px; font-weight: 700; }
+[data-member-page=researchers] .mi-tab[aria-selected=true] { box-shadow: var(--page-button-shadow); }
+@media (max-width:620px) {
+  [data-member-page=researchers] .mi-tabs { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); margin-bottom: 20px; }
+  [data-member-page=researchers] .mi-tab { padding: 8px 4px; border-radius: 8px; }
+}
+[data-member-page=consult] .cs-card { padding: var(--page-edge); }
+[data-member-page=consult] .cs-step-t { font-size: 17px; letter-spacing: -.02em; }
+[data-member-page=consult] .cs-step-d { font-size: 15px; line-height: 1.65; }
+
+/* 뉴스 목록의 본문과 스크랩 버튼에 별도의 터치 영역을 준다. */
+.nw-card:has(> .nw-bm) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: start;
+  column-gap: 8px;
+  padding-right: 12px;
+}
+.nw-card:has(> .nw-bm) > .nw-open { min-width: 0; padding: 16px 0 16px 16px; }
+.nw-card > .nw-bm { position: static; min-height: 44px; margin-block: 12px; }
+.nw-card > .nw-bm::after { content: none; }
+.nw-card .nw-card-sum { font-size: 14px; }
+.nw-card .nw-card-meta { line-height: 1.5; }
+@media (max-width:359px) {
+  .nw-card:has(> .nw-bm) { padding-right: 8px; }
+  .nw-card:has(> .nw-bm) > .nw-open { padding-left: 12px; }
+  .nw-card > .nw-bm { padding-inline: 8px; }
+}
+
+/* 챌린지와 신청. 상세의 사진 비율과 섹션 간격, 고정 신청 바는 전용 규격을 유지한다. */
+body[data-challenge] { letter-spacing: 0; }
+body[data-challenge] .hero--photo .hero-title,
+body[data-challenge] .cd-sec .section-title { letter-spacing: -.025em; text-wrap: balance; }
+body[data-challenge] .hero--photo .hero-desc { text-wrap: pretty; }
+body[data-challenge] .hero-actions .btn:not(:disabled):not([aria-disabled=true]) { box-shadow: var(--page-button-shadow); }
+body[data-challenge] .hero-note a, body[data-challenge] footer a,
+[data-member-page=apply] :is(.consent,footer) a { display: inline-block; line-height: 24px; }
+.chb-hero-inner .section-label { width: fit-content; }
+[data-member-page=challenges] .ch-list { gap: 16px; }
+[data-member-page=challenges] .ch-card .ch-sub { font-size: 14px; line-height: 1.5; }
+[data-member-page=challenges] .ch-card .ch-st { margin-top: 4px; }
+@media (max-width:859px) {
+  [data-member-page=challenges] :is(.chb-hero-inner,.ch-list) { padding-inline: var(--page-edge); }
+}
+@media (max-width:400px) {
+  [data-member-page=challenges] .ch-list { gap: 12px; }
+  [data-member-page=challenges] .ch-card .ch-sub { font-size: 13px; }
+}
+[data-member-page=apply] .wrap > .hero { padding-top: 32px; }
+[data-member-page=apply] .card:not(.selected):not(.on) { box-shadow: var(--page-shadow); }
+[data-member-page=apply] .card .card-main { min-width: 0; overflow-wrap: anywhere; }
+[data-member-page=apply] .card-price, .lc-fact .v, .lc-dhead .big, .v2-num, .bal-n, .pack, .nw-card-meta, .doc-sub {
+  font-variant-numeric: tabular-nums;
+}
+[data-member-page=lecture] .lc-title { letter-spacing: -.035em; line-height: 1.3; }
+[data-member-page=lecture] .lc-sub { line-height: 1.65; }
+[data-member-page=lecture] .lc-eyebrow { font-size: 12px; line-height: 1.5; letter-spacing: .14em; font-weight: 700; }
+
+/* 학습·작성 화면의 제목. 재생기·고정 도구 모음·강의 목차에는 별도 규격이 있다. */
+:is(.mission-heading,.ac-intro,.room-heading,.sb-head,.wm-heading,.join-cover) h1,
+:is(.fb-shell .fb-title,.wrap .pg-h,.sb-head .sb-title),
+[data-member-page=answers] .h1row h1,
+[data-member-page=experiences] .hero h1,
+[data-member-page=credits] .head h1,
+[data-member-page=polish] .in-head,
+[data-member-page=ai-killer] .prep h1,
+:is([data-member-page=login],[data-member-page=onboarding]) main h1,
+:is([data-member-page=terms],[data-member-page=privacy]) .wrap h1,
+[data-member-page=study-room] #room h1 {
+  font-size: var(--task-title);
+  line-height: 1.3;
+  letter-spacing: -.035em;
+  font-weight: 800;
+}
+body :is(.ac-intro .ac-muted,.room-heading p,.sb-head .sb-sub,.fb-lead,.pg-s,.in-sub,.mission-hint),
+[data-member-page=credits] .head p,
+[data-member-page=experiences] .hero p {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.65;
+  letter-spacing: -.015em;
+}
+:is([data-member-page=answers],[data-member-page=program],[data-member-page=polish],[data-member-page=experiences],[data-member-page=ai-killer])
+  :is(.nav-t,.sn-t) { font-size: 17px; font-weight: 800; letter-spacing: -.025em; }
+:is([data-member-page=answers],[data-member-page=program],[data-member-page=experiences],[data-member-page=credits],
+[data-member-page=review-write],[data-member-page=mypage],[data-member-page=submit],[data-member-page=programs])
+  :is(.row,.blk,.bal,.v2-card,.v2-folds,.sb-card,.p-card,.card) {
+  border-radius: 14px;
+  box-shadow: var(--page-shadow);
+}
+body :is(.v2-id-name,.v2-today-t,.blk-t,.row-t,.sb-t,.p-title,.cm-post-title,.doc-tit) {
+  line-height: 1.45;
+  letter-spacing: -.022em;
+}
+body :is(.row-p,.sb-hint,.pg-s,.v2-hint,.pack small,.doc-sum,.blk-s,.mission-hint) {
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+:is([data-member-page=mypage],[data-member-page=credits],[data-member-page=answers]) :is(.v2-hint,.v2-id-sub,.add-note,.bal-free) { font-size: 13px; }
+[data-member-page=sojae] .bub { line-height: 1.65; letter-spacing: -.015em; }
+[data-member-page=sojae] .who .ava { font-size: 12px; }
+[data-member-page=sojae] .pv-h { letter-spacing: -.035em; }
+[data-member-page=polish] .in-box { border-radius: 14px; box-shadow: var(--page-shadow); }
+:is([data-member-page=polish],[data-member-page=experiences],[data-member-page=program]) textarea { line-height: 1.65; }
+body :is(.sub-back,.sn-back,.nav-back,.wm-back,.mission-back,.fb-back) { min-height: 44px; }
+[data-member-page=answers] .empty a,
+[data-member-page=program] .blk a,
+[data-member-page=classroom] .room-shell > a,
+[data-member-page=credits] .note a,
+[data-member-page=consult] .cs-ask a,
+:is([data-member-page=privacy],[data-member-page=terms]) .wrap section a { display: inline-block; min-height: 24px; }
+body footer a:not([class]) { display: inline-block; line-height: 24px; }
+
+/* 온라인 강의와 수업 */
+:is(.course-entrance .intro,.catalog-heading,.room-heading) h1 {
+  letter-spacing: -.04em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.course-catalog .catalog-heading h1, .course-entrance .intro h1 { font-size: var(--page-title); }
+.course-catalog .catalog-lead, .course-entrance .intro .lead { font-size: var(--page-copy); line-height: 1.65; }
+.course-catalog .catalog-eyebrow,.course-entrance .intro .eyebrow,.room-shell .course-brand {
+  letter-spacing: .1em;
+  line-height: 1.5;
+}
+.course-entrance .purchase :is(.terms dt,.micro) { color: var(--page-muted); }
+.course-catalog .catalog-cover, .course-entrance .cover, .room-shell .course-cover {
+  border-radius: 14px;
+  box-shadow: var(--page-raised);
+}
+.catalog-shell .catalog-course-main h2, .room-shell .course-content h2 { line-height: 1.35; letter-spacing: -.03em; }
+.watch-shell .lesson-info h2, .watch-shell .oc-note-head { line-height: 1.45; letter-spacing: -.02em; }
+body :is(.fb-shell .fb-guide,.mission-layout .mission-card,.ac-main .ac-card,.practice-page .entry) { border-radius: 14px; box-shadow: var(--page-shadow); }
+body .ac-main .ac-intro { border-top-width: 2px; }
+[data-member-page=challenge-practice] .m-title h1 { line-height: 1.35; letter-spacing: -.03em; }
+[data-member-page=challenge-practice] .instruction { line-height: 1.65; }
+
+/* 게시판과 자료실. 검색 입력과 실행 버튼을 독립된 포커스 영역으로 유지한다. */
+.cm-main .cm-search:has(> #community-search) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0,1fr) 44px;
+  gap: 8px;
+}
+.cm-main .cm-search > #community-search { width: 100%; min-width: 0; padding: 12px 14px; min-height: 46px; }
+.cm-main .cm-search:has(> #community-search) > .cm-icon-btn {
+  position: static;
+  width: 44px;
+  height: 44px;
+  background: var(--page-navy);
+  border-radius: 10px;
+  color: white;
+}
+.cm-main .cm-search > .cm-icon-btn .cm-icon { color: inherit; }
+.cm-main h1 { line-height: 1.35; letter-spacing: -.035em; }
+.cm-main .cm-section-head h2, #room .wrap h2 { letter-spacing: -.025em; line-height: 1.4; }
+[data-member-page=community] .cm-app :is(.cm-input,.cm-btn-ghost,.cm-btn,.cm-select) { border-radius: 8px; }
+[data-member-page=study-room] #room .tabs button { min-height: 44px; letter-spacing: -.015em; }
+[data-member-page=lab] :is(.mast,.hub-card), [data-member-page=lab-shelf] .wrap .hd {
+  border-radius: 20px;
+  box-shadow: var(--page-raised);
+}
+[data-member-page=lab] .mast h1 { font-size: var(--page-title); line-height: 1.25; letter-spacing: -.04em; }
+[data-member-page=lab-shelf] .hd h1 { font-size: var(--task-title); letter-spacing: -.03em; line-height: 1.3; }
+[data-member-page=lab-shelf] .hd-desc { font-size: 15px; line-height: 1.6; }
+[data-member-page=lab-shelf] .doc { min-height: 72px; }
+[data-member-page=lab-shelf] .doc-sub { margin-top: 6px; }
+@media (min-width:780px) {
+  [data-member-page=lab-shelf] .wrap { max-width: 744px; }
+  [data-member-page=lab-shelf] .wrap .hd { padding: 28px; }
+}
+
+/* 본인 확인, 안내문, 채용 */
+:is([data-member-page=login],[data-member-page=onboarding]) main.card {
+  border-color: var(--page-line);
+  border-radius: 20px;
+  box-shadow: var(--page-raised);
+}
+:is([data-member-page=login],[data-member-page=onboarding]) .card .sub { line-height: 1.65; color: var(--page-muted); }
+[data-member-page=onboarding] #agreeChk { min-width: 24px; min-height: 24px; flex-shrink: 0; }
+:is([data-member-page=terms],[data-member-page=privacy]) .wrap section {
+  border-radius: 14px;
+  border-color: var(--page-line);
+  padding: var(--page-edge);
+}
+:is([data-member-page=terms],[data-member-page=privacy]) .wrap section h2 { font-size: 18px; line-height: 1.5; letter-spacing: -.025em; }
+:is([data-member-page=terms],[data-member-page=privacy]) .wrap :is(p:not(.updated),li) { font-size: 15px; line-height: 1.75; }
+:is([data-member-page=terms],[data-member-page=privacy]) .wrap :is(td,th) { overflow-wrap: anywhere; }
+:is([data-member-page=talent],[data-member-page=talent-apply]) main :is(h1,h2) { line-height: 1.35; letter-spacing: -.035em; }
+:is([data-member-page=talent],[data-member-page=talent-apply]) main :is(.intro,.lead) { line-height: 1.7; letter-spacing: -.015em; }
+:is([data-member-page=talent],[data-member-page=talent-apply]) .button { min-height: 48px; border-radius: 8px; }
+:is([data-member-page=talent],[data-member-page=talent-apply]) main { padding-top: clamp(84px, 8vw, 112px); }
+[data-member-page=review-desk] .wrap :is(.notice,.card,.panel) { line-height: 1.65; border-radius: 14px; }
+[data-member-page=review-desk] .top-t { font-size: 17px; letter-spacing: -.025em; }
+
+/* 원더몬크의 모집·초대·훈련·출석·심사 */
+body.wm:not(.wm-desk) :is(.wm-hero,.wm-paper,.join-card,.wq-card), .log-page .empty {
+  border-radius: 20px;
+  box-shadow: var(--page-shadow);
+}
+.wm .wm-hero h1 { line-height: 1.25; letter-spacing: -.04em; }
+.wm .wm-hero .prose, .wm .wm-paper p, .join-card .join-body p, .wq-card p, .log-page .empty p { line-height: 1.65; }
+.wm .wm-paper h2,.wm .join-body h2,.log-page .empty h1,.wq-page .wq-card h1 { letter-spacing: -.03em; line-height: 1.35; }
+.wm .wm-heading select { min-height: 44px; border-radius: 8px; }
+
+@media (max-width:640px) {
+  :is([data-member-page=tools],[data-member-page=games],[data-member-page=consult],[data-member-page=news],
+      [data-member-page=reviews],[data-member-page=reviews-list],[data-member-page=lectures],
+      [data-member-page=programs],[data-member-page=experiences],[data-member-page=polish])
+    main.container,
+  :is([data-member-page=lab],[data-member-page=lab-shelf],[data-member-page=apply],[data-member-page=terms],
+      [data-member-page=privacy],[data-member-page=credits],[data-member-page=review-write]) .wrap {
+    padding-inline: var(--page-edge);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  body :is(.nw-card,.tl-card,.rv-card,.rv-sec,.ch-card,.mi-tab,.gm-card):hover { transform: none; }
+}
+
+/* 동의와 환불 안내는 줄 안에서도 누를 수 있게 한다. */
+[data-member-page=lecture] #appConsent { width: 24px; height: 24px; margin: 0; flex: none; }
+[data-member-page=lecture] :is(.consent,.lc-sec,.lc-refund) a,
+[data-member-page=apply] :is(.pay-refund,.svc-note,dd) a,
+body[data-challenge] :is(.price-refund,details p) a,
+body[data-challenge] p a[href^="apply.html"],
+.course-entrance .crumb a,
+[data-member-page=classroom] .oc-muted a {
+  display: inline-block;
+  line-height: 24px;
+  min-height: 24px;
+  text-underline-offset: 3px;
+}
+[data-challenge] .footer-links a { display: inline-flex; align-items: center; min-height: 32px; }
+[data-member-page=apply] .card.disabled { opacity: 1; }
+[data-member-page=apply] .card.disabled .card-head { color: var(--page-muted); background: #f6f8fb; }
+[data-member-page=apply] .card.disabled .card-head :is(.card-name,.card-price,.card-sub,.card-bullets) { color: var(--page-muted); }
+[data-member-page=apply] .card.disabled .card-check { border-color: #aab7c5; background: #eef2f7; }
+[data-member-page=apply] .card.disabled .wl-cta:not(:disabled) { color: var(--page-navy); border-color: var(--page-navy); }
+[data-member-page=apply] .card.disabled .wl-cta:hover { background: #eff4fb; }
+
+/* 강의실의 영상 영역을 건드리지 않고 입장 동작과 보조 링크를 구분한다. */
+.room-page .room-shell .resume-action:not(:disabled):not([aria-disabled=true]) {
+  justify-content: center;
+  background: var(--page-navy);
+  color: white !important;
+  border-radius: 8px;
+  box-shadow: var(--page-button-shadow);
+}
+.room-page .room-shell .resume-action:not(:disabled):not([aria-disabled=true]):hover { background: #112d55; }
+.room-page .room-shell .resume-action strong { font-size: 15px; }
+@media (max-width:600px) {
+  .room-page .room-shell .resume-action { width: 100%; }
+}
+[data-member-page=answers] .addbar .add-btn { background: var(--page-navy); }
+[data-member-page=answers] .addbar .add-btn:hover { background: #112d55; }
+.wm #notice:not([hidden]) + #content > .wm-loading { display: none; }
