@@ -428,6 +428,13 @@ body[data-challenge] p a[href^="apply.html"],
 [data-member-page=answers] .addbar .add-btn:hover { background: #112d55; }
 .wm #notice:not([hidden]) + #content > .wm-loading { display: none; }
 
+/* 좁은 화면에 관리자 링크가 함께 표시돼도 마이 메뉴는 한 줄로 유지한다. */
+@media (max-width: 359px) {
+  #navbar .nav-inner { padding-inline: 12px; gap: 4px; }
+  #navbar .nav-right { gap: 4px; }
+  #navbar .nav-my { white-space: nowrap; padding-inline: 6px; }
+}
+
 /* 회원 기록 안의 수업과 과제는 카드 한 장 안에서 전체 행을 눌러 연다. */
 .v2-wrap .v2-folds { margin-top: 16px; }
 .v2-folds .v2-card {
@@ -438,7 +445,7 @@ body[data-challenge] p a[href^="apply.html"],
   border-radius: 0;
   box-shadow: none;
 }
-.v2-folds-h + .v2-card:not([hidden]) { border-top: 1px solid var(--page-line); }
+.v2-folds-h + .v2-card:not([hidden]), .v2-folds-h + .v2-card[hidden] + .v2-card:not([hidden]) { border-top: 1px solid var(--page-line); }
 .v2-wrap .v2-cs-t { font-size: 16px; letter-spacing: -.02em; }
 .v2-wrap :is(.v2-cs-hint,.v2-w-note,.v2-folds-h em) { font-size: 13px; color: var(--page-muted); }
 .v2-wrap .v2-outline[hidden], .v2-wrap .v2-card[hidden] { display: none; }
@@ -488,6 +495,7 @@ body[data-challenge] p a[href^="apply.html"],
 .v2-wrap .oc-my-note:last-child:not([open]) summary { padding-bottom: 0; }
 @media (max-width: 480px) {
   .v2-wrap .v2-id { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 8px; }
+  .v2-id .v2-id-sub { grid-column: 1; }
   .v2-id .v2-admin { grid-area: 1 / 2 / 3 / 3; align-self: center; }
   .v2-wrap .v2-folds { padding: 16px 14px 6px; }
   .v2-wrap :is(.v2-log-link,.v2-fold > summary) { gap: 9px; padding-inline: 0; }
