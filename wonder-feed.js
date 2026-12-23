@@ -67,7 +67,7 @@ function postHtml(post, open, draft, teaching) {
   </details>`;
 }
 
-export function dailyFeed(root, app, allTasks, missionUrl, teaching = null, practice = false) {
+export function dailyFeed(root, app, allTasks, missionUrl, teaching = null, practice = false, weeklyGuide = null) {
   const find = (selector) => root.querySelector(selector);
   const params = new URLSearchParams(location.search);
   const drafts = new Map(), requests = new Map(), media = new Map();
@@ -209,6 +209,8 @@ export function dailyFeed(root, app, allTasks, missionUrl, teaching = null, prac
       if(!teaching) document.getElementById('student').innerHTML = ico('lock', 14) + ' ' + h(data.class_name);
       root.hidden = false;
       root.innerHTML = teaching ? teacherOverview(data) : overview(data);
+      // 피드를 갱신해도 학생이 고른 주차와 원더로그 권한 확인 결과를 유지한다.
+      if (weeklyGuide) find('.wf-mission').after(weeklyGuide);
       if(!teaching) find('.wf-pin').open = !!pin;
       find('.wf-posts').innerHTML = data.posts.map((p) => postHtml(p, expanded.has(p.id), drafts.get(p.id),teaching)).join('') ||
         (teaching?'<p class="wf-empty">이 날짜에 공유된 영상이 없습니다.</p>':'<p class="wf-empty">아직 공유한 과제가 없어요.</p>');
@@ -228,6 +230,7 @@ export function dailyFeed(root, app, allTasks, missionUrl, teaching = null, prac
         return;
       }
       root.hidden = ['42501', 'PGRST202', 'PGRST205', '42P01', '42883'].includes(err?.code);
+      if (weeklyGuide) root.after(weeklyGuide);
       if (!root.hidden) root.innerHTML = '<p>반 피드를 불러오지 못했습니다. 아래에서 과제를 열 수 있어요. <button data-reload>다시 시도</button></p>';
     }
   }
