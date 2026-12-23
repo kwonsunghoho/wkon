@@ -87,8 +87,27 @@ async function run(){
   await check(1);assert.equal(p.url(),base+entry);
   await shot('done');await p.reload();await p.waitForSelector('#stuRow');await check(1);
   console.log(width,'전용 로그인·인증·신청·새로고침 통과');
+  // 기존 회원도 전용 주소에서 로그아웃 상태로 시작해 로그인 복귀까지 확인한다.
+  await seed({agree:'yes',phone:'yes',verified:'yes'});
+  await p.goto(base+entry);await p.click(width===375?'#googleBtn':'#kakaoBtn');
+  await p.waitForSelector('#stuReq:visible');
+  assert.equal(p.url(),base+entry);await check(0);
+  await shot('existing');
+  await p.click('#stuReq');await p.waitForSelector('#stuText:has-text("접수 완료")');await check(1);
+  console.log(width,'기존 회원 로그인 후 가입·인증 생략 및 한 번 신청 통과');
  }
  await p.setViewportSize({width:375,height:812});
+ for(const state of ['pending','approved','unverified']){
+  await seed({agree:'yes',phone:'yes',...(state==='unverified'?{}:{verified:'yes',state})});
+  await p.goto(base+entry);await p.click('#kakaoBtn');
+  await p.waitForSelector('#stuRow');await check(0);
+  assert.equal(p.url(),base+entry);assert.ok(await p.isHidden('#stuReq'));
+  if(state==='unverified'){
+   await p.click('#phoneVerify');await p.waitForSelector('#continueBtn:enabled');
+   assert.ok(await p.isHidden('#agreement'));assert.ok(await p.isHidden('#manualFields'));
+   await p.click('#continueBtn');await p.waitForSelector('#stuText:has-text("접수 완료")');await check(1);
+  }else assert.match(await p.textContent('#stuText'),state==='approved'?/승인 완료/:/접수 완료/);
+ }
  await onboard({cancel:'yes'});await p.click('#continueBtn');await p.waitForSelector('#continueBtn:enabled');await check(0);
  await onboard({duplicate:'yes'});await p.click('#continueBtn');await p.waitForSelector('#dupView');await check(0);
  await onboard({redirect:'yes',switchUser:'yes'});await p.click('#continueBtn');await p.waitForURL(/idv=1/);await p.waitForSelector('#continueBtn:enabled');await check(0);
