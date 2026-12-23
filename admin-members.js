@@ -3,7 +3,7 @@ const roster = (() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const root = $('layout'), drawer = $('mrDrawer');
-  const labels = ['미입금', '기수 미배정', '미제출', '그 외 회원'];
+  const labels = ['미입금', '기수 미확정', '미제출', '그 외 회원'];
   const page = 12;
   const api = {scope:'all', started:false, creditsLoaded:false, version:0};
   let board = false, limits = [], order = [], receipts = new Map(), students = new Set();
@@ -14,11 +14,118 @@ const roster = (() => {
   const num = n => n.toLocaleString('ko-KR');
   const all = selector => [...root.querySelectorAll(selector)];
 
+  const filter = $('mrRound');
+  const courses = new Map(), debts = new Map();
+  let progress, files = new Map();
+  const keyOf = (code,n) => code+':'+Number(n);
+  const trackKey = (id,key) => id+'/'+key;
+  function indexFiles(rows) {
+    files = new Map();
+    for (const r of rows) {
+      const k = trackKey(r.member_id,keyOf(r.challenge,r.round));
+      files.set(k,(files.get(k)||0)+1);
+    }
+  }
+  async function loadProgress() {
+    progress = null;
+    const {data,error} = await sb().rpc('admin_challenge_progress');
+    if (error || !Array.isArray(data?.rounds)) return;
+    const totals = new Map();
+    for (const r of data.answers) totals.set(r.member_id,(totals.get(r.member_id)||0)+r.n);
+    progress = {
+      totals,
+      rounds:new Map(data.rounds.map(r => [keyOf(r.challenge,r.round),r])),
+      answers:new Map(data.answers.map(r => [trackKey(r.member_id,keyOf(r.challenge,r.round)),r.n])),
+      blocked:new Set(data.blocked),
+      partial:new Set(data.partial),
+      passes:new Map(data.passes.map(p => [p.member_id,p]))
+    };
+  }
+  // 1명에게 여러 기수와 여러 신청서가 있어도 같은 챌린지·기수는 한 번만 센다.
+  function enroll(id,a,day) {
+    if (!id || a.refunded || a.payment_status==='refunded') return;
+    const pending = appIsUnpaid(a);
+    if (!pending && !appPaid(a) && !appFree(a)) return;
+    if (pending) debts.set(id,(debts.get(id)||0)+1);
+    if (a.lecture_id || !Array.isArray(a.challenges) || progress?.blocked.has(a.id)) return;
+    for (const c of a.challenges) {
+      const code = c?.challenge;
+      if (!isChKind(code) || c.lecture_id || c.type==='lecture') continue;
+      if (a.payment_status==='partial_refunded' && !progress?.partial.has(a.id+'/'+code)) continue;
+      const choice = a.challenge_starts?.[code];
+      const n = Number(choice && !pending ? choice.selected?.round : c.round);
+      const waiting = !pending && !(Number.isInteger(n) && n>0);
+      if (pending && !(Number.isInteger(n) && n>0)) continue;
+      const key = waiting ? code+':wait' : keyOf(code,n);
+      const schedule = progress?.rounds.get(key);
+      const start = choice?.selected?.start || schedule?.start;
+      const end = choice?.selected?.end || schedule?.end;
+      const k = trackKey(id,key);
+      const count = (files.get(k)||0) + (progress?.answers.get(k)||0);
+      const pass = a.wonder_included && progress?.passes.get(id);
+      const inPeriod = !a.wonder_included || (pass && pass.start<=day && day<=pass.end);
+      const active = inPeriod && !waiting && !pending && schedule?.opened && start<=day && day<=end;
+      const missing = active && _actReady && !_actMiss.includes('챌린지 제출물') && !count;
+      const rank = pending ? 0 : waiting ? 1 : missing ? 2 : active ? 3 : start>day ? 4 : 5;
+      const label = CH_LABEL[code]+(waiting ? ' · 시작일 확인' : ' '+n+'기');
+      const status = ['미입금','미확정','미제출','진행 중','예정',end<day?'종료':pass?.start>day?'예정':'신청'][rank];
+      if (!courses.has(id)) courses.set(id,new Map());
+      const rows = courses.get(id);
+      const prev = rows.get(key);
+      if (prev && !prev.pending) { if (pending) prev.due++; continue; }
+      rows.set(key,{key,label,status,rank,start,n,count,pending,due:(prev?.due||0)+Number(pending)});
+    }
+  }
+  function choices() {
+    const byRound = new Map();
+    const compare = (a,b) => a.rank-b.rank || (b.start||'').localeCompare(a.start||'') || b.n-a.n;
+    for (const [id,rows] of courses) {
+      const sorted = [...rows.values()].sort(compare);
+      courses.set(id,sorted);
+      for (const row of sorted) if (row.rank!==1) byRound.set(row.key,row);
+    }
+    const current = filter.value;
+    const options = [new Option('전체 기수',''),new Option('기수 미확정','wait'),new Option('여러 기수 참여','multi'),new Option('원더몬크 확정','wonder')];
+    for (const r of [...byRound.values()].sort((a,b)=>b.label.localeCompare(a.label,'ko',{numeric:true}))) {
+      options.push(new Option(r.label,r.key));
+    }
+    if (current && !options.some(o=>o.value===current)) options.push(new Option(filter.selectedOptions[0].text,current));
+    filter.replaceChildren(...options);
+    filter.value = current;
+  }
+  const history = id => courses.get(id)||[];
+  function rowsFor(id) {
+    const key = filter.value, rows = history(id);
+    if (!key || key==='multi' || key==='wonder') return rows;
+    return rows.filter(r => key==='wait' ? r.rank===1 : r.key===key);
+  }
+  function summary(rows) {
+    return rows.length ? rows[0].label+(rows.length>1?' 외 '+(rows.length-1)+'건':'') : '–';
+  }
+  function submissionTotal(id,fileCount) { return fileCount+(progress?.totals.get(id)||0); }
+  function drawHistory() {
+    const host = $('mrHistory');
+    if (!host) return;
+    const rows = history(currentId), pass = progress?.passes.get(currentId);
+    host.replaceChildren();
+    if (pass) {
+      const line = document.createElement('strong');
+      line.textContent = '원더몬크 · '+(pass.start>today()?'개강 예정':pass.end<today()?'종료':'수강 중')+' · '+pass.start+' ~ '+pass.end;
+      host.append(line);
+    }
+    for (const row of rows) {
+      const line = document.createElement('span');
+      line.textContent = row.label+' · '+row.status+(row.count?' · 제출 '+row.count+'건':'');
+      host.append(line);
+    }
+  }
+  filter.onchange = () => { selected.clear(); mReset(); };
+
   async function load() {
     api.started = true;
     // 대시보드의 승인 대기와 별개로 회원 탭에서만 명단과 구매 원장을 읽는다.
     await Promise.allSettled([
-      loadStudents(),
+      loadStudents(), loadProgress(),
       _appLabLoaded ? null : loadAppLab(),
       window.MONCOnlineRefunds.load()
     ]);
@@ -31,7 +138,7 @@ const roster = (() => {
     const active = new Set((_students || []).filter(s => s.status === 'approved' && s.valid_until >= day).map(s => s.phone_norm));
     students = new Set();
     const owners = new Map();
-    free.clear(); paid.clear();
+    free.clear(); paid.clear(); courses.clear(); debts.clear();
     for (const m of members) {
       const phone = stuNorm(m.phone);
       if (!phone) continue;
@@ -48,12 +155,14 @@ const roster = (() => {
     for (const a of _apps) {
       const id = a.member_id || owners.get(stuNorm(a.phone));
       if (a.pay_method === 'test' || ['cancelled','canceled','failed'].includes(a.payment_status)) continue;
+      enroll(id,a,day);
       if (appFree(a)) { if (!a.refunded) free.add(id); continue; }
       if (!(appPaid(a) || a.refunded)) continue;
       if (!(Number(a.paid_amount) > 0 || Number(a.total_price) > 0 || (a.total_price == null && a.paid_amount == null))) continue;
       if (!a.refunded && a.payment_status !== 'refunded') paid.add(id);
       add(id, a.member_id ? '신청' : '신청(번호 일치)');
     }
+    choices();
     _programBuyers.forEach(id => add(id, '답변 프로그램'));
     credits?.purchase.forEach(id => add(id, '크레딧'));
     for (const p of _appLab) if (p.amount > 0) add(p.user_id, '자료');
@@ -63,6 +172,7 @@ const roster = (() => {
   }
 
   function clear() {
+    filter.value = '';
     api.scope = 'all';
     _mFilter = $('mFilter').value = 'all';
     $('search').value = '';
@@ -76,14 +186,14 @@ const roster = (() => {
   const people = $('mrPeople'), find = $('mrFind'), toggle = $('mrSwitch');
   const narrow = matchMedia('(max-width: 819px)');
   const batch = 80;
-  let railRows = [], railEnd = 0, railMap = new Map(), classNames = new Map();
+  let railRows = [], railEnd = 0, railMap = new Map();
   function appendPeople() {
     const rows = railRows.slice(railEnd,railEnd+batch);
     if (!rows.length) return;
     railEnd += rows.length;
     people.insertAdjacentHTML('beforeend', rows.map(m => {
       const phone = m.phone ? stuFmt(stuNorm(m.phone)) || m.phone : m.email || '연락처 없음';
-      const group = m.cohort_id ? classNames.get(m.cohort_id) || '기수 확인 중' : '기수 미배정';
+      const group = summary(rowsFor(m.id));
       return '<button type="button" data-person="'+esc(m.id)+'" aria-current="'+(m.id === currentId)+'">'
         + '<strong>'+esc(m.name || '이름 없음')+'</strong>'
         + (students.has(m.id) ? '<small>재학생</small>' : '')
@@ -121,7 +231,6 @@ const roster = (() => {
   }
   function syncRail(keepScroll) {
     railMap = new Map(members.map(m => [m.id,m]));
-    classNames = new Map(cohorts.map(c => [c.id,c.name]));
     populate(keepScroll);
   }
   function showPeople(on) {
@@ -154,6 +263,7 @@ const roster = (() => {
     $('mrPosition').textContent = i < 0 ? '회원 상세' : num(i+1) + ' / ' + num(order.length);
     $('mrPrev').disabled = i <= 0;
     $('mrNext').disabled = i < 0 || i === order.length - 1;
+    drawHistory();
     if ($('mrFacts')) {
       const facts = [];
       if (students.has(currentId)) facts.push('재학생');
@@ -214,7 +324,10 @@ const roster = (() => {
     if (!_actReady || _actMiss.includes('이용권')) missing.push('답변 프로그램');
     if (!_appLabLoaded || _appLabTrunc) missing.push('자료');
     if (!window.MONCOnlineRefunds.ready()) missing.push('온라인 강의');
-    const incomplete = scope === 'paid' && missing.length || scope === 'students' && (!_students || api.studentError);
+    if (filter.value==='wonder') list = list.filter(m => progress?.passes.has(m.id));
+    else if (filter.value) list = list.filter(m => filter.value==='multi'
+      ? history(m.id).filter(r=>!r.pending && r.rank!==1).length>1 : rowsFor(m.id).length);
+    const incomplete = (filter.value && (!progress || missing.includes('신청'))) || scope === 'paid' && missing.length || scope === 'students' && (!_students || api.studentError);
     const errors = [];
     if (_loadErr['회원']) errors.push('회원 목록을 읽지 못했습니다.');
     if (_membersTruncated) errors.push('일부 회원만 불러왔습니다. 인원과 목록이 실제보다 적습니다.');
@@ -222,6 +335,7 @@ const roster = (() => {
     if (api.finished && missing.length && (scope === 'paid' || api.creditError || _loadErr['신청'] || _appsTruncated)) {
       errors.push('결제 이력 일부를 확인할 수 없습니다 (' + missing.join(', ') + ').');
     }
+    if (api.finished && !progress) errors.push('기수별 미션과 수강 권한을 확인하지 못해 미제출 분류를 중지했습니다.');
     if (_actMiss.length) errors.push(_actMiss.join(', ') + ' 조회가 불완전합니다.');
     $('mrStatus').hidden = !errors.length;
     $('mrStatus').textContent = errors.join(' ') + (errors.length ? ' 새로고침 후 다시 확인하세요.' : '');
@@ -247,15 +361,16 @@ const roster = (() => {
     const hint = [];
     if (scope === 'students') hint.push('본인인증을 마치고 재학생 승인이 유효한 회원입니다.');
     if (scope === 'paid') hint.push('신청·온라인 강의·답변 프로그램·자료·크레딧 결제 기준입니다. 환불 포함, 무료·무상 지급 제외.');
-    if (board) hint.push('미입금 → 기수 미배정 → 미제출 순으로 한 곳에만 표시합니다.');
+    if (filter.value==='wonder') hint.push('원더몬크 확정 명단입니다. 별도 재학생 승인이 있는 회원에게만 재학생 표시가 붙습니다.');
+    if (board) hint.push('미입금 → 기수 미확정 → 미제출 순으로 한 번씩 표시합니다. 미제출은 진행 중인 기수에 답변과 파일이 모두 없는 경우입니다.');
     $('mrHint').textContent = hint.join(' ');
     $('mrHint').hidden = !hint.length;
-    const names = new Map(cohorts.map(c => [c.id,c.name]));
+
     const ready = tierReady();
     const subs = _actReady && !_actMiss.includes('챌린지 제출물');
     const answers = _actReady && !_actMiss.includes('저장한 답변');
     const lanes = labels.map(() => []);
-    const due = m => (appIdx?.dueByMember.get(m.id)||0) + (appIdx?.dueByPhone.get(stuNorm(m.phone))||0);
+    const due = m => filter.value && !['multi','wonder'].includes(filter.value) ? rowsFor(m.id).reduce((n,r)=>n+r.due,0) : debts.get(m.id)||0;
 
     function item(m, lane) {
       const id = esc(m.id), name = esc(m.name || '이름 없음');
@@ -263,17 +378,20 @@ const roster = (() => {
       const role = m.is_owner ? '오너' : m.role === 'admin' ? '관리자' : '';
       const phone = esc(m.phone ? stuFmt(stuNorm(m.phone)) || m.phone : '번호 없음');
       const email = esc(m.email || '이메일 없음');
-      const cohort = m.cohort_id ? esc(names.get(m.cohort_id) || '기수 확인 중') : '<span class="mr-none">미배정</span>';
+      const rows = rowsFor(m.id);
+      const tasks = lane===0 ? rows.filter(r=>r.due) : lane===1 || lane===2 ? rows.filter(r=>r.rank===lane) : rows;
+      const cohort = board && lane<3 ? tasks.map(r=>esc(r.label)).join(' · ') : esc(summary(rows));
+      const count = filter.value ? rows.reduce((n,r)=>n+r.count,0) : submissionTotal(m.id,_subCount.get(m.id)||0);
       const status = !appIdx ? '–' : due(m) ? '<span class="mr-due">미입금 ' + due(m) + '건</span>'
         : paid.has(m.id) ? '입금 완료' : free.has(m.id) ? '무료 신청' : receipts.has(m.id) ? '결제 이력' : '–';
       const when = esc(seenLabel(seenOf.get(m.id)) || '–');
-      const who = '<span class="mr-name"><b>' + name + '</b>' + (role ? '<small>'+role+'</small>' : '') + (students.has(m.id) ? '<small>재학생</small>' : '') + '</span>';
+      const who = '<span class="mr-name"><b>' + name + '</b>' + (role ? '<small>'+role+'</small>' : '') + (students.has(m.id) ? '<small>재학생</small>' : '') + (progress?.passes.has(m.id) ? '<small>원더몬크</small>' : '') + '</span>';
       const badges = '<span class="mr-state">' + badge + '</span>';
       const contact = '<span class="mr-contact">' + phone + '<small title="' + email + '">' + email + '</small></span>';
       const body = board
-        ? who + badges + '<span class="mr-task">' + (lane === 0 ? status + ' · ' : '') + cohort + (lane === 2 ? ' · 제출 0건' : '') + '</span>' + contact + '<span class="mr-time">'+when+'</span>'
+        ? who + badges + '<span class="mr-task">' + (lane === 0 ? status + (cohort?' · ':'') : '') + cohort + (lane === 2 ? ' · 제출 0건' : '') + '</span>' + contact + '<span class="mr-time">'+when+'</span>'
         : who + contact + badges + '<span class="mr-class">'+cohort+'</span><span class="mr-pay">'+status+'</span>'
-          + '<span class="mr-stat"><span class="mr-sr">제출 </span>'+(subs ? num(_subCount.get(m.id)||0) : '–')+'</span>'
+          + '<span class="mr-stat"><span class="mr-sr">제출 </span>'+(subs && (!filter.value || progress) ? num(count) : '–')+'</span>'
           + '<span class="mr-stat"><span class="mr-sr">답변 </span>'+(answers ? num(_ansCount.get(m.id)||0) : '–')+'</span>'
           + '<span class="mr-stat"><span class="mr-sr">크레딧 </span>'+(api.creditsLoaded ? num(_credBal.get(m.id)||0) : '–')+'</span>'
           + '<span class="mr-time">'+when+'</span>';
@@ -293,11 +411,12 @@ const roster = (() => {
       host.innerHTML = '<li class="mr-empty">'+msg+'</li>';
     } else if (board) {
       for (const m of list) {
-        const lane = due(m) ? 0 : !m.cohort_id ? 1 : subs && !_subCount.get(m.id) ? 2 : 3;
+        const rows = rowsFor(m.id);
+        const lane = due(m) ? 0 : rows.some(r=>r.rank===1) ? 1 : rows.some(r=>r.rank===2) ? 2 : 3;
         lanes[lane].push(m);
       }
       order = lanes.flat().map(m => m.id);
-      $('mrLanes').innerHTML = labels.map((title,i) => '<button data-jump="'+i+'">'+title+' <b>'+num(lanes[i].length)+'</b></button>').join('');
+      $('mrLanes').innerHTML = labels.map((title,i) => '<button data-jump="'+i+'"'+(lanes[i].length?'':' disabled')+'>'+title+' <b>'+num(lanes[i].length)+'</b></button>').join('');
       host.innerHTML = lanes.map((rows,i) => {
         const n = limits[i] || page;
         const cards = rows.slice(0,n).map(m => item(m,i)).join('');
@@ -357,5 +476,5 @@ const roster = (() => {
     }
     if (b.dataset.jump != null) $('mrLane'+b.dataset.jump).scrollIntoView({block:'start'});
   });
-  return Object.assign(api, {today, phoneQuery, load, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
+  return Object.assign(api, {today, phoneQuery, load, indexFiles, submissionTotal, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
 })();
