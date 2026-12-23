@@ -175,6 +175,42 @@ async function run(){
   assert.equal(stalled.source,null);
   assert.deepEqual(stalled.reports,[['playback',lesson,'open']]);
   console.log('만료 전 버퍼 대기 이벤트 15회에도 재요청 1회 후 중단');
+  await start();
+  await p.locator('#oc-play').click();
+  await p.waitForFunction(()=>document.querySelector('video').paused);
+  for(const [width,height] of [[320,640],[375,812],[430,932],[640,820],[641,850],[768,1024],[844,390],[901,740],[1280,720],[1440,960]]){
+   await p.setViewportSize({width,height});
+   await p.evaluate(()=>{window.scrollTo(0,0);return document.fonts.ready});
+   const problems=await p.evaluate(()=>{
+    const box=s=>document.querySelector(s).getBoundingClientRect();
+    const errors=[];
+    if(document.documentElement.scrollWidth>innerWidth)errors.push('문서 너비');
+    if(box('#course-video').bottom>box('#oc-controls').top+1)errors.push('자막 겹침');
+    if(getComputedStyle(document.querySelector('#course-video')).objectFit!=='contain')errors.push('영상 잘림');
+    if(innerHeight<540&&box('.player-wrap').height>innerHeight-57)errors.push('가로 화면 높이');
+    const buttons=[...document.querySelectorAll('.oc-controls button,.oc-controls input,.oc-controls select,.oc-time')];
+    for(const [i,el] of buttons.entries()){
+     const b=el.getBoundingClientRect();
+     if(el.id!=='oc-time'&&(b.width<43||b.height<43))errors.push(el.id+' 터치');
+     if(b.x<0||b.right>innerWidth||b.right>box('.oc-controls').right+.5)errors.push(el.id+' 범위');
+     if(buttons.slice(i+1).some(other=>{const a=other.getBoundingClientRect();return a.x<b.right&&a.right>b.x&&a.y<b.bottom&&a.bottom>b.y}))errors.push(el.id+' 겹침');
+    }
+    return errors;
+   });
+   assert.deepEqual(problems,[],width+'px '+problems.join(', '));
+  }
+  await p.locator('#oc-outline').click();
+  assert.equal(await p.locator('#lesson-panel').isVisible(),false);
+  await p.locator('#oc-outline').click();
+  if(await p.evaluate(()=>document.fullscreenEnabled)){
+   await p.locator('#oc-fullscreen').click();
+   await p.waitForSelector('.oc-video-stage:fullscreen #oc-exit');
+   await p.locator('#oc-repeat').click();
+   assert.ok(await p.locator('.oc-video-stage:fullscreen #oc-repeat-panel').isVisible());
+   await p.locator('#oc-exit').click();
+   await p.waitForSelector('.lesson-info #oc-repeat-panel');
+  }
+  console.log('화면 10종 자막·조작부·목차 검사 통과');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 }

@@ -123,7 +123,13 @@
  function stopAccess(){view.expired=true;resetMedia();$('#oc-controls').hidden=true;$('#oc-video-cover').hidden=false;$('#first-play-note').textContent=messages.access_expired;$('#oc-start').disabled=true;period();}
  function drawLessons(){const groups=[...new Set(view.lessons.map(l=>l.chapter))];$('#watch-lessons').innerHTML=groups.map(g=>`<details class="chapter" ${view.lessons.some(l=>l.chapter===g&&l.id===selected?.id)?'open':''}><summary>${esc(g)}</summary><div class="chapter-content">${view.lessons.filter(l=>l.chapter===g).map(l=>`<button class="lesson-row" data-lesson="${esc(l.id)}" aria-current="${l.id===selected?.id}"><span>${l.position}</span><span><strong>${esc(l.title)}</strong><small>${fmt(l.duration)}</small></span><span class="lesson-state">${view.progress.some(p=>p.lesson_id===l.id&&p.completed)?'완료':l.id===selected?.id?'현재':''}</span></button>${l.id===selected?.id&&l.chapters?.length?`<div class="oc-chapters" aria-label="영상 구간">${l.chapters.map(c=>`<button data-chapter-seconds="${Number(c.seconds)}"><span>${fmt(c.seconds)}</span><strong>${esc(c.title)}</strong></button>`).join('')}</div>`:''}`).join('')}</div></details>`).join('');markChapter();}
  function markChapter(){const list=[...document.querySelectorAll("[data-chapter-seconds]")];const last=mediaReady?list.filter(b=>Number(b.dataset.chapterSeconds)<=video.currentTime).at(-1):null;list.forEach(b=>b.setAttribute("aria-current",String(b===last)));}
- async function jump(seconds){if(ended(view.enrollment)){message(messages.access_expired);return;}repeatA=null;repeatB=null;if(mediaReady)await seekTo(seconds);else await play(seconds);}
+ function showPlayer(){
+  const player=$('.player-wrap');
+  const rect=player.getBoundingClientRect();
+  const top=$('#navbar')?.getBoundingClientRect().bottom||0;
+  if(rect.top<top-1||rect.bottom>window.innerHeight)player.scrollIntoView({block:'start',behavior:'instant'});
+ }
+ async function jump(seconds){if(ended(view.enrollment)){message(messages.access_expired);return;}showPlayer();repeatA=null;repeatB=null;$('#oc-repeat-status').textContent='';if(mediaReady)await seekTo(seconds);else await play(seconds);}
  function selectLesson(l){initialJump=null;message('');message('','progress-status');resetMedia();lastRecovery=0;selected=l;repeatA=null;repeatB=null;$('#oc-repeat-panel').hidden=true;$('#oc-repeat').setAttribute('aria-expanded','false');$('#oc-repeat-status').textContent='';$('#oc-controls').hidden=true;$('#oc-video-cover').hidden=false;$('#watch-lesson-title').textContent=l.title;$('#video-lesson-title').textContent=l.title;$('#watch-lesson-number').textContent=`${view.lessons.indexOf(l)+1} / ${view.lessons.length}강`;$('#first-play-note').textContent=view.enrollment.started_at?'재생 버튼을 누르면 이어서 학습합니다.':`처음 재생하면 ${view.enrollment.access_days}일의 수강 기간이 시작됩니다.`;$('#oc-start').textContent='강의 재생';$('#oc-start').disabled=!l.hasVideo||ended(view.enrollment);$('#oc-next').disabled=view.lessons.indexOf(l)===view.lessons.length-1;period();drawLessons();if(ended(view.enrollment))stopAccess();}
  // 현재 선택 항목과 실제로 로드된 영상의 신원을 분리한다.
  function save(){
@@ -133,7 +139,13 @@
    try{await call('progress',args);const p=view.progress.find(p=>p.lesson_id===args.lessonId),completed=duration>0&&args.position>=duration*.95;
     if(p){p.position_seconds=args.position;p.completed=p.completed||completed;p.updated_at=new Date().toISOString();}
     else view.progress.push({lesson_id:args.lessonId,position_seconds:args.position,completed,updated_at:new Date().toISOString()});
-    message('학습 위치 저장됨','progress-status');drawLessons();return true;
+    message('학습 위치 저장됨','progress-status');
+    // 저장 때 목차를 다시 만들면 접힘 상태와 키보드 초점이 사라진다.
+    if(completed){
+     const row=[...document.querySelectorAll('#watch-lessons [data-lesson]')].find(el=>el.dataset.lesson===args.lessonId);
+     if(row)row.querySelector('.lesson-state').textContent='완료';
+    }
+    return true;
    }catch(e){message(messages.save_failed,'progress-status');if(e.code==='access_expired')stopAccess();return false;}
   });return saveQueue;
  }
@@ -152,8 +164,20 @@
   }
   window.reportOperation?.('playback',id,ok?'ok':'open');
  }
+ function syncTimeline(){
+  const seek=$('#oc-seek');
+  const duration=Number.isFinite(video.duration)?video.duration:selected.duration;
+  seek.max=duration;
+  seek.value=video.currentTime;
+  // 초 단위로 올려 표시하는 강의 목차와 맞추되 탐색은 실제 영상 길이를 따른다.
+  const label=fmt(video.ended?Math.ceil(duration):video.currentTime)+' / '+fmt(Math.ceil(duration));
+  if($('#oc-time').textContent!==label){
+   $('#oc-time').textContent=label;
+   seek.setAttribute('aria-valuetext',label);
+  }
+ }
  function syncPlayButton(){
-  $('#oc-play').textContent=video.paused?'▶':'Ⅱ';
+  $('#oc-play').title=video.paused?'재생':'일시정지';
   $('#oc-play').setAttribute('aria-label',video.paused?'재생':'일시정지');
  }
  function unload(){
@@ -251,7 +275,7 @@
    clearTimeout(timeout);
    if(active()){
     request=null;busy=false;playerNotice('');
-    if(mediaReady){syncPlayButton();$('#oc-seek').max=video.duration;$('#oc-seek').value=video.currentTime;$('#oc-time').textContent=fmt(video.currentTime)+' / '+fmt(video.duration);markChapter();}
+    if(mediaReady){syncPlayButton();syncTimeline();markChapter();}
     $('#oc-start').disabled=ended(view.enrollment)||!selected.hasVideo;
    }
   }
@@ -276,6 +300,7 @@
    if(!await noteEditor.flush()){message('메모 저장을 확인한 뒤 이동할 수 있습니다. 아래 내 메모의 저장 상태를 확인해 주세요.');return;}
    if(!await noteEditor.select(l)){message('다음 강의의 메모를 불러오지 못했습니다. 잠시 후 다시 이동해 주세요.');return;}
    selectLesson(l);
+   showPlayer();
   }finally{switching=false;}
  }
  function reconnect(){
@@ -361,12 +386,24 @@
   video.addEventListener('error',()=>{if(video.error)reconnect();});
   video.addEventListener('stalled',watchStall);
   video.addEventListener('waiting',()=>{playerNotice('불러오는 중…');watchStall();});
-  video.addEventListener('timeupdate',()=>{if(!mediaReady||busy)return;markChapter();if(ended(view.enrollment)){stopAccess();return;}if(repeatA!==null&&repeatB!==null&&video.currentTime>=repeatB)seekTo(repeatA);$('#oc-seek').max=Number.isFinite(video.duration)?video.duration:selected.duration;$('#oc-seek').value=video.currentTime;$('#oc-time').textContent=fmt(video.currentTime)+' / '+fmt(video.duration);if(Date.now()-savedTime>15000){savedTime=Date.now();save();}});
+  video.addEventListener('timeupdate',()=>{if(!mediaReady||busy)return;markChapter();if(ended(view.enrollment)){stopAccess();return;}if(repeatA!==null&&repeatB!==null&&video.currentTime>=repeatB)seekTo(repeatA);syncTimeline();if(Date.now()-savedTime>15000){savedTime=Date.now();save();}});
   $('#oc-seek').addEventListener('change',()=>seekTo(Number($('#oc-seek').value))); 
   $('#oc-back').addEventListener('click',()=>{if(!busy&&mediaReady){seekNotice(-10);seekTo(video.currentTime-10);}});$('#oc-forward').addEventListener('click',()=>{if(!busy&&mediaReady){seekNotice(10);seekTo(video.currentTime+10);}});$('#oc-speed').addEventListener('change',()=>{video.playbackRate=Number($('#oc-speed').value);});
   $('#oc-next').addEventListener('click',()=>{switchLesson(view.lessons[view.lessons.indexOf(selected)+1]);});
   $('#oc-outline').addEventListener('click',()=>{const collapsed=$('.watch-grid').classList.toggle('is-outline-collapsed');$('#oc-outline').setAttribute('aria-expanded',String(!collapsed));$('#oc-outline').textContent=collapsed?'목차 펼치기':'목차 접기';});
-  $('#oc-fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('.oc-video-stage').requestFullscreen();}catch{message('이 브라우저에서는 전체 화면을 사용할 수 없습니다.');}});
+  const panel=$('#oc-repeat-panel'),info=$('.lesson-info');
+  document.addEventListener('fullscreenchange',()=>{
+   if(document.fullscreenElement===stage)stage.append(panel);
+   else if(panel.parentElement===stage)info.prepend(panel);
+  });
+  $('#oc-fullscreen').addEventListener('click',async()=>{
+   try{
+    if(stage.requestFullscreen)await stage.requestFullscreen();
+    else if(mediaReady&&video.webkitEnterFullscreen)video.webkitEnterFullscreen();
+    else message(mediaReady?'이 브라우저에서는 전체 화면을 사용할 수 없습니다.':'먼저 강의를 재생한 뒤 전체 화면을 선택해 주세요.');
+   }catch{message('이 브라우저에서는 전체 화면을 사용할 수 없습니다.');}
+  });
+  $('#oc-exit').addEventListener('click',()=>{if(document.fullscreenElement===stage)document.exitFullscreen();});
   $('#oc-repeat').addEventListener('click',()=>{const open=$('#oc-repeat-panel').hidden;$('#oc-repeat-panel').hidden=!open;$('#oc-repeat').setAttribute('aria-expanded',String(open));});
   $('#oc-mark-a').addEventListener('click',()=>{repeatA=video.currentTime;repeatB=null;$('#oc-repeat-status').textContent='시작 '+fmt(repeatA)+' · 끝점을 지정하세요.';});
   $('#oc-mark-b').addEventListener('click',()=>{if(repeatA===null){$('#oc-repeat-status').textContent='먼저 시작점을 지정하세요.';return;}if(video.currentTime<=repeatA){$('#oc-repeat-status').textContent='끝점은 시작점보다 뒤에 지정하세요.';return;}repeatB=video.currentTime;$('#oc-repeat-status').textContent=fmt(repeatA)+'–'+fmt(repeatB)+' 구간을 반복합니다.';});
