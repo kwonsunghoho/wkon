@@ -9,6 +9,8 @@ const roster = (() => {
   let board = false, limits = [], order = [], receipts = new Map(), students = new Set();
   const free = new Set(), paid = new Set();
   const today = () => new Date(Date.now() + 9*3600000).toISOString().slice(0,10);
+  // 이메일이나 이름에 섞인 숫자를 전화번호로 오인하면 전체 선택에 다른 회원이 들어간다.
+  const phoneQuery = text => /^[+()\d.\s-]+$/.test(text) ? stuNorm(text) : '';
   const num = n => n.toLocaleString('ko-KR');
   const all = selector => [...root.querySelectorAll(selector)];
 
@@ -104,7 +106,7 @@ const roster = (() => {
   }
   function populate(keepScroll = false) {
     const y = keepScroll ? people.scrollTop : 0;
-    const q = find.value.trim().toLowerCase(), digits = stuNorm(q);
+    const q = find.value.trim().toLowerCase(), digits = phoneQuery(q);
     railRows = order.map(id => railMap.get(id)).filter(m => m && (!q ||
       (m.name || '').toLowerCase().includes(q) || (m.email || '').toLowerCase().includes(q)
       || (digits && stuNorm(m.phone).includes(digits))));
@@ -355,5 +357,5 @@ const roster = (() => {
     }
     if (b.dataset.jump != null) $('mrLane'+b.dataset.jump).scrollIntoView({block:'start'});
   });
-  return Object.assign(api, {today, load, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
+  return Object.assign(api, {today, phoneQuery, load, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
 })();

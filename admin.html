@@ -2638,7 +2638,7 @@
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261128-common-reuse"></script>
   <script src="admin-ui.js?v=20261223-practice"></script>
-  <script src="admin-members.js?v=20261223-2"></script>
+  <script src="admin-members.js?v=20261223-3"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
   <script src="refund-details.js?v=1"></script>
@@ -3146,7 +3146,7 @@
 
     function renderMemberList() {
       const q = document.getElementById('search').value.trim().toLowerCase();
-      const qd = q.replace(/\D/g, '');
+      const qd = roster.phoneQuery(q);
       /* 저장한 조건을 고르면 그 rule 이 현황(tier)과 나머지 조건을 **둘 다** 정한다.
          ⚠️ 못 읽은 조건이 있으면 사실대로 적는다 — 조용히 넘기면 명단이 실제보다 넓어진다. */
       let tierKey = _mFilter, unknownConds = 0;
@@ -3891,12 +3891,12 @@
     let stuLimit = 10;
     function renderStudents() {
       if (!_students) return;
-      const q = stuNorm(document.getElementById('stuSearch').value) ||
-                document.getElementById('stuSearch').value.trim();
+      const q = document.getElementById('stuSearch').value.trim().toLowerCase();
+      const digits = roster.phoneQuery(q);
       const today = roster.today();
       const list = _students.filter(s => {
         if (!q) return true;
-        return String(s.phone_norm || '').includes(q) || String(s.name || '').includes(q);
+        return (digits && String(s.phone_norm || '').includes(digits)) || String(s.name || '').toLowerCase().includes(q);
       });
       // 승인 대기(학생이 마이페이지에서 신청 · 2026-09-16)를 맨 위에 — 오너가 할 일이 먼저다.
       // status 컬럼이 없는 환경(20260916 미적용)은 전부 승인 취급이라 대기 줄이 없다.

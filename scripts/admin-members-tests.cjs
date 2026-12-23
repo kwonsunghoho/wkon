@@ -94,6 +94,10 @@ assert.equal(r[0],0);assert.deepEqual(r[3],[],w+" "+name+" 넘침");
 };
 assert.equal(await p.locator('.mitem').count(),100);
 await snap('A');
+await p.fill('#search','no-match-4827');assert.deepEqual(await ids(),[]);
+await p.fill('#search','member1@example.org');assert.deepEqual(await ids(),['x0']);
+await p.fill('#search','010-0000-4827');assert.deepEqual(await ids(),['x0']);
+await p.fill('#search','');
 await p.check('#selAll');assert.equal(await p.evaluate(()=>selected.size),125);
 await view('board');assert.equal(await p.evaluate(()=>selected.size),125);
 await p.uncheck('#selAll');
@@ -133,6 +137,7 @@ await p.evaluate(()=>{
 });
 assert.equal(await p.locator('.stu-row').count(),10);
 await p.click('#stuMore');assert.equal(await p.locator('.stu-row').count(),20);
+await p.fill('#stuSearch','no-match-4828');assert.equal(await p.locator('.stu-row').count(),0);
 await p.fill('#stuSearch','4828');assert.equal(await p.locator('.stu-row').count(),1);
 await p.fill('#stuSearch','');
 await p.evaluate(()=>{_students=window.savedStudents;renderStudents()});
@@ -153,6 +158,7 @@ assert.equal(await p.getAttribute('#mrPeople [aria-current=true]','data-person')
 await p.evaluate(()=>{detail.scrollTop=320});
 if(w<820) await p.click('#mrSwitch');
 assert(Math.abs((await p.locator('#mrPeople').evaluate(el=>el.scrollTop))-y)<2);
+await p.fill('#mrFind','no-match-4827');assert.equal(await p.locator('[data-person]').count(),0);
 await p.fill('#mrFind','4827');assert.equal(await p.locator('[data-person]').count(),1);
 await p.click('[data-person="x0"]');
 await p.waitForFunction(()=>document.querySelector('#fName')?.value==='김서연');
