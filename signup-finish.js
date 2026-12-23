@@ -65,6 +65,14 @@
     $('later').hidden = !returning;
     $('idvNote').hidden = termsOnly || !identityMode;
     $('continueBtn').textContent = termsOnly ? '동의하고 계속하기' : identityMode ? '휴대폰 본인인증' : '가입 완료하기';
+    if (flow.studentEntry && !termsOnly) {
+      $('title').textContent = verifyOnly ? '재학생 신청' : '가입 및 재학생 신청';
+      $('idvNote').hidden = false;
+      $('idvNote').textContent = identityMode
+        ? '인증을 마치면 신청이 접수돼요. 학원에서 확인한 뒤 재학생으로 승인해 드려요.'
+        : '지금은 가입만 가능해요. 재학생 신청은 휴대폰 본인인증이 필요해요.';
+      if (identityMode) $('continueBtn').textContent = '본인인증하고 재학생 신청';
+    }
     $('signupForm').hidden = false;
     controls();
   }
@@ -92,6 +100,13 @@
     flow.write('monc_idv_back', '');
     flow.write('monc_idv_verify_only', '');
   }
+  // 학생 신청 버튼으로 시작한 인증에만 연결한다. 주소 방문이나 일반 로그인은 신청이 아니다.
+  let studentAttempt = '';
+  function clearAttempt(id) {
+    flow.write('monc_idv_user:' + id, '');
+    flow.write('monc_student_idv:' + id, '');
+    studentAttempt = '';
+  }
   async function confirmIdentity(id) {
     if (!await sameMember() || !await MONC.requireConsent()) return;
     status('인증 결과를 확인하고 있어요…');
@@ -107,9 +122,20 @@
       return;
     }
     clearPending();
-    flow.write('monc_idv_user:' + id, '');
+    const apply = flow.studentEntry && (studentAttempt === id || flow.read('monc_student_idv:' + id) === uid);
+    clearAttempt(id);
     if (!await sameMember()) return;
-    if (data && data.ok) { await complete(); return; }
+    if (data && data.ok) {
+      if (apply) {
+        status('재학생 신청을 접수하고 있어요…');
+        // 기존 승인 대기·승인 회원은 서버가 그대로 유지한다. 실패해도 가입은 마친다.
+        let result;
+        try { result = await MONC.requestStudent(); } catch (_) {}
+        if (!await sameMember()) return;
+        flow.write('monc_student_retry', result?.ok ? '' : uid);
+      }
+      await complete(); return;
+    }
     if (data && data.code === 'dup_phone') { showDuplicate(data); return; }
     if (data && data.code === 'not_ready') {
       if (verifyOnly) { passVerification(); return; }
@@ -136,20 +162,24 @@
       }));
     // 계정을 바꾼 후 뒤늦게 돌아온 이전 인증을 새 계정에 적용하지 않는다.
     flow.write('monc_idv_user:' + id, uid);
+    if (flow.studentEntry) {
+      studentAttempt = id;
+      flow.write('monc_student_idv:' + id, uid);
+    }
     const redirectUrl = new URL(flow.url('onboarding.html', verifyOnly ? {idv: '1', verify: '1'} : {idv: '1'}), location.href).href;
     status('휴대폰 인증창을 여는 중이에요…');
     let response;
     try {
       response = await PortOne.requestIdentityVerification({storeId: moncPay.storeId, channelKey: moncPay.identityChannel, identityVerificationId: id, redirectUrl});
-    } catch (_) { status('인증창을 열지 못했어요. 다시 시도해 주세요.', true); return; }
-    if (!response || response.code != null) { flow.write('monc_idv_user:' + id, ''); status(); return; }
+    } catch (_) { clearAttempt(id); status('인증창을 열지 못했어요. 다시 시도해 주세요.', true); return; }
+    if (!response || response.code != null) { clearAttempt(id); status(); return; }
     await confirmIdentity(response.identityVerificationId || id);
   }
   async function configureForm() {
     let pending = flow.read('monc_idv_back');
     const owner = pending && flow.read('monc_idv_user:' + pending);
     if (pending && (!idPattern.test(pending) || (owner && owner !== uid))) {
-      clearPending(); pending = '';
+      clearAttempt(pending); clearPending(); pending = '';
     }
     if (consented && pending) {
       identityMode = true; display();

@@ -42,6 +42,16 @@
 .wi .wi-result{padding:20px;border:1px solid var(--border);border-radius:16px;margin-top:22px}
 .wi-result strong{color:var(--accent-ink);font-size:18px}
 .wi-result p{font-size:15px;margin:10px 0 4px}
+.wi-remove{margin-top:16px;border-top:1px solid var(--border)}
+.wi #wiRemove{border:0;background:transparent;color:#a12d35;margin:6px 0 -8px}
+.wi #wiRemove svg{width:17px;height:17px}
+.wi #wiConfirm{padding-top:16px}
+.wi #wiConfirm h2{font-size:17px;margin:0}
+.wi #wiConfirm p{font-size:14px;line-height:1.55;margin:6px 0 0}
+.wi #wiConfirm .wi-deadline{color:#922930;font-weight:600}
+.wi #wiConfirm>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.wi #wiDelete{color:#fff;background:#ac3037;border-color:#ac3037}
+.wi #wiConfirm #wiStatus:empty{display:none}
 .wi video{display:block;border-radius:12px;background:#0e1825}
 body:has(#wiCamera[open]){overflow:hidden}
 #wiCamera{position:fixed;inset:0;margin:auto;padding:0;border:0;border-radius:16px;background:#101e31;color:white;width:min(100%,1000px);max-width:none;max-height:100dvh;overflow:auto}

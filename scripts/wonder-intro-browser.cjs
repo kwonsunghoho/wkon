@@ -27,14 +27,20 @@ const config=full=>{
       }
       calls.push(a);
       if(a==='bootstrap')return {data:{courses:[{id:'co',title:'원더몬크'}],enrollments:[{id:'en',course_id:'co',starts_on:'2027-01-05'}]}};
-      if(a==='open')return {data:structuredClone({task,work,versions,writable:true})};
+      if(a==='open')return {data:structuredClone({task,work,versions,writable:true,can_remove_video:!!versions.length})};
+      if(a==='withdraw_video'){
+        if(p.version_id!==versions[0]?.id||p.work_id!==work.id||p.revision!==work.revision)throw Error('다른 영상');
+        if(window.failRemove){window.failRemove=false;throw Error('network');}
+        work.state='draft';work.revision++;task.feed_shared=false;versions.length=0;
+        return {data:{removed:true}};
+      }
       if(a==='draft'){work.draft=p.body;return {data:{revision:++work.revision}};}
       if(a==='submit'){
         if(p.feed_class!=='my-class')throw Error('반 정보 누락');
         requests.push(p);
         if(window.failOnce){window.failOnce=false;throw Error('network');}
         task.feed_shared=true;
-        work.state='submitted';
+        work.state='submitted';work.draft=p.body;work.revision++;
         versions.push({id:'v',body:p.body,submitted_at:task.due_at,media:{id:p.media_id},reviews:[]});
         return {data:{ok:true}};
       }
@@ -267,6 +273,30 @@ const config=full=>{
     assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);assert.equal(requests[0].body,'오늘은 조금 천천히 말하겠습니다.');
     assert.equal(calls.filter(x=>x==='prepare').length,1);assert(calls.includes('resume'));
     if(process.env.INTRO_FULL)assert(duration>=59 && duration<61);
+  }
+  await page.setViewportSize({width:375,height:812});
+  await page.evaluate(()=>{document.querySelector('#wiPlayer').replaceChildren();window.scrollTo(0,0);});
+  await shot(full?'full-result-375':'result-375');
+  await click('#wiRemove');await wait('#wiDelete');
+  await shot(full?'full-delete-375':'delete-375');
+  for(const width of [320,768,1280,375]){
+    await page.setViewportSize({width,height:812});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await click('#wiKeep');
+  assert.equal(await page.evaluate(()=>calls.includes('withdraw_video')),false);
+  await click('#wiRemove');
+  await page.evaluate(()=>window.failRemove=true);
+  await click('#wiDelete');await wait('#wiStatus.ac-error');
+  await click('#wiDelete');await wait('#wiOpen');
+  assert.equal(await page.locator('#wiDelete,#wiFeed,#wiPlay').count(),0);
+  if(full){
+    await page.evaluate(()=>pick());await wait('#wiSubmit:enabled',60000);
+    await click('#wiSubmit');await wait('#wiRemove');
+    assert(await page.evaluate(()=>requests.at(-1).request_id!==requests[0].request_id));
+  }else{
+    assert.equal(await page.inputValue('#acBody'),'오늘은 조금 천천히 말하겠습니다.');
+    assert(await page.isEditable('#acBody'));
   }
   await page.evaluate(async()=>{
     document.body.className='wm';

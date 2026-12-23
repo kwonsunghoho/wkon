@@ -3,6 +3,7 @@ window.MONC_INTRO = (() => {
   'use strict';
   const time = n => String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
   const icons = {
+    trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
     upload:'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',
     camera:'M3 6h12v12H3z M15 10l6-3v10l-6-3',
     check:'M4 12l5 5L20 6', arrow:'M5 12h14m-6-6 6 6-6 6',
@@ -10,7 +11,7 @@ window.MONC_INTRO = (() => {
   };
   const icon = name => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
 
-  function mount({root,task,work,version,lesson='',practice,canEdit,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
+  function mount({root,task,work,version,lesson='',practice,canEdit,canRemove,creditDay,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
     const $ = id => root.querySelector('#'+id);
     const abort = new AbortController(), events = {signal:abort.signal};
     const full = !!task.fullbody;
@@ -54,6 +55,18 @@ window.MONC_INTRO = (() => {
         <p>${esc(date(version.submitted_at))} 제출</p>
         <button id="wiPlay">내 영상 보기</button><div id="wiPlayer"></div>
         ${feedUrl?`<p>${task.feed_shared?'같은 반 피드에 영상을 공유했어요. 공유를 꺼도 제출 기록은 남아요.':'이 영상은 현재 반 피드에 공유되지 않아요.'}</p><button id="wiFeed" class="ac-primary">반 피드에서 공유 관리 ${icon('arrow')}</button>`:''}
+        ${canRemove?`<div class="wi-remove">
+          <button id="wiRemove" aria-expanded="false" aria-controls="wiConfirm">${icon('trash')} 제출 영상 삭제</button>
+          <div id="wiConfirm" hidden role="group" aria-labelledby="wiQuestion">
+            <h2 id="wiQuestion">이 영상을 삭제할까요?</h2>
+            <p>영상은 복구할 수 없고, 다시 제출할 때까지 미제출로 표시돼요.${full?'':' 자기소개 원고는 남아요.'}</p>
+            ${task.feed_shared?'<p>반 피드에서 이 영상과 장면 댓글이 사라져요.</p>':''}
+            ${creditDay?`<p>영합각 심화 DAY ${esc(creditDay)}도 다시 제출하면 함께 인정돼요.</p>`:''}
+            <p class="wi-deadline">마감 후 다시 제출하면 지각으로 처리돼요.</p>
+            <div><button id="wiKeep">취소</button><button id="wiDelete">영상 삭제</button></div>
+            <p id="wiStatus" role="status"></p>
+          </div>
+        </div>`:''}
       </div>`:'<p>지금은 제출할 수 없는 미션이에요.</p>'}
       ${!full && (live || saved)?`<section class="wi-script">
         <div class="wi-line"><label for="acBody">자기소개 원고</label><span>나만 보기</span></div>
@@ -124,6 +137,51 @@ window.MONC_INTRO = (() => {
     });
     if($('wiFeed'))$('wiFeed').onclick=()=>location.href=feedUrl;
     if($('wiPlay'))$('wiPlay').onclick=()=>watch(version.media.id,$('wiPlayer'));
+    if($('wiRemove')){
+      function confirmRemoval(open){
+        $('wiConfirm').hidden=!open;
+        $('wiRemove').hidden=open;
+        $('wiRemove').setAttribute('aria-expanded',String(open));
+        status('');
+        $(open?'wiKeep':'wiRemove').focus();
+      }
+      $('wiRemove').onclick=()=>{
+        $('wiPlayer').querySelector('video')?.pause();
+        confirmRemoval(true);
+      };
+      $('wiKeep').onclick=()=>confirmRemoval(false);
+      $('wiConfirm').onkeydown=e=>{if(!busy && e.key==='Escape')confirmRemoval(false);};
+      $('wiDelete').onclick=async()=>{
+        if(busy)return;
+        busy=true;
+        const controls=[...root.querySelectorAll('button')];
+        controls.forEach(b=>b.disabled=true);
+        try{
+          if(!confirmed){
+            status('제출 영상을 삭제하고 있어요.');
+            const result=await api('withdraw_video',{work_id:work.id,version_id:version.id,revision:work.revision});
+            if(!result?.removed)throw Error('remove_failed');
+            confirmed=true;
+            $('wiPlayer').replaceChildren();
+          }
+          await done();
+          reset();
+          const next=$('wiStatus');
+          if(next)next.textContent=full?'삭제했어요. 새 영상을 올려 주세요.':'삭제했어요. 다시 촬영해 주세요.';
+        }catch(e){
+          if(confirmed){
+            $('wiDelete').textContent='다시 열기';
+            status('영상은 삭제됐어요. 제출 화면을 다시 열어 주세요.',true);
+          }else{
+            status(e.code==='40001'?'제출 기록이 바뀌었어요. 과제를 다시 열어 확인해 주세요.':
+              e.code==='42501'?friendly(e):'삭제 여부를 확인하지 못했어요. 과제를 다시 열어 확인해 주세요.',true);
+          }
+        }finally{
+          busy=false;
+          if(!abort.signal.aborted)controls.forEach(b=>b.disabled=confirmed && b.id!=='wiDelete' && b.id!=='wiBack');
+        }
+      };
+    }
     if(!live)return;
     const body=$('acBody');
     if(body)body.oninput=changed;
@@ -199,7 +257,7 @@ window.MONC_INTRO = (() => {
       $('wiReview').hidden=$('wiSubmit').hidden=false;
       $('wiOpen').classList.remove('ac-primary');
       $('wiOpen').textContent=full?'다시 선택':'다시 촬영';
-      $('wiHelp').textContent='제출 후에는 영상을 바꿀 수 없어요. 보관 기간은 2개월이에요.';
+      $('wiHelp').textContent='제출 후에도 영상을 삭제하고 다시 올릴 수 있어요. 보관 기간은 2개월이에요.';
       const amount=file.size<source.size ? size(source.size)+' → '+size(file.size) : size(file.size);
       status(amount+' · 소리와 화면을 확인해 주세요.');
     }

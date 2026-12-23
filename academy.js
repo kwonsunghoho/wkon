@@ -200,7 +200,8 @@
     const practice=!desk && boot.courses.some(c=>c.id===t.course_id && c.title==='원더몬크 · 관리자 테스트반');
     const canReview=desk&&!t.intro&&!t.fullbody&&vs.length&&!r?.published_at;
     if(!desk&&(t.intro||t.fullbody)){
-      window.MONC_INTRO.mount({root:$('acEditor'),task:t,work:w,version:v,lesson:advancedLesson(t),practice,canEdit,esc,date,changed,flush,api,
+      window.MONC_INTRO.mount({root:$('acEditor'),task:t,work:w,version:v,lesson:advancedLesson(t),practice,canEdit,
+        canRemove:current.can_remove_video===true,creditDay:current.credit_day,esc,date,changed,flush,api,
         leave:async()=>{current=null;dirty=false;$('acEditor').hidden=true;$('acList').hidden=false;await list();},
         done:async()=>{clearBackup();dirty=false;await open(t.id,current.enrollment_id);},
         backupKey:backupKey(),friendly});

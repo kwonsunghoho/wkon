@@ -398,7 +398,7 @@
     })();
     return _studentPromise;
   }
-  // 재학생 자가 신청(2026-09-16 오너 "따로 신청하면 내가 등업") — 마이페이지 한 곳에서 부른다.
+  // 재학생 자가 신청(2026-09-16 오너 "따로 신청하면 내가 등업") — 마이페이지와 재학생 전용 가입·인증에서 부른다.
   // 서버가 인증 여부를 다시 보고 '승인 대기' 줄을 만든다. 승인은 admin 몫.
   async function requestStudent() {
     const r = await callFree('request_student_status', {});

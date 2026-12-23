@@ -73,12 +73,16 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js"></script>
-  <script src="signup-flow.js?v=1"></script>
+  <script src="signup-flow.js?v=student-1"></script>
   <script>
     const flow = window.MONCSignup;
     const statusEl = document.getElementById('status');
     const kakao = document.getElementById('kakaoBtn');
     const google = document.getElementById('googleBtn');
+    if (flow.studentEntry) {
+      document.querySelector('#loginView h1').textContent = '재학생 신청';
+      document.querySelector('#loginView .sub').textContent = '기존 회원은 가입할 때 사용한 계정으로 로그인해 주세요. 처음이라면 가입과 신청을 한 번에 할 수 있어요.';
+    }
     function ready(message, error) {
       document.documentElement.classList.remove('has-session');
       kakao.disabled = google.disabled = false;
@@ -87,6 +91,13 @@
     }
     async function choose(provider) {
       if (kakao.disabled) return;
+      // 앱 안에서는 인증창을 열 수 없어 로그인 전에 신청 주소를 브라우저로 넘긴다.
+      if (flow.studentEntry && window.MONC_INAPP) {
+        if (!window.MONC_INAPP_OPEN?.(new URL(flow.destination, location.href).href)) {
+          ready('휴대폰 인증을 위해 ' + (window.MONC_INAPP_HOWTO || '외부 브라우저에서 열어 주세요.'));
+        }
+        return;
+      }
       kakao.disabled = google.disabled = true;
       statusEl.classList.remove('err');
       statusEl.textContent = '로그인 창을 여는 중이에요…';
