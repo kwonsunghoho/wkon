@@ -1,0 +1,173 @@
+// 운영 통신을 차단하고 관리자 화면의 회원 탭을 검증한다.
+// node scripts/admin-members-tests.cjs [playwright 모듈 경로] [브라우저 채널] [화면 저장 폴더]
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {chromium}=require(process.argv[2]||'playwright');
+const tag=process.argv[4],root=path.resolve(__dirname,'..');
+const read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const base='http://127.0.0.1:5531';
+const fx=read('scripts/online-course-admin-fixture.js').split(" document.addEventListener('DOMContentLoaded'")[0]+'})();';
+function seed(){
+window.calls=[];MONC.requireSession=MONC.getSession;MONC.getProfile=MONC.getMyProfile;
+MONC.applicationProgramKeys=()=>[];MONC.isLiveApplication=a=>true;
+const date=new Date().toISOString();
+const old=MONC.sb.from;
+const d={member_tags:[],member_notes:[]};
+const names='김서연 이지우 박하은 최유진 정민서 윤지민 장유나 한지율 강서현 조아린 박유림 임가은 한예슬 오유나'.split(' ');
+const when=i=>new Date(Date.now()-i*790000).toISOString();
+d.members=Array.from({length:126},(_,i)=>({id:'x'+i,name:names[i%names.length],phone:'0100000'+(4827+i),email:'member'+(i+1)+'@example.org',role:i===17?'admin':'member',verified_at:i===4?null:date,cohort_id:i%7===1||i%7===2?null:'c'+i%2,archived_at:i===125?date:null,created_at:when(i)}));
+d.cohorts=[{id:'c0',name:'보신각 12기'},{id:'c1',name:'댄특완 6기'}];
+d.academy_students=[0,1,2,3,4,125].map(i=>({name:names[i%14],phone_norm:d.members[i].phone,status:i===1?'pending':'approved',valid_until:i===2?'2000-01-01':'2099-01-01',created_at:when(i)}));
+d.applications=d.members.filter((m,i)=>i<6||i%7===1).map((m,i)=>({id:'a'+i,member_id:i===5?null:m.id,phone:m.phone,name:m.name,challenges:[{challenge:'expression',round:'4'}],created_at:m.created_at,total_price:i===3?0:79000,paid:i===0,payment_status:['paid','pending','refunded','free','pending','paid'][i]||'pending'}));
+d.credit_ledger=d.members.map((m,i)=>({member_id:m.id,delta:i%4*8+3,reason:i===6?'purchase':'admin_grant',created_at:m.created_at}));
+d.lab_purchases=[{user_id:'x7',amount:4900},{user_id:'x8',amount:0}];
+d.challenge_submissions=d.members.filter((m,i)=>i%3===0).map(m=>({member_id:m.id,created_at:m.created_at}));
+d.answers=d.members.flatMap((m,i)=>Array.from({length:i%4},()=>({member_id:m.id,updated_at:m.created_at})));
+d.member_segments=[{id:'s1',name:'미입금 확인',rule:{all:[{k:'unpaid',op:'eq',v:true}]}}];
+window.__onlineOrders=Array.from({length:22},(_,i)=>({payment_id:'o'+i,member_id:'x'+(i===21?9:10),state:i===21?'paid':'pending',amount:59000,title:'시범 강의',created_at:date}));
+d.program_enrollments=[{member_id:'x11',source:'purchase'},{member_id:'x12',source:'admin'}];
+d.applications.push(...[{member_id:'x13',pay_method:'test',payment_status:'paid',total_price:3000},{member_id:'x14',payment_status:'failed',total_price:4000},{member_id:'x15',payment_status:'partial_refunded',total_price:8000},{member_id:'x16',payment_status:'paid',total_price:0}].map((a,i)=>({...a,id:'other'+i,created_at:when(13+i),challenges:[]})));
+
+MONC.sb.from=k=>{
+ if(!d[k])return old(k);
+ let rows=d[k],patch;
+ const q=new Proxy({}, {get(_,key){
+   if(key==='eq')return (col,v)=>{rows=rows.filter(r=>r[col]===v);return q};
+   if(key==='in')return (col,vs)=>{rows=rows.filter(r=>vs.includes(r[col]));return q};
+   if(key==='insert')return row=>{d[k].push({...row,created_at:date});return q};
+   if(key==='update')return obj=>{patch=obj;return q};
+   if(key==='then')return resolve=>{
+     if(patch)rows.forEach(r=>Object.assign(r,patch));
+     resolve({data:rows,error:null,count:rows.length});
+   };
+   return ()=>q;
+ }});
+ return q;
+};
+MONC.sb.rpc=async(k,b={})=>{
+window.calls.push([k,b.p_action||b.action]);
+let data=[];
+if(k==='operations_api')data={allowed:true,work:true,management:true,register:true,plan_class:true,teacher:true,intake:true,revenue:true,targets:3};
+if(k==='admin_activity_series')data=Array.from({length:90},(_,i)=>({day:new Date(Date.now()+(i-89)*86400000).toISOString().slice(0,10),materials:i%8,applications:i%4,moderation:i%7,signups:i%5}));
+if(k==='wonder_catalog')data=[{slug:'wonder-1',name:'원더몬크 1기',phase:'closed',open:false},{slug:'next-2',name:'면접 실전반',phase:'open',open:true}];
+if(k.includes('community'))data={ok:true,items:[],proofs:7,reports:12,posts:3246,assessed:265,studies:24};
+const prog={id:'w1',slug:'wonder-1',name:'원더몬크 1기',policy:{course:'wondermonc'},phase:'closed'};
+if(k==='is_admin')data=true;
+if(k==='flight_api')data={eligible:12,rounds:[]};
+if(k==='operations_api'){
+if(b.p_action==='access')Object.assign(data,{staff_admin:true,courses:['원더몬크','정규반'],schedule:true});
+else if(b.p_action==='bootstrap')data={allowed:true,management:true,plan_class:true,register:true,teacher:true,schedule:true,me:'m1',staff:[{id:'m1',name:'박선생'}]};
+else data={items:[],days:[],staff:[]};
+}
+if(k==='academy_api')data=b.p_action==='bootstrap'?{teacher:true,plan_class:true,register:true,courses:[],enrollments:[],staff:[]}:Object.assign([],{items:[]});
+if(k==='wonder_api')data=b.p_action==='home'?{admin:true,desks:[prog],programs:[prog]}:b.p_action==='desk'?{program:prog,rows:[],groups:[],staff:[],judges:[],applications:[],teachers:[]}:[];
+return {data,error:null};
+};
+}
+const errors=[];
+async function open(b,w,site='admin.html'){
+const p=await b.newPage({viewport:{width:w,height:880},locale:'ko-KR',reducedMotion:'reduce'});
+p.setDefaultTimeout(20000);p.on('pageerror',err=>{console.log('ERROR',w,err.stack?.slice(0,220));errors.push(err.message)});p.on('dialog',d=>d.dismiss());
+await p.route('**/*',r=>{
+let u=new URL(r.request().url()),f=decodeURIComponent(u.pathname.slice(1));
+if(u.origin!==base||f.includes('..')||f.includes('supabase-config')||r.request().method()!=='GET')return r.abort();
+if(f.endsWith('.html')&&fs.existsSync(path.join(root,f))){
+const src=read(f).replace(/<script\b[^>]*src="(?:https:[^"]+|supabase-config\.js[^"]*|pay-methods\.js[^"]*)"[^>]*><\/script>/g,'');
+return r.fulfill({contentType:'text/html',body:src.replace('<head>',()=>'<head><script>'+fx+';('+seed.toString()+')()</script>')})
+}
+if(fs.existsSync(path.join(root,f))&&fs.statSync(path.join(root,f)).isFile())return r.fulfill({path:path.join(root,f)});return r.abort();
+});
+await p.goto(base+'/'+site);await p.waitForTimeout(380);await p.evaluate(()=>document.fonts.ready);return p;
+}
+async function run(b,w){
+const p=await open(b,w);p.setDefaultTimeout(5000);
+const ids=()=>p.evaluate(()=>[...visibleIds].sort());
+const view=v=>p.click('[data-view='+v+']');
+const scope=s=>p.click('[data-scope='+s+']');
+await p.evaluate(()=>document.querySelector('.tabbtn[data-tab="members"]').click());
+await p.waitForFunction(()=>roster.finished&&tierReady());
+const snap=async name=>{
+await p.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+if(tag)await p.screenshot({path:tag+'/'+w+'-'+name+'.png'});
+const r=await p.evaluate(()=>{const table=document.querySelector('#mlist'), row=document.querySelector('.minfo'),d=document.querySelector('#mrDrawer');const list=[...document.querySelectorAll(d.open?'#mrDrawer *':'#layout>.side *')].filter(e=>e.offsetWidth&&e.scrollWidth>e.clientWidth+2&&e.clientWidth&&getComputedStyle(e).overflowX==='visible'&&!e.matches('input,select')&&!e.closest('details:not([open])'));return [document.documentElement.scrollWidth-innerWidth,table.clientWidth,row?.clientWidth,list.slice(0,5).map(e=>e.tagName+'.'+(e.id||e.className)+':'+(e.scrollWidth-e.clientWidth))]});
+assert.equal(r[0],0);assert.deepEqual(r[3],[],w+" "+name+" 넘침");
+};
+assert.equal(await p.locator('.mitem').count(),100);
+await snap('A');
+await p.check('#selAll');assert.equal(await p.evaluate(()=>selected.size),125);
+await view('board');assert.equal(await p.evaluate(()=>selected.size),125);
+await p.uncheck('#selAll');
+await snap('C');
+assert.equal(await p.evaluate(()=>new Set(Array.from(document.querySelectorAll('.mitem'),e=>e.dataset.id)).size===document.querySelectorAll('.mitem').length),true);
+await p.locator('[data-more]').first().click();
+await p.locator('.mchk').first().check();
+assert.equal(await p.evaluate(()=>selected.size),1);
+await view('table');assert.equal(await p.locator('.mchk:checked').count(),1);
+await p.click('#mMoreBtn');assert.equal(await p.locator('.mitem').count(),125);
+await scope('students');assert.deepEqual(await ids(),['x0','x3']);await snap('students');
+await scope('paid');assert.deepEqual(await ids(),['x0','x2','x5','x6','x7','x9','x11','x15'].sort());await snap('paid');
+await p.fill('#search','4829');assert.deepEqual(await ids(),['x2']);
+await view('board');assert.deepEqual(await ids(),['x2']);
+await p.click('#mrReset');await view('table');
+await p.selectOption('#mSegCohort','c0');
+assert.equal(await p.evaluate(()=>visibleIds.every(id=>members.find(m=>m.id===id).cohort_id==='c0')),true);
+await p.click('#mrReset');
+await p.selectOption('#mFilter','seg:s1');
+assert.equal(await p.isChecked('#mSegUnpaid'),true);
+await p.click('#mrReset');
+await scope('archive');assert.deepEqual(await ids(),['x125']);await p.check('#selAll');assert(await p.isVisible('#bulkUnarchive'));
+await scope('all');assert.equal(await p.evaluate(()=>selected.size),0);
+await p.click('[data-fold=stuFold]');await p.waitForSelector('[data-stu-del]');await snap('approval');
+await p.click('[data-fold=stuFold]');
+await p.click('.minfo[data-id=x0]');await p.waitForSelector('#fName',{state:'attached'});await snap('detail');
+await p.click('#mrNext');await p.waitForFunction(()=>document.querySelector('#fName')?.value==='이지우');
+await p.click('#mrPrev');await p.waitForFunction(()=>document.querySelector('#fName')?.value==='김서연');
+await p.keyboard.press('Escape');assert(!await p.isVisible('#mrDrawer'));
+await p.selectOption('#mrSort','name');await p.fill('#search','가짜회원');assert(await p.isDisabled('#selAll'));await p.click('#mrReset');
+
+await p.click('[data-fold=stuFold]');await p.click('[data-stu-ok]');
+await p.waitForFunction(()=>document.querySelector('#mrStudents').textContent==='3');
+await p.click('[data-fold=stuFold]');
+await p.click('.minfo[data-id=x1]');await p.waitForSelector('#fName',{state:'attached'});
+await p.click('#appsInDetail [data-appfield=paid]');
+await p.waitForFunction(()=>document.querySelector('#mrPaid').textContent==='9');
+await p.fill('#mtagNew','상담');await p.click('#mtagAdd');
+await p.waitForSelector('[data-tagdel]');
+await p.fill('#mmemoBody','상담 완료');await p.click('#mmemoSave');
+await p.waitForSelector('[data-notedel]');
+await p.evaluate(()=>{document.querySelector('#fName').value='수정 확인';document.querySelector('#saveProfile').click()});
+await p.waitForFunction(()=>members.find(m=>m.id==='x1').name==='수정 확인');
+await p.click('#mrClose');
+await p.fill('#search','수정 확인');assert.deepEqual(await ids(),['x1']);
+await p.click('#mrReset');
+// 확인 창을 수락해도 위의 가상 표에만 반영된다.
+p.removeAllListeners('dialog');
+p.on('dialog', d=>d.accept());
+await p.fill('#search','수정 확인');
+await p.check('#selAll');
+await p.selectOption('#bulkCohort','c0');
+await p.click('#bulkAssign');
+await p.waitForFunction(()=>members.find(m=>m.id==='x1').cohort_id==='c0');
+await p.check('#selAll');await p.click('#bulkArchive');
+await p.waitForFunction(()=>!!members.find(m=>m.id==='x1').archived_at);
+await scope('archive');assert.deepEqual(await ids(),['x1','x125']);
+await p.check('.mchk[data-id="x1"]');await p.click('#bulkUnarchive');
+await p.waitForFunction(()=>!members.find(m=>m.id==='x1').archived_at);
+await scope('all');
+await p.fill('#search','4844');assert.deepEqual(await ids(),['x17']);
+await p.check('#selAll');await p.click('#bulkArchive');
+assert.equal(await p.evaluate(()=>members.find(m=>m.id==='x17').archived_at),null);
+await p.click('#mrReset');
+await p.evaluate(()=>{roster.studentError=true;_appLabTrunc=true;renderMemberList()});
+await scope('paid');assert(await p.isVisible('#mrStatus'));assert(await p.isDisabled('#selAll'));
+await scope('students');assert(await p.isDisabled('#selAll'));
+assert.deepEqual(errors,[]);await p.close();console.log(w,'passed');
+}
+(async()=>{
+ if(tag)fs.mkdirSync(tag,{recursive:true});
+ const b=await chromium.launch({headless:true,channel:process.argv[3]||undefined});
+ try{
+  const widths=[375,768,1280,320,1024,1440];
+  for(let i=0;i<widths.length;i+=3)await Promise.all(widths.slice(i,i+3).map(w=>run(b,w)));
+ }finally{await b.close()}
+})();

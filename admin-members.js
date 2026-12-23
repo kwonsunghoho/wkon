@@ -1,0 +1,270 @@
+/* 회원 목록과 업무 보드는 같은 필터·선택·상세 화면을 쓴다. 원본 데이터는 admin.html에서 관리한다. */
+const roster = (() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const root = $('layout'), drawer = $('mrDrawer');
+  const labels = ['미입금', '기수 미배정', '미제출', '그 외 회원'];
+  const page = 12;
+  const api = {scope:'all', started:false, creditsLoaded:false, version:0};
+  let board = false, limits = [], order = [], receipts = new Map(), students = new Set();
+  const free = new Set(), paid = new Set();
+  const today = () => new Date(Date.now() + 9*3600000).toISOString().slice(0,10);
+  const num = n => n.toLocaleString('ko-KR');
+  const all = selector => [...root.querySelectorAll(selector)];
+
+  async function load() {
+    api.started = true;
+    // 대시보드의 승인 대기와 별개로 회원 탭에서만 명단과 구매 원장을 읽는다.
+    await Promise.allSettled([
+      loadStudents(),
+      _appLabLoaded ? null : loadAppLab(),
+      window.MONCOnlineRefunds.load()
+    ]);
+    api.finished = true;
+    renderMemberList();
+  }
+
+  function index(credits) {
+    const day = today();
+    const active = new Set((_students || []).filter(s => s.status === 'approved' && s.valid_until >= day).map(s => s.phone_norm));
+    students = new Set();
+    const owners = new Map();
+    free.clear(); paid.clear();
+    for (const m of members) {
+      const phone = stuNorm(m.phone);
+      if (!phone) continue;
+      if (m.verified_at && active.has(phone)) students.add(m.id);
+      // 과거 비회원 신청은 번호가 한 계정에만 일치할 때 연결한다.
+      owners.set(phone, owners.has(phone) ? null : m.id);
+    }
+    receipts = new Map();
+    function add(id, source) {
+      if (!id) return;
+      if (!receipts.has(id)) receipts.set(id, new Set());
+      receipts.get(id).add(source);
+    }
+    for (const a of _apps) {
+      const id = a.member_id || owners.get(stuNorm(a.phone));
+      if (a.pay_method === 'test' || ['cancelled','canceled','failed'].includes(a.payment_status)) continue;
+      if (appFree(a)) { if (!a.refunded) free.add(id); continue; }
+      if (!(appPaid(a) || a.refunded)) continue;
+      if (!(Number(a.paid_amount) > 0 || Number(a.total_price) > 0 || (a.total_price == null && a.paid_amount == null))) continue;
+      if (!a.refunded && a.payment_status !== 'refunded') paid.add(id);
+      add(id, a.member_id ? '신청' : '신청(번호 일치)');
+    }
+    _programBuyers.forEach(id => add(id, '답변 프로그램'));
+    credits?.purchase.forEach(id => add(id, '크레딧'));
+    for (const p of _appLab) if (p.amount > 0) add(p.user_id, '자료');
+    for (const o of window.MONCOnlineRefunds.applications()) {
+      if (o.total_price > 0 && (o.paid || o.refunded || o.payment_status === 'refund_required')) add(o.member_id, '온라인 강의');
+    }
+  }
+
+  function clear() {
+    api.scope = 'all';
+    _mFilter = $('mFilter').value = 'all';
+    $('search').value = '';
+    _cond = {cohort:'', unpaid:false, noSub:false, idleDays:0, tag:''};
+    syncCondUI();
+    selected.clear();
+    $('mSegFold').open = false;
+  }
+
+  function position() {
+    const i = order.indexOf(currentId);
+    $('mrPosition').textContent = i < 0 ? '회원 상세' : num(i+1) + ' / ' + num(order.length);
+    $('mrPrev').disabled = i <= 0;
+    $('mrNext').disabled = i < 0 || i === order.length - 1;
+    if ($('mrFacts')) {
+      const facts = [];
+      if (students.has(currentId)) facts.push('재학생');
+      if (receipts.has(currentId)) facts.push('결제 이력 · ' + [...receipts.get(currentId)].join(', '));
+      $('mrFacts').textContent = facts.join('  /  ');
+    }
+  }
+  function open(id) {
+    currentId = id;
+    if (!drawer.open) drawer.showModal();
+    drawer.scrollTop = 0;
+    position();
+    return ++api.version;
+  }
+  function close() {
+    if (!drawer.open) return;
+    const id = currentId;
+    ++api.version;
+    currentId = null;
+    drawer.close();
+    $('detail').replaceChildren();
+    const target = $('mlist').querySelector('.minfo[data-id="'+ CSS.escape(id) +'"]');
+    (target || $('search')).focus({preventScroll:true});
+    if (target && (target.getBoundingClientRect().top < 0 || target.getBoundingClientRect().bottom > innerHeight)) {
+      target.scrollIntoView({block:'nearest'});
+    }
+  }
+  function refreshDetail(id, version) {
+    if (api.version !== version || currentId !== id) return;
+    renderMemberList();
+    selectMember(id);
+  }
+  $('mrPrev').onclick = () => selectMember(order[order.indexOf(currentId)-1]);
+  $('mrNext').onclick = () => selectMember(order[order.indexOf(currentId)+1]);
+  $('mrClose').onclick = close;
+  drawer.oncancel = e => { e.preventDefault(); close(); };
+  drawer.onclick = e => { if (e.target === drawer && e.clientX < drawer.getBoundingClientRect().left) close(); };
+
+  function render({list, arcN, wantArc, appIdx, credIdx, tierOf, flagOf, seenOf}) {
+    index(credIdx);
+    const scope = wantArc ? 'archive' : api.scope;
+    const active = members.filter(m => !isArchived(m));
+    const missing = [];
+    if (!_appsLoaded || _appsTruncated || _loadErr['신청']) missing.push('신청');
+    if (!api.creditsLoaded) missing.push('크레딧');
+    if (!_actReady || _actMiss.includes('이용권')) missing.push('답변 프로그램');
+    if (!_appLabLoaded || _appLabTrunc) missing.push('자료');
+    if (!window.MONCOnlineRefunds.ready()) missing.push('온라인 강의');
+    const incomplete = scope === 'paid' && missing.length || scope === 'students' && (!_students || api.studentError);
+    const errors = [];
+    if (_loadErr['회원']) errors.push('회원 목록을 읽지 못했습니다.');
+    if (_membersTruncated) errors.push('일부 회원만 불러왔습니다. 인원과 목록이 실제보다 적습니다.');
+    if (api.studentError) errors.push('재학생 명단을 모두 읽지 못했습니다.');
+    if (api.finished && missing.length && (scope === 'paid' || api.creditError || _loadErr['신청'] || _appsTruncated)) {
+      errors.push('결제 이력 일부를 확인할 수 없습니다 (' + missing.join(', ') + ').');
+    }
+    if (_actMiss.length) errors.push(_actMiss.join(', ') + ' 조회가 불완전합니다.');
+    $('mrStatus').hidden = !errors.length;
+    $('mrStatus').textContent = errors.join(' ') + (errors.length ? ' 새로고침 후 다시 확인하세요.' : '');
+    $('mCount').textContent = num(active.length);
+    $('mrStudents').textContent = !_students || api.studentError ? '–' : num(active.filter(m => students.has(m.id)).length);
+    $('mrPaid').textContent = missing.length ? (api.finished && _actReady && (api.creditsLoaded || api.creditError) ? '확인 필요' : '–') : num(active.filter(m => receipts.has(m.id)).length);
+    $('mrArchive').textContent = num(arcN);
+    const pending = _students?.filter(s => s.status === 'pending').length;
+    $('mrPending').textContent = pending ? '승인 대기 ' + num(pending) : '';
+    all('[data-scope]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === scope));
+    all('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (board ? 'board' : 'table')));
+    if (scope === 'students') list = list.filter(m => students.has(m.id));
+    if (scope === 'paid') list = list.filter(m => receipts.has(m.id));
+    if (_loadErr['회원']) list = [];
+    if ($('mrSort').value === 'name') list.sort((a,b) => (a.name || '힣').localeCompare(b.name || '힣','ko'));
+    if ($('mrSort').value === 'seen') list.sort((a,b) => seenOf.get(b.id) - seenOf.get(a.id));
+    visibleIds = list.map(m => m.id);
+    const visible = new Set(visibleIds);
+    for (const id of selected) if (!visible.has(id)) selected.delete(id);
+    const locked = !!incomplete || !!_loadErr['회원'] || !list.length || _membersTruncated;
+    $('selAll').disabled = locked;
+    $('mrResult').textContent = (incomplete ? '확인된 ' : '') + num(list.length) + '명';
+    const hint = [];
+    if (scope === 'students') hint.push('본인인증을 마치고 재학생 승인이 유효한 회원입니다.');
+    if (scope === 'paid') hint.push('신청·온라인 강의·답변 프로그램·자료·크레딧 결제 기준입니다. 환불 포함, 무료·무상 지급 제외.');
+    if (board) hint.push('미입금 → 기수 미배정 → 미제출 순으로 한 곳에만 표시합니다.');
+    $('mrHint').textContent = hint.join(' ');
+    $('mrHint').hidden = !hint.length;
+    const names = new Map(cohorts.map(c => [c.id,c.name]));
+    const ready = tierReady();
+    const subs = _actReady && !_actMiss.includes('챌린지 제출물');
+    const answers = _actReady && !_actMiss.includes('저장한 답변');
+    const lanes = labels.map(() => []);
+    const due = m => (appIdx?.dueByMember.get(m.id)||0) + (appIdx?.dueByPhone.get(stuNorm(m.phone))||0);
+
+    function item(m, lane) {
+      const id = esc(m.id), name = esc(m.name || '이름 없음');
+      const badge = mBadges(flagOf.get(m.id), m, ready ? tierOf.get(m.id) : null);
+      const role = m.is_owner ? '오너' : m.role === 'admin' ? '관리자' : '';
+      const phone = esc(m.phone ? stuFmt(stuNorm(m.phone)) || m.phone : '번호 없음');
+      const email = esc(m.email || '이메일 없음');
+      const cohort = m.cohort_id ? esc(names.get(m.cohort_id) || '기수 확인 중') : '<span class="mr-none">미배정</span>';
+      const status = !appIdx ? '–' : due(m) ? '<span class="mr-due">미입금 ' + due(m) + '건</span>'
+        : paid.has(m.id) ? '입금 완료' : free.has(m.id) ? '무료 신청' : receipts.has(m.id) ? '결제 이력' : '–';
+      const when = esc(seenLabel(seenOf.get(m.id)) || '–');
+      const who = '<span class="mr-name"><b>' + name + '</b>' + (role ? '<small>'+role+'</small>' : '') + (students.has(m.id) ? '<small>재학생</small>' : '') + '</span>';
+      const badges = '<span class="mr-state">' + badge + '</span>';
+      const contact = '<span class="mr-contact">' + phone + '<small title="' + email + '">' + email + '</small></span>';
+      const body = board
+        ? who + badges + '<span class="mr-task">' + (lane === 0 ? status + ' · ' : '') + cohort + (lane === 2 ? ' · 제출 0건' : '') + '</span>' + contact + '<span class="mr-time">'+when+'</span>'
+        : who + contact + badges + '<span class="mr-class">'+cohort+'</span><span class="mr-pay">'+status+'</span>'
+          + '<span class="mr-stat"><span class="mr-sr">제출 </span>'+(subs ? num(_subCount.get(m.id)||0) : '–')+'</span>'
+          + '<span class="mr-stat"><span class="mr-sr">답변 </span>'+(answers ? num(_ansCount.get(m.id)||0) : '–')+'</span>'
+          + '<span class="mr-stat"><span class="mr-sr">크레딧 </span>'+(api.creditsLoaded ? num(_credBal.get(m.id)||0) : '–')+'</span>'
+          + '<span class="mr-time">'+when+'</span>';
+      return '<li class="mitem" data-id="'+id+'"><input type="checkbox" class="mchk" data-id="'+id+'" aria-label="'+name+' 선택" '+(selected.has(m.id)?'checked':'')+'>'
+        + '<button class="minfo '+(board?'':'mr-grid')+'" data-id="'+id+'" aria-haspopup="dialog">'+body+'</button></li>';
+    }
+    const host = $('mlist'), more = $('mMore');
+    more.hidden = true;
+    host.classList.toggle('mr-board', board);
+    $('mrColumns').hidden = board || !list.length;
+    $('mrLanes').hidden = !board || !list.length;
+    order = visibleIds;
+    if (!list.length) {
+      const wait = incomplete || (!ready && !['all','archived'].includes(_mFilter));
+      const msg = wait || _loadErr['회원'] ? (errors.length ? '명단을 확인할 수 없습니다.' : '회원 정보를 확인하고 있습니다…')
+        : wantArc && !arcN ? '보관한 회원이 없습니다.' : '조건에 맞는 회원이 없습니다.';
+      host.innerHTML = '<li class="mr-empty">'+msg+'</li>';
+    } else if (board) {
+      for (const m of list) {
+        const lane = due(m) ? 0 : !m.cohort_id ? 1 : subs && !_subCount.get(m.id) ? 2 : 3;
+        lanes[lane].push(m);
+      }
+      order = lanes.flat().map(m => m.id);
+      $('mrLanes').innerHTML = labels.map((title,i) => '<button data-jump="'+i+'">'+title+' <b>'+num(lanes[i].length)+'</b></button>').join('');
+      host.innerHTML = lanes.map((rows,i) => {
+        const n = limits[i] || page;
+        const cards = rows.slice(0,n).map(m => item(m,i)).join('');
+        return '<li class="mr-lane" id="mrLane'+i+'"><h3>'+labels[i]+' <span>'+num(rows.length)+'</span></h3><ul>'
+          + (cards || '<li class="mr-empty">해당 회원 없음</li>') + '</ul>'
+          + (n < rows.length ? '<button class="mr-more" data-more="'+i+'">더 보기 · '+num(rows.length-n)+'명 남음</button>' : '')+'</li>';
+      }).join('');
+    } else {
+      host.innerHTML = list.slice(0,_mShown).map(m => item(m)).join('');
+      if (list.length > _mShown) {
+        more.hidden = false;
+        more.innerHTML = '<span>'+num(_mShown)+' / '+num(list.length)+'명 표시</span><button class="btn btn-ghost btn-sm" id="mMoreBtn">더 보기</button>';
+      }
+    }
+    syncBulkUI();
+    if (drawer.open) position();
+  }
+  root.addEventListener('change', e => {
+    const el = e.target;
+    if (el.matches('.mchk')) {
+      if (el.checked) selected.add(el.dataset.id);
+      else selected.delete(el.dataset.id);
+      syncBulkUI();
+    }
+  });
+  $('mrSort').onchange = () => mReset();
+  $('mrReset').onclick = () => { clear(); mReset(); };
+  all('[data-fold]').forEach(b => {
+    const fold = $(b.dataset.fold);
+    b.setAttribute('aria-controls',fold.id);
+    b.setAttribute('aria-expanded',fold.open);
+    fold.addEventListener('toggle', () => b.setAttribute('aria-expanded',fold.open));
+    b.onclick = () => { fold.open = !fold.open; };
+  });
+  all('[data-scope]').forEach(b => b.onclick = () => {
+    const scope = b.dataset.scope;
+    if (scope === 'archive' || _mFilter === 'archived') {
+      clear();
+      if (scope === 'archive') _mFilter = $('mFilter').value = 'archived';
+    }
+    api.scope = scope === 'archive' ? 'all' : scope;
+    mReset();
+  });
+  all('[data-view]').forEach(b => b.onclick = () => {
+    board = b.dataset.view === 'board';
+    renderMemberList();
+  });
+  root.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.matches('.minfo')) selectMember(b.dataset.id);
+    if (b.id === 'mMoreBtn') { _mShown += M_PAGE; renderMemberList(); }
+    if (b.dataset.more != null) {
+      const i = +b.dataset.more;
+      limits[i] = (limits[i] || page) + page;
+      renderMemberList();
+    }
+    if (b.dataset.jump != null) $('mrLane'+b.dataset.jump).scrollIntoView({block:'start'});
+  });
+  return Object.assign(api, {today, load, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
+})();
