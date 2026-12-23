@@ -70,6 +70,83 @@ const roster = (() => {
     $('mSegFold').open = false;
   }
 
+  // 표·보드에서 실제로 보고 있던 순서를 유지한다. 명단 검색은 원래 화면의 필터를 바꾸지 않는다.
+  const people = $('mrPeople'), find = $('mrFind'), toggle = $('mrSwitch');
+  const narrow = matchMedia('(max-width: 819px)');
+  const batch = 80;
+  let railRows = [], railEnd = 0, railMap = new Map(), classNames = new Map();
+  function appendPeople() {
+    const rows = railRows.slice(railEnd,railEnd+batch);
+    if (!rows.length) return;
+    railEnd += rows.length;
+    people.insertAdjacentHTML('beforeend', rows.map(m => {
+      const phone = m.phone ? stuFmt(stuNorm(m.phone)) || m.phone : m.email || '연락처 없음';
+      const group = m.cohort_id ? classNames.get(m.cohort_id) || '기수 확인 중' : '기수 미배정';
+      return '<button type="button" data-person="'+esc(m.id)+'" aria-current="'+(m.id === currentId)+'">'
+        + '<strong>'+esc(m.name || '이름 없음')+'</strong>'
+        + (students.has(m.id) ? '<small>재학생</small>' : '')
+        + '<span>'+esc(phone)+'</span><span>'+esc(group)+'</span></button>';
+    }).join(''));
+  }
+  function highlight(reveal) {
+    const prev = people.querySelector('[aria-current=true]');
+    if (prev) prev.setAttribute('aria-current','false');
+    const idx = railRows.findIndex(m => m.id === currentId);
+    if (idx < 0) return;
+    while (idx >= railEnd) appendPeople();
+    const row = people.children[idx];
+    row.setAttribute('aria-current','true');
+    if (!reveal || !people.clientHeight) return;
+    const box = people.getBoundingClientRect(), rect = row.getBoundingClientRect();
+    if (rect.top < box.top || rect.bottom > box.bottom) {
+      people.scrollTop += rect.top - box.top - (box.height - rect.height)/2;
+    }
+  }
+  function populate(keepScroll = false) {
+    const y = keepScroll ? people.scrollTop : 0;
+    const q = find.value.trim().toLowerCase(), digits = stuNorm(q);
+    railRows = order.map(id => railMap.get(id)).filter(m => m && (!q ||
+      (m.name || '').toLowerCase().includes(q) || (m.email || '').toLowerCase().includes(q)
+      || (digits && stuNorm(m.phone).includes(digits))));
+    $('mrRailCount').textContent = num(railRows.length)+'명';
+    people.replaceChildren();
+    const end = keepScroll ? Math.min(railRows.length,railEnd) : 0;
+    railEnd = 0;
+    do { appendPeople(); } while (railEnd < end);
+    if (!railRows.length) people.innerHTML = '<p class="mr-empty">조건에 맞는 회원이 없습니다.</p>';
+    people.scrollTop = y;
+    highlight(!keepScroll && !q);
+  }
+  function syncRail(keepScroll) {
+    railMap = new Map(members.map(m => [m.id,m]));
+    classNames = new Map(cohorts.map(c => [c.id,c.name]));
+    populate(keepScroll);
+  }
+  function showPeople(on) {
+    drawer.classList.toggle('show-people',on);
+    toggle.textContent = on ? '상세' : '명단';
+    toggle.setAttribute('aria-expanded',String(on));
+    if (on) highlight(true);
+  }
+  narrow.addEventListener('change', () => { showPeople(false); highlight(true); });
+  toggle.onclick = () => showPeople(!drawer.classList.contains('show-people'));
+  find.oninput = () => populate();
+  people.onscroll = () => {
+    if (people.scrollHeight - people.scrollTop - people.clientHeight < 480) appendPeople();
+  };
+  people.onclick = event => {
+    const row = event.target.closest('[data-person]');
+    if (!row) return;
+    if (row.dataset.person !== currentId) selectMember(row.dataset.person);
+    else showPeople(false);
+    if (narrow.matches) toggle.focus({preventScroll:true});
+  };
+  function move(offset) {
+    const id = order[order.indexOf(currentId)+offset];
+    if (!id) return;
+    if (find.value) { find.value = ''; populate(); }
+    selectMember(id);
+  }
   function position() {
     const i = order.indexOf(currentId);
     $('mrPosition').textContent = i < 0 ? '회원 상세' : num(i+1) + ' / ' + num(order.length);
@@ -84,8 +161,13 @@ const roster = (() => {
   }
   function open(id) {
     currentId = id;
-    if (!drawer.open) drawer.showModal();
-    drawer.scrollTop = 0;
+    showPeople(false);
+    if (!drawer.open) {
+      drawer.showModal();
+      find.value = '';
+      syncRail(false);
+    } else highlight(true);
+    $('detail').scrollTop = 0;
     position();
     return ++api.version;
   }
@@ -95,6 +177,10 @@ const roster = (() => {
     ++api.version;
     currentId = null;
     drawer.close();
+    people.replaceChildren();
+    railRows = [];
+    railMap.clear();
+    railEnd = 0;
     $('detail').replaceChildren();
     const target = $('mlist').querySelector('.minfo[data-id="'+ CSS.escape(id) +'"]');
     (target || $('search')).focus({preventScroll:true});
@@ -107,11 +193,14 @@ const roster = (() => {
     renderMemberList();
     selectMember(id);
   }
-  $('mrPrev').onclick = () => selectMember(order[order.indexOf(currentId)-1]);
-  $('mrNext').onclick = () => selectMember(order[order.indexOf(currentId)+1]);
+  $('mrPrev').onclick = () => move(-1);
+  $('mrNext').onclick = () => move(1);
   $('mrClose').onclick = close;
-  drawer.oncancel = e => { e.preventDefault(); close(); };
-  drawer.onclick = e => { if (e.target === drawer && e.clientX < drawer.getBoundingClientRect().left) close(); };
+  drawer.oncancel = e => {
+    e.preventDefault();
+    if (drawer.classList.contains('show-people')) { showPeople(false); toggle.focus(); }
+    else close();
+  };
 
   function render({list, arcN, wantArc, appIdx, credIdx, tierOf, flagOf, seenOf}) {
     index(credIdx);
@@ -222,7 +311,7 @@ const roster = (() => {
       }
     }
     syncBulkUI();
-    if (drawer.open) position();
+    if (drawer.open) { syncRail(true); position(); }
   }
   root.addEventListener('change', e => {
     const el = e.target;
