@@ -19,6 +19,9 @@ window.MONCSignup = (() => {
   if (requested) write(returnKey, requested);
   const destination = requested || safeReturn(read(returnKey));
 
+  const studentEntry = destination.split(/[?#]/)[0] === 'mypage.html' &&
+    new URL(destination, location.href).searchParams.get('student') === '1';
+
   function url(page, params = {}) {
     const search = new URLSearchParams(params);
     if (destination) search.set('returnTo', destination);
@@ -73,5 +76,5 @@ window.MONCSignup = (() => {
     } catch (_) {}
     returnToPage(profile && profile.role === 'admin' ? 'admin.html' : 'mypage.html');
   }
-  return {destination, url, picker, openSignup, signIn, finish, returnToPage, read, write, clearVerification};
+  return {destination, studentEntry, url, picker, openSignup, signIn, finish, returnToPage, read, write, clearVerification};
 })();
