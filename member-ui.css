@@ -427,3 +427,145 @@ body[data-challenge] p a[href^="apply.html"],
 [data-member-page=answers] .addbar .add-btn { background: var(--page-navy); }
 [data-member-page=answers] .addbar .add-btn:hover { background: #112d55; }
 .wm #notice:not([hidden]) + #content > .wm-loading { display: none; }
+
+/* 회원 기록 안의 수업과 과제는 카드 한 장 안에서 전체 행을 눌러 연다. */
+.v2-wrap .v2-folds { margin-top: 16px; }
+.v2-folds .v2-card {
+  padding: 18px 0 12px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--page-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+.v2-folds-h + .v2-card:not([hidden]) { border-top: 1px solid var(--page-line); }
+.v2-wrap .v2-cs-t { font-size: 16px; letter-spacing: -.02em; }
+.v2-wrap :is(.v2-cs-hint,.v2-w-note,.v2-folds-h em) { font-size: 13px; color: var(--page-muted); }
+.v2-wrap .v2-outline[hidden], .v2-wrap .v2-card[hidden] { display: none; }
+.v2-folds .v2-outline {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 14px;
+  margin: 8px 0 0;
+  border: 1px solid transparent;
+  background: #f3f6fb;
+  border-radius: 10px;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.v2-folds .v2-outline::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+.v2-folds .v2-outline:is(:hover,:focus-visible) { background: #eaf1fa; border-color: #b5c7de; }
+.v2-folds :is(.v2-pay-t,.v2-note-t,.v2-item) { overflow-wrap: anywhere; }
+.v2-wrap .course-notifications { margin: 16px 0; }
+.v2-wrap #onlineLearning {
+  background: white;
+  border: 1px solid var(--page-line);
+  border-radius: 14px;
+  box-shadow: var(--page-shadow);
+  margin: 16px 0;
+  padding: 18px 16px;
+}
+.v2-wrap .oc-my-heading a { font-size: 14px; color: var(--page-navy); }
+.v2-wrap .oc-note-filter { margin: 14px 0 12px; font-size: 13px; font-weight: 700; }
+.v2-wrap .oc-note-filter input { border-radius: 9px; font-weight: 400; border-color: #acb8c8; }
+.v2-wrap .oc-my-note summary > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.v2-wrap .oc-my-note:last-child:not([open]) summary { padding-bottom: 0; }
+@media (max-width: 480px) {
+  .v2-wrap .v2-id { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 8px; }
+  .v2-id .v2-admin { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+  .v2-wrap .v2-folds { padding: 16px 14px 6px; }
+  .v2-wrap :is(.v2-log-link,.v2-fold > summary) { gap: 9px; padding-inline: 0; }
+  .v2-fold .v2-fold-c { flex: 0 1 auto; white-space: normal; text-align: right; word-break: keep-all; overflow-wrap: anywhere; }
+  .v2-fold .v2-fold-t { min-width: 3.6em; }
+  .v2-wrap .v2-fold-ic { width: 32px; height: 32px; padding: 7px; border-radius: 10px; }
+  .v2-wrap .v2-folds-h { padding: 0 0 12px; flex-wrap: wrap; }
+}
+@media (max-width: 359px) {
+  .v2-wrap .v2-fold-ic { display: none; }
+  .v2-wrap .oc-my-heading { flex-wrap: wrap; gap: 0; }
+}
+
+/* 수업과 과제. 짧은 본문 옆의 안내는 내용 높이까지만 그린다. */
+.fb-shell .fb-guide {
+  align-self: start;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 20px;
+  border: 1px solid var(--page-line);
+  background: white;
+}
+.fb-shell .fb-guide p { margin: 0; line-height: 1.65; color: var(--page-muted); }
+.fb-shell .fb-guide p + p { margin-top: 16px; }
+.fb-shell .fb-guide strong { color: var(--page-ink); }
+.fb-shell .fb-guide h2 { font-size: 18px; letter-spacing: -.025em; }
+.fb-shell .fb-lead { margin-bottom: 22px; }
+.room-shell .oc-empty {
+  margin: 16px 0;
+  padding: 36px var(--page-edge);
+  text-align: center;
+  background: #f5f8fc;
+  color: var(--page-muted);
+  border-radius: 14px;
+  line-height: 1.65;
+}
+.room-shell .oc-muted a { color: var(--page-navy); font-size: 14px; font-weight: 700; }
+[data-member-page=academy] .ac-top { margin-bottom: 12px; }
+[data-member-page=academy] .ac-top a { font-weight: 700; text-decoration: none; }
+[data-member-page=academy] .ac-top a:hover { text-decoration: underline; }
+[data-member-page=academy] .ac-main { padding-top: clamp(76px, 7vw, 96px); }
+[data-member-page=academy] .ac-intro .ac-status { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--page-navy); }
+[data-member-page=academy] .ac-intro h1, .fb-shell #fb-title, .wm-training .wm-heading h1,
+[data-member-page=challenge-mission] .mission-layout h1, .room-shell .room-heading h1 {
+  font-size: var(--task-title);
+  letter-spacing: -.035em;
+  line-height: 1.3;
+}
+#acBook .bk-controls button { min-height: 44px; }
+#acBook .bk-back { min-width: 44px; min-height: 44px; }
+#acBook .bk-controls { padding-block: 8px; }
+[data-member-page=challenge-mission] body { margin: 0; }
+[data-member-page=challenge-mission] .mission-layout { padding-inline: var(--page-edge); }
+.wm-training .wm-training-section > summary { letter-spacing: -.025em; }
+.wm-training .wm-row:has(> .wm-field) { align-items: end; }
+.wm-training .wm-row > .wm-field { overflow-wrap: anywhere; }
+[data-member-page=wonder-log] #app > .empty.roster {
+  width: min(560px, 100% - 2 * var(--page-edge));
+  padding: var(--page-edge);
+  box-shadow: var(--page-shadow);
+  border-radius: 16px;
+}
+#app .empty.roster h1 { font-size: var(--task-title); letter-spacing: -.035em; }
+#app .empty.roster h2:not(:first-child) { margin-top: 20px; }
+@media (max-width: 600px) {
+  .room-shell .filter-tabs { gap: 0; margin-top: 14px; }
+  .room-shell .filter-tabs button { flex: 1; justify-content: center; font-size: 15px; }
+  .wm-training form.wm-row:has(> .wm-field + .wm-field) > .wm-field { flex-basis: 100%; }
+  .wm-training form.wm-row:has(> .wm-field + .wm-field) > button { width: 100%; }
+}
+
+/* 인증 설명이 한쪽에만 있어도 두 행동 버튼의 기준선을 맞춘다. */
+.cm-main .cm-proof-grid { border-color: var(--page-line); box-shadow: var(--page-shadow); }
+.cm-main section.cm-proof { display: flex; flex-direction: column; align-items: start; }
+.cm-main .cm-proof > .cm-btn-ghost { margin-top: auto; width: 100%; justify-content: center; font-size: 14px; }
+.cm-main .cm-proof > .cm-caption { line-height: 1.55; margin-bottom: 12px; }
+.cm-main .cm-profile-head > div { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 359px) {
+  .cm-main .cm-proof-grid { grid-template-columns: minmax(0,1fr); }
+  .cm-main .cm-proof-grid section.cm-proof + section.cm-proof { border: 0; border-top: 1px solid var(--page-line); }
+}

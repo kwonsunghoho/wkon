@@ -58,8 +58,8 @@
 
     /* ── 상단 신원 줄 (로그아웃은 맨 아래 '내 정보' 접이로 내렸다) ── */
     .v2-id { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 4px 2px 14px; }
-    .v2-id-name { font-family: var(--serif); font-size: 18px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
-    .v2-id-sub { font-size: 12px; color: var(--text-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .v2-id-name { overflow-wrap: anywhere; min-width: 0; font-family: var(--serif); font-size: 18px; font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+    .v2-id-sub { font-size: 12px; color: var(--text-muted); min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
     .v2-admin { margin-left: auto; flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 44px;
       font-size: 14px; font-weight: 700; color: var(--accent-ink); text-decoration: none; white-space: nowrap; }
     .v2-admin:hover { color: var(--action-dark); }
@@ -130,7 +130,7 @@
     .v2-fold-ic { flex: 0 0 auto; width: 38px; height: 38px; padding: 9px; border-radius: 12px;
       background: var(--action-tint); color: var(--action); }
     .v2-fold-t { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: 700; color: var(--text);
-      letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      letter-spacing: -0.01em; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
     /* 오른쪽 값은 네이비 굵은 활자 — 2026-07-31 오너 "너무 작아서 존재감없다". 12~13px 로 되돌리지 말 것. */
     .v2-fold-c { flex: 0 0 auto; font-size: 16px; font-weight: 800; color: var(--accent-ink);
       font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -258,12 +258,13 @@
     /* 비 챌린지 상태 — 소재 발굴 카드 + 빈 안내 줄 */
     .v2-q-tag { display: block; font-size: 12px; font-weight: 700; color: var(--action); margin-bottom: 6px; }
     .v2-q { margin: 0; font-size: 14px; line-height: 1.6; color: var(--text); word-break: keep-all; font-weight: 700; }
-    #myBookLink {background:#193b6b;color:white;border-color:#193b6b;margin:16px auto 0;min-height:48px;font-size:16px}
+    .v2-shortcuts { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:0 0 16px; }
+    .v2-shortcuts .v2-outline { flex:1 1 210px; min-height:48px; margin:0; font-size:15px; }
+    #myBookLink { background:var(--action); color:white; border-color:var(--action); box-shadow:var(--page-button-shadow); }
     .v2-outline { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
       min-height: 46px; margin-top: 12px; padding: 0 16px; background: var(--surface); color: var(--action);
       border: 1.5px solid var(--action); border-radius: 999px; font-size: 15px; font-weight: 800;
       font-family: inherit; text-decoration: none; cursor: pointer; }
-    .v2-empty-line { margin: 2px 2px 14px; font-size: 12px; line-height: 1.6; color: var(--text-dim); word-break: keep-all; }
 
     /* ── 시작 안내(비참여자 전용, 2026-08-06 오너) — 챌린지 권유 카드가 비참여자에게
        존재감이 과했다. 조용한 줄 두 개로 낮추고, 배지는 '모집 중일 때만' 붙는다.
@@ -320,7 +321,7 @@
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="challenge-start-choice.css?v=20261221-audit-1">
   <script src="challenge-start-choice.js?v=20261221-speed"></script>
-<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script>  <link rel="stylesheet" href="member-ui.css?v=20261223-1">
+<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script>  <link rel="stylesheet" href="member-ui.css?v=20261223-2">
 </head>
 <body data-nav-offset>
   <!-- 페이지 제목 h1 (2026-08-02 D-2) — 이 화면의 시각 제목은 이미지·장식 요소라
@@ -350,8 +351,10 @@
         <a class="v2-admin" id="adminLink" href="admin.html" style="display:none;">관리자 →</a>
       </div>
 
-      <a class="v2-outline" id="myBookLink" hidden href="academy.html#logbook">승준로그북 열기 →</a>
-      <a class="v2-outline" href="community.html?view=profile" style="margin:16px auto">내 스터디 프로필 →</a>
+      <div class="v2-shortcuts">
+        <a class="v2-outline" id="myBookLink" hidden href="academy.html#logbook">승준로그북 열기 →</a>
+        <a class="v2-outline" href="community.html?view=profile">내 스터디 프로필 →</a>
+      </div>
       <section id="study-today" hidden aria-label="오늘 할 일 · 스터디"></section>
       <!-- 오늘 한 칸: 문구는 사이트가 아는 사실만. 내용은 회원 상태별로 스크립트가 채운다. -->
       <section id="flightBoard" class="flight" data-page="my" aria-label="나의 지원 관리" hidden></section>
@@ -456,7 +459,7 @@
       <div class="v2-folds" data-v2-acc>
         <div class="v2-folds-h">
           <b>내 기록</b>
-          <em id="foldsHint">필요할 때만 펼쳐 보세요</em>
+          <em>항목을 눌러 확인하세요</em>
         </div>
 
         <div class="v2-card" id="wonderEntry" hidden>
@@ -642,7 +645,6 @@
           </div>
         </details>
 
-        <p class="v2-empty-line" id="emptyLine" style="display:none;">챌린지를 시작하면 미션 기록이 이 자리에 줄로 추가됩니다.</p>
       </div>
 
       <!-- 로그아웃 — 접이 안에 숨기지 않는다(2026-07-31 오너 지시). 항상 보이는 단독 버튼. -->
@@ -1897,7 +1899,7 @@
       document.getElementById('idSub').textContent = cohort
         ? [cohort.name, (cohort.start_date && cohort.end_date) ? mdDot(cohort.start_date) + ' ~ ' + mdDot(cohort.end_date) : '']
             .filter(Boolean).join(' · ')
-        : (phase === 'active' ? '챌린지 진행 중' : phase === 'prestart' ? '챌린지 시작 전' : '아직 참여 중인 챌린지 없음');
+        : (phase === 'active' ? '챌린지 진행 중' : phase === 'prestart' ? '챌린지 시작 전' : '진행 중인 챌린지 없음');
 
       // 오늘 한 칸 — 문장은 전부 '사이트가 아는 사실'만 (제출 여부·마감 판정 문구 금지)
       const tagEl = document.getElementById('todayTag');
@@ -1918,8 +1920,6 @@
         const wrapEl = document.querySelector('.v2-wrap');
         wrapEl.insertBefore(document.querySelector('.v2-folds'), document.querySelector('.v2-today'));
         document.getElementById('sojaeCard').style.display = '';
-        document.getElementById('foldsHint').textContent = '활동이 쌓이면 여기에 생깁니다';
-        document.getElementById('emptyLine').style.display = '';
         setupGoCard(me);
       } else {
         tagEl.innerHTML = TAG_CLOCK + '오늘 할 일';
