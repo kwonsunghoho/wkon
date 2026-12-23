@@ -9,10 +9,9 @@
 #wmWeeklyGuide .ww-heading { justify-content:space-between; flex-wrap:wrap }
 #wmWeeklyGuide h2 { font-size:18px; font-weight:750; margin:0; color:#102c57; letter-spacing:-.035em }
 #wmWeeklyGuide h2 svg { background:#fff; color:#153e79; padding:5px; border:1px solid #dbe5f2; border-radius:9px }
-#wmWeeklyGuide select {
-  background-color:#fff; border:1px solid #b2c8e7; color:#15396e; font:inherit; font-size:16px;
-  font-weight:700; padding:7px 8px; width:auto; max-width:100%; min-height:44px; border-radius:10px;
-}
+#wmWeeklyGuide .ww-preview { color:#234c87; font-size:13px; font-weight:700 }
+#wmWeeklyGuide .ww-actions button[hidden], #wmWeeklyGuide .ww-preview[hidden] { display:none }
+#wmWeeklyGuide .ww-actions:has(button[hidden]) { grid-template-columns:1fr }
 #wmWeeklyGuide .ww-due { margin:3px 0 12px; font-size:14px; font-weight:600; color:#15407b; line-height:1.45 }
 #wmWeeklyGuide h3 { margin:0; padding-top:12px; border-top:1px solid #d5e2f3; font-size:16px; color:inherit }
 #wmWeeklyGuide ul { list-style:disc; margin:7px 0 14px; padding:0 0 0 18px; font-size:15px; line-height:1.5 }
@@ -25,7 +24,7 @@
 }
 #wmWeeklyGuide .ww-actions a { background:#123473; border-color:#123473; color:#fff }
 #wmWeeklyGuide .ww-actions a::after { content:''; width:6px; height:6px; border:solid currentColor; border-width:2px 2px 0 0; transform:rotate(45deg); margin-left:6px }
-#wmWeeklyGuide :is(select,a,button):focus-visible { outline:3px solid #3267a9; outline-offset:3px }
+#wmWeeklyGuide :is(a,button):focus-visible { outline:3px solid #3267a9; outline-offset:3px }
 #wmWeeklyGuide .ww-note { margin:10px 0 0; color:#435e81; font-size:13px; line-height:1.45 }
 #weekReport { scroll-margin-top:90px }
 @media (max-width:374px) {

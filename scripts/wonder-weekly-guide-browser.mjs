@@ -23,21 +23,36 @@ await ctx.route('**/*',async route=>{
 });
 await ctx.addInitScript(()=>{
   const mode=new URLSearchParams(location.search).get('mode');
-  const today='2027-01-12',now=today+'T15:00:00+09:00';
+  let now=new URLSearchParams(location.search).get('at')||'2027-01-12T15:00:00+09:00';
+  const today=now.slice(0,10);
   Date.now=()=>Date.parse(now);
-  const weeks=['01-11','01-18','01-25','02-01','02-15','02-22'].map((day,i)=>({
+  const sat=mode==='saturday';
+  const days=sat?['01-15','01-22','01-29','02-12','02-19','02-26']:['01-11','01-18','01-25','02-01','02-15','02-22'];
+  const starts=sat?['01-09','01-16','01-23','01-30','02-13','02-20']:['01-05','01-12','01-19','01-26','02-02','02-16'];
+  const weeks=days.map((day,i)=>({
     week:i+1,deadline:'2027-'+day+'T23:59:59.999999+09:00',
-    report_opens_at:'2027-'+['01-05','01-12','01-19','01-26','02-02','02-16'][i]+'T12:00:00+09:00'
+    report_opens_at:'2027-'+starts[i]+(sat?'T14':'T15')+':00:00+09:00'
   }));
   const tasks=['1분 자기소개','전신 답변','보신각'].map((title,i)=>({id:'task-'+i,course_id:'course',title,status:'upcoming',required:true,due_at:today+'T23:59:00+09:00'}));
   const app='sample';
   const record={own:mode!=='teacher',practice:mode==='practice',receipt:{class:'1반'},baseline:{},student:'연습생',week_count:6,weeks,tasks,outcomes:[],present:1,mission_start:'2027-01-05',mission_now:now};
   const log={book:{student_name:'연습생',grp:'g',editable:true,program_name:'가상 수업'},schema:{sections:weeks.map(({week})=>({id:'w'+week,label:week+'주차',title:'면접 연습',items:[{id:'plan',type:'fields',title:'수업 연습',labels:['느낀 점','다음 연습','피드백','목표']}]}))},rev:0,classID:'g',user:'test',editable:true,changes:[],online:[],teachers:[],opened:now};
   window.saved=[];
+  window.advance=value=>{
+    now=record.mission_now=value;
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
   window.MONC={requireSession:async()=>({user:{id:'test'}}),requireConsent:async()=>true,sb:{
     channel:()=>({on(){return this},subscribe(){}}),removeChannel:async()=>{},
     rpc:async(name,{act,p_action:a,p}={})=>{
-      if(name==='wonder_api'&&a==='training')return {data:structuredClone(record)};
+      if(name==='wonder_api'&&a==='training'){
+        if(window.nextClock){now=record.mission_now=window.nextClock;delete window.nextClock}
+        return {data:structuredClone(record)};
+      }
+      if(name==='wonder_api'&&a==='consent'){
+        weeks[p.week-1].consent_at=p.consent?now:null;
+        return {data:{}};
+      }
       if(name==='wonder_api'&&a==='report'){
         window.saved.push(p);
         const w=weeks[p.week-1];w.report=p.report;w.report_at=now;
@@ -55,8 +70,8 @@ await ctx.addInitScript(()=>{
 });
 const page=await ctx.newPage();
 page.setDefaultTimeout(5500);
-const go=async(mode='')=>{
-  await page.goto(origin+'/wonder-training.html?app=sample&mode='+mode);
+const go=async(mode='',at='')=>{
+  await page.goto(origin+'/wonder-training.html?app=sample&mode='+mode+'&at='+encodeURIComponent(at));
   await page.locator('#weekReport').waitFor({state:'attached'});
 };
 const shot=async(name,locator=page)=>{
@@ -64,29 +79,80 @@ const shot=async(name,locator=page)=>{
 };
 try{
   await go();
-  const guide=page.locator('#wmWeeklyGuide'),select=guide.locator('select'),link=guide.locator('a');
+  const guide=page.locator('#wmWeeklyGuide'),link=guide.locator('a');
+  const report=page.locator('#weekReport'),submit=guide.locator('button');
+  const checkWeek=async week=>{
+    await guide.locator('h2').getByText(week+'주차 주간 미션',{exact:true}).waitFor();
+    assert.equal(await page.locator('#week,#wmWeeklyGuide select').count(),0);
+    assert.equal(await link.getAttribute('href'),origin+'/wonder-log.html?app=sample#w'+week);
+  };
   await page.locator('.wf-mission + #wmWeeklyGuide + .wf-tools').waitFor();
-  assert.equal(await select.inputValue(),'2');
+  await checkWeek(2);
   assert.match(await guide.innerText(),/1월 18일.*23:59/);
   for(const width of [1280,768,320,375]){
     await page.setViewportSize({width,height:812});
     await page.evaluate(()=>document.fonts.ready);
     console.log(width,await guide.boundingBox());
     assert(await guide.evaluate(e=>e.clientWidth>=e.scrollWidth&&document.documentElement.scrollWidth<=innerWidth));
-    await shot(width);
+    await shot('auto'+width);
   }
-  await shot('card',guide);
-  await guide.locator('button').click();
+  await shot('weekday',guide);
+  await page.click('[data-reload]');
+  await page.locator('.wf-mission + #wmWeeklyGuide').waitFor();
+  await checkWeek(2);
+  await go('','2027-01-15T23:59:57+09:00');
+  await checkWeek(2);
+  await submit.click();
   await page.fill('#report [name=summary]','연습 중');
-  await page.selectOption('#week','1');
-  assert.equal(await select.inputValue(),'1');
+  // 수동 새로고침과 탭 복귀 없이 0시 예약 조회를 기다린다.
+  await page.evaluate(()=>{window.nextClock='2027-01-16T00:00:00+09:00'});
+  await checkWeek(3);
+  assert(await submit.isHidden());
+  assert(await guide.locator('.ww-preview').isVisible());
+  assert.match(await report.locator('summary').innerText(),/2주차/);
+  assert.equal(await page.inputValue('#report [name=summary]'),'연습 중');
+  await shot('sat',guide);
+  for(const name of ['review','change','goal'])await page.fill('#report [name='+name+']','가상 입력');
+  await page.click('#report button.primary');
+  await report.locator('summary').getByText(/2주차 · 제출 완료/).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.saved.map(p=>p.week)),[2]);
+  await checkWeek(3);
+  await page.evaluate(()=>window.advance('2027-01-19T00:00:00+09:00'));
+  await report.locator('summary').getByText(/3주차 · 수업 예정/).waitFor();
+  assert(await page.locator('#report [name=summary]').isDisabled());
+  await page.evaluate(()=>window.advance('2027-01-19T15:00:00+09:00'));
+  await submit.waitFor();
+  await submit.click();
+  assert.equal(await page.inputValue('#report [name=summary]'),'');
+  await page.locator('#myRefund > summary').click();
+  const consent=page.locator('#closedReportActions [data-week="2"]');
+  await consent.locator('summary').click();
+  await consent.locator('input').check();
+  await consent.locator('button').click();
+  await page.locator('#notice').filter({hasText:/동의를 변경했습니다/}).waitFor();
+  await checkWeek(3);
+  await go('saturday','2027-01-15T22:00:00+09:00');
+  await submit.click();
+  await page.fill('#report [name=summary]','마감 직전 초안');
+  await page.evaluate(()=>window.advance('2027-01-16T00:00:00+09:00'));
+  await checkWeek(2);
+  const late=page.locator('#closedReportActions [data-week="1"]');
+  await page.locator('#myRefund > summary').click();
+  await late.locator('summary').click();
+  assert.equal(await late.locator('[name=summary]').inputValue(),'마감 직전 초안');
+  for(const name of ['review','change','goal'])await late.locator('[name='+name+']').fill('가상 입력');
+  await late.locator('button').click();
+  await late.locator('summary').filter({hasText:/후기 홍보 동의 변경/}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.saved.map(p=>p.week)),[1]);
+  await checkWeek(2);
   for(let i=1;i<=6;i++){
-    await select.selectOption(String(i));
-    assert.equal(await page.inputValue('#week'),String(i));
+    const date=['01-05','01-12','01-19','01-26','02-02','02-16'][i-1];
+    await go('','2027-'+date+'T15:00:00+09:00');
+    await checkWeek(i);
     assert.equal(await guide.locator('li').count(),3);
-    assert.equal(await link.getAttribute('href'),origin+'/wonder-log.html?app=sample#w'+i);
-    assert.equal(await page.locator('#report [name=summary]').isDisabled(),i>2);
-    assert.equal(await page.locator('#report button.primary').count(),i>2?0:1);
+    assert(await guide.locator('.ww-preview').isHidden());
+    assert(await page.locator('#report [name=summary]').isEnabled());
+    assert.equal(await page.locator('#report button.primary').count(),1);
     const [log]=await Promise.all([ctx.waitForEvent('page'),link.click()]);
     log.setDefaultTimeout(5500);
     await log.locator('#book #w'+i).waitFor();
@@ -95,22 +161,26 @@ try{
     await log.close();
     await page.bringToFront();
   }
-  await page.click('[data-reload]');
-  await page.locator('.wf-mission + #wmWeeklyGuide').waitFor();
-  assert.equal(await select.inputValue(),'6');
-  await select.selectOption('2');
-  await guide.locator('button').click();
-  assert.equal(await page.inputValue('#report [name=summary]'),'연습 중');
-  for(const name of ['review','change','goal'])await page.fill('#report [name='+name+']','가상 입력');
-  await page.click('#report button.primary');
-  await guide.getByText('제출 확인',{exact:true}).waitFor();
-  assert.deepEqual(await page.evaluate(()=>window.saved.map(p=>p.week)),[2]);
+  for(const [mode,date,week] of [['','01-02',1],['','02-06',5],['','02-13',6],
+    ['saturday','01-09',1],['saturday','01-16',2],['saturday','02-06',4],['saturday','02-13',5],['saturday','02-20',6]]){
+    await go(mode,'2027-'+date+'T00:00:00+09:00');
+    await checkWeek(week);
+    assert.equal(await submit.isVisible(),date==='02-06');
+  }
+  for(const [mode,date] of [['','01-01'],['','02-23'],['saturday','02-27']]){
+    await go(mode,'2027-'+date+'T15:00:00+09:00');
+    await guide.waitFor({state:'attached'});
+    assert(await guide.isHidden());
+    assert(await report.isHidden());
+  }
+  await go();
   await page.click('[data-mine]');
   await page.locator('dialog[open]').waitFor();
   for(const mode of ['teacher','denied','practice','trial']){
     await go(mode);
     await page.waitForTimeout(100);
     assert.equal(await guide.count(),0);
+    if(mode==='teacher'||mode==='practice')assert.equal(await page.locator('#week').count(),1);
   }
   await go('closed');
   await guide.waitFor();

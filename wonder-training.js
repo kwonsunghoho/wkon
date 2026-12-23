@@ -3,7 +3,7 @@ import { careServices } from './wonder-services.js';
 import { weekStarts } from './wonder-mission-periods.js?v=20261222-break';
 import { missionLabel } from './wonder-class-training.js?v=20261222-break';
 import { dailyFeed } from './wonder-feed.js?v=20261223-weekly';
-import { createWeeklyGuide } from './wonder-weekly-guide.js?v=20261223-weekly';
+import { createWeeklyGuide, weeklyState } from './wonder-weekly-guide.js?v=20261223-saturday';
 import { dayOf } from './wonder-feed-api.js?v=20261215a';
 let app = new URLSearchParams(location.search).get('app');
 const host = byId('content');
@@ -48,7 +48,11 @@ async function refresh() {
   let serverTime = Date.parse(d.mission_now);
   let receivedAt = performance.now();
   const now = () => Number.isFinite(serverTime) ? serverTime + performance.now() - receivedAt : Date.now();
-  const w = d.weeks.find((x) => x.week === week) ||
+  const guide = d.own && !d.practice && !d.can_teach && d.weeks.length === 6 &&
+    d.weeks.every((item,i) => item.week === i+1 && item.report_opens_at)
+    ? document.createElement('section') : null;
+  const initial = guide && weeklyState(d.weeks, now());
+  const w = (guide ? initial.report : d.weeks.find((x) => x.week === week)) ||
     d.weeks.find((x) => Date.parse(x.deadline) >= now()) ||
     d.weeks.filter((x) => x.deadline).at(-1) || d.weeks[0];
   week = w.week;
@@ -57,6 +61,9 @@ async function refresh() {
   const attendanceTotal = d.attendance_total ?? d.week_count;
   const attendanceElapsed = d.attendance_elapsed ?? d.week_count;
   const bySession = Object.hasOwn(w, 'report_opens_at') && !!w.report_opens_at;
+  const reportFields = w => parts.map(([k, title]) =>
+    field(title, k, w.report?.[k], { required: true, long: true })
+  ).join('');
   function reportMarkup(w, expanded) {
     const week = w.week;
     const bySession = !!w.report_opens_at;
@@ -67,20 +74,19 @@ async function refresh() {
       : w.report_at ? (w.deadline && Date.parse(w.report_at)>Date.parse(w.deadline) ? '마감 후 제출' : '제출 완료')
       : upcoming ? '수업 예정' : w.deadline ? '미제출' : '마감 미정';
     return '<details id="weekReport" class="wm-training-section"' +
+      (guide && !weeklyState(d.weeks, now()).report ? ' hidden' : '') +
       (expanded || !d.own ? ' open' : '') + '><summary><span>주간 미션</span><small>' +
       week + '주차 · ' + reportState + '</small></summary>' +
-      '<label class="wm-field wm-training-week"><span>주차</span><select id="week">' +
-      options(d.weeks.map((v) => [v.week, v.week + '주차' + (v.report_at ? ' · 제출 완료' : '')]), week) + '</select></label>' +
+      (guide ? '' : '<label class="wm-field wm-training-week"><span>주차</span><select id="week">' +
+      options(d.weeks.map((v) => [v.week, v.week + '주차' + (v.report_at ? ' · 제출 완료' : '')]), week) + '</select></label>') +
       '<p class="hint">' + (w.deadline ? '마감 ' + h(when(w.deadline)) : '아직 마감일이 정해지지 않았습니다.') +
       (w.report_at ? ' · ' + h(when(w.report_at)) + ' 제출' : '') + '</p>' +
       (upcoming ? '<p class="hint">' + h(when(w.report_opens_at)) + ' 수업 시작 후 제출할 수 있어요.</p>' : '') +
       (expired && !w.report_at ? '<p class="hint">마감 후 제출은 선생님의 예외 인정이 있어야 환급에 반영됩니다.</p>' : '') +
       (w.exception_note ? '<p>예외 인정 · ' + h(w.exception_note) + '</p>' : '') +
       (d.own
-        ? '<form id="report"><fieldset style="padding:0;border:0;min-width:0"' + (canSend ? '' : ' disabled') + '>' + parts.map(([k, title]) =>
-          field(title, k, w.report?.[k], { required: true, long: true })
-        ).join('') +
-          '</fieldset>' + (d.practice ? '' : '<label class="choice"><input name="consent" id="consent" type="checkbox" ' + (w.consent_at ? 'checked' : '') +
+        ? '<form id="report"><fieldset style="padding:0;border:0;min-width:0"' + (canSend ? '' : ' disabled') + '>' +
+          reportFields(w) + '</fieldset>' + (d.practice ? '' : '<label class="choice"><input name="consent" id="consent" type="checkbox" ' + (w.consent_at ? 'checked' : '') +
           '>이번 수업 후기를 이름 없이 MONC 홈페이지·인스타그램에 소개하는 데 동의합니다. (선택)</label>' +
           '<p class="hint">후기 내용과 홍보 동의 여부는 과제 인정에 영향을 주지 않습니다.</p>') + '<div class="wm-actions">' +
           (canSend ? '<button class="primary">' + (w.report_at ? '주간 미션 다시 제출' : expired ? '마감 후 제출' : '주간 미션 제출') + '</button>' : '') +
@@ -204,6 +210,7 @@ async function refresh() {
       ? '정규반 연결 준비 중'
       : '부여 전') +
     '</dd></dl>' +
+    (guide ? '<div id="closedReportActions"></div>' : '') +
     (r.care
       ? '<ul class="wm-list">' + careServices.filter(([k]) =>
         d.services[k]
@@ -261,49 +268,35 @@ async function refresh() {
         '</div><button>채용 결과 저장</button></form>'
       : '') +
     '</details>';
-  const guide = d.own && !d.practice && !d.can_teach && d.weeks.length === 6 &&
-    d.weeks.every((item,i) => item.week === i+1 && item.report_opens_at)
-    ? document.createElement('section') : null;
+
   if (guide) {
     guide.hidden = true;
     byId('wmFeed').after(guide);
   }
   let renderGuide, currentWeek = w;
-  const drafts = new Map();
-  // 학생은 피드와 댓글을 유지한 채 주간 미션 양식만 바꾼다. 초안은 현재 화면에만 보관한다.
-  function selectWeek(value) {
-    const next = d.weeks.find(item => item.week === value);
-    if (!next || !renderGuide) return;
+  // 안내가 먼저 바뀌는 토요일에도 마감 전 작성 중인 제출란은 그대로 둔다.
+  function updateReport(next) {
     const report = byId('report');
     const changed = [...report.querySelectorAll('textarea')].some(field => field.value !== field.defaultValue) ||
       byId('consent').checked !== byId('consent').defaultChecked;
-    if (!report.querySelector('fieldset').disabled && changed) {
-      drafts.set(currentWeek.week, formData('report'));
-    } else {
-      drafts.delete(currentWeek.week);
-    }
+    const draft = changed && next.week === currentWeek.week && !report.querySelector('fieldset').disabled
+      ? formData('report') : null;
     const section = byId('weekReport');
+    const expanded = section.open && next.week === currentWeek.week;
     currentWeek = next;
     week = next.week;
-    section.outerHTML = reportMarkup(next, section.open);
-    const draft = drafts.get(week);
+    section.outerHTML = reportMarkup(next, expanded);
     if (draft && !byId('report').querySelector('fieldset').disabled) {
       for (const [name] of parts) byId('report').elements[name].value = draft[name];
       byId('consent').checked = !!draft.consent;
     }
     bindStudentReport(next);
-    byId('week').onchange = changeReportWeek;
-    renderGuide(next, now(), r.refund_state);
   }
-  const changeReportWeek = run(async (e) => {
-    if (renderGuide) selectWeek(Number(e.target.value));
-    else {
-      week = Number(e.target.value);
-      await refresh();
-    }
+  if (!guide) byId('week').onchange = run(async (e) => {
+    week = Number(e.target.value);
+    await refresh();
     byId('week').focus({ preventScroll: true });
   });
-  byId('week').onchange = changeReportWeek;
   if (!d.practice) byId('baseline').onclick = run(async () => {
     const el = byId('basePlayer');
     el.className = 'wm-player';
@@ -329,18 +322,55 @@ async function refresh() {
     await refresh();
     notice(msg);
   }
+  function submitReport(week, form) {
+    const raw = Object.fromEntries(new FormData(form));
+    return update('report', {
+      week,
+      report: Object.fromEntries(parts.map(([k]) => [k, raw[k]])),
+      consent: !!raw.consent,
+    }, '주간 미션을 제출했습니다.');
+  }
+  // 마감한 과제는 안내를 다시 열지 않고 예외 제출과 홍보 동의 변경만 지원한다.
+  function syncClosedActions(data, at) {
+    const root = byId('closedReportActions');
+    const closed = data.weeks.filter(row => Date.parse(row.deadline) + 1 <= at &&
+      (row.report_at || !data.receipt.refund_state));
+    for (const item of [...root.children]) {
+      if (!closed.some(row => row.week === Number(item.dataset.week))) item.remove();
+    }
+    for (const row of closed) {
+      const { week, report_at, consent_at } = row;
+      const key = JSON.stringify([report_at, consent_at]);
+      let item = root.querySelector('[data-week="'+week+'"]');
+      if (item?.dataset.key === key) continue;
+      if (!item) {
+        item = document.createElement('details');
+        item.dataset.week = week;
+        root.append(item);
+      }
+      item.dataset.key = key;
+      const action = report_at ? '후기 홍보 동의 변경' : '마감 후 제출';
+      item.innerHTML = '<summary>'+week+'주차 '+action+'</summary><form>' +
+        (report_at ? '' : '<p class="hint">환급에 반영하려면 선생님의 예외 인정이 필요합니다.</p>'+reportFields(row)) +
+        '<label class="choice"><input type="checkbox" name="consent" '+(consent_at ? 'checked' : '')+
+        '>이 후기를 이름 없이 MONC 홈페이지·인스타그램에 소개하는 데 동의합니다. (선택)</label>' +
+        '<button>'+action+'</button></form>';
+      const form = item.querySelector('form');
+      if (!report_at && currentWeek.week === week && !byId('report').querySelector('fieldset').disabled) {
+        const draft = formData('report');
+        for (const [name] of parts) form.elements[name].value = draft[name];
+        form.elements.consent.checked = !!draft.consent;
+      }
+      form.onsubmit = run(() => report_at
+        ? update('consent', { week, consent: form.elements.consent.checked }, '이 후기의 홍보 동의를 변경했습니다.')
+        : submitReport(week, form));
+    }
+  }
   function bindStudentReport(w) {
     const week = w.week;
-    const canSend = !byId('report').querySelector('fieldset').disabled;
-    byId('report').onsubmit = run(async () => {
-      if (!canSend) return;
-      const raw = formData('report');
-      await update('report', {
-        week,
-        report: Object.fromEntries(parts.map(([k]) => [k, raw[k]])),
-        consent: !!byId('consent')?.checked,
-      }, '주간 미션을 제출했습니다.');
-    });
+    const form = byId('report');
+    const canSend = !form.querySelector('fieldset').disabled;
+    form.onsubmit = run(() => canSend && submitReport(week, form));
     if (byId('saveConsent')) {
       byId('saveConsent').onclick = run(() => {
         if (canSend && byId('consent').checked && formData('report').review !== w.report.review) {
@@ -352,6 +382,7 @@ async function refresh() {
   }
   if (d.own) {
     bindStudentReport(w);
+    if (guide) syncClosedActions(d, now());
     if (!d.practice) byId('correct').onsubmit = run(() => {
       const request = formData('correct');
       return update('correct', { week: Number(request.week), reason: request.reason }, '담당 강사에게 확인을 요청했습니다.');
@@ -397,8 +428,8 @@ async function refresh() {
     link.style.marginBottom = '14px';
     anchor.before(link);
     if (guide && !data.trial && !data.teacher && data.app === app) {
-      renderGuide = createWeeklyGuide(guide, d.weeks, link.href, selectWeek);
-      renderGuide(currentWeek, now(), r.refund_state);
+      renderGuide = createWeeklyGuide(guide, link.href);
+      renderGuide(weeklyState(d.weeks, now()).guide, now(), r.refund_state);
     }
   }).catch(() => {});
   if (d.own) {
@@ -429,17 +460,23 @@ async function refresh() {
         const fresh = await rpc('training',{app});
         if (!box.isConnected || !fresh.own) return;
         if (dayOf(fresh.mission_now) !== dayOf(latest.mission_now)) missionWeek = null;
-        if (renderGuide) {
-          const next = fresh.weeks.find(item => item.week === currentWeek.week);
+        if (guide) {
           const at = Date.parse(fresh.mission_now);
           const before = Date.parse(latest.mission_now);
           serverTime = at;
           receivedAt = performance.now();
           d.weeks = fresh.weeks;
-          if (next && (next.report_at !== currentWeek.report_at || next.deadline !== currentWeek.deadline || next.consent_at !== currentWeek.consent_at ||
-            next.exception_note !== currentWeek.exception_note || next.report_opens_at !== currentWeek.report_opens_at ||
-            [Date.parse(next.report_opens_at),Date.parse(next.deadline)+1].some(t => before < t && t <= at))) {
-            selectWeek(next.week);
+          const state = weeklyState(fresh.weeks, at);
+          renderGuide?.(state.guide, at, fresh.receipt.refund_state);
+          syncClosedActions(fresh, at);
+          const next = state.report;
+          if (!next) byId('weekReport').hidden = true;
+          else if (byId('weekReport').hidden || next.week !== currentWeek.week ||
+            next.report_at !== currentWeek.report_at || next.deadline !== currentWeek.deadline ||
+            next.consent_at !== currentWeek.consent_at || next.exception_note !== currentWeek.exception_note ||
+            next.report_opens_at !== currentWeek.report_opens_at ||
+            (before < Date.parse(next.report_opens_at) && at >= Date.parse(next.report_opens_at))) {
+            updateReport(next);
           }
         }
         latest = fresh;
