@@ -833,6 +833,10 @@ try {
     await checkTuition({ db, as, ids, q, json, yes, deny });
     const { checkIssues } = await import('./wonder-issue-tests.mjs');
     await checkIssues({ db, as, ids, q, json, yes, deny });
+    await db.exec('reset role');
+    await db.exec(await fs.readFile('supabase/migrations/20261223105732_wonder_admin_practice.sql','utf8'));
+    const { checkPractice } = await import('./wonder-practice-tests.mjs');
+    await checkPractice({ db, as, api, json, q, ids, yes, deny });
   }
   console.log('원더몬크 운영 흐름·권한 검증 통과 (' + checks + '개 판정)');
   if (process.argv.includes('--preview')) {

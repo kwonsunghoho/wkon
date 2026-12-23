@@ -67,7 +67,7 @@ function postHtml(post, open, draft, teaching) {
   </details>`;
 }
 
-export function dailyFeed(root, app, allTasks, missionUrl, teaching = null) {
+export function dailyFeed(root, app, allTasks, missionUrl, teaching = null, practice = false) {
   const find = (selector) => root.querySelector(selector);
   const params = new URLSearchParams(location.search);
   const drafts = new Map(), requests = new Map(), media = new Map();
@@ -123,7 +123,7 @@ export function dailyFeed(root, app, allTasks, missionUrl, teaching = null) {
     const due = tasks.find((t) => t.status === 'upcoming') || tasks.at(-1);
     const multi = new Set(tasks.map((t) => t.due_at)).size > 1;
     const dayNumber = Math.round((Date.parse(day) - Date.parse(start)) / 86400000) + 1;
-    const notice = data.notice || '제출한 데일리 영상은 같은 반 학생과 담당 선생님이 볼 수 있어요. 내 과제에서 영상별로 공유를 끌 수 있어요.';
+    const notice = practice ? '하루에 각 과제를 한 번씩 제출할 수 있어요. 내 과제에서 영상 공유를 끌 수 있어요.' : data.notice || '제출한 데일리 영상은 같은 반 학생과 담당 선생님이 볼 수 있어요. 내 과제에서 영상별로 공유를 끌 수 있어요.';
     const dates = [...new Set([today, day, ...allTasks.filter((t) => t.course_id === data.course).map((t) => dayOf(t.due_at))])].sort().reverse();
     return `<details class="wf-pin"><summary>${ico('pin')}<b>고정 공지</b><span>${h(notice.split('\n')[0])}</span>${ico('down',16)}</summary>
       <p>${h(notice)}</p></details>
@@ -140,7 +140,7 @@ export function dailyFeed(root, app, allTasks, missionUrl, teaching = null) {
         <select aria-label="반 피드 날짜">${dates.map((d) => `<option value="${d}" ${day === d ? 'selected' : ''}>${d === today ? '오늘 · ' : ''}${d}</option>`).join('')}</select></label>
         ${posts.length ? `<button data-all>${ico('open',16)}<span>모두 펼치기</span></button>` : ''}</div>
       <div class="wf-posts"></div>
-      <div class="wf-tail">${ico('lock',14)}<span>같은 반 학생과 담당 선생님이 피드백해요.</span><button data-reload>새로고침</button></div>
+      <div class="wf-tail">${ico('lock',14)}<span>${practice ? '관리자끼리 피드백해요.' : '같은 반 학생과 담당 선생님이 피드백해요.'}</span><button data-reload>새로고침</button></div>
       <dialog aria-labelledby="wf-dialog-title"></dialog>`;
   }
 
@@ -401,7 +401,14 @@ export function dailyFeed(root, app, allTasks, missionUrl, teaching = null) {
     allTasks = tasks;
     if (!busy) load();
   }
-  load({ modal: allTasks.some((t) => t.id === params.get('mission')) });
+  // 영상에서 돌아온 직후만 내 과제를 열고, 주간 미션 변경 시에는 다시 열지 않는다.
+  const showTasks = allTasks.some((t) => t.id === params.get('mission'));
+  if (showTasks) {
+    const url = new URL(location.href);
+    url.searchParams.delete('mission');
+    history.replaceState(history.state, '', url);
+  }
+  load({ modal: showTasks });
   return { dispose, updateTasks };
 }
 

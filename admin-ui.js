@@ -51,6 +51,7 @@ const wonderSections = [
  ['mission','미션','cal',[
   ['wonder-desk.html?tab=week-plan','미션 관리','주차별 편성·반 복사·마감 수정'],
   ['wonder-desk.html?tab=missions','미션 현황','제출과 피드백 확인'],
+  ['wonder-training.html?practice=1','미션 테스트','학생처럼 과제 제출·관리자끼리 피드백'],
   ['wonder-desk.html?tab=issues','제출 오류 현황','데일리 과제와 주간 미션 오류·제출 확인']
  ]],
  ['material','소재','folder',[

@@ -10,7 +10,7 @@ window.MONC_INTRO = (() => {
   };
   const icon = name => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
 
-  function mount({root,task,work,version,canEdit,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
+  function mount({root,task,work,version,practice,canEdit,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
     const $ = id => root.querySelector('#'+id);
     const abort = new AbortController(), events = {signal:abort.signal};
     const full = !!task.fullbody;
@@ -26,7 +26,7 @@ window.MONC_INTRO = (() => {
     let busy=false, chosen=null, pending=null, confirmed=false, take=0;
     root.classList.add('wi');
     root.innerHTML=`
-      <div class="wi-top"><button id="wiBack">${icon('back')} ${feedUrl?'내 원더몬크':'과제 목록'}</button><span>${esc(date(task.due_at))} 마감</span></div>
+      <div class="wi-top"><button id="wiBack">${icon('back')} ${practice?'미션 테스트':feedUrl?'내 원더몬크':'과제 목록'}</button><span>${esc(date(task.due_at))} 마감</span></div>
       <h1>${full?'전신 답변 영상':'1분 자기소개'}</h1>
       ${live ? `<p class="wi-copy">${esc(prompt)}</p>
       <div id="wiStudio">
@@ -47,7 +47,7 @@ window.MONC_INTRO = (() => {
           <small>눈높이에 카메라를 맞춰 주세요</small>`}
         </div>
         <video hidden class="${full?'wi-answer':''}" id="wiReview" playsinline controls></video>
-        ${auto?'<div class="wi-sharing" id="wiSharing"><strong>제출하면 반 피드에 영상이 올라가요</strong><span>같은 반 학생과 담당 선생님만 볼 수 있어요. 개인 원고와 원더로그는 공유되지 않아요.</span></div>':''}
+        ${auto && practice ? '<div class="wi-sharing" id="wiSharing"><strong>관리자 테스트반에만 영상을 공유해요</strong><span>실제 학생에게는 보이지 않아요. 개인 원고는 비공개예요.</span></div>' : auto?'<div class="wi-sharing" id="wiSharing"><strong>제출하면 반 피드에 영상이 올라가요</strong><span>같은 반 학생과 담당 선생님만 볼 수 있어요. 개인 원고와 원더로그는 공유되지 않아요.</span></div>':''}
         <div class="wi-btns"><button class="ac-primary" id="wiOpen">${full?icon('upload')+' 영상 파일 선택':icon('camera')+' 카메라 연결'}</button>
           <button class="ac-primary" id="wiSubmit" hidden>이 영상 제출하기 ${icon('arrow')}</button></div>
         <button id="wiCancel" hidden>압축 취소</button>

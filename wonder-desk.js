@@ -136,6 +136,7 @@ function renderNavigation() {
   byId('cohortLabel').textContent = operating ? '수업 기수' : '모집 기수';
   document.body.classList.toggle('wm-operating', operating);
   const other = byId('switchDesk');
+  byId('practiceEntry').hidden = !operating || !me.admin;
   other.hidden = operating && me.admin;
   other.href = deskUrl(operating ? 'review' : me.admin ? 'class-list' : 'class-training');
   other.textContent = operating ? '심사 업무' : '수업 운영';

@@ -2,9 +2,10 @@ import { byId, field, h, label, notice, options, player, rpc, run, when, won } f
 import { careServices } from './wonder-services.js';
 import { weekStarts } from './wonder-mission-periods.js?v=20261222-break';
 import { missionLabel } from './wonder-class-training.js?v=20261222-break';
-import { dailyFeed } from './wonder-feed.js?v=20261222-teacher';
+import { dailyFeed } from './wonder-feed.js?v=20261223-practice';
 import { dayOf } from './wonder-feed-api.js?v=20261215a';
-const app = new URLSearchParams(location.search).get('app'), host = byId('content');
+let app = new URLSearchParams(location.search).get('app');
+const host = byId('content');
 const issueParams = new URLSearchParams(location.search);
 let week=Number(issueParams.get('issueWeek'))||undefined, stopFeed, missionWeek;
 const parts = [['summary', '이번 주 배운 점'], ['review', '이번 주 수업 후기'], ['change', '나의 변화'], [
@@ -21,6 +22,14 @@ async function init() {
   const session=await MONC.requireSession();
   if (!session || !await MONC.requireConsent()) return;
   window.WonderSubmission?.start(session.user?.id);
+  if (issueParams.get('practice') === '1') {
+    const {data,error} = await MONC.sb.rpc('wonder_admin_practice');
+    if (error || !data) {
+      host.textContent = '';
+      throw Error(error?.code === '42501' ? '관리자만 미션 테스트를 이용할 수 있어요.' : '테스트반을 열지 못했어요. 다시 시도해 주세요.');
+    }
+    app = data;
+  }
   if (!app) throw Error('마이페이지에서 수강 기록을 선택해 주세요.');
   await refresh();
 }
@@ -28,7 +37,12 @@ async function refresh() {
   const d = await rpc('training', { app }), r = d.receipt;
   const today = koreaDate(Date.now());
   const opened = new Set([...host.querySelectorAll('details[id][open]')].map((detail) => detail.id));
-  byId('trainingTitle').textContent = d.own ? '나의 원더몬크' : '수강 기록';
+  byId('trainingTitle').textContent = d.practice ? '미션 테스트' : d.own ? '나의 원더몬크' : '수강 기록';
+  if (d.practice) {
+    const back = document.querySelector('.wm-back');
+    back.href = 'wonder-desk.html?tab=missions';
+    back.textContent = '← 원더몬크 관리';
+  }
   byId('student').textContent = [r.class, d.own ? '' : d.student].filter(Boolean).join(' · ');
   const w = d.weeks.find((x) => x.week === week) ||
     d.weeks.find((x) => Date.parse(x.deadline) >= Date.now()) ||
@@ -59,11 +73,11 @@ async function refresh() {
       ? '<form id="report"><fieldset style="padding:0;border:0;min-width:0"' + (canSend ? '' : ' disabled') + '>' + parts.map(([k, title]) =>
         field(title, k, w.report?.[k], { required: true, long: true })
       ).join('') +
-        '</fieldset><label class="choice"><input name="consent" id="consent" type="checkbox" ' + (w.consent_at ? 'checked' : '') +
+        '</fieldset>' + (d.practice ? '' : '<label class="choice"><input name="consent" id="consent" type="checkbox" ' + (w.consent_at ? 'checked' : '') +
         '>이번 수업 후기를 이름 없이 MONC 홈페이지·인스타그램에 소개하는 데 동의합니다. (선택)</label>' +
-        '<p class="hint">후기 내용과 홍보 동의 여부는 과제 인정에 영향을 주지 않습니다.</p><div class="wm-actions">' +
+        '<p class="hint">후기 내용과 홍보 동의 여부는 과제 인정에 영향을 주지 않습니다.</p>') + '<div class="wm-actions">' +
         (canSend ? '<button class="primary">' + (w.report_at ? '주간 미션 다시 제출' : expired ? '마감 후 제출' : '주간 미션 제출') + '</button>' : '') +
-        (w.report_at ? '<button type="button" id="saveConsent">홍보 동의 변경</button>' : '') +
+        (!d.practice && w.report_at ? '<button type="button" id="saveConsent">홍보 동의 변경</button>' : '') +
         '</div></form>'
       : '<dl class="wm-data">' +
         parts.map(([k, title]) => '<dt>' + title + '</dt><dd class="prose">' + h(w.report?.[k] || '미제출') + '</dd>')
@@ -154,7 +168,9 @@ async function refresh() {
     '</section>';
   const refundStatus = r.refund_state ? label(r.refund_state) : d.eligible ? '승인 대기' : '조건 확인 중';
   stopFeed?.();
-  host.innerHTML = (d.own ? '<div id="wmFeed" hidden></div>' +
+  host.innerHTML = d.practice
+    ? '<p class="hint">제출한 영상은 관리자끼리만 볼 수 있어요. 실제 반과 챌린지에는 기록되지 않아요.</p><div id="wmFeed" hidden></div>' + taskSection + reportSection
+    : (d.own ? '<div id="wmFeed" hidden></div>' +
     '<section class="wm-training-section"><a class="wm-btn" href="' + h('sojae.html?' + new URLSearchParams({
       category: 'wonder', app, tab: 'archive',
     })) + '">원더몬크 소재 아카이브</a></section>' : '') + taskSection + reportSection + attendanceSection +
@@ -241,7 +257,7 @@ async function refresh() {
     await refresh();
     byId('week').focus({ preventScroll: true });
   });
-  byId('baseline').onclick = run(async () => {
+  if (!d.practice) byId('baseline').onclick = run(async () => {
     const el = byId('basePlayer');
     el.className = 'wm-player';
     await player(el, d.video);
@@ -273,7 +289,7 @@ async function refresh() {
       await update('report', {
         week,
         report: Object.fromEntries(parts.map(([k]) => [k, raw[k]])),
-        consent: byId('consent').checked,
+        consent: !!byId('consent')?.checked,
       }, '주간 미션을 제출했습니다.');
     });
     if (byId('saveConsent')) {
@@ -284,11 +300,11 @@ async function refresh() {
         return update('consent', { week, consent: byId('consent').checked }, '이 후기의 홍보 동의를 변경했습니다.');
       });
     }
-    byId('correct').onsubmit = run(() => {
+    if (!d.practice) byId('correct').onsubmit = run(() => {
       const request = formData('correct');
       return update('correct', { week: Number(request.week), reason: request.reason }, '담당 강사에게 확인을 요청했습니다.');
     });
-    byId('outcome').onsubmit = run(() => update('outcome', formData('outcome'), '채용 결과를 기록했습니다.'));
+    if (!d.practice) byId('outcome').onsubmit = run(() => update('outcome', formData('outcome'), '채용 결과를 기록했습니다.'));
   }
   if (d.can_teach) {
     byId('guidance').onsubmit = run(() =>
@@ -319,7 +335,7 @@ async function refresh() {
   }
   // 선생님은 보고 있는 학생의 문서로, 학생은 자기 문서로 이동한다.
   const anchor = host.firstElementChild;
-  void MONC.sb.rpc('wonder_log', { act: 'entry', p: { app } }).then(({ data, error }) => {
+  if (!d.practice) void MONC.sb.rpc('wonder_log', { act: 'entry', p: { app } }).then(({ data, error }) => {
     if (error || !data?.enabled || !anchor?.isConnected) return;
     const link = document.createElement('a');
     link.className = 'wm-btn primary';
@@ -332,7 +348,7 @@ async function refresh() {
   if (d.own) {
     const feedRoot = byId('wmFeed');
     const box = byId('studentMissions');
-    const feed = dailyFeed(feedRoot, app, d.tasks, missionUrl);
+    const feed = dailyFeed(feedRoot, app, d.tasks, missionUrl, null, d.practice);
     let latest = d, midnight, syncing = false;
     box.onchange = event => {
       if (!event.target.matches('[data-mission-week]')) return;
