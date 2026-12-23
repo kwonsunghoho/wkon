@@ -176,6 +176,19 @@
 #wmFeed form { display:flex; background:var(--soft); border-radius:14px; border:1px solid #8196b2; align-items:center; margin:14px 0; padding:2px 6px 2px 12px }
 #wmFeed textarea { background:transparent; border:0; font:inherit; font-size:16px; flex:1; min-width:0; padding:8px 0; resize:vertical; min-height:44px; color:inherit }
 #wmFeed form button { width:44px; color:#1b5089 }
+#wmFeed form.wf-feedback { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding:14px; border-color:#c7d5e6 }
+#wmFeed .wf-feedback label { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; font-size:14px }
+#wmFeed .wf-good { color:#106a5d }
+#wmFeed .wf-improve { color:var(--blueink) }
+#wmFeed .wf-point { margin:8px 0 }
+#wmFeed .wf-point p { margin:1px 0 0 }
+#wmFeed .wf-feedback textarea { width:100%; line-height:1.45; padding:9px 10px; border:1px solid #cad7e5; border-radius:9px; background:#f8fafd; letter-spacing:-.02em }
+#wmFeed .wf-feedback textarea::placeholder { color:#607189; font-size:14px }
+#wmFeed .wf-feedback textarea:focus { outline:2px solid #315e96; outline-offset:1px; background:white }
+#wmFeed .wf-feedback > div { display:flex; align-items:center; justify-content:space-between; gap:6px }
+#wmFeed .wf-feedback small { font-size:13px; color:#506783; word-break:keep-all }
+#wmFeed .wf-feedback button { width:auto; flex:none; min-height:44px; padding:0 15px; border-radius:10px; background:var(--blueink); color:white; font-size:14px; font-weight:700 }
+#wmFeed .wf-feedback button:disabled { opacity:.6 }
 #wmFeed .wf-tail { justify-content:flex-start; color:#556881; font-size:13px }
 #wmFeed .wf-tail button { margin-left:auto }
 #wmFeed .wf-empty { text-align:center; color:var(--muted); padding:22px 0 }

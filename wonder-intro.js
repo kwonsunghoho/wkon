@@ -323,7 +323,7 @@ window.MONC_INTRO = (() => {
       name.textContent='자료를 준비하고 있어요.';
       release(pages);pages=[];image.hidden=browse.hidden=true;image.removeAttribute('src');
       try{
-        const {readSlides}=await import('./wonder-slides.js?v=1');
+        const {readSlides}=await import('./wonder-slides.js?v=2');
         const result=await readSlides(f);
         if(events.signal.aborted){release(result);return;}
         if(!result.length)throw Error('표시할 장이 없어요.');

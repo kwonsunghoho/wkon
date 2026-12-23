@@ -196,7 +196,7 @@ async function render() {
       return;
     }
     const program=gid;
-    const {teacherFeed}=await import('./wonder-feed.js?v=20261222-teacher');
+    const {teacherFeed}=await import('./wonder-feed.js?v=20261223-feedback');
     if(tab==='class-feed' && program===gid) disposeFeed=teacherFeed(host,program,feedClasses);
     return;
   }

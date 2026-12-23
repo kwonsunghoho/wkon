@@ -35,7 +35,7 @@ function stub(){
    if(a!=='teacher_list')throw Error(a);
    const day=p.day||'2027-01-12';
    const post={name:'강지안',id:'a1',posted:at,comments,items:[{id:'v1',kind:'video',intro:true,bytes:window.testVideo?.size||8400000,mime:'video/webm',title:'1분 자기소개'},{id:'v2',kind:'video',fullbody:true,bytes:14300000,title:'전신 답변 영상'}]};
-   return {data:structuredClone({day,days:['2027-01-12','2027-01-11'],now:at,class:p.class,tasks:[],posts:p.class==='g1'&&day==='2027-01-12'?[post,{...post,id:'a2',name:'최가온',comments:[]}]:[]})};
+   return {data:structuredClone({day,days:['2027-01-12','2027-01-11'],now:at,class:p.class,tasks:[],posts:p.class==='g1'&&day==='2027-01-12'?[post,{...post,id:'a2',name:'최가온',comments:[],items:[{kind:'text',title:'답변',body:'연습입니다.'},{id:'a',kind:'audio',title:'보이스',bytes:13200}]}]:[]})};
   }
  }};
 }
@@ -80,12 +80,26 @@ function stub(){
  await first.locator('[data-play=v1]').click();
  await page.waitForFunction(()=>document.querySelector('video')?.currentTime>0);
  await first.locator('[data-mark=v1]').click();
- await first.locator('[data-comment] textarea').fill('시선을 카메라에 맞춰 봐요.');
+ await first.locator('[name=good]').fill('첫인사가 또렷해요.');
+ await first.locator('[name=improve]').fill('마지막 문장은 조금 천천히 말해 봐요.');
  await first.locator('[data-comment] button').click();
- await first.getByText('시선을 카메라에 맞춰 봐요.').waitFor();
+ await first.getByText('마지막 문장은 조금 천천히 말해 봐요.').waitFor();
  const sent=await page.evaluate(()=>window.sent);
+ assert.equal(sent[1].body,'1) 좋은 점\n첫인사가 또렷해요.\n\n2) 보완할 점\n마지막 문장은 조금 천천히 말해 봐요.');
  assert.equal(sent[0].parent,'c1');assert.equal(sent[1].clip,'v1');
  assert(sent.every(p=>p.class==='g1'&&p.program==='p'&&!p.app&&!p.teacher));
+ await first.locator('[name=improve]').fill('호흡을 <한 번> 쉬어 보세요.');
+ await first.locator('[data-comment] button').click();
+ await first.getByText('호흡을 <한 번> 쉬어 보세요.').waitFor();
+ assert.equal(await first.locator('.wf-comment').last().locator('.wf-point strong').textContent(),'2) 보완할 점');
+ assert.equal(await first.locator('.wf-comment').last().locator('[data-jump]').count(),0);
+ const plain=page.locator('[data-post=a2]');
+ await plain.locator('summary').click();
+ assert.equal(await plain.locator('textarea').count(),1);
+ await plain.locator('textarea').fill('자유 댓글');
+ await plain.locator('[data-comment] button').click();
+ await page.waitForFunction(()=>sent.length===4);
+ assert.equal(await page.evaluate(()=>sent[3].body),'자유 댓글');
  await page.locator('.wf-tools select').selectOption('2027-01-11');
  await page.locator('.wf-empty').waitFor();
  await page.locator('[data-feed-class=g2]').click();
