@@ -1,0 +1,9 @@
+/* MONC Home은 Pretendard Variable 원본을 나눈 자체 호스팅 글꼴이다.
+   예전 화면과 동적으로 추가되는 요소의 font 단축 선언도 글꼴만 통일한다. */
+@layer monc-type {
+  :root { --monc-type: "MONC Home", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif }
+  html, body, body *, body ::before, body ::after, input::file-selector-button,
+  input::placeholder, textarea::placeholder {
+    font-family: var(--monc-type) !important;
+  }
+}

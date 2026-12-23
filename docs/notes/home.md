@@ -6,7 +6,7 @@
 
 ## 홈 화면과 공용 메뉴
 
-- 주요 프로그램 포스터 → 교육 과정 → 승준 커뮤니티 → 몬크 유튜브 → 몬크 수강 후기·연구진 소개 → 수업 상담·사이트맵 순서다. 홈 서체는 Pretendard 가변 원본을 분할한 MONC Home이다. 온라인 강의·강의실·수강 피드백도 같은 글꼴 조각을 `course-font.css`로 사용한다. 글꼴을 재생성하면 이 파일의 버전도 올린다. `index.html`은 배너와 공고의 높이만 화면 폭별로 탭에 기억하고 노출 여부와 내용은 매번 새로 조회한다. 글꼴 교체 시 `python scripts/subset-home.py`로 `fonts/classroom/home-*.woff2`와 `home-programs.css`의 범위를 함께 재생성한 뒤 CSS 버전을 올린다. 원본과 라이선스는 `fonts/classroom/`에 둔다.
+- 주요 프로그램 포스터 → 교육 과정 → 승준 커뮤니티 → 몬크 유튜브 → 몬크 수강 후기·연구진 소개 → 수업 상담·사이트맵 순서다. 사이트 전체에 Pretendard 가변 원본을 분할한 `MONC Home`을 쓴다. `tokens.css`가 `course-font.css`(글꼴 조각)와 `monc-type.css`(본문·제목·입력·메뉴 공통 규칙)를 불러온다. 공통 토큰이 없는 `study-room.html`, `wonder-check.html`은 두 파일을 직접 연결한다. 글꼴 재생성 시 연결한 파일의 버전을 함께 올리고 `scripts/monc-type-browser.cjs`로 확인한다. `index.html`은 배너와 공고의 높이만 화면 폭별로 탭에 기억하고 노출 여부와 내용은 매번 새로 조회한다. 글꼴 교체 시 `python scripts/subset-home.py`로 `fonts/classroom/home-*.woff2`와 `home-programs.css`의 범위를 함께 재생성한 뒤 CSS 버전을 올린다. 원본과 라이선스는 `fonts/classroom/`에 둔다.
 - 교육 과정·승준 커뮤니티·자료·정보 등 홈 본문의 동급 섹션 제목은 `home-programs.css`의 `#main h2:not(.recruit-title)` 한 곳에서 서체·크기·굵기·행간·자간을 맞춘다. 모집 배너 이름은 `.recruit-title`로 구분한다. 375·768·1280px에서 같은 단계 제목의 브라우저 계산값을 대조한다.
 - 홈의 헤더와 본문은 `--home-width`, 제목 아래 간격은 `--head-space`, 본문과 카드 제목의 자간은 `--tracking-copy`와 `--tracking-title`을 공유한다. 영상·후기·연구진의 이동 버튼과 순서 표시는 `home-programs.css`에서 함께 관리하고, 1060px 이상에서는 후기와 연구진의 조작 행을 같은 높이에 맞춘다. 기본 엔진 사진에만 창틀 효과를 적용한다.
 - 홈 바로가기는 공용 고정 메뉴에 둔다. 880px 이하는 로고 아래 한 줄을 가로로 넘긴다. 교육 과정은 `#researchFeatures`·`#learningOptions`, 후기는 `#doors`, 상담은 `#homeContact`와 연결한다. 승준 도구는 도구 허브, 내 스터디는 커뮤니티 내 활동을 연다.

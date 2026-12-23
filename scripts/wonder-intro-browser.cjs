@@ -296,8 +296,24 @@ const config=full=>{
     await v.play();v.pause();v.currentTime=75.25;
   });
   await reached();
-  await click('[data-mark]');await page.fill('.wf-post textarea','첫인사할 때 시선이 자연스러워요.');
+  await click('[data-mark]');
+  const good='[data-comment] [name=good]', improve='[data-comment] [name=improve]';
+  await page.evaluate(()=>document.fonts.ready);
+  assert.match(await page.locator(good).evaluate(e=>getComputedStyle(e).fontFamily),/MONC Home/);
+  await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
+  await shot(full?'full-form-375':'form-375');
+  await click('[aria-label="댓글 등록"]');
+  await wait('.wf-error:not(:empty)');
+  await page.fill(good,'가'.repeat(1199));
+  await click('[aria-label="댓글 등록"]');
+  assert.match(await page.textContent('.wf-error'),/1,200/);
+  await page.fill(good,'첫인사할 때 미소가 자연스러워요.');
+  await page.fill(improve,'마지막 문장은 조금 더 천천히 말해 보세요.');
   await click('button[aria-label="댓글 등록"]');await wait('[data-jump]');
+  assert.deepEqual(await page.locator('.wf-comment .wf-point strong').allTextContents(),['1) 좋은 점','2) 보완할 점']);
+  assert.equal(await page.locator('.wf-comment').count(),1);
+  await page.locator('.wf-comment').evaluate(e=>e.scrollIntoView({block:'center'}));
+  await shot(full?'full-post-375':'post-375');
   await click('[data-jump]');await wait('.wf-item video');
   if(at>1)assert((await page.textContent('[data-jump]')).includes('01:15'));
   await reached();
@@ -306,7 +322,8 @@ const config=full=>{
   await page.locator('[data-jump]').scrollIntoViewIfNeeded();
   await shot(full?'full-peer':'peer');
   const reply='[data-reply]', field='[data-parent] textarea', send='[aria-label="답글 등록"]';
-  await page.fill('[data-comment] textarea','작성 중인 새 댓글');
+  await page.fill(good,'작성 중인 새 댓글');
+  await page.fill(improve,'작성 중인 보완할 점');
   await click(reply);
   await page.fill(field,'고마워요! 다음에는 조금 더 천천히 말해 볼게요.');
   await click(reply);
@@ -318,7 +335,8 @@ const config=full=>{
   assert.match(await page.inputValue(field),/고마워요/);
   await click(send);await wait('.wf-reply');
   assert(await page.evaluate(()=>replyCalls.length===2 && replyCalls[0].request===replyCalls[1].request && replyCalls[0].parent && !replyCalls[0].clip));
-  assert.equal(await page.inputValue('[data-comment] textarea'),'작성 중인 새 댓글');
+  assert.equal(await page.inputValue(good),'작성 중인 새 댓글');
+  assert.equal(await page.inputValue(improve),'작성 중인 보완할 점');
   assert.equal(await page.locator('[data-jump]').count(),1);
   assert.equal(await page.locator('.wf-reply [data-reply]').count(),0);
   for(const width of [1280,768,375]){
@@ -327,8 +345,14 @@ const config=full=>{
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await shot((full?'answer-thread-':'intro-thread-')+width);
   }
-  await page.fill('[data-comment] textarea','목소리가 또렷해서 듣기 편했어요.');
+  await page.fill(improve,'');
+  await page.fill(good,'목소리가 또렷해서 듣기 편했어요.');
   await click('[aria-label="댓글 등록"]');await page.locator('[data-reply]').nth(1).waitFor();
+  assert.equal(await page.locator('.wf-comment').nth(1).locator('.wf-point').count(),1);
+  const normal=page.locator('.wf-comment').nth(1);
+  assert.equal(await normal.locator('[data-jump]').count(),0);
+  await normal.evaluate(e=>e.scrollIntoView({block:'center'}));
+  await shot(full?'full-normal-375':'normal-375');
   await page.locator('[data-reply]').nth(1).click();
   await page.fill(field,'고마워요!');
   await click(send);await page.locator('.wf-reply').nth(1).waitFor();

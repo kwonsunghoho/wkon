@@ -9,7 +9,7 @@
 | 용도 | 적용 |
 |---|---|
 | 버튼·강조 | 네이비 버튼의 글자는 `--action-ink`(흰색), 밝은 배경의 강조 글자는 `--accent-ink`. 다크 배경에서 강조 글자·테두리·점은 `--action-on-dark`(#A8C7F0), CTA는 흰 알약에 네이비 글자다. 다크 면의 제목에는 밝은 글자색을 직접 지정한다. |
-| 제목·아이콘 | 섹션 제목은 `h2.section-title`에 SUIT 800과 `--fs-h2`(`clamp(30px, 4.2vw, 46px)`)를 쓴다. 섹션 라벨은 `.section-label`, 아이콘은 `currentColor` 선형 SVG를 쓴다. |
+| 제목·아이콘 | 섹션 제목은 `h2.section-title`에 프리텐다드 800과 `--fs-h2`(`clamp(30px, 4.2vw, 46px)`)를 쓴다. 섹션 라벨은 `.section-label`, 아이콘은 `currentColor` 선형 SVG를 쓴다. |
 | 색 예외 | 몬크 로고의 노을, 항공사 CI, 카카오·구글 등의 브랜드색과 오류·알림·등급의 의미색을 보존한다. 창문·인트로·상담 버튼의 상세는 [홈](notes/home.md)을 따른다. |
 | 공용 CSS 변경 | `tokens.css` 하단 팔레트 오버라이드와 `--radius-md` 별칭을 보존한다. CSS를 크게 바꿀 때 주석 짝과 변수 정의를 확인한다. 변수 누락 시 글자 자체가 사라지는 `background-clip:text` 사용을 피한다. |
 

@@ -26,6 +26,36 @@ const byTopic = (a, b) => (order.get(a.title) ?? order.size) - (order.get(b.titl
 const clipTime = n => [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
 const clipTitle = (post,id) => post.items.find(i=>i.id===id)?.title || '답변 영상';
 const authorLine = c => `${c.teacher?'<span class="wf-teacher">선생님</span> ':''}<b>${h(c.name)}${c.own ? ' (나)' : ''}</b> <time>${dateLabel(dayOf(c.sent))} ${time(c.sent)}</time>`;
+// 기존 댓글과 같은 본문 한 건으로 저장해 장면과 답글 연결을 유지한다.
+const parts = [
+  {name:'good', label:'1) 좋은 점', hint:'첫인사 때 미소가 자연스러웠어요.'},
+  {name:'improve', label:'2) 보완할 점', hint:'끝 문장을 조금 천천히 말해 보세요.'},
+];
+function feedbackBody(values) {
+  return parts.filter(p=>values[p.name]?.trim())
+    .map(p=>p.label+'\n'+values[p.name].trim()).join('\n\n');
+}
+function readDraft(form) {
+  if(!form.classList.contains('wf-feedback')) return form.querySelector('textarea').value;
+  return Object.fromEntries(new FormData(form));
+}
+function feedbackForm(title, draft) {
+  return `<form data-comment class="wf-feedback" aria-label="${h(title)}에게 영상 피드백 남기기">
+    ${parts.map(p=>`<label><strong class="wf-${p.name}">${p.label}</strong>
+      <textarea rows="2" name="${p.name}" placeholder="${p.hint}">${h(draft?.[p.name])}</textarea></label>`).join('')}
+    <div><small>한 가지만 적어도 돼요.</small>
+      <button aria-label="댓글 등록">등록 ${ico('send',16)}</button></div>
+  </form>`;
+}
+function commentHtml(body) {
+  const [good,improve]=parts.map(p=>p.label+'\n');
+  const section=(p,value)=>`<div class="wf-point"><strong class="wf-${p.name}">${p.label}</strong><p>${h(value)}</p></div>`;
+  if(body.startsWith(improve))return section(parts[1],body.slice(improve.length));
+  if(!body.startsWith(good))return `<p>${h(body)}</p>`;
+  const split=body.indexOf('\n\n'+improve);
+  if(split<0)return section(parts[0],body.slice(good.length));
+  return section(parts[0],body.slice(good.length,split))+section(parts[1],body.slice(split+2+improve.length));
+}
 function threadHtml(post) {
   const canReply=post.items.some(item=>item.intro || item.fullbody);
   const children=new Map();
@@ -38,7 +68,7 @@ function threadHtml(post) {
     const replies=children.get(c.id)||[];
     return `<div class="wf-comment">
       ${authorLine(c)}
-      <p>${c.clip?`<button data-jump="${h(c.clip)}" data-second="${Number(c.second)}">${clipTitle(post,c.clip)} ${clipTime(c.second)}</button> `:''}${h(c.body)}</p>
+      ${c.clip?`<div><button data-jump="${h(c.clip)}" data-second="${Number(c.second)}">${h(clipTitle(post,c.clip))} ${clipTime(c.second)}</button></div>`:''}${commentHtml(c.body)}
       ${canReply && c.id ? `<button type="button" data-reply="${h(c.id)}" aria-label="${h(c.name)}님 댓글에 답글 쓰기" aria-expanded="false">답글 쓰기</button>`:''}
       ${replies.length?`<div class="wf-replies">${replies.map(r=>`<div class="wf-reply">${authorLine(r)}<p>${h(r.body)}</p></div>`).join('')}</div>`:''}
     </div>`;
@@ -62,8 +92,8 @@ function postHtml(post, open, draft, teaching) {
     <div class="wf-talk">${ico('chat')} 댓글 ${post.comments.length}개<button data-focus>댓글 쓰기</button></div>
     ${threadHtml(post)}
     <button data-stamp hidden></button>
-    <form data-comment><textarea rows="2" maxlength="1200" required placeholder="${teaching?'영상에 대한 피드백을 남겨 주세요':'팀원의 과제에 피드백을 남겨 주세요'}" aria-label="${h(title)}에게 댓글 쓰기">${h(draft)}</textarea>
-      <button aria-label="댓글 등록">${ico('send', 20)}</button></form><p class="wf-error" role="status"></p>
+    ${post.items.some(s=>s.kind==='video'||s.intro||s.fullbody) ? feedbackForm(title,draft) : `<form data-comment><textarea rows="2" maxlength="1200" required placeholder="${teaching?'영상에 대한 피드백을 남겨 주세요':'팀원의 과제에 피드백을 남겨 주세요'}" aria-label="${h(title)}에게 댓글 쓰기">${h(typeof draft==='string'?draft:'')}</textarea>
+      <button aria-label="댓글 등록">${ico('send', 20)}</button></form>`}<p class="wf-error" role="status"></p>
   </details>`;
 }
 
@@ -307,20 +337,32 @@ export function dailyFeed(root, app, allTasks, missionUrl, teaching = null, prac
     thread.querySelector('textarea').focus();
   }
   root.oninput = (event) => {
-    if (event.target.matches('.wf-post form textarea')) drafts.set(draftKey(event.target.form),event.target.value);
+    if (!event.target.matches('.wf-post form textarea'))return;
+    const form=event.target.form;
+    drafts.set(draftKey(form),readDraft(form));
+    form.nextElementSibling.textContent='';
   };
   root.onsubmit = async (event) => {
     event.preventDefault();
     const form = event.target;
     const post = form.closest('[data-post]').dataset.post;
-    const field = form.querySelector('textarea'), body = field.value.trim();
-    if (!body || field.disabled) return;
+    const field=form.querySelector('textarea');
+    if(field.disabled)return;
+    const values=readDraft(form);
+    const body=typeof values==='string'?values.trim():feedbackBody(values);
+    const excess=Array.from(body).length-1200;
+    if(!body || excess>0){
+      form.nextElementSibling.textContent=excess>0 ? `제목 포함 1,200자까지 등록할 수 있어요. ${excess}자를 줄여 주세요.` :
+        typeof values==='string'?'내용을 입력해 주세요.':'좋은 점이나 보완할 점을 한 가지 이상 적어 주세요.';
+      if(!body)field.focus();
+      return;
+    }
     const parent=form.dataset.parent, draft=draftKey(form);
     const point=parent?{parent}:stamps.get(post);
     const key=JSON.stringify([body,point]);
     const request = requests.get(draft)?.key === key ? requests.get(draft).id : crypto.randomUUID();
     requests.set(draft, { id: request, key });
-    field.disabled = true;
+    for(const control of form.elements)control.disabled=true;
     try {
       await feed(teaching?'teacher_comment':'comment', { ...(teaching || {app}), class: active.class, day: active.day, post, body, request, ...point });
       if(!parent)stamps.delete(post);
@@ -335,7 +377,7 @@ export function dailyFeed(root, app, allTasks, missionUrl, teaching = null, prac
       if(teaching && error?.code==='42501'){await load();return;}
       form.nextElementSibling.textContent = parent ? '답글을 등록하지 못했어요. 공유 상태를 확인하고 다시 시도해 주세요.' : '댓글을 등록하지 못했어요. 공유 상태를 확인하고 다시 시도해 주세요.';
     } finally {
-      field.disabled = false;
+      for(const control of form.elements)control.disabled=false;
     }
   };
   root.onclick = async (event) => {

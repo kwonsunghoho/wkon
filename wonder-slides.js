@@ -144,6 +144,7 @@ async function pptx(bytes) {
     const doc = await xml('ppt/slides/' + page),
       ref = await rels('ppt/slides/_rels/' + page + '.rels'),
       cv = document.createElement('canvas');
+    await document.fonts?.load('600 20px "MONC Home"', doc.documentElement.textContent).catch(()=>{});
     cv.width = w;
     cv.height = h;
     const ctx = cv.getContext('2d');
@@ -222,7 +223,7 @@ async function pptx(bytes) {
             font =
               (num(fmt, 'b') || isTitle ? 'bold ' : '') +
               size +
-              'px "Malgun Gothic","Apple SD Gothic Neo",Arial,sans-serif',
+              'px "MONC Home",sans-serif',
             align = val(sub(par, 'pPr'), 'algn'),
             ink = color(one(fmt, 'solidFill'), '#182934');
           ctx.font = font;
@@ -257,7 +258,7 @@ async function pptx(bytes) {
               ctx.fillStyle = color(one(sub(c, 'tcPr'), 'solidFill'), '#f2f6f6');
               ctx.fillRect(j * cw, i * ch, cw - 1, ch - 1);
               ctx.fillStyle = '#14292f';
-              ctx.font = Math.min(25, ch * 0.52) + 'px sans-serif';
+              ctx.font = Math.min(25, ch * 0.52) + 'px "MONC Home",sans-serif';
               ctx.textBaseline = 'middle';
               ctx.fillText(
                 all(c, 't')
