@@ -17,9 +17,7 @@
 .wi h1{margin:19px 0 8px;letter-spacing:-.045em}
 .wi-copy{margin:0 0 20px;font-size:15px;white-space:pre-wrap}
 .wi #wiSlate{position:relative;isolation:isolate;color:#fff;background:radial-gradient(ellipse at 50% 100%,#325682,#132b4b 85%);aspect-ratio:16/9;border-radius:18px;overflow:hidden}
-.wi #wiSlate .wi-line{position:absolute;inset:15px 18px auto;font-size:14px;font-weight:700}
-.wi #wiSlate b,.wi-livebar b{font-variant-numeric:tabular-nums;letter-spacing:.035em}
-.wi-guide{position:absolute;inset:19% 10% auto;width:80%;height:64%;z-index:-1}
+.wi-livebar b{font-variant-numeric:tabular-nums;letter-spacing:.035em}
 .wi #wiSlate small{position:absolute;bottom:8%;width:100%;text-align:center;color:#e1eeff;font-size:14px}
 .wi .wi-btns{margin-top:14px}
 .wi .wi-btns button,.wi-result .ac-primary{flex:1;padding:14px 8px;font-size:16px;border-radius:12px}
@@ -71,6 +69,48 @@ body:has(#wiCamera[open]){overflow:hidden}
   .wi .wi-livebar{inset:8px 10px auto}
 }
 
+/* 촬영용 자료는 영상과 겹치지 않는 불투명한 독립 화면으로 표시한다. */
+.wi-cues{padding:16px;border:1px solid var(--border);border-radius:16px;background:#fff}
+.wi-cues strong{font-size:17px}
+.wi-cues small,.wi-cues p{display:block;color:var(--text-muted);font-size:13px;line-height:1.55}
+.wi-cues p{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--border-soft)}
+.wi-types{display:flex;border-radius:12px;background:#eff3f9;gap:3px;padding:4px;margin:12px 0}
+.wi-types button{flex:1;padding:7px 2px;background:none;border:0;letter-spacing:-.03em;color:#435472}
+.wi-types button[aria-pressed=true]{background:#1b3a6b;color:white}
+.wi #wiWords{margin:0 0 6px;min-height:94px;line-height:1.5}
+.wi-cues #wiLength{width:auto}
+#wiPick,#wiPractice{width:100%;display:flex;align-items:center;justify-content:center;gap:6px}
+#wiPractice{margin-top:10px}
+#wiFilename{margin:8px 0;text-align:center}
+#wiPreview{width:100%;max-height:270px;object-fit:contain;background:#eef2f8;border-radius:8px}
+.wi-step{display:flex;align-items:center;justify-content:center;gap:8px;font-variant-numeric:tabular-nums}
+.wi-step button{padding:0;width:44px;height:44px;font-size:24px}
+#wiMeter{font-size:13px;display:grid;min-width:90px;gap:4px}
+#wiLevel{width:100%;accent-color:#6be6ad}
+#wiCamera .wi-controls button{padding:8px 12px}
+#wiCamera .wi-frame{overflow:hidden}
+#wiCamera.wi-answering #wiLive{opacity:0;pointer-events:none}
+#wiReference{outline:none;position:absolute;inset:0;background:#fff;color:#172b49;display:grid;place-items:center;padding-top:54px;overflow:hidden}
+#wiPage{display:block;position:absolute;inset:54px 0 0;width:100%;height:calc(100% - 54px);object-fit:contain;touch-action:pan-y}
+#wiText{font-size:clamp(23px,min(4vw,7dvh),46px);font-weight:750;letter-spacing:-.035em;line-height:1.6;white-space:pre-line;text-align:center;padding:12px 6%;width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain}
+#wiText.wi-long{font-size:clamp(19px,3.3vw,30px);text-align:left;line-height:1.72;font-weight:600}
+#wiCamera.wi-answering .wi-livebar{inset:0 0 auto;height:54px;padding:0 16px;background:#f2f5fa;color:#172b49;border-bottom:1px solid #dae2ee}
+#wiCamera.wi-answering .wi-livebar>*{background:none;padding:0}
+#wiCamera.wi-answering #wiCount{inset:0 calc(50% - 22px) auto;width:44px;height:44px;top:5px;background:#1b3a6b;border-radius:50%;font-size:28px}
+@media (orientation:landscape) and (max-height:550px){
+  #wiCamera .wi-controls{min-height:0;overflow:auto;justify-content:safe center;gap:6px;padding:8px 10px}
+  #wiCamera .wi-controls p{font-size:13px}
+  #wiCamera .wi-controls>*{flex-shrink:0}
+  #wiCamera .wi-frame{height:100dvh}
+  #wiCamera #wiPager{font-size:13px}
+  #wiCamera #wiPager button{padding:0}
+  #wiCamera #wiLive,#wiCamera #wiTest{height:100%}
+  #wiCamera #wiText{position:absolute;top:54px;bottom:0;align-content:safe center}
+}
+@media(max-height:350px) and (orientation:landscape){
+  #wiCamera .wi-controls p{font-size:12px;line-height:1.25}
+  #wiCamera .wi-controls{padding:4px 8px;gap:4px}
+}
 .wi .wi-sharing{display:grid;gap:3px;padding:12px 14px;margin:14px 0 10px;border:1px solid #c4d8f2;border-radius:12px;box-shadow:0 2px 0 #deebfa;background:#f1f7ff;color:#193f74;line-height:1.5}
 .wi .wi-sharing strong{font-size:15px;letter-spacing:-.035em}
 .wi .wi-sharing span{font-size:13px;color:#415d7e}

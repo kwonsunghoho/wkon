@@ -10,6 +10,7 @@ const config=full=>{
   if(full){
     Object.assign(task,{due_at:'2027-01-12T14:59:00Z',title:'전신 답변 영상',fullbody:true,intro:false,prompt:'전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요. 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.',previous:null,first_clip:null});
   }
+  if(full==='advanced')Object.assign(task,{title:'영합각 심화 DAY 9',advanced:{day:9,topic:'실전 모의촬영',app:'app',enrollment:'en',lesson:'lesson',at:40},prompt:'실전처럼 처음부터 끝까지 답변해 주세요.'});
   const versions=[],work={id:'work',draft:'',revision:0,state:'draft'},comments=[];
   window.calls=[];window.requests=[];
   window.MONC={requireSession:async()=>({user:{id:'student'}}),requireConsent:async()=>true,sb:{
@@ -77,14 +78,33 @@ const config=full=>{
       const doc=fs.readFileSync(f,'utf8').replace(/<script[^>]*>[\s\S]*?<\/script>/gi,'');
       return route.fulfill({contentType:'text/html',body:doc+'<script src="wonder-submission.js"></script><script src="wonder-intro.js"></script><script src="academy.js"></script>'});
     }
+    if(f==='audio/wonder-camera-guide.wav'||f.startsWith('vendor/pdfjs/'))return route.fulfill({path:path.resolve(f)});
     if(f==='vendor/wonder-video-codecs.mjs')return route.fulfill({path:path.resolve(f),contentType:'text/javascript'});
     if(!/^(wonder-[\w-]+\.js|academy\.js|[\w.-]+\.css|fonts\/.*|images\/.*)$/.test(f))return route.abort();
     return route.fulfill({path:path.resolve(f)});
   });
-  const full=!!process.env.FULLBODY;
+  const full=process.env.INTRO_DECK?'advanced':!!process.env.FULLBODY;
   await page.addInitScript(config,full);
   await page.goto(base+'/academy.html?course=co&task=task&due='+(full?'2027-01-12':'2027-01-07'));
   await wait('#wiOpen');
+  if(full==='advanced'){
+    await click('[data-cue=slides]');
+    await page.setInputFiles('#wiDeck',process.env.INTRO_DECK);
+    await wait('#wiPreview',15000);await wait('#wiBrowse');await shot(process.env.INTRO_DECK.endsWith('.pdf')?'slides-pdf':'slides');
+    await click('#wiBrowse button:last-child');
+    await page.setViewportSize({width:812,height:375});
+    await click('#wiPractice');await click('#wiCheck');await wait('#wiStart');await click('#wiStart');await wait('#wiStop');
+    assert.equal(await page.textContent('#wiPager span'),'2 / 2');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await page.textContent('#wiPager span'),'1 / 2');
+    await page.locator('#wiPage').evaluate(el=>el.decode());
+    await shot(process.env.INTRO_DECK.endsWith('.pdf')?'presenting-pdf':'presenting');await click('#wiPager button:last-child');
+    assert.equal(await page.textContent('#wiPager span'),'2 / 2');
+    assert((await page.textContent('#wiTime')).startsWith('02:')||(await page.textContent('#wiTime'))==='03:00');
+    await page.waitForTimeout(2100);await click('#wiStop');await wait('#wiSubmit:enabled',30000);
+    assert(await page.evaluate(()=>!calls.includes('prepare')&&!document.getElementById('wiLive').srcObject));
+    assert.deepEqual(errors,[]);console.log('심화 영상 자료 전환·가로 촬영·미리보기 통과');return;
+  }
   if(full){
     assert.equal(await page.locator('#wiCamera,#acBody').count(),0);
     for(const width of [1280,768,375]){
@@ -170,6 +190,8 @@ const config=full=>{
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
     await page.fill('#acBody','오늘은 조금 천천히 말하겠습니다.');
+    await page.fill('#wiWords','경청과 관찰력\n불편을 먼저 알아챈 순간\n먼저 다가가는 승무원');
+    await shot('keywords');
     await page.evaluate(()=>{window.gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('','NotAllowedError')};});
     await click('#wiOpen');await wait('#wiStatus.ac-error');await shot('denied');
     await page.evaluate(()=>navigator.mediaDevices.getUserMedia=window.gum);
@@ -178,9 +200,27 @@ const config=full=>{
     await page.setViewportSize({width:812,height:375});
     await click('#wiCheck');await wait('#wiStart');
     assert(await page.evaluate(()=>!calls.includes('prepare')));
-    await page.evaluate(()=>document.querySelector('#wiTest').play());
+    await page.waitForFunction(()=>{const v=document.getElementById('wiTest');return !v.paused && !v.muted && v.currentTime>.2});
+    await shot('sound');
+    await click('#wiListen');
+    const volume=await page.evaluate(async()=>{
+      const a=new AudioContext();
+      try{
+        const get=async src=>{
+          const buffer=await a.decodeAudioData(await (await fetch(src)).arrayBuffer());
+          let peak=0;for(const x of buffer.getChannelData(0))peak=Math.max(peak,Math.abs(x));
+          return {duration:buffer.duration,peak};
+        };
+        return [await get(document.getElementById('wiTest').src),await get(document.getElementById('wiVoice').src)];
+      }finally{await a.close()}
+    });
+    console.log('점검 녹음 및 안내 음성',volume);
+    assert(volume.every(v=>v.peak>.001&&v.duration>4));
     await click('#wiStart');await wait('#wiStop');
     await page.waitForTimeout(1500);await shot('recording');
+    assert.equal(await page.locator('#wiLive').evaluate(v=>getComputedStyle(v).opacity),'0');
+    assert((await page.innerText('#wiText')).includes('경청과 관찰력'));
+    assert(await page.evaluate(()=>document.getElementById('wiTest').paused && document.getElementById('wiVoice').paused));
     assert(await page.evaluate(()=>document.querySelector('#wiStop').getBoundingClientRect().bottom<=innerHeight));
     await click('#wiStop');await wait('#wiSubmit');
     assert(await page.evaluate(()=>!document.querySelector('#wiLive').srcObject && !calls.includes('prepare')));
@@ -189,7 +229,15 @@ const config=full=>{
     await wait('#wiStatus.ac-error');
     assert(await page.evaluate(()=>!document.querySelector('#wiLive').srcObject && document.querySelector('#wiSubmit').textContent==='1번째 영상 제출'));
     await page.setViewportSize({width:812,height:375});
-    await click('#wiOpen');await click('#wiCheck');await wait('#wiStart');await click('#wiStart');await wait('#wiStop');
+    await page.evaluate(()=>{
+      const v=document.getElementById('wiTest'),play=v.play.bind(v);
+      v.play=()=>{v.play=play;return Promise.reject(new DOMException('','NotAllowedError'));};
+    });
+    await click('#wiOpen');await click('#wiCheck');await wait('#wiStart');
+    await page.waitForFunction(()=>document.getElementById('wiTip').textContent.includes('내 목소리 듣기'));
+    await click('#wiListen');
+    await page.waitForFunction(()=>!document.getElementById('wiTest').paused);
+    await click('#wiStart');await wait('#wiStop');
     if(process.env.INTRO_FULL){
       await page.waitForSelector('#wiCamera',{state:'hidden',timeout:70000});
       assert.equal(await page.locator('#wiStatus.ac-error').count(),0);
