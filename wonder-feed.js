@@ -24,7 +24,7 @@ const order = new Map(['보이스', '스피치', '답변', '기업분석'].map((
 const byTopic = (a, b) => (order.get(a.title) ?? order.size) - (order.get(b.title) ?? order.size);
 
 const clipTime = n => [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
-const clipTitle = (post,id) => post.items.find(i=>i.id===id)?.fullbody?'전신 답변 영상':'1분 자기소개';
+const clipTitle = (post,id) => post.items.find(i=>i.id===id)?.title || '답변 영상';
 const authorLine = c => `${c.teacher?'<span class="wf-teacher">선생님</span> ':''}<b>${h(c.name)}${c.own ? ' (나)' : ''}</b> <time>${dateLabel(dayOf(c.sent))} ${time(c.sent)}</time>`;
 function threadHtml(post) {
   const canReply=post.items.some(item=>item.intro || item.fullbody);
@@ -166,7 +166,7 @@ export function dailyFeed(root, app, allTasks, missionUrl, teaching = null, prac
             <span data-state="${h(t.status)}">${h(state[t.status])}</span>
             ${m && (shared || m.available)
               ? `<button role="switch" aria-checked="${shared}" aria-label="${h(t.title)} 반 공유" data-toggle="${t.id}"><i></i></button>`
-              : m ? '<small>보관 종료</small>' : t.status === 'excused' ? '' : t.challenge?.at ? '<small>자동 반영</small>'
+              : m ? (t.title.startsWith('영합각 심화 DAY ')?'<small>비공개</small>':'<small>보관 종료</small>') : t.status === 'excused' ? '' : t.challenge?.at ? '<small>자동 반영</small>'
               : `<a class="wf-link" href="${h(missionUrl(t))}">${t.fullbody ? '영상 올리기' : t.intro ? '촬영하기' : t.challenge?.mission ? '챌린지' : '미션 열기'}</a>`}
             ${shared && m.shared_version !== m.version ? '<small class="wf-old">이전 제출본 공유 중 · 새 제출본은 공유를 껐다가 다시 켜 주세요.</small>' : ''}
           </div>`;

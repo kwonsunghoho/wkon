@@ -3,7 +3,7 @@
   'use strict';
   const $=id=>document.getElementById(id), desk=$('academy').dataset.mode==='teacher';
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const labels={draft:'작성 중',submitted:'피드백 대기',revision_requested:'수정 요청',approved:'완료',text:'글',video:'영상',audio:'음성'};
+  const labels={draft:'작성 중',submitted:'피드백 대기',revision_requested:'수정 요청',approved:'완료',image:'사진',text:'글',video:'영상',audio:'음성'};
   const date=s=>s?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(s)):'';
   const msg=(text,error=false,id='acMessage')=>{const el=$(id);if(el){el.textContent=text;el.classList.toggle('ac-error',error);}};
   let boot,user,offset=0,current=null,dirty=false,blocked=false,timer,saveTail=Promise.resolve(),uploadTicket=null,uploadedId=null,resumeUpload=null,recorder=null,recordStream=null,busyUpload=false,submitRequest=null;
@@ -126,12 +126,45 @@
     $('acTasks').querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>guarded(()=>open(r.items[Number(b.dataset.task)].task_id||r.items[Number(b.dataset.task)].id,desk?r.items[Number(b.dataset.task)].enrollment_id:id)));
   }
   function taskLabel(t,state){
-    if(t.fullbody)return (state==='draft'?'영상 올리기':'제출 완료')+' · 전신 답변 영상';
+    if(t.advanced?.source)return state==='draft'?'오늘의 영상과 함께 제출':'제출 완료';
+    if(t.fullbody)return (state==='draft'?'영상 올리기':'제출 완료')+' · '+t.title;
     if(t.intro)return (state==='draft'?'촬영하기':'제출 완료')+' · 1분 자기소개';
     if(!desk&&t.challenge?.at&&state==='draft')
       return '챌린지 자동 반영 · '+(Date.parse(t.challenge.at)<=Date.parse(t.due_at)?'정시':'지각');
     if(!desk&&t.challenge?.mission&&state==='draft')return '챌린지 · DAY '+t.challenge.day;
     return labels[state]+' · '+labels[t.kind];
+  }
+  function advancedLesson(t){
+    const a=t.advanced;
+    if(!a)return '';
+    const link=a.lesson && a.enrollment && Number.isInteger(a.at) ? 'classroom-watch.html?'+new URLSearchParams({
+      enrollment:a.enrollment,lesson:a.lesson,at:a.at,app:a.app,task:t.id,course:t.course_id,due:new Date(Date.parse(t.due_at)+32400000).toISOString().slice(0,10)
+    }) : '';
+    return `<section class="wa-lesson"><div><small>영합각 심화 ${a.day<=5?'상':'하'} · DAY ${a.day}</small><strong>${esc(a.topic||'오늘의 영상면접 연습')}</strong></div>${link?
+      `<a href="${esc(link)}" target="_blank" rel="noopener">강의 보기 ↗</a>`:'<small>강의 이용 기간을 확인해 주세요.</small>'}</section>`;
+  }
+  function advancedSource(t,v){
+    const a=t.advanced;
+    const link='academy.html?'+new URLSearchParams({course:t.course_id,task:a.source,due:new Date(Date.parse(t.due_at)+32400000).toISOString().slice(0,10),wonder:a.app});
+    return `<div class="ac-card"><h2>${v?'함께 제출 완료':'오늘의 영상으로 제출'}</h2><p>${v?'같은 영상으로 두 과제를 제출했어요.':'영상 한 편을 제출하면 두 과제가 함께 처리돼요.'}</p><a class="ac-primary" href="${esc(link)}">${a.day===3?'1분 자기소개':'전신 답변 영상'} ${v?'보기':'열기'}</a></div>`;
+  }
+  async function compressPhoto(file){
+    const url=URL.createObjectURL(file),img=new Image();
+    try{
+      img.src=url;await img.decode();
+      const ratio=Math.min(1,2048/Math.max(img.naturalWidth,img.naturalHeight));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.88));
+      if(!blob?.size)throw Error('invalid_photo');
+      const preview=$('acPhoto');
+      preview.src=canvas.toDataURL('image/jpeg',.75);preview.hidden=false;
+      return new File([blob],'심화과제.jpg',{type:'image/jpeg'});
+    }finally{URL.revokeObjectURL(url);}
   }
   function instructions(t){
     const text=String(t.prompt||'');
@@ -160,23 +193,32 @@
     return (v?.reviews||[]).filter(r=>r.published_at).map(r=>`<article class="ac-review"><h3>피드백 · ${esc(r.author_name||'선생님')}</h3><span class="ac-meta">${esc(date(r.published_at))} · ${esc(labels[r.decision])}</span><p>${esc(feedbackText(r))}</p></article>`).join('');
   }
   function renderEditor(){
-    const {task:t,work:w,versions:vs}=current,v=vs[0],linked=!desk&&t.challenge?.mission&&!v,canEdit=!linked&&!desk&&current.writable&&['draft','revision_requested'].includes(w.state);
+    const {task:t,work:w,versions:vs}=current,v=vs[0],linked=!desk&&(t.advanced?.source||t.challenge?.mission&&!v),canEdit=!linked&&!desk&&current.writable&&['draft','revision_requested'].includes(w.state);
+    $('acEditor').classList.toggle('wa-editor',!!t.advanced);
+    $('acEditor').classList.remove('wi');
     const r=mine();
     const practice=!desk && boot.courses.some(c=>c.id===t.course_id && c.title==='원더몬크 · 관리자 테스트반');
     const canReview=desk&&!t.intro&&!t.fullbody&&vs.length&&!r?.published_at;
     if(!desk&&(t.intro||t.fullbody)){
-      window.MONC_INTRO.mount({root:$('acEditor'),task:t,work:w,version:v,practice,canEdit,esc,date,changed,flush,api,
+      window.MONC_INTRO.mount({root:$('acEditor'),task:t,work:w,version:v,lesson:advancedLesson(t),practice,canEdit,esc,date,changed,flush,api,
         leave:async()=>{current=null;dirty=false;$('acEditor').hidden=true;$('acList').hidden=false;await list();},
         done:async()=>{clearBackup();dirty=false;await open(t.id,current.enrollment_id);},
         backupKey:backupKey(),friendly});
       return;
     }
-    $('acEditor').innerHTML=`<div class="ac-actions"><button id="acBack" type="button">← 과제 목록</button></div><div class="ac-card"><span class="ac-status">${practice?'관리자 테스트반 · ':''}${esc(taskLabel(t,w.state))}</span><h1>${esc(t.title)}</h1><p class="ac-meta">${desk?esc(current.student)+' · ':''}마감 ${esc(date(t.due_at))}</p><p class="ac-prompt">${instructions(t)}</p></div>
-      ${linked?`<div class="ac-card"><h2>${t.challenge.at?'챌린지 제출 자동 반영':'챌린지에서 제출하기'}</h2><p>${t.challenge.at?esc(date(t.challenge.at))+'에 저장한 기록을 반영했어요. 다시 제출할 필요가 없어요.':'이 DAY에 답변, 녹음 또는 연습 메모를 최종 저장하면 자동으로 반영돼요.'}</p><a class="ac-primary" href="challenge-mission.html?id=${encodeURIComponent(t.challenge.mission)}">DAY ${esc(t.challenge.day)} 열기</a></div>`:!desk&&t.challenge&&!v?'<p class="ac-muted">아직 연결된 DAY가 없어요. 공개 시간과 참여 기수를 확인하거나 아래에서 직접 제출하세요.</p>':''}
+    $('acEditor').innerHTML=`<div class="ac-actions"><button id="acBack" type="button">← 과제 목록</button></div><div class="ac-card"><span class="ac-status">${practice?'관리자 테스트반 · ':''}${esc(taskLabel(t,w.state))}</span><h1>${esc(t.title)}</h1><p class="ac-meta">${desk?esc(current.student)+' · ':''}마감 ${esc(date(t.due_at))}</p>${advancedLesson(t)}<p class="ac-prompt">${instructions(t)}</p></div>
+      ${t.advanced?.source?advancedSource(t,v):linked?`<div class="ac-card"><h2>${t.challenge.at?'챌린지 제출 자동 반영':'챌린지에서 제출하기'}</h2><p>${t.challenge.at?esc(date(t.challenge.at))+'에 저장한 기록을 반영했어요. 다시 제출할 필요가 없어요.':'이 DAY에 답변, 녹음 또는 연습 메모를 최종 저장하면 자동으로 반영돼요.'}</p><a class="ac-primary" href="challenge-mission.html?id=${encodeURIComponent(t.challenge.mission)}">DAY ${esc(t.challenge.day)} 열기</a></div>`:!desk&&t.challenge&&!v?'<p class="ac-muted">아직 연결된 DAY가 없어요. 공개 시간과 참여 기수를 확인하거나 아래에서 직접 제출하세요.</p>':''}
       <div class="${desk?'ac-split':''}"><div>
-      ${vs.length?`<div class="ac-card"><h2>제출</h2><p class="ac-meta">${esc(date(v.submitted_at))}${v.late?' · 지각':''}</p><label for="acSource">학생 원문</label><textarea id="acSource" class="ac-source" readonly>${esc(v.body)}</textarea>${v.media?`<div class="ac-file"><p>${esc(v.media.name)}</p><p class="ac-meta">${esc(date(v.media.expires_at))}까지 보관</p><div id="acPlayer"><button type="button" id="acPlay">제출 파일 열기</button></div></div>`:''}${publishedHtml(v)}</div>`:''}
-      ${!desk&&!linked?`<div class="ac-card"><h2>${canEdit?(w.state==='revision_requested'?'피드백을 반영해 수정하기':'과제 작성'):'제출 상태'}</h2>${canEdit?`<label for="acBody">${t.kind==='text'?'내 글':'함께 남길 글 · 선택'}</label><textarea id="acBody" maxlength="30000">${esc(w.draft)}</textarea>${t.kind!=='text'?`<div class="ac-file"><label for="acFile">${esc(labels[t.kind])} 파일 · 최대 50MB</label><input id="acFile" type="file" accept="${esc(t.kind)}/*"><p class="ac-meta">${t.regular?'제출한 파일은 수강 만료일까지 볼 수 있어요. 만료 30일 후 삭제돼요.':'영상·음성은 업로드일부터 2개월 보관해요.'}</p>${t.kind==='audio'?'<div class="ac-actions"><button id="acRecord" type="button">음성 녹음 시작</button><button id="acStopRecord" type="button" disabled>녹음 종료</button></div>':''}<progress id="acProgress" max="100" value="0" aria-label="파일 업로드 진행률" hidden></progress><p id="acUploadStatus" class="ac-notice" role="status"></p><button id="acRetryUpload" type="button" hidden>업로드 다시 시도</button></div>`:''}<p id="acSaveStatus" class="ac-notice" role="status" aria-live="polite">저장됨</p>${t.feed_class?'<p class="ac-notice">제출하면 같은 반 학생과 담당 선생님에게 영상만 자동으로 공유돼요. 함께 남긴 글과 원더로그는 공유되지 않아요.</p>':''}<div class="ac-actions"><button id="acSave" type="button">임시 저장</button><button id="acSubmit" class="ac-primary" type="button">제출</button></div>`:`<p class="ac-muted">${practice?'관리자 테스트반 제출 기록입니다.':w.state==='submitted'?'선생님이 확인 중이에요. 피드백이 도착하면 이곳에서 확인할 수 있어요.':w.state==='approved'?'피드백이 완료됐어요. 원문과 피드백은 위 기록에서 확인할 수 있어요.':'제출 기간이 끝나 기록만 확인할 수 있어요.'}</p>`}</div>`:''}
+      ${vs.length&&!t.advanced?.source?`<div class="ac-card"><h2>제출</h2><p class="ac-meta">${esc(date(v.submitted_at))}${v.late?' · 지각':''}</p><label for="acSource">${t.advanced?'제출한 글':'학생 원문'}</label><textarea id="acSource" class="ac-source" readonly>${esc(v.body)}</textarea>${v.media?`<div class="ac-file"><p>${esc(v.media.name)}</p><p class="ac-meta">${esc(date(v.media.expires_at))}까지 보관</p><div id="acPlayer"><button type="button" id="acPlay">제출 파일 열기</button></div></div>`:''}${publishedHtml(v)}</div>`:''}
+      ${!desk&&!linked?`<div class="ac-card"><h2>${canEdit?(w.state==='revision_requested'?'피드백을 반영해 수정하기':'과제 작성'):'제출 상태'}</h2>${canEdit?`<label for="acBody">${t.kind==='text'?'내 글':'함께 남길 글 · 선택'}</label><textarea id="acBody" maxlength="30000">${esc(w.draft)}</textarea>${t.kind!=='text'?`<div class="ac-file"><label for="acFile">${esc(labels[t.kind])} 파일 · 최대 50MB</label><input id="acFile" type="file" accept="${esc(t.kind)}/*">${t.kind==='image'?'<img class="wa-photo" id="acPhoto" alt="선택한 과제 사진" hidden>':''}<p class="ac-meta">${t.kind==='image'?'사진은 기기에서 압축해요. 반 피드에 공유되지 않으며 두 달간 보관돼요.':t.regular?'제출한 파일은 수강 만료일까지 볼 수 있어요. 만료 30일 후 삭제돼요.':'영상·음성은 업로드일부터 2개월 보관해요.'}</p>${t.kind==='audio'?'<div class="ac-actions"><button id="acRecord" type="button">음성 녹음 시작</button><button id="acStopRecord" type="button" disabled>녹음 종료</button></div>':''}<progress id="acProgress" max="100" value="0" aria-label="파일 업로드 진행률" hidden></progress><p id="acUploadStatus" class="ac-notice" role="status"></p><button id="acRetryUpload" type="button" hidden>업로드 다시 시도</button></div>`:''}<p id="acSaveStatus" class="ac-notice" role="status" aria-live="polite">저장됨</p>${t.feed_class?'<p class="ac-notice">제출하면 같은 반 학생과 담당 선생님에게 영상만 자동으로 공유돼요. 함께 남긴 글과 원더로그는 공유되지 않아요.</p>':''}<div class="ac-actions"><button id="acSave" type="button">임시 저장</button><button id="acSubmit" class="ac-primary" type="button">제출</button></div>`:`<p class="ac-muted">${t.advanced?'원더몬크 심화 미션 제출 기록입니다.':practice?'관리자 테스트반 제출 기록입니다.':w.state==='submitted'?'선생님이 확인 중이에요. 피드백이 도착하면 이곳에서 확인할 수 있어요.':w.state==='approved'?'피드백이 완료됐어요. 원문과 피드백은 위 기록에서 확인할 수 있어요.':'제출 기간이 끝나 기록만 확인할 수 있어요.'}</p>`}</div>`:''}
       </div>${desk?`<div class="ac-card"><h2>피드백</h2>${canReview?`<label for="acFeedback">피드백</label>${t.regular?'<p class="ac-meta">강점, 보완점, 다음 연습을 한 줄씩 해당 단어로 시작하면 월간 리포트에 그대로 표시됩니다.</p>':''}<textarea id="acFeedback" maxlength="16000">${esc(feedbackText(r))}</textarea><p id="acSaveStatus" class="ac-notice" role="status" aria-live="polite">${r?'임시 저장된 피드백':'학생에게 전달하기 전까지 선생님만 볼 수 있어요.'}</p><div class="ac-actions"><button id="acSave" type="button">임시 저장</button><button id="acRevision" type="button">수정 요청 전달</button><button id="acApprove" class="ac-primary" type="button">피드백 전달</button></div>`:'<p class="ac-muted">학생에게 피드백을 전달했어요.</p>'}</div>`:''}</div>`;
+    if(t.advanced && canEdit && t.kind!=='text'){
+      const label=$('acEditor').querySelector('label[for="acBody"]');
+      const file=$('acFile').closest('.ac-file');
+      file.parentElement.querySelector('h2').textContent=t.kind==='image'?'사진 제출':'음성 제출';
+      label.before(file);
+      $('acBody').style.minHeight='88px';
+    }
     const source=new URLSearchParams(location.search), wonder=source.get('wonder');
     const intro=document.querySelector('.ac-intro .ac-muted');
     if(!desk&&intro){
@@ -186,7 +228,7 @@
     if(!desk&&source.get('task')===t.id&&/^[a-f0-9-]{36}$/i.test(wonder)){
       const back=document.createElement('button');
       back.type='button';
-      back.textContent=v?'반 피드에서 공유 관리':'내 원더몬크';
+      back.textContent=v&&!t.advanced?'반 피드에서 공유 관리':'내 원더몬크';
       if(v)back.className='ac-primary';
       back.onclick=()=>guarded(async()=>{
         if(busyUpload||recorder?.state==='recording'){msg('업로드 또는 녹음이 끝난 뒤 이동해 주세요.',true);return;}
@@ -199,7 +241,7 @@
     if($('acPlay'))$('acPlay').onclick=()=>guarded(async()=>{
       const data=await MONC_MEDIA.read(v.media.id);
       if(data.expired){$('acPlayer').textContent='보관기간이 끝나 파일을 재생할 수 없어요. 제출 기록과 피드백은 남아 있어요.';return;}
-      const el=document.createElement(t.kind==='video'?'video':'audio');el.controls=true;el.preload='none';el.src=data.url;$('acPlayer').replaceChildren(el);
+      const el=document.createElement(t.kind==='image'?'img':t.kind==='video'?'video':'audio');if(t.kind==='image'){el.className='wa-photo';el.alt='제출한 과제 사진';}el.controls=true;el.preload='none';el.src=data.url;$('acPlayer').replaceChildren(el);
     });
     if(canEdit){
       $('acBody').oninput=changed;$('acSave').onclick=()=>guarded(flush,'acSaveStatus');
@@ -249,6 +291,14 @@
   async function upload(file){
     if(busyUpload)return;
     const target={source:'daily',work:current.work.id};
+    if(current.task.kind==='image'){
+      $('acPhoto').hidden=true;uploadedId=null;uploadTicket=null;resumeUpload=null;$('acRetryUpload').hidden=true;
+      if(file.size>50*1024*1024){msg('50MB 이하 사진을 선택해 주세요.',true,'acUploadStatus');return;}
+      busyUpload=true;$('acFile').disabled=true;
+      try{file=await compressPhoto(file);}
+      catch{msg('사진을 열 수 없어요. JPG 또는 PNG 사진으로 다시 선택해 주세요.',true,'acUploadStatus');return;}
+      finally{busyUpload=false;$('acFile').disabled=false;}
+    }
     if(!file.size||file.size>50*1024*1024||!file.type.startsWith(current.task.kind+'/')){
       window.WonderSubmission?.attempt(target,'file').fail(null,!file.size?'empty':file.size>50*1024*1024?'size':'format');
       msg('종류에 맞는 50MB 이하 파일을 선택해 주세요.',true,'acUploadStatus');return;}

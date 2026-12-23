@@ -10,7 +10,7 @@ window.MONC_INTRO = (() => {
   };
   const icon = name => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
 
-  function mount({root,task,work,version,practice,canEdit,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
+  function mount({root,task,work,version,lesson='',practice,canEdit,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
     const $ = id => root.querySelector('#'+id);
     const abort = new AbortController(), events = {signal:abort.signal};
     const full = !!task.fullbody;
@@ -27,17 +27,18 @@ window.MONC_INTRO = (() => {
     root.classList.add('wi');
     root.innerHTML=`
       <div class="wi-top"><button id="wiBack">${icon('back')} ${practice?'미션 테스트':feedUrl?'내 원더몬크':'과제 목록'}</button><span>${esc(date(task.due_at))} 마감</span></div>
-      <h1>${full?'전신 답변 영상':'1분 자기소개'}</h1>
+      <h1>${full?esc(task.title):'1분 자기소개'}</h1>${lesson}
       ${live ? `<p class="wi-copy">${esc(prompt)}</p>
       <div id="wiStudio">
         <div id="wiSlate">
           ${full?`<input type="file" id="wiFile" accept="video/*,.mp4,.mov,.webm" hidden>
+          ${task.advanced?'<svg class="wi-guide" viewBox="0 0 300 150" fill="none" stroke="#d3e4f9" stroke-width="2"><rect x="60" y="13" width="180" height="105" rx="8"/><path d="M136 44l37 22-37 22z"/></svg><small>실전처럼 답변한 영상을 선택해 주세요</small>':`
           <svg class="wi-person" viewBox="0 0 200 145" fill="none" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
             <path stroke="#a8c7f0" stroke-width="2" d="M47 29V10h19m68 0h19v19M47 113v19h19m68 0h19v-19"/>
             <g stroke="#d3e4f9" stroke-width="2"><circle cx="100" cy="24" r="10"/>
             <path d="M90 42l-1 28 3 49h6l2-43 2 43h6l3-49-1-28m-21 25-7 8-4-3 5-28q2-6 12-7l5 6 5-6q10 1 12 7l5 28-4 3-7-8M89 70h22"/></g>
             <path stroke="#a8c7f0" d="M75 121h50" stroke-dasharray="3 4"/>
-          </svg><small>머리부터 발끝까지 화면에 담아 주세요</small>`:`
+          </svg><small>머리부터 발끝까지 화면에 담아 주세요</small>`}`:`
           <div class="wi-line"><span>${icon('camera')} 가로 촬영</span><b>01:00</b></div>
           <svg class="wi-guide" viewBox="0 0 300 150" fill="none" aria-hidden="true" stroke-linecap="round">
             <path stroke="#a8c7f0" stroke-width="2" d="M17 37V18h20m226 0h20v19M17 113v19h20m226 0h20v-19"/>
@@ -184,7 +185,7 @@ window.MONC_INTRO = (() => {
       take++;
       chosen={file,url:URL.createObjectURL(file)};
       $('wiSubmit').textContent=full?'이 영상 제출하기':take+'번째 영상 제출';
-      $('wiReview').setAttribute('aria-label',full?'전신 답변 영상 미리보기':take+'번째 자기소개 영상');
+      $('wiReview').setAttribute('aria-label',full?task.title+' 미리보기':take+'번째 자기소개 영상');
       pending=null;
       $('wiProgress').value=0;
       $('wiReview').src=chosen.url;

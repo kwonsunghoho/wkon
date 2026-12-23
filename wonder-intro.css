@@ -1,5 +1,14 @@
 .ac-main:has(.wi:not([hidden])) :is(.ac-top,.ac-intro,#acMessage:empty){display:none}
 .wi{scroll-margin-top:88px;padding-block:4px 20px;word-break:keep-all;overflow-wrap:anywhere}
+.ac-main:has(.wa-editor:not([hidden])) :is(.ac-top,.ac-intro,#acMessage:empty){display:none}
+.wa-editor{scroll-margin-top:88px;word-break:keep-all}
+.wa-editor .ac-actions{flex-wrap:wrap}
+.wa-lesson{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0;padding:15px;background:var(--bg2,#f3f6fb);border-radius:14px;word-break:keep-all}
+.wa-lesson small,.wa-lesson strong{display:block;line-height:1.45}
+.wa-lesson small{font-size:13px;color:var(--text-muted)}
+.wa-lesson strong{margin-top:4px;font-size:16px;color:var(--ink)}
+#acEditor .wa-lesson a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--navy);color:var(--navy);background:#fff;border-radius:10px;font-size:14px;text-decoration:none;font-weight:700;flex:none}
+.wa-photo{width:100%;max-height:65vh;object-fit:contain;margin-top:12px;border-radius:10px}
 .wi .wi-line,.wi-top,.wi .wi-btns,.wi .wi-controls{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .wi button,.wi-line span,.wi-result strong{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .wi button svg{flex:none}

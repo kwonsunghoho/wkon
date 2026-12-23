@@ -136,7 +136,7 @@ export async function weekPlan(host, desk) {
   }
   function rowHtml(t,i) {
     if(t.remove) return `<div class="wp-removed"><del>${h(t.title)}</del><button data-restore="${i}">취소 철회</button></div>`;
-    return `<details class="wp-item" data-row="${i}" ${t.open?'open':''}><summary><span><strong>${h(t.title||'새 미션')}</strong><small>${formats[t.kind]} · ${h(t.time)}${t.locked?' · '+h(t.locked):t.single?' · 개별 수정':''}</small></span></summary>
+    return `<details class="wp-item" data-row="${i}" ${t.open?'open':''}><summary><span><strong>${h(t.title||'새 미션')}</strong><small>${t.kind==='image'?'사진':formats[t.kind]} · ${h(t.time)}${t.locked?' · '+h(t.locked):t.single?' · 개별 수정':''}</small></span></summary>
       ${t.locked?`<p>${h(t.prompt||'안내 없음')}</p><p class="hint">기록 보호를 위해 조회만 가능합니다.</p>`:
         fields(t)+`<button class="wp-remove" data-remove="${i}">${t.id?'이 미션 취소':'입력 삭제'}</button>`}</details>`;
   }
@@ -185,7 +185,7 @@ export async function weekPlan(host, desk) {
       const details=old&&!t.remove?[
         old.title!==t.title&&`기존 제목 ${h(old.title)}`,old.kind!==t.kind&&`${formats[old.kind]} → ${formats[t.kind]}`,
         old.time!==t.time&&`${h(old.time)} → ${h(t.time)}`,old.prompt!==t.prompt&&(t.prompt?'안내 변경':'안내 삭제')].filter(Boolean).join(' · '):'';
-      return `<li><b>${weekOf(t.day)+1}주 · ${dateTitle(t.day)} · ${action}</b><br>${h(t.title)} · ${formats[t.kind]} · ${h(t.time)}
+      return `<li><b>${weekOf(t.day)+1}주 · ${dateTitle(t.day)} · ${action}</b><br>${h(t.title)} · ${t.kind==='image'?'사진':formats[t.kind]} · ${h(t.time)}
         ${details?'<small>'+details+'</small>':''}${t.prompt&&!t.remove?`<details><summary>과제 안내</summary><p>${h(t.prompt)}</p></details>`:''}</li>`;
     }).join('');
     popup(h(groupName())+' · 변경 확인',`<p>추가 ${added}개 · 수정 ${changes.length-added-removed}개 · 취소 ${removed}개</p>
