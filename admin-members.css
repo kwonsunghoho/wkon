@@ -125,7 +125,15 @@
 #layout .mr-lane :is(.mr-contact,.mr-time){color:#526988;font-size:12px;align-self:end}
 #layout .mr-lane .mr-more{width:100%;margin-top:6px;font-size:13px}
 #mrLanes{display:none}
-html:has(#mrDrawer[open]){overflow:hidden}
+html:has(#mrDrawer[open],#mrSegment[open]){overflow:hidden}
+#layout #mrSegment{width:min(410px,calc(100% - 32px));max-height:90dvh;padding:22px;margin:auto;border:1px solid #dae3ef;border-radius:16px;box-shadow:0 12px 50px #13274433;background:#fff;color:#172f51}
+#mrSegment::backdrop{background:#11234366}
+#mrSegment h2{margin:0 0 20px;font-size:20px}
+#mrSegment label{display:block;margin:0 0 8px;font-size:14px;font-weight:650}
+#layout #mrSegment :is(input,select){width:100%;min-width:0;height:44px;border:1px solid #b4c3d7;background:white;border-radius:8px;padding:0 10px;font:inherit;font-size:16px;color:#17375c}
+#mrSegment p{margin:10px 0 20px;color:#516683;font-size:13px;line-height:1.6;word-break:keep-all}
+#mrSegment form>div{display:flex;gap:8px;justify-content:flex-end}
+#mrSegment button{min-height:44px;min-width:72px}
 #main #layout #mrDrawer{position:fixed;inset:0;margin:0;padding:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;overflow:hidden;border:none;background:#f4f7fb;color:#162f51}
 #main #layout #mrDrawer[open]{display:grid;grid-template-columns:clamp(290px,30vw,430px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 #layout #mrDrawer>header{grid-column:1/-1}

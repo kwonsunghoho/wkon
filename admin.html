@@ -1185,7 +1185,7 @@
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
   <link rel="stylesheet" href="admin-ui.css?v=20261223-align">
-  <link rel="stylesheet" href="admin-members.css?v=20261223-2">
+  <link rel="stylesheet" href="admin-members.css?v=20261223-3">
   <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync">
   <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script><script src="monc-promo.js?v=1" defer></script></head>
@@ -1399,6 +1399,20 @@
       <ul class="mlist" id="mlist"></ul>
       <div class="mmore" id="mMore" hidden></div>
     </section>
+    <dialog id="mrSegment" aria-labelledby="mrSegmentTitle">
+      <form method="dialog">
+        <h2 id="mrSegmentTitle">조건 저장</h2>
+        <label for="mrSegmentName">조건 이름</label>
+        <input id="mrSegmentName" maxlength="30" placeholder="예) 3기 미입금" autocomplete="off" required>
+        <label for="mrSegmentPick">삭제할 조건</label>
+        <select id="mrSegmentPick" required></select>
+        <p id="mrSegmentHelp"></p>
+        <div>
+          <button class="btn btn-ghost" type="button" id="mrSegmentCancel">취소</button>
+          <button class="btn btn-action" value="apply" id="mrSegmentApply">저장</button>
+        </div>
+      </form>
+    </dialog>
     <dialog class="main" id="mrDrawer" aria-label="회원 상세">
       <header><button id="mrClose" autofocus>닫기</button>
         <button id="mrSwitch" aria-expanded="false" aria-controls="mrRail">명단</button>
@@ -4107,10 +4121,40 @@
         : what + ' 실패: ' + error.message);
     }
 
+    // 브라우저 기본 입력창을 지원하지 않는 환경에서도 같은 조건을 저장하고 지운다.
+    function askSegment(deleting) {
+      const dialog = document.getElementById('mrSegment');
+      const input = document.getElementById('mrSegmentName');
+      const pick = document.getElementById('mrSegmentPick');
+      const apply = document.getElementById('mrSegmentApply');
+      document.getElementById('mrSegmentTitle').textContent = deleting ? '저장한 조건 삭제' : '조건 저장';
+      document.getElementById('mrSegmentHelp').textContent = deleting
+        ? '선택한 조건만 삭제합니다. 회원 정보는 그대로 유지됩니다.'
+        : '회원 구분 탭과 검색어는 저장되지 않습니다.';
+      input.hidden = input.disabled = input.labels[0].hidden = deleting;
+      pick.hidden = pick.disabled = pick.labels[0].hidden = !deleting;
+      input.value = '';
+      pick.replaceChildren(new Option('조건 선택', ''));
+      if (deleting) _segs.forEach(s => pick.add(new Option(s.name, s.id)));
+      apply.textContent = deleting ? '조건 삭제' : '저장';
+      apply.disabled = true;
+      input.oninput = () => { apply.disabled = !input.value.trim(); };
+      pick.onchange = () => { apply.disabled = !pick.value; };
+      document.getElementById('mrSegmentCancel').onclick = () => dialog.close('cancel');
+      dialog.returnValue = '';
+      return new Promise(resolve => {
+        dialog.addEventListener('close', () => {
+          resolve(dialog.returnValue === 'apply' ? (deleting ? pick.value : input.value.trim()) : '');
+        }, {once:true});
+        dialog.showModal();
+        (deleting ? pick : input).focus();
+      });
+    }
+
     async function saveSegment() {
       const rule = currentRule();
       if (!rule.all.length) { alert('저장할 조건이 없습니다. 위에서 현황이나 조건을 먼저 고르세요.'); return; }
-      const name = (prompt('이 조건의 이름을 적어 주세요.\n예: 3기 미입금 / 고객인데 30일 무소식', '') || '').trim();
+      const name = await askSegment(false);
       if (!name) return;
       if (name.length > 30) { alert('이름은 30자까지입니다.'); return; }
       const { data, error } = await sb().from('member_segments')
@@ -4127,11 +4171,9 @@
 
     async function deleteSegment() {
       if (!_segs.length) return;
-      const names = _segs.map((x, i) => (i + 1) + '. ' + x.name).join('\n');
-      const pick = prompt('지울 조건의 번호를 적어 주세요.\n\n' + names, '');
-      const i = parseInt(pick, 10) - 1;
-      if (!(i >= 0 && i < _segs.length)) return;
-      const target = _segs[i];
+      const id = await askSegment(true);
+      const target = _segs.find(s => String(s.id) === id);
+      if (!target) return;
       if (!confirm('"' + target.name + '" 조건을 지울까요? 되돌릴 수 없습니다.\n(회원은 지워지지 않습니다 — 보는 방법만 지웁니다)')) return;
       const { error } = await sb().from('member_segments').delete().eq('id', target.id);
       if (error) { segError(error, '조건 삭제'); return; }
