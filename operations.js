@@ -26,6 +26,10 @@
  const center=MONC_CENTER({S,U,$,E,name,stamp,api,write,show,run,refresh,button,select,empty});
  const team=MONC_TEAM({S,U,$,E,name,stamp,dateLabel,api,write,show,run,close,refresh,message,button,select,empty,eventCard});
  const calendar=MONC_CALENDAR({S,U,$,E,name,dateLabel,refresh,show,close,editEvent,editWork,team,errorText,message});
+ function workList(){
+  const [start,end]=monthBounds(),work=S.tab==='work';
+  return api('work_list',{start,end,archived:work&&!!S.query,query:work?S.query:'',bucket:work&&S.scope==='archive'?'archive':'active'});
+ }
  async function refresh(){
   if(S.loading){S.again=true;return;}S.loading=true;$('#opsTools').setAttribute('aria-busy','true');$('#opsRefresh').disabled=true;message('불러오는 중…');
   try{
@@ -41,7 +45,7 @@
     jobs.push(api('work_sales_month',{day:month+'-01'}).then(x=>S.sales=x),getInbox());
    }else{
    if(S.schedule&&window.MoncHub&&['today','schedule','calendar'].includes(S.tab))jobs.push(MoncHub.calendar(S,()=>{}));if(S.schedule)jobs.push(api('schedule_team',{start,end}).then(r=>S.team=r));if(S.schedule)jobs.push(api('schedule_list',{start,end,archived:S.archived}).then(r=>{S.events=r.items;}));
-   if(S.work){jobs.push(getInbox(),...center.load());const [workStart,workEnd]=monthBounds();jobs.push(api('work_list',{start:workStart,end:workEnd,archived:S.tab==='work'&&!!S.query,query:S.tab==='work'?S.query:'',bucket:S.tab==='work'&&S.scope==='archive'?'archive':'active'}).then(r=>{S.items=r.items;}));}
+   if(S.work){jobs.push(getInbox(),...center.load());jobs.push(workList().then(r=>{S.items=r.items;}));}
    }
    await Promise.all(jobs);if(S.again)return;S.selected.clear();render();message('');
   }catch(e){
@@ -347,9 +351,20 @@
   });
  }
  $('#opBell').onclick=()=>openInbox().catch(e=>message(errorText(e),true));
- setInterval(()=>{
-  if(S.work&&!document.hidden&&!dialog.open&&!S.loading&&['work','today','calendar'].includes(S.tab))
-   getInbox().catch(()=>{S.alerts=[];updateBell();});
+ // 열어 둔 달력에도 새 배정, 기한 변경, 완료를 반영한다. 화면 이동 전의 응답은 무시한다.
+ let syncingTasks=false;
+ setInterval(async()=>{
+  if(!S.work||document.hidden||dialog.open||S.loading||!['work','today','calendar'].includes(S.tab))return;
+  getInbox().catch(()=>{S.alerts=[];updateBell();});
+  if(S.tab!=='calendar'||syncingTasks||$('#calHome').hidden)return;
+  syncingTasks=true;
+  const previous=S.items;
+  try{
+   const {items}=await workList();
+   if(previous===S.items&&S.tab==='calendar'&&!S.loading&&!dialog.open&&!document.hidden&&!$('#calHome').hidden)
+    calendar.syncDeadlines(items);
+  }catch{/* 다음 갱신까지 마지막으로 확인한 목록을 유지한다. */}
+  finally{syncingTasks=false;}
  },60000);
 
  function timingPanel(w,info){
