@@ -48,7 +48,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
     // 실제 인증 코드와 외부 요청은 불러오지 않는다.
     if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 담당자',role:'admin'}),sb:{rpc:window.localCall,auth:{onAuthStateChange(){}}}};`});
-    if(!/^(monc-hub\.(js|css)|operations(-nav|-utils|-slots|-team|-center|-calendar)?\.(html|js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+    if(!/^(monc-hub\.(js|css)|operations(-header|-nav|-utils|-slots|-team|-center|-calendar)?\.(html|js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
     await r.fulfill({path:path.resolve(file)});
    });
    role=0;

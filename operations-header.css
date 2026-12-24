@@ -1,0 +1,80 @@
+/* 일정, 수업, 업무와 관리자 전용 화면의 공통 메뉴 */
+body.staff-layout{--bar-height:70px;--side:0px;margin:0;padding-top:0}
+body.staff-layout.admin-desk{padding-left:0}
+body.staff-layout.authed .shell{display:block}
+body.staff-layout :is(.shell>#tabs,#deskNav)>:is(aside,.phone,.dock),
+body.staff-layout :is(#navbar,.ops-back,.ac-top,.wm-home-nav,#main>.back,#main.ops-main>.ops-heading:not(.ops-subhead)){display:none!important}
+body.staff-layout .shell>#main,body.staff-layout #main:has(>#adminGate){margin-inline:auto}
+body.staff-layout #main.ops-main:not(:has(#calHome:not([hidden]))){margin-top:24px}
+body.staff-layout .ac-desk{padding-top:18px}
+body.staff-layout .ac-desk .ac-intro{border-top:0;padding-top:0}
+html:has(body.staff-layout){scroll-padding-top:calc(var(--bar-offset,70px) + 12px)}
+body.staff-layout #main #layout #mBulkWrap{top:calc(var(--bar-height) + 8px)}
+#staffNav.staff-bar{display:block;position:sticky;top:0;z-index:60;background:#fff;border-bottom:1px solid #dce3ed;box-shadow:0 2px 8px #18335406;color:#193451;font:550 15px/1.4 MoncDesk,OpsPretendard,"Malgun Gothic",sans-serif;letter-spacing:-.02em}
+#staffNav.staff-bar *{box-sizing:border-box}
+#staffNav.staff-bar [hidden]{display:none!important}
+#staffNav.staff-bar :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0;border:none;background:none;box-shadow:none;color:inherit;text-decoration:none;font:inherit;letter-spacing:inherit;cursor:pointer;border-radius:0}
+#staffNav.staff-bar :is(a,button):hover{color:#124fba}
+#staffNav.staff-bar :focus-visible{outline:2px solid #215fd4;outline-offset:-2px}
+#staffNav.staff-bar svg{flex:none;width:21px;height:21px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#staffNav .staff-inner{display:flex;align-items:center;height:var(--bar-height);gap:38px;max-width:1460px;padding:0 3%;margin:auto}
+#staffNav .staff-logo img{display:block;width:90px}
+body>#staffNav.staff-bar nav{display:flex;gap:24px;align-items:stretch;flex-wrap:nowrap;margin:0;padding:0;height:100%;border:0}
+body>#staffNav.staff-bar nav :is(a,button){height:100%;min-width:56px;flex:none;border-bottom:3px solid transparent;gap:7px;color:#53637a;font-size:16px;font-weight:620;padding-top:3px;white-space:nowrap}
+body>#staffNav.staff-bar nav [data-cal][aria-current]{border-color:#215fd4;color:#134fbb;font-weight:750}
+#staffNav .staff-actions{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:14px;font-weight:650;min-width:0}
+#staffNav.staff-bar .staff-actions :is(button,.staff-member){font-size:13px;background:#f1f5fb;border-radius:10px;min-height:38px;padding:0 12px;white-space:nowrap}
+#staffNav.staff-bar .staff-member.selected{background:#e4eeff;color:#144fb6}
+#staffNav.staff-bar .staff-actions [data-cal=bell]{min-width:63px}
+#staffNav .staff-actions b{margin-left:5px;border-radius:20px;padding:1px 5px;background:#ffe18c;color:#40320a}
+#staffNav.staff-bar .staff-me{display:block;line-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+#staffMenu{border:none;background:white;color:#162d49;width:min(640px,calc(100% - 28px));max-width:none;max-height:88dvh;margin:auto;padding:20px 24px;border-radius:20px;box-shadow:0 22px 80px #06163238;font:inherit;letter-spacing:inherit;overflow:hidden}
+#staffMenu[open]{display:flex;flex-direction:column}
+#staffMenu::backdrop{background:#0d224966}
+#staffMenu :is(.staff-title,.staff-foot){display:flex;align-items:center;justify-content:space-between;gap:14px;flex:none}
+#staffMenu h2{margin:0;font-size:21px;font-weight:750;letter-spacing:-.035em}
+#staffMenu .staff-title button{width:44px;margin-right:-8px}
+#staffMenu input{flex:none;width:100%;margin:10px 0 0;padding:11px 14px;color:#142941;font:inherit;font-size:16px;background:#f7f9fc;border:1px solid #c4cfdf;border-radius:10px}
+#staffMenu #calResults{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding-bottom:16px}
+#staffMenu h3{margin:18px 0 8px;font:650 13px/1.5 MoncDesk,OpsPretendard,sans-serif;letter-spacing:inherit;color:#596c84}
+#staffMenu section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+#staffNav #staffMenu a{min-height:46px;justify-content:space-between;gap:4px;border-bottom:1px solid #e4eaf2;white-space:normal;word-break:keep-all;text-align:left;font-size:15px;font-weight:620}
+#staffNav #staffMenu a[aria-current]{color:#175bc8}
+#staffNav #staffMenu a svg{color:#75859d;width:16px;height:16px}
+#staffMenu .staff-foot{position:relative;box-shadow:0 -9px 12px #fff;border-top:1px solid #dfe6ef;padding-top:8px;margin-bottom:-6px;color:#50647e;font-size:14px}
+#staffMenu .staff-foot button:last-child{margin-left:auto}
+@media(min-width:731px){
+ #staffMenu{width:min(820px,calc(100% - 64px))}
+ #staffMenu section>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* 좁은 화면에서는 ‘업무 등록’과 세부 탭이 각각 한 줄을 사용한다. */
+@media(max-width:680px){
+ body.staff-layout #main.ops-main.work-mode>.ops-heading:first-of-type{display:flex!important;min-height:44px;margin:0 0 8px}
+ body.staff-layout #main.ops-main.work-mode>.ops-heading #opBell{display:none}
+ body.staff-layout #main.work-mode[data-section] .ops-tabs{justify-content:space-between;gap:6px}
+ body.staff-layout #main.work-mode .ops-tabs button{font-size:clamp(13px,3.75vw,15px)}
+}
+@media(max-width:1100px){
+ #staffNav .staff-inner{gap:22px}
+ body>#staffNav.staff-bar nav{gap:12px}
+ body>#staffNav.staff-bar nav :is(a,button){min-width:44px;font-size:15px}
+ #staffNav.staff-bar nav svg{display:none}
+}
+@media(max-width:730px){
+ html:has(body.staff-layout){--bar-offset:56px;scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+ body.staff-layout{--bar-height:56px;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+ body.staff-layout .shell>#main{padding-bottom:16px}
+ body.staff-layout #main.ops-main:not(:has(#calHome:not([hidden]))){margin-top:16px}
+ #staffNav .staff-inner{gap:12px;padding:0 16px}
+ #staffNav .staff-logo img{width:74px}
+ #staffNav .staff-actions{gap:7px;font-size:13px}
+ #staffNav.staff-bar .staff-actions :is(button,.staff-member){padding-inline:9px;font-size:12px}
+ body>#staffNav.staff-bar nav{position:fixed;inset:auto 0 0;height:calc(68px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:white;border-top:1px solid #dde3ec;gap:0;box-shadow:0 -3px 16px #142c4c08}
+ body>#staffNav.staff-bar nav :is(a,button){flex:1 1 0;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:12px;border:0;padding:0}
+ #staffNav.staff-bar nav svg{display:block;width:22px;height:22px}
+ #staffNav.staff-bar .staff-actions [data-cal=bell]{min-width:56px}
+ #staffMenu{padding:12px 16px;max-height:92dvh}
+ #staffMenu section>div{column-gap:12px}
+ #staffNav #staffMenu a{font-size:14px;padding-block:6px}
+ #staffNav #staffMenu a svg{width:13px}
+}

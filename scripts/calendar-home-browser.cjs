@@ -1,5 +1,5 @@
 // 가상 계정과 메모리 DB만 사용한다. 외부 요청은 모두 차단한다.
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require(process.argv[2]||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 (async()=>{
  const {bookFixture,installClassRoster,installBookMemos}=await import('./academy-log-db.mjs');
  const browser=await chromium.launch({channel:'msedge'});
@@ -60,7 +60,7 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
     const url=new URL(r.request().url()),file=url.pathname.slice(1);
     if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
     if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${people[role]}"}};window.MONC={requireAdmin:async()=>({role:'admin',name:'${names[role]}',is_owner:${role===0}}),requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'${names[role]}',role:'admin',is_owner:${role===0}}),sb:{rpc:window.localCall,from:()=>new Proxy(function(){},{get(t,k,r){if(k==='then')return ok=>ok({data:[],error:null});if(k==='maybeSingle')return async()=>({data:null,error:null});return r},apply(t,ctx){return ctx}}),auth:{onAuthStateChange(){}}}};`});
-    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio|media-storage|wonder-submission)\.js|operations[-\w]*\.(html|js|css)|admin-ui\.(css|js)|nav\.(js|css)|monc-hub\.(js|css)|home-[\w-]+\.(js|css)|wonder-common\.js|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio|media-storage|wonder-submission)\.js|operations[-\w]*\.(html|js|css)|admin-(?:ui|short|members)\.(css|js)|nav\.(js|css)|monc-hub\.(js|css)|home-[\w-]+\.(js|css)|wonder-common\.js|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
     await r.fulfill({path:path.resolve(file)});
    });
 
@@ -71,18 +71,45 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
 for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    role=idx;
    await p.goto(base+'admin.html');await p.waitForURL('**/operations.html#calendar');await p.waitForSelector('#calHome .grid');
+   const nav=async current=>{
+    await p.waitForSelector('#staffNav nav [data-cal="'+current+'"][aria-current="page"]');
+    assert.equal(await p.locator('#deskNav aside:visible,#deskNav .dock:visible,#staffTop:visible,#navbar:visible').count(),0);
+    const rect=await p.locator('#staffNav nav').boundingBox(),{width,height}=p.viewportSize();
+    assert.ok(width>730?rect.y===0:Math.abs(rect.y+rect.height-height)<1);
+    return p.locator('#staffNav nav [data-cal]').evaluateAll(items=>items.map(x=>Math.round(x.getBoundingClientRect().left)));
+   };
    for(const w of [1280,375,768,320]){
     await p.setViewportSize({width:w,height:w===375?812:900});
+    const pos=await nav('home');
     await shot('dash-'+label+w);
+    assert.equal(await p.locator('#staffNav .staff-member').isVisible(),idx!==3);
+    if(idx===0||w!==768){
+     await p.click('#staffNav [data-cal=jobs]');await p.waitForSelector('#opSearch');
+     assert.deepEqual(await nav('jobs'),pos);
+     assert.ok(await p.evaluate(()=>{
+      const add=document.querySelector('#opAddWork').getBoundingClientRect();
+      return [...document.querySelectorAll('.ops-tabs button,.job-switch button')].filter(b=>b.offsetWidth).every(b=>{
+       const t=b.getBoundingClientRect();
+       return t.right<=add.left||t.bottom<=add.top||t.left>=add.right||t.top>=add.bottom;
+      });
+     }),label+w+' 업무 등록과 메뉴 겹침');
+     await shot('jobs-'+label+w);
+     if(idx===0&&w===1280){
+      await p.click('#staffNav [data-cal=all]');await shot('all-master1280');await p.keyboard.press('Escape');
+      await p.waitForSelector('#staffMenu',{state:'hidden'});
+     }
+     await p.click('#staffNav [data-cal=home]');await p.waitForSelector('#calHome .grid');
+     assert.deepEqual(await nav('home'),pos);
+    }
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    assert.deepEqual(await p.locator('#calHome nav button').allTextContents(),['일정','수업','업무','상담','전체']);
+    assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정','수업','업무','상담','전체']);
    }
    assert.equal(await p.locator('#opsTitle').isVisible(),false);
    await p.setViewportSize({width:375,height:812});
    await p.click('[data-cal=all]');await shot('all-'+label);
    assert.equal(await p.locator('#calResults [href="#staff"]').count(),idx===0?1:0);
    assert.equal(await p.locator('#calResults a[href*="tab=today"]').count(),idx===3?0:1);
-   await p.click('#opsClose');await p.waitForSelector('#opsDialog',{state:'hidden'});
+   await p.click('#staffMenu .staff-title button');await p.waitForSelector('#staffMenu',{state:'hidden'});
    await p.click('#calHome .entry:has-text("정규반 등록 상담")');await p.waitForSelector('#opsDialog[open]');await shot('other-'+label);
    assert.equal(await p.locator('#opEditEvent').count(),idx===3?0:1);
    await p.click('#opsClose');await p.waitForSelector('#opsDialog',{state:'hidden'});
@@ -101,6 +128,8 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    assert.equal(await p.inputValue('#tmForm [name=start]'),'2027-05-07');await done();
    await p.click('#calHome .new');await p.click('[data-add=work]');
    assert.equal(await p.inputValue('#opWorkForm [name=due_date]'),'2027-05-07');await done();
+   await p.click('#staffNav [data-cal=all]');await p.goBack();await p.waitForSelector('#staffMenu',{state:'hidden'});
+   await p.waitForSelector('#calHome [data-cal-date="2027-05-07"][aria-pressed=true]');
    await p.click('[data-cal=jobs]');await p.waitForSelector('#calHome',{state:'hidden'});
    await p.goBack();await p.waitForSelector('#calHome [data-cal-date="2027-05-07"][aria-pressed=true]');
    await p.click('[data-cal-date="2027-05-06"]');
@@ -124,7 +153,12 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
     // 화면 전환 도중 연속 새로고침으로 브라우저가 전환을 취소하지 않도록 한다.
     const settled=()=>p.evaluate(async()=>{await document.fonts.ready;await document.activeViewTransition?.finished;});
     await settled();await p.reload();await p.waitForSelector('#panel-today.active');
-    await settled();await p.goBack();await p.waitForSelector('#calHome .grid');await settled();
+    await settled();await nav('all');await p.goBack();await p.waitForSelector('#calHome .grid');await settled();
+    if(idx===0){
+     await p.click('#staffNav .staff-member');await p.waitForSelector('#panel-members.active');await nav('all');
+     await p.click('#staffNav [data-cal=bell]');await p.waitForSelector('#opsDialog[open] .clock-inbox');
+     await done();await nav('jobs');await p.click('#staffNav [data-cal=home]');await nav('home');
+    }
    }
    console.log(label,'관리자 진입·팀/개인·조회·마감·배정·휴무·복귀 검증 통과');
   }

@@ -1,5 +1,5 @@
 // 가상 계정과 메모리 DB만 사용한다. 외부 요청은 모두 차단한다.
-const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require(process.argv[2]||'playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 (async()=>{
  const {bookFixture,installClassRoster,installBookMemos}=await import('./academy-log-db.mjs');
  const browser=await chromium.launch({channel:'msedge'});
@@ -89,7 +89,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
     // 실제 인증 코드와 외부 요청은 불러오지 않는다.
     if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};window.MONC={requireAdmin:async()=>({name:'검수 담당자',role:'admin'}),requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 담당자',role:'admin'}),sb:{rpc:window.localCall,auth:{onAuthStateChange(){}}}};`});
-    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio)\.js|monc-hub\.(js|css)|operations(-nav|-utils|-slots|-team|-center|-calendar)?\.(html|js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|wonder-submission.js|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio)\.js|monc-hub\.(js|css)|operations(-header|-nav|-utils|-slots|-team|-center|-calendar)?\.(html|js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-(?:ui|short|members)\.(css|js)|wonder-submission.js|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
     await r.fulfill({path:path.resolve(file)});
    });
    const layout=[];
@@ -138,7 +138,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     await p.evaluate(()=>document.fonts.ready);
     assert.equal(await p.locator('#deskNav').count(),idx===0?1:0);
     await shot(key+'-today');
-    await p.click('#staffNav a[href$="#sales"]');await show('.sale-net');
+    await p.click('#staffNav [data-cal=all]');await p.click('#calResults a[href$="#sales"]');await show('.sale-net');
     if(idx===2){
      assert.equal(await p.locator('.sale-net strong').textContent(),'4,450,000원');
      assert.match(await p.innerText('.sale-head'),/결제 등록/);
@@ -154,11 +154,16 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      assert.equal(await p.locator('#ctTools').isVisible(),false);await show('[data-term=paid]');await shot('staff-intake');
      await p.click('[data-term=paid]');await show('#ctForm [name=amount]');await shot('staff-paid');
     }
-    if(idx===3){await p.click('#staffNav a[href$="#term"]');await show('#ctPick');await show('#staffTop');await shot(key+'-class');continue;}
+    if(idx===3){await p.click('#staffNav a[href$="#term"]');await show('#ctPick');await show('#staffNav.staff-bar');await shot(key+'-class');continue;}
     await p.goto(base+'operations.html#work');await show('#opSearch');
     assert.equal(await p.locator('[data-scope=all]').count(),idx===0?1:0);await shot(key+'-work');
     await p.click('#staffNav a[href$="#term"]');await show('#ctPick');await show('#staffNav a');
+    await show('#staffNav [data-cal=classes][aria-current=page]');
     await shot(key+'-class');
+    if(idx===0){
+     await p.click('#staffNav [data-cal=intake]');await show('#ctSearch');await show('#staffNav [data-cal=intake][aria-current=page]');
+     await shot('office-intake');await p.goBack();await show('#staffNav [data-cal=classes][aria-current=page]');
+    }
    }
    await p.goto(base+'academy-desk.html#intake');await show('#ctSearch');
    assert.equal(await p.locator('[data-term=paid]').count(),0);

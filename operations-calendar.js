@@ -1,7 +1,7 @@
 // 학원 첫 화면. 기존 일정·휴무·면접·업무 조회 결과를 한 날짜 기준으로 묶는다.
-window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEvent,editWork,team,openInbox,errorText,message}){
- const host=$('#calHome'),q=s=>host.querySelector(s);
- const paths=['M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7M7 14H9M14 14H16M7 17H9','M3 5Q8 3 12 6Q16 3 21 5V20Q16 18 12 21Q8 18 3 20ZM12 6V21','M8 5H4V21H20V5H16M8 3H16V7H8ZM8 14L11 17L16 11','M3 4H21V18H10L5 22V18H3ZM7 9H17M7 13H13','M3 3H10V10H3ZM14 3H21V10H14ZM14 14H21V21H14ZM3 14H10V21H3Z','M9 6L15 12L9 18','M15 6L9 12L15 18','M6 6L18 18M18 6L6 18'];
+window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEvent,editWork,team,errorText,message}){
+ const host=$('#calHome');
+ const paths=['M9 6L15 12L9 18','M15 6L9 12L15 18'];
  const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';
 
  const kinds=['수업','상담','업무','휴무'],shifts={off:'휴무',field:'외근',trip:'출장',early:'탄력근무'};
@@ -9,7 +9,6 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
  const fmt=t=>t?.slice(0,5)||'';
  const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
  const weekday='일월화수목금토';
- const allowedClass=()=>S.teacher||S.plan_class||S.register;
  function collect(){
   items=[];byDate=new Map();
   const add=x=>{
@@ -51,7 +50,7 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
   const attr=x.event?'data-event="'+E(x.event.id)+'"':x.shift?'data-cover="'+E(x.shift.id)+'"':'data-cal="meet'+x.index+'"';
   const label=x.meeting?'면접':x.shift?'공유':kinds[x.k];
   return '<button type="button" class="entry k'+x.k+'" '+attr+'><span class="time">'+E(x.start||(x.meeting?'미정':'종일'))+
-   '<small>'+E(x.end)+'</small></span><span><strong>'+E(x.title)+'</strong><small>'+label+' · '+E(x.owner)+'</small></span>'+icon(5)+'</button>';
+   '<small>'+E(x.end)+'</small></span><span><strong>'+E(x.title)+'</strong><small>'+label+' · '+E(x.owner)+'</small></span>'+icon(0)+'</button>';
  }
  function details(){
   const rows=byDate.get(S.date)||[],rest=U.restDay(S.date);
@@ -66,7 +65,7 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
     (alerts.length>1?' 외 '+(alerts.length-1)+'건':'')+'　›</button>':'')+
    (rows.map(eventLine).join('')||'<p class="none">등록된 일정이 없어요.</p>')+
    (tasks.length?'<div class="todo"><div class="flex"><h3>'+(S.date===U.today()?'오늘':'이날')+' 마감　'+tasks.length+'건</h3><small>내 업무</small></div>'+
-   tasks.map(w=>'<button class="entry" data-work="'+E(w.id)+'"><span><strong>'+E(w.title)+'</strong><small>'+E(fmt(w.due_time)||'23:59')+' 마감</small></span>'+icon(5)+'</button>').join('')+'</div>':'');
+   tasks.map(w=>'<button class="entry" data-work="'+E(w.id)+'"><span><strong>'+E(w.title)+'</strong><small>'+E(fmt(w.due_time)||'23:59')+' 마감</small></span>'+icon(0)+'</button>').join('')+'</div>':'');
  }
  function cells(d){
   const m=d.getMonth(),y=d.getFullYear(),start=new Date(y,m,1);
@@ -89,14 +88,10 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
  }
  function paint(){
   collect();
-  const d=U.parseYmd(S.date),unread=(S.alerts||[]).filter(a=>!a.read_at).length;
-  const menu=[['일정','home',true],['수업','classes',allowedClass()],['업무','jobs',S.work],['상담','intake',S.intake],['전체','all',true]];
-  host.innerHTML='<header><div><a class="logo" href="index.html" aria-label="몬크 홈"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC"></a><nav aria-label="학원 운영">'+
-   menu.map(([label,key,show],i)=>show?'<button data-cal="'+key+'" '+(!i?'class="on" aria-current="page"':'')+'>'+icon(i)+label+'</button>':'').join('')+
-   '</nav><div class="role flex">'+(S.work?'<button data-cal="bell" aria-label="업무 알림 '+unread+'건">알림'+(unread?' <b>'+unread+'</b>':'')+'</button>':'')+
-   '<a href="mypage.html">'+E(name(S.me))+' ›</a></div></div></header>'+
+  const d=U.parseYmd(S.date);
+  host.innerHTML=
    '<div class="cal-wrap"><section class="tools"><div class="row"><h1>'+d.getFullYear()+'년 '+(d.getMonth()+1)+'월</h1>'+
-   '<button class="ar" data-cal="prev" aria-label="이전 기간">'+icon(6)+'</button><button class="ar" data-cal="next" aria-label="다음 기간">'+icon(5)+'</button>'+
+   '<button class="ar" data-cal="prev" aria-label="이전 기간">'+icon(1)+'</button><button class="ar" data-cal="next" aria-label="다음 기간">'+icon(0)+'</button>'+
    '<button class="outline today" data-cal="today">오늘</button></div><div class="mode">'+
    ['팀 전체','내 일정'].map((t,i)=>'<button data-cal="'+(i?'self':'team')+'" class="'+(!!i===personal?'on':'')+'" aria-pressed="'+(!!i===personal)+'">'+t+'</button>').join('')+
    '</div></section><div class="layout"><section class="box"><div class="strip">'+
@@ -105,32 +100,10 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
    '<aside aria-live="polite" class="box panel">'+details()+'</aside></div></div>';
  }
  function link(label,href){
-  return '<a class="cal-link" href="'+E(href)+'">'+E(label)+icon(5)+'</a>';
- }
- function all(){
-  const sections=[
-   ['학원 운영',[
-    ['직원별 주간표 · 빈자리 · 일정 편집','#schedule'],['오늘 업무 · 검수 · 미제출','#today'],
-    ...(allowedClass()?[['수업 · 반 관리','academy-desk.html#term']]:[]),
-    ...(S.work?[['업무 · 공지','#work'],[S.sales_all?'매출 관리':'내 실적','#sales']]:[]),
-    ...(S.intake?[['상담 · 등록','academy-desk.html#intake']]:[]),
-    ...(S.content?[['홈페이지 편집','#content']]:[])
-   ]],
-   ['관리자',[
-    ...(S.management?[['운영 홈','admin.html?tab=today'],['신청 · 결제','admin.html?tab=apps'],['회원 관리','admin.html?tab=members'],['원더몬크','admin.html?tab=wonder'],['커뮤니티','admin.html?tab=community'],['관리자 전체 메뉴','admin.html?tab=menu']]:[]),
-    ...(S.staff_admin===true&&S.staff_profiles===true?[['직원 권한','#staff']]:[])
-   ]]
-  ];
-  show('전체 메뉴','<input type="search" id="calSearch" placeholder="메뉴 찾기" aria-label="메뉴 찾기"><div id="calResults"></div>');
-  const norm=s=>s.replace(/[ ·]/g,'');
-  const filter=()=>$('#calResults').innerHTML=sections.map(([title,list])=>{
-   const links=list.filter(([label])=>norm(label).includes(norm($('#calSearch').value)));
-   return links.length?'<h3>'+title+'</h3>'+links.map(([label,href])=>link(label,href)).join(''):'';
-  }).join('')||'일치하는 메뉴가 없습니다.';
-  $('#calSearch').oninput=filter;filter();
+  return '<a class="cal-link" href="'+E(href)+'">'+E(label)+icon(0)+'</a>';
  }
  function add(){
-  const action=(title,k)=>'<button class="cal-link" data-add="'+k+'">'+title+icon(5)+'</button>';
+  const action=(title,k)=>'<button class="cal-link" data-add="'+k+'">'+title+icon(0)+'</button>';
   show(dateLabel(S.date)+' 등록','<div class="cal-add">'+(S.plan_class?link('수업 · 새 반 편성','academy-desk.html?new=1&date='+S.date+'#term'):'')+
     action('일정 등록','event')+(S.intake?action('상담 일정','consult'):'')+
     (S.work?action('업무 등록','work'):'')+action('휴무 · 외근 공유','off')+'</div>');
@@ -159,13 +132,8 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
   const k=b.dataset.cal;
   if(!k)return;
   switch(k){
-   case 'home':case 'today':chooseDate(U.today(),true);break;
-   case 'classes':location.href='academy-desk.html#term';break;
-   case 'jobs':location.hash='work';break;
-   case 'intake':location.href='academy-desk.html#intake';break;
-   case 'bell':openInbox().catch(e=>message(errorText(e),true));break;
+   case 'today':chooseDate(U.today(),true);break;
    case 'add':add();break;
-   case 'all':all();break;
    case 'week':week=!week;paint();break;
    case 'team':case 'self':personal=k==='self';paint();break;
    case 'prev':case 'next':{
@@ -182,7 +150,7 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
   }
  });
  function updateBell(n){
-  const bell=q('[data-cal="bell"]');
+  const bell=$('#staffNav [data-cal="bell"]');
   if(!bell)return;
   bell.setAttribute('aria-label','업무 알림 '+n+'건');
   bell.innerHTML='알림'+(n?' <b>'+n+'</b>':'');

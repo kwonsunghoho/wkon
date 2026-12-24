@@ -1,6 +1,6 @@
 /* 월간 달력은 수업·업무 관리 화면과 별도로 전체 너비를 사용한다. */
 body.cal-active{padding:0!important;margin:0!important;background:#f5f7fa}
-body.cal-active :is(#deskNav,#staffTop,#navbar,#staffNav,#opsTools,#opsContent,.ops-heading,.ops-back,.ops-tabs){display:none!important}
+body.cal-active :is(#staffTop,#navbar,#opsTools,#opsContent,.ops-heading,.ops-back,.ops-tabs){display:none!important}
 body.cal-active #main.ops-main{width:100%;max-width:none;margin:0;padding:0}
 body.cal-active #opsMessage:empty{display:none}
 body.cal-active #opsMessage:not(:empty){padding:10px;text-align:center;margin:0}
@@ -11,16 +11,9 @@ body.cal-active #hubAlerts:not(:empty){max-width:1400px;margin:12px auto;padding
 #calHome button,#calHome input,#calHome select{font:inherit;letter-spacing:inherit;color:inherit}
 #calHome button,#calHome select{cursor:pointer;border:0;border-radius:0;background:none;padding:0}
 #calHome button:hover{filter:brightness(.94);color:#155acc}
-#calHome header{background:#fff;border-bottom:1px solid #dfe5ee}
-#calHome header>div,#calHome .cal-wrap{max-width:1460px;margin:auto;padding:0 3%}
-#calHome .flex,#calHome nav,#calHome .tools,#calHome .row,#calHome .strip,#calHome .mode,#calHome .entry,#calHome header>div{display:flex;align-items:center}
-#calHome header>div{height:70px;gap:38px}
-#calHome header img{width:90px;display:block}
-#calHome nav{gap:25px;height:100%}
-#calHome nav button{font-weight:620;font-size:16px;height:100%;border-bottom:3px solid transparent;display:flex;align-items:center;gap:7px;color:#57667b;padding-top:3px}
-#calHome nav .on{border-color:#215fd4;color:#134fbb;font-weight:750}
+#calHome .cal-wrap{max-width:1460px;margin:auto;padding:0 3%}
+#calHome .flex,#calHome .tools,#calHome .row,#calHome .strip,#calHome .mode,#calHome .entry{display:flex;align-items:center}
 #calHome svg{flex:none;width:21px;height:21px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
-#calHome .role{margin-left:auto;font-size:13px;font-weight:650;color:#536583;gap:9px}
 #calHome .tools{justify-content:space-between;margin:25px 0 18px}
 #calHome .row{gap:12px}
 #calHome .row h1{font-size:26px;margin:0 12px 0 0;letter-spacing:-.04em}
@@ -79,21 +72,11 @@ body.cal-active #hubAlerts:not(:empty){max-width:1400px;margin:12px auto;padding
 
 @media(max-width:1100px){#calHome .layout{grid-template-columns:1fr}
 #calHome .day{min-height:95px}
-#calHome header>div{gap:24px}
-#calHome nav{gap:16px}
-#calHome nav button{font-size:15px}
-#calHome nav svg{display:none}
 #calHome .panel{padding:18px}
 #calHome .entry{padding:13px 0}
 }
 @media(max-width:730px){#calHome{background:white;padding-bottom:74px}
-#calHome header>div{height:55px;padding:0 17px}
-#calHome header img{width:74px}
-#calHome .role{font-size:12px}
 #calHome .cal-wrap{padding:0}
-#calHome nav{position:fixed;bottom:0;left:0;right:0;height:68px;background:white;border-top:1px solid #dde3ec;z-index:3;gap:0;justify-content:space-around;padding-bottom:env(safe-area-inset-bottom)}
-#calHome nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:1;font-size:12px;border:none}
-#calHome nav svg{display:block;width:22px;height:22px}
 #calHome .tools{margin:14px 15px 8px;gap:6px;flex-wrap:wrap}
 #calHome .row{gap:2px}
 #calHome .row h1{font-size:20px;margin:0 4px 0 0}
@@ -122,7 +105,6 @@ body.cal-active #hubAlerts:not(:empty){max-width:1400px;margin:12px auto;padding
 #calHome .entry{padding:12px 0}
 #calHome .entry strong{font-size:15px}
 #calHome .time{font-size:14px}
-#calHome .role{gap:4px}
 #calHome .week .day{min-height:50px}
 }#calHome .new{padding:5px 10px;border:1px solid #c6d6eb;border-radius:8px;font-weight:660;color:#164d97;font-size:13px;margin-left:10px}
 #calHome .smallrow{display:flex;align-items:center}
@@ -135,9 +117,6 @@ body.cal-active #hubAlerts:not(:empty){max-width:1400px;margin:12px auto;padding
 
 #calHome button{min-width:0;min-height:0;box-shadow:none}
 #calHome .mode .on{box-shadow:0 1px 3px #1429411a}
-#calHome .role a{color:#193a61;text-decoration:none;font-weight:650;max-width:110px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-#calHome .role button{padding:7px 10px;border-radius:10px;background:#f1f5fb}
-#calHome .role b{border-radius:20px;padding:1px 5px;background:#ffe18c;color:#40320a}
 #calHome .day{min-height:clamp(88px,11vh,106px)}
 #calHome .dots{display:none}
 #calHome .entry>span:not(.time),#opsDialog .cal-conflict .entry span{min-width:0;overflow-wrap:anywhere}
@@ -147,19 +126,15 @@ body.cal-active #hubAlerts:not(:empty){max-width:1400px;margin:12px auto;padding
 #opsDialog :is(.cal-link,.cal-conflict .entry){font-weight:650;width:100%;display:flex;align-items:center;gap:12px;background:white;text-decoration:none;text-align:left;border:0;border-bottom:1px solid #e1e8f2;color:#152f51;border-radius:0;padding:14px 2px;box-shadow:none}
 #opsDialog :is(.cal-link,.cal-conflict .entry) svg{stroke:currentColor;fill:none;stroke-width:1.6;width:16px;height:16px;margin-left:auto;flex:none}
 #opsDialog .cal-conflict small{display:block;color:#58708a}
-#opsDialog #calSearch{width:100%;padding:10px;border:1px solid #bccbde;border-radius:9px;font-size:16px}
-#calResults h3{color:#64758a;font-size:14px;margin:18px 0 0}
 @media(max-width:1100px){#calHome .day{min-height:95px}}
 @media(max-width:730px){
  body.cal-active{padding-bottom:calc(70px + env(safe-area-inset-bottom))!important;background:white}
  #calHome{padding-bottom:0}
- #calHome nav{height:calc(68px + env(safe-area-inset-bottom));z-index:60}
  #calHome .marks{display:none}
  #calHome .dots{display:flex;gap:3px}
  #calHome .dots i{width:5px;height:5px}
  #calHome .day,#calHome .week .day{min-height:44px}
  #calHome .day:has(.warn):after{content:"";position:absolute;top:4px;right:3px;background:#db672c;height:6px;width:6px;border-radius:50%}
- #calHome .role a{max-width:84px}
  #calHome .ar{height:40px}
  #calHome .strip button{min-height:28px}
  #calHome .new{min-height:36px}

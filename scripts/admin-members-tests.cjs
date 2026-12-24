@@ -119,8 +119,20 @@ const p=await open(b,w);p.setDefaultTimeout(5000);
 const ids=()=>p.evaluate(()=>[...visibleIds].sort());
 const view=v=>p.click('[data-view='+v+']');
 const scope=s=>p.click('[data-scope='+s+']');
-await p.evaluate(()=>document.querySelector('.tabbtn[data-tab="members"]').click());
+await p.waitForSelector('body.authed #staffNav .staff-member');
+assert.equal(await p.locator('#tabs aside:visible,#tabs .dock:visible,#tabs .phone:visible').count(),0);
+assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정','수업','업무','상담','전체']);
+const menu=()=>p.click('#staffNav [data-cal=all]');
+if(w===375||w===1280){
+ await menu();await p.click('#staffMenu [data-tool=guide]');await p.click('#opsSearch .close');
+ await menu();await p.click('#staffMenu [data-tool=find]');await p.fill('#opsSearch input','재학생 승인');
+ assert(await p.isVisible('#opsSearch [data-route="members/students"]'));await p.keyboard.press('Escape');
+ await menu();await p.fill('#calSearch','회원관리');await p.click('#calResults [data-route=members]');
+ await p.waitForSelector('#panel-members.active');await p.goBack();await p.waitForSelector('#panel-today.active');
+}
+await p.click('#staffNav .staff-member');
 await p.waitForFunction(()=>roster.finished&&tierReady());
+assert(await p.isVisible('#staffNav .staff-member.selected'));
 const snap=async name=>{
 await p.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
 if(tag)await p.screenshot({path:tag+'/'+w+'-'+name+'.png'});

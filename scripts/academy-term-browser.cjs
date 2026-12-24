@@ -25,7 +25,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     if(!url.href.startsWith(base)||file.includes('..'))return route.abort();
     if(file==='supabase-config.js')return route.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};
     window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'김하늘',role:'${role<4?'admin':'member'}'}),sb:{rpc:async(name,args)=>name==='academy_api'?window.localAcademy(args):name==='operations_api'?{data:{allowed:true,work:true,schedule:true,teacher:true}}:{data:null,error:null}}}`});
-    if(!/^(operations-nav\.(js|css)|academy(-desk|-term)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return route.abort();
+    if(!/^(operations-(?:nav|header)\.(js|css)|academy(-desk|-term)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return route.abort();
     await route.fulfill({path:path.resolve(file)});
   });
   await p.exposeFunction('localAcademy',async a=>{try{return {data:await ac(role===4?student:people[role],a.p_action,a.p),error:null};}catch(e){console.log(a.p_action,e.message);return {error:{message:e.message}};}});

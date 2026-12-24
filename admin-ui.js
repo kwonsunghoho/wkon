@@ -182,6 +182,7 @@ function sync(){
    s.querySelector('nav').hidden=s.querySelectorAll('button').length===1;
  });
  selectMenu(el('#tabs'),key);
+ window.StaffNav?.current(key);
 }
 function selectMenu(root,key){
  root.querySelectorAll('nav a').forEach(a=>{
@@ -317,7 +318,9 @@ function bindWonderLog(profile){
  }
  function resume(e){if(e.persisted)refreshLog()}
  MONC.sb.auth.onAuthStateChange((event,session)=>{
-  if(event==='SIGNED_OUT'||(session&&session.user.id!==profile.id))stop();
+  if(event==='SIGNED_OUT'||(session&&session.user.id!==profile.id)){
+   window.StaffNav?.clear();stop();
+  }
  });
  document.addEventListener('visibilitychange',refreshLog);
  window.addEventListener('pageshow',resume);
@@ -340,10 +343,8 @@ function openSearch(){
 async function mountDesk(){
  const profile=await window.MONC.getMyProfile();
  if(profile?.role!=='admin')return;
- if(desk==='ops'){
-  const {data,error}=await MONC.sb.rpc('operations_api',{p_action:'access',p:{}});
-  if(error||!data?.management)return;
- }
+ const {data:access,error}=await MONC.sb.rpc('operations_api',{p_action:'access',p:{}});
+ if(desk==='ops'&&(error||!access?.management))return;
  const css=document.createElement('link');
  css.rel='stylesheet';
  css.href='admin-ui.css?v=20261223-align';
@@ -360,7 +361,7 @@ async function mountDesk(){
  document.body.classList.add('admin-desk');
  bindSearch(root);
  bindWonderLog(profile);
- staffHome(profile).catch(()=>{});
+ staffHome(profile,access);
  MONC.sb.auth.onAuthStateChange((event,session)=>{
   if(event==='SIGNED_OUT'||(session&&session.user.id!==profile.id)){
    popup.close();
@@ -372,9 +373,13 @@ async function mountDesk(){
 }
 // 홈페이지 관리자 여부와 별개로 서버가 허용한 학원 기능만 연결한다.
 
-async function staffHome(profile){
- const {data:d,error}=await MONC.sb.rpc('operations_api',{p_action:'access',p:{}});
- if(error||!d||typeof d.plan_class!=='boolean')return;
+function staffHome(profile,d){
+ if(!d||typeof d.plan_class!=='boolean')return;
+ const pages=groups.filter(([,,items])=>items[0][0]!=='ops').map(([label,,items])=>{
+  const tab=items[0][0];return [label,'admin.html?tab='+tab,tab];
+ });
+ pages.push(['인재 채용','talent-admin.html'],['관리자 전체 메뉴','admin.html?tab=menu','menu']);
+ window.StaffNav?.admin(d,profile,pages,openSearch,openGuide,desk||'today');
  const school=d.plan_class||d.register||d.teacher;
  const links=[];
  if(d.allowed)links.push(d.schedule?['operations.html#calendar','일정','cal','팀 달력·내 업무 확인']:['operations.html#today','오늘','cal','내 업무 확인']);
@@ -408,11 +413,11 @@ async function staffHome(profile){
  box.className='staff-launch';
  box.innerHTML='<div class="staff-title"><h2></h2><span></span></div><div class="staff-links">'+links.map(([href,label,k,desc])=>go(href,icon(k)+'<span><b>'+label+'</b><small>'+desc+'</small></span>'+arr)).join('')+'</div>';
  box.querySelector('h2').textContent=(profile.name||'직원')+'님의 업무';
- box.querySelector('.staff-title span').textContent=d.courses.join(' · ');
+ box.querySelector('.staff-title span').textContent=(d.courses||[]).join(' · ');
  host.querySelector('.pair').before(box);
 }
-function init(profile){
- staffHome(profile).catch(()=>{});
+function init(profile,access){
+ staffHome(profile,access);
  sync();
  bindWonderLog(profile);
  bindSearch(el('#tabs'));
@@ -430,7 +435,7 @@ function init(profile){
  });
  el('#opsLogout').onclick=()=>el('#logoutBtn').click();
  document.addEventListener('click',e=>{
-  const b=e.target.closest('.ops [data-route],#trend [data-period],#trend [data-metric]');
+  const b=e.target.closest('.ops [data-route],#staffNav [data-route],#trend [data-period],#trend [data-metric]');
   if(!b||e.defaultPrevented)return;
   if(b.dataset.route){
    if(e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;

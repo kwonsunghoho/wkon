@@ -25,7 +25,7 @@
  function monthBounds(){const d=U.parseYmd(S.date),y=d.getFullYear(),m=d.getMonth();return [U.ymd(new Date(y,m,1)),U.ymd(new Date(y,m+1,0))];}
  const center=MONC_CENTER({S,U,$,E,name,stamp,api,write,show,run,refresh,button,select,empty});
  const team=MONC_TEAM({S,U,$,E,name,stamp,dateLabel,api,write,show,run,close,refresh,message,button,select,empty,eventCard});
- const calendar=MONC_CALENDAR({S,U,$,E,name,dateLabel,refresh,show,close,editEvent,editWork,team,openInbox,errorText,message});
+ const calendar=MONC_CALENDAR({S,U,$,E,name,dateLabel,refresh,show,close,editEvent,editWork,team,errorText,message});
  async function refresh(){
   if(S.loading){S.again=true;return;}S.loading=true;$('#opsTools').setAttribute('aria-busy','true');$('#opsRefresh').disabled=true;message('불러오는 중…');
   try{
@@ -60,8 +60,8 @@
   const home=S.tab==='calendar';
   document.body.classList.toggle('cal-active',home);
   $('#calHome').hidden=!home;
-  if(!home)window.StaffNav?.paint(S,S.tab);
-  else $('#opsContent').replaceChildren();
+  window.StaffNav?.paint(S,S.tab);
+  if(home)$('#opsContent').replaceChildren();
   $('#main').classList.toggle('profiles-mode',S.tab==='staff'&&!!S.staff_profiles);
   $('#opsTitle').textContent={calendar:'학원 일정',content:'홈페이지 편집',sales:(S.sales_all??S.management)?'매출 관리':'내 실적',today:'오늘',schedule:'학원 일정',work:'업무·공지',learn:'매뉴얼·교육',report:'성과·보고',staff:'직원 권한'}[S.tab];
   $('#opsSubtitle').textContent=S.tab==='content'?'메인 배너와 유튜브를 관리합니다.':S.tab==='today'?dateLabel(U.today()):S.tab==='schedule'?'수업과 상담, 함께 확인할 일정':S.tab==='learn'?'직무별 교육과 반복 업무':S.tab==='report'?'기간별 업무 현황과 월간 MVP':S.tab==='work'?'내가 맡은 일과 확인할 공지':'홈페이지 회원에게 필요한 메뉴만 연결합니다.';
@@ -509,12 +509,18 @@
  }
  async function init(){try{if(!await MONC.requireSession()||!await MONC.requireConsent())return;Object.assign(S,await api('bootstrap'));window.MoncDraft?.identify(S.me);$('#opsIdentity').textContent=name(S.me);$('#opsAdmin').hidden=!S.management;
   $('#opsSchool').hidden=!(S.plan_class||S.register||S.teacher);
+  // 다른 관리 화면의 알림 버튼도 기존 업무 알림 창을 연다. 새로고침 시 중복으로 열지 않는다.
+  const inbox=location.hash==='#inbox'&&S.work;
+  if(inbox)history.replaceState(history.state,'','#work');
   const view=location.hash.slice(1);
   if(canOpen(view))S.tab=view;
   else if(!view&&S.schedule)S.tab='calendar';
   else if(view==='staff')history.replaceState(history.state,'','#'+S.tab);
   S.date=entryDate(S.tab);
-  $('#opsApp').hidden=false;window.MoncHub?.staff();await refresh();}catch(e){message(errorText(e),true);}}
+  window.StaffNav?.paint(S,S.tab);
+  $('#opsApp').hidden=false;window.MoncHub?.staff();await refresh();
+  if(inbox&&S.tab==='work')await openInbox();
+ }catch(e){message(errorText(e),true);}}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open&&S.me&&S.tab!=='content')refresh();});
  init();
 })();
