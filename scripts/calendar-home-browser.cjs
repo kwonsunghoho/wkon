@@ -9,7 +9,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   await installBookMemos(f);
   await f.db.exec("create or replace function public.monc_is_student() returns boolean language sql as $$select auth.uid()='"+f.student+"'::uuid$$");
   const {ac,op,student,people}=f,base='http://127.0.0.1:5823/',errors=[];
-  const p=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul'});
+  // 연속 새로고침과 뒤로가기에서 브라우저의 페이지 전환 애니메이션이 서로 취소되지 않도록 한다.
+  const p=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',reducedMotion:'reduce'});
   try{
    p.setDefaultTimeout(5200);
    let role=0,failOnce=false;
