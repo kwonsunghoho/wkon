@@ -118,7 +118,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
      await p.keyboard.press('Escape');
     }
     if(idx===0){
-     for(const k of ['home','classes','programs','members','office','manage']){
+     for(const k of ['home','programs','classes','members','office','manage']){
       await p.click('#group-'+k);
       assert.equal(await p.locator('#staffNav nav [aria-expanded=true]').count(),1);
       await p.waitForSelector('#staffPanel:not([hidden])');
@@ -179,7 +179,9 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
      }),label+w+' 업무 등록과 메뉴 겹침');
      await shot('jobs-'+label+w);
      if(idx===0&&w===1280){
-      await p.click('#staffNav [data-cal=all]');await shot('all-master1280');await p.keyboard.press('Escape');
+      await p.click('#staffNav [data-cal=all]');
+      assert.deepEqual(await p.locator('#calResults [data-fold]').allTextContents(),await p.locator('#staffNav nav [data-cal]').allTextContents());
+      await shot('all-master1280');await p.keyboard.press('Escape');
       await p.waitForSelector('#staffMenu',{state:'hidden'});
      }
      await p.click('#staffNav [data-cal=home]');await p.click('#staffPanel [href="#calendar"]');await p.waitForSelector('#calHome .grid');
@@ -192,7 +194,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
      return a.left>=b.left-1&&a.right<=b.right+1&&a.bottom<=b.bottom+1;
     })),true);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),idx===3?['일정·업무','정규 회원관리']:['일정·업무','정규 회원관리','프로그램','회원목록','운영','사이트']);
+    assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),idx===3?['일정·업무','정규 회원관리']:['일정·업무','프로그램','정규 회원관리','회원목록','운영','사이트']);
    }
    assert.equal(await p.locator('#opsTitle').isVisible(),false);
    await p.setViewportSize({width:375,height:812});

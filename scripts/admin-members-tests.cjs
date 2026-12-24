@@ -117,7 +117,7 @@ await p.evaluate(()=>document.fonts.ready);return p;
 async function officeOnly(b,w){
  const p=await open(b,w,'admin.html?tab=today',false);
  await p.waitForSelector('body.authed #group-office[aria-current=page]');
- assert.equal(await p.locator('#group-home').textContent(),'업무');
+ assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['업무','프로그램','정규 회원관리','회원목록','운영','사이트']);
  await p.click('#group-office');
  assert.deepEqual(await p.locator('#staffPanel a').allTextContents(),['운영 홈','인재 채용']);
  if(tag)await p.screenshot({path:tag+'/'+w+'-office-only.png'});
@@ -138,7 +138,7 @@ const view=v=>p.click('[data-view='+v+']');
 const scope=s=>p.click('[data-scope='+s+']');
 await p.waitForSelector('body.authed #staffNav .staff-member');
 assert.equal(await p.locator('#tabs aside:visible,#tabs .dock:visible,#tabs .phone:visible').count(),0);
-assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정·업무','정규 회원관리','프로그램','회원목록','운영','사이트']);
+assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정·업무','프로그램','정규 회원관리','회원목록','운영','사이트']);
 const menu=()=>p.click('#staffNav [data-cal=all]');
 if(w===375||w===1280){
  assert.equal(await p.locator('[data-section=rounds] [data-tab=questions]').count(),0);

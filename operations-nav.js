@@ -40,13 +40,13 @@ window.StaffNav=(()=>{
     ['오늘 업무',ops('today'),null,'검수 미제출'],
     ...(d.work&&!d.researcher?[['매뉴얼 · 교육',ops('learn')],['성과 · 보고',ops('report')]]:[])
    ]],
+   ['programs','프로그램',12,[]],
    ['classes','정규 회원관리',1,[
     ...(hasClass(d)?[['반별 명단',school+'term',null,'정규반 단기반 1:1 수업 반 관리']]:[]),
     ...(d.teacher?[['과제 · 피드백','academy-desk.html',null,'정규반 수업'],['학생 화면 ↗','academy.html',null,'내 수업 과제 제출']]:[]),
     ...(hasIntake(d)?[['상담 · 등록',school+'intake',null,'접수 반 배정']]:[]),
     ...(d.work?[[(d.sales_all??d.management)?'매출 관리':'내 실적',ops('sales')]]:[])
    ]],
-   ['programs','프로그램',12,[]],
    ['members','회원목록',9,[]],
    ['office','운영',11,[]],
    ['manage','사이트',4,d.content?[['홈페이지 편집',ops('content')]]:[]]
