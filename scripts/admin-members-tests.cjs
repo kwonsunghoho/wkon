@@ -97,7 +97,8 @@ return {data,error:null};
 };
 }
 const errors=[];
-async function open(b,w,site='admin.html'){
+// 기본 주소는 팀 달력으로 이동하므로 운영 홈을 명시한 뒤 회원 메뉴로 들어간다.
+async function open(b,w,site='admin.html?tab=today'){
 const p=await b.newPage({viewport:{width:w,height:880},locale:'ko-KR',reducedMotion:'reduce'});
 p.setDefaultTimeout(20000);p.on('pageerror',err=>{console.log('ERROR',w,err.stack?.slice(0,220));errors.push(err.message)});p.on('dialog',d=>d.dismiss());
 await p.route('**/*',r=>{
@@ -109,7 +110,9 @@ return r.fulfill({contentType:'text/html',body:src.replace('<head>',()=>'<head><
 }
 if(fs.existsSync(path.join(root,f))&&fs.statSync(path.join(root,f)).isFile())return r.fulfill({path:path.join(root,f)});return r.abort();
 });
-await p.goto(base+'/'+site);await p.waitForTimeout(380);await p.evaluate(()=>document.fonts.ready);return p;
+await p.goto(base+'/'+site);
+await p.locator('.tabbtn[data-tab="members"]').first().waitFor({state:'attached'});
+await p.evaluate(()=>document.fonts.ready);return p;
 }
 async function run(b,w){
 const p=await open(b,w);p.setDefaultTimeout(5000);

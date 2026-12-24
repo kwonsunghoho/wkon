@@ -38,7 +38,7 @@ const groups = [
  ['회원 관리','users',[['members','회원 목록'],['credits','회원별 크레딧','지급 회수 잔액 원장']]],
  ['교육 과정','screen',[['rounds','챌린지'],['onlinecourses','온라인 강의'],['lectures','특강'],['questions','소재 문제']]],
  ['홈 편집','layout',[['homebanners','메인 배너 관리'],['homevideos','홈 유튜브'],['reviews','수강 후기 관리']]],
- ['수업·업무','cal',[['ops','수업·업무']]],
+ ['학원 일정','cal',[['ops','학원 일정']]],
  ['설정','more',[['creditsettings','크레딧 설정','무료 제공량 단가 상품'],['terms','첨삭 표현 사전','감점 사전']]]
 ];
 const lessons = [
@@ -377,7 +377,7 @@ async function staffHome(profile){
  if(error||!d||typeof d.plan_class!=='boolean')return;
  const school=d.plan_class||d.register||d.teacher;
  const links=[];
- if(d.allowed)links.push(['operations.html#today','오늘','cal','수업 일정·내 업무 확인']);
+ if(d.allowed)links.push(d.schedule?['operations.html#calendar','일정','cal','팀 달력·내 업무 확인']:['operations.html#today','오늘','cal','내 업무 확인']);
  if(school)links.push(['academy-desk.html#term','반 관리','book','학생·과제·로그북']);
  if(d.intake??d.register)links.push(['academy-desk.html#intake','상담·등록','users','접수·반 배정']);
  if(d.work)links.push(['operations.html#work','직원 업무','cal',d.targets>1?'배정 가능 '+d.targets+'명':'본인 업무 등록']);

@@ -177,6 +177,10 @@
     <div id="ctCopy"></div><div class="ct-slots" id="ctSlots"></div>
     <div class="ac-actions"><button class="ac-primary">시간표 미리보기</button></div></form><div id="ctPreview"></div>`;
    const inputs=$('ctPlan').elements;
+   const fromCalendar=query.get('date');
+   if(query.get('new')==='1'&&/^\d{4}-\d\d-\d\d$/.test(fromCalendar||'')&&fromCalendar>=inputs.starts.min&&fromCalendar<=inputs.starts.max){
+    inputs.starts.value=fromCalendar;query.delete('date');
+   }
    function fields(reset){
     const k=inputs.track.value,regular=k==='regular',source=recent(k);
     if(reset)inputs.count.value=counts[k]||source?.lessons.length||1;
@@ -434,7 +438,7 @@
   const initial=urlView(),entry=location.hash;
   if(startNew||query.has('setup')){
    const clean=new URL(location.href);
-   clean.searchParams.delete('new');clean.searchParams.delete('setup');
+   clean.searchParams.delete('new');clean.searchParams.delete('setup');clean.searchParams.delete('date');
    history.replaceState(null,'',clean);
   }
   remember(initial,'',false);

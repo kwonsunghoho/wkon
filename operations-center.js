@@ -13,7 +13,7 @@ globalThis.MONC_CENTER=function({S,U,$,E,name,stamp,api,write,show,run,refresh,b
  const meta=(t)=>`<p class="ops-caption">${E(t)}</p>`;
  function load(){
   const jobs=[];
-  if(['work','learn','report','today'].includes(S.tab))jobs.push(api('work_library').then(x=>lib=x));
+  if(['work','learn','report','today','calendar'].includes(S.tab))jobs.push(api('work_library').then(x=>lib=x));
   if(S.tab==='report')jobs.push(api('work_report',{span,day}).then(x=>report=x));
   return jobs;
  }

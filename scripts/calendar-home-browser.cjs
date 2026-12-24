@@ -1,0 +1,160 @@
+// 가상 계정과 메모리 DB만 사용한다. 외부 요청은 모두 차단한다.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+(async()=>{
+ const {bookFixture,installClassRoster,installBookMemos}=await import('./academy-log-db.mjs');
+ const browser=await chromium.launch({channel:'msedge'});
+ try{
+  const width=1280;
+  const f=await bookFixture();await installClassRoster(f);
+  await installBookMemos(f);
+  await f.db.exec("create or replace function public.monc_is_student() returns boolean language sql as $$select auth.uid()='"+f.student+"'::uuid$$");
+  const {ac,op,student,people}=f,base='http://127.0.0.1:5823/',errors=[];
+  // 연속 새로고침과 뒤로가기에서 브라우저의 페이지 전환 애니메이션이 서로 취소되지 않도록 한다.
+  const p=await browser.newPage({viewport:{width,height:900},timezoneId:'Asia/Seoul',reducedMotion:'reduce'});
+  try{
+   p.setDefaultTimeout(5200);
+   let role=0,failOnce=false;
+   await p.clock.setFixedTime(new Date('2027-05-06T15:00:00+09:00'));
+   p.on('pageerror',e=>errors.push(e.stack||e.message));
+   p.on('dialog',d=>d.accept());
+
+   await f.db.exec(fs.readFileSync('supabase/migrations/20261222143000_monc_staff_desks.sql','utf8'));
+await f.db.exec("create table if not exists public.site_config(key text primary key, value jsonb); create schema if not exists storage;create table if not exists storage.objects(bucket_id text,name text);");
+await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_profiles.sql','utf8').replaceAll("now()","public.class_now()"));
+   const {staff}=f;
+   await f.db.exec(fs.readFileSync('supabase/migrations/20261222143200_monc_owner_staff_only.sql','utf8').replaceAll("now()","public.class_now()"));
+ await f.db.exec(fs.readFileSync('supabase/migrations/20261224073322_monc_calendar_access.sql','utf8'));
+ const uid=()=>require('node:crypto').randomUUID();
+ const req=(i,a,p)=>op(i,a,{...p,request_id:uid()});
+ const names=['한지우','신다은','윤서진','이가람'];
+ const caps=['teach','consult','assign_all','plan_class','sales_all','content'];
+ const pay=['card','refund','transfer'];
+ for(const i of [0,1,2,3]){
+  const row=(await op(0,'staff_profiles')).items.find(t=>t.id===staff[i]);
+  const {grade,caps:old,targets,master}=row;
+  await req(0,'staff_profile_save',{...row,name:names[i],grade:i===3?'teacher':'manager',caps:i===0?[...caps,...pay,'register']:i===1?[...caps,'register']:i===2?[...caps,...pay]:['teach','consult'],targets:[],expected:{grade,caps:old,targets,master}});
+ }
+ const d='2027-05-06';
+ for(const [day,title,category,start_time,idx] of [[6,'인터뷰 촬영','기타','14:30',3],[6,'보이스 수업','수업','14:00',3],[6,'정규반 등록 상담','상담','17:00',1],[6,'주간 회의','기타','19:00',-1],[4,'면접 수업','수업','14:00',0],[7,'기업 분석','수업','15:00',2],[8,'스피치','수업','16:00',3]]){
+   await req(0,'schedule_save',{dates:['2027-05-0'+day],category,title,start_time,end_time:(+start_time.slice(0,2)+1)+':00',staff_ids:idx===-1?[]:[staff[idx]],expected:[]});
+ }
+ for(const start of [5,12,19,26]){
+  for (const [offset,title,category,idx] of [[-1,'모의 면접','수업',1],[0,'수강 상담','상담',2],[1,'정규반 보이스','수업',3],[2,'기업 분석','수업',1],[3,'주간 회의','기타',0]]){
+   const day=start+offset;
+   if(day===6||day===5||day===8||day===7)continue;
+   await req(0,'schedule_save',{dates:['2027-05-'+String(day).padStart(2,'0')],category,title,start_time:'18:00',end_time:'19:00',staff_ids:[staff[idx]],expected:[]});
+  }
+ }
+ for(const i of [0,1,2,3]){
+  await req(i,'work_save',{type:'task',title:i===3?'보이스 과제 피드백':'다음 주 시간표 확인',body:'테스트',assignees:[staff[i]],due_date:d,due_time:'18:00'});
+ }
+ await p.exposeFunction('localCall',async (name,a)=>{
+    try{
+     if(failOnce&&a.p_action==='schedule_list'){failOnce=false;return {error:{message:'test_error'}};}
+     if(name==='academy_api'&&a.p_action==='bootstrap')return {data:await ac(role,'bootstrap',a.p)};
+     if(name!=='operations_api')return {data:[]};
+     return {data:await op(role,a.p_action,a.p)};
+    }catch(e){errors.push(a.p_action+' '+e.message+' '+e.where);return {error:{message:e.message}}}
+   });
+   await p.route('**/*',async r=>{
+    const url=new URL(r.request().url()),file=url.pathname.slice(1);
+    if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
+    if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${people[role]}"}};window.MONC={requireAdmin:async()=>({role:'admin',name:'${names[role]}',is_owner:${role===0}}),requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'${names[role]}',role:'admin',is_owner:${role===0}}),sb:{rpc:window.localCall,from:()=>new Proxy(function(){},{get(t,k,r){if(k==='then')return ok=>ok({data:[],error:null});if(k==='maybeSingle')return async()=>({data:null,error:null});return r},apply(t,ctx){return ctx}}),auth:{onAuthStateChange(){}}}};`});
+    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio|media-storage|wonder-submission)\.js|operations[-\w]*\.(html|js|css)|admin-ui\.(css|js)|nav\.(js|css)|monc-hub\.(js|css)|home-[\w-]+\.(js|css)|wonder-common\.js|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+    await r.fulfill({path:path.resolve(file)});
+   });
+
+ const shot=async key=>{
+  await p.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)});await p.waitForTimeout(280);
+  if(process.env.MONC_CLASS_SHOTS)await p.screenshot({path:path.join(process.env.MONC_CLASS_SHOTS,key+'.png')});
+ };
+for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
+   role=idx;
+   await p.goto(base+'admin.html');await p.waitForURL('**/operations.html#calendar');await p.waitForSelector('#calHome .grid');
+   for(const w of [1280,375,768,320]){
+    await p.setViewportSize({width:w,height:w===375?812:900});
+    await shot('dash-'+label+w);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(await p.locator('#calHome nav button').allTextContents(),['일정','수업','업무','상담','전체']);
+   }
+   await p.setViewportSize({width:375,height:812});
+   await p.click('[data-cal=all]');await shot('all-'+label);
+   assert.equal(await p.locator('#calResults [href="#staff"]').count(),idx===0?1:0);
+   assert.equal(await p.locator('#calResults a[href*="tab=today"]').count(),idx===3?0:1);
+   await p.click('#opsClose');await p.waitForSelector('#opsDialog',{state:'hidden'});
+   await p.click('#calHome .entry:has-text("정규반 등록 상담")');await p.waitForSelector('#opsDialog[open]');await shot('other-'+label);
+   assert.equal(await p.locator('#opEditEvent').count(),idx===3?0:1);
+   await p.click('#opsClose');await p.waitForSelector('#opsDialog',{state:'hidden'});
+   const done=async()=>{await p.click('#opsClose');await p.waitForSelector('#opsDialog',{state:'hidden'})};
+   await p.click('#calHome .flag');await p.waitForSelector('.cal-conflict');
+   assert.match(await p.innerText('.cal-conflict'),/30분/);await done();
+   await p.click('#calHome [data-cal=self]');
+   if(idx===3)assert.equal(await p.locator('#calHome .entry:has-text("정규반 등록 상담")').count(),0);
+   await p.click('#calHome [data-cal=team]');
+   await p.click('#calHome [data-cal=week]');assert.equal(await p.locator('#calHome .day').count(),7);
+   await p.click('#calHome [data-cal=week]');await p.click('[data-cal-date="2027-05-07"]');
+   await p.click('#calHome .new');await p.click('[data-add=event]');
+   assert.equal(await p.inputValue('#opEventForm [name=start]'),'2027-05-07');
+   if(idx===3)assert.equal(await p.locator('#opEventForm input[name=staff]').count(),1);
+   await done();await p.click('#calHome .new');await p.click('[data-add=off]');
+   assert.equal(await p.inputValue('#tmForm [name=start]'),'2027-05-07');await done();
+   await p.click('#calHome .new');await p.click('[data-add=work]');
+   assert.equal(await p.inputValue('#opWorkForm [name=due_date]'),'2027-05-07');await done();
+   await p.click('[data-cal=jobs]');await p.waitForSelector('#calHome',{state:'hidden'});
+   await p.goBack();await p.waitForSelector('#calHome [data-cal-date="2027-05-07"][aria-pressed=true]');
+   await p.click('[data-cal-date="2027-05-06"]');
+   await p.click('#calHome [data-work]');await p.waitForSelector('#opsDialog[open]');await done();
+   await p.click('#calHome .entry:has-text("보이스 수업")');await p.click('#opEditEvent');await p.waitForSelector('#opEventForm');await done();
+   await p.click('#calHome .entry:has-text("객실 정규반")');
+   await p.waitForSelector('#opsDialog[open]');
+   if(idx===0)assert.ok(await p.locator('#opsDialog a[href*="course="]').count());await done();
+   await p.click('[data-cal=all]');await p.click('#calResults a[href="#schedule"]');
+   await p.waitForSelector('.wk-top');await p.click('#staffNav a[href$="#calendar"]');await p.waitForSelector('#calHome .grid');
+   if(idx===3){
+    failOnce=true;await p.click('[data-cal=next]');
+    await p.waitForSelector('#opsContent:has-text("불러오지 못했습니다")');await p.click('#opsRefresh');
+    await p.waitForSelector('#calHome .grid');await p.click('[data-cal=today]');
+    await p.waitForSelector('#calHome [data-cal-date="2027-05-06"][aria-pressed=true]');
+   }
+   if(idx!==3){
+    await p.click('[data-cal=all]');await p.click('#calResults a[href*="tab=today"]');
+    await p.waitForSelector('#panel-today.active');
+    assert.equal(await p.evaluate(()=>history.state?.moncAdminView?.tab),'today');
+    // 화면 전환 도중 연속 새로고침으로 브라우저가 전환을 취소하지 않도록 한다.
+    const settled=()=>p.evaluate(async()=>{await document.fonts.ready;await document.activeViewTransition?.finished;});
+    await settled();await p.reload();await p.waitForSelector('#panel-today.active');
+    await settled();await p.goBack();await p.waitForSelector('#calHome .grid');await settled();
+   }
+   console.log(label,'관리자 진입·팀/개인·조회·마감·배정·휴무·복귀 검증 통과');
+  }
+  assert.deepEqual(errors,[]);
+ const tomorrow='2027-05-07';
+ const list=async i=>(await op(i,'schedule_list',{start:d,end:tomorrow,archived:true})).items;
+ const make=(i,title,ids,p={})=>req(i,'schedule_save',{dates:[d],category:'기타',title,staff_ids:ids,expected:[],...p});
+ const ref=e=>({id:e.id,revision:e.revision});
+ const batch=(i,operation,...rows)=>req(i,'schedule_batch',{expected:rows.map(ref),operation,title:'변경'});
+ const deny=q=>assert.rejects(q,/calendar_read_only|forbidden/);
+ await make(0,'공동',[staff[3],staff[1]]);await make(1,'팀',[]);await make(0,'상담',[staff[1]]);
+ await make(3,'개인',[staff[3]],{dates:[d,tomorrow]});
+ const get=async title=>(await list(3)).find(e=>e.title===title);
+ const mine=await get('개인'),other=await get('상담'),shared=await get('공동'),all=await get('팀');
+ for(const x of [other,shared,all]){
+   await deny(batch(3,'title',x));await deny(batch(3,'archive',x));
+   await deny(make(3,'대체',[staff[3]],{scope:'single',expected:[ref(x)]}));
+   await deny(make(3,'반복',[staff[3]],{scope:'series',expected:[ref(x)]}));
+ }
+ await deny(make(3,'임의 지정',[staff[0]]));await deny(make(3,'공용',[]));
+ await deny(batch(3,'archive',mine,other));assert.equal((await get('개인')).archived_at,null);
+ await batch(0,'archive',other);await deny(batch(3,'restore',await get('상담')));await batch(1,'restore',await get('상담'));
+ await batch(3,'title',mine);assert.ok(await get('변경'));
+ await batch(3,'archive',await get('변경'));await batch(3,'restore',await get('변경'));
+ await make(3,'다시 저장',[staff[3]],{scope:'single',expected:[ref(await get('변경'))]});
+ assert.ok(await get('다시 저장'));
+ await deny(req(3,'schedule_transfer',{source:staff[1],target:staff[3],expected:[{...ref(await get('상담')),kind:'event'}]}));
+ await req(1,'schedule_share',{start:tomorrow,end:tomorrow,kind:'off'});
+ const sharedDay=(await op(3,'schedule_team',{start:d,end:tomorrow})).days.find(r=>r.owner_id===staff[1]);
+ await assert.rejects(req(3,'schedule_unshare',{id:sharedDay.id}),/conflict|forbidden/);
+ console.log('개인·공동·타인·공용·일괄·반복·인계·휴무 권한 검증 통과');
+   }catch(e){console.log(errors,(await p.locator('body').innerText()).slice(-225));throw e;}finally{await p.close();await f.db.close()}
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e.message,e.where,e.stack?.slice(0,380));process.exitCode=1});

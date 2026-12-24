@@ -1653,7 +1653,9 @@
         const link=document.getElementById('adminLink');
         MONC.sb.rpc('operations_api',{p_action:'access',p:{}}).then(({data,error})=>{
           if(error||!data)return;
-          if(data.researcher&&data.allowed){
+          if(data.allowed&&data.schedule){
+            link.textContent='학원 일정 →';link.href='operations.html#calendar';
+          }else if(data.researcher&&data.allowed){
             link.textContent='학원 운영 →';link.href='operations.html#today';
           }else if(profile.role==='admin'&&!data.researcher)link.textContent='운영 홈 →';
           else return;

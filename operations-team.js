@@ -109,7 +109,7 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
   return html+`</div><div class="tm-legend"><span>정기 휴무·공휴일</span><span>개인 휴무</span><span>외근·출장·탄력근무</span></div></div>${dayList(S.date,events)}</div>`;
  }
  function share(){
-  const day=S.tab==='schedule'?S.date:S.team.today;
+  const day=['calendar','schedule'].includes(S.tab)?S.date:S.team.today;
   show('내 일정 공유',`<form id="tmForm" class="ops-form"><p class="tm-info">${E(name(S.me))} 님의 일정이 승인 없이 팀 달력에 바로 표시됩니다.</p>
    <div class="tm-types">${Object.entries(labels).map(([key,v])=>`<label><input type="radio" name="kind" value="${key}" ${key==='off'?'checked':''}>${v}</label>`).join('')}</div>
    <div class="job-dates"><label>시작일<input name="start" type="date" required value="${day}"></label><label>종료일<input name="end" type="date" required value="${day}"></label></div>
@@ -128,7 +128,10 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
   x.start.onchange=()=>{if(x.end.value<x.start.value||x.end.value===day)x.end.value=x.start.value;x.end.min=x.start.value;update();};
   f.oninput=update;update();
   f.onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(f));run(()=>write('schedule_share',data),async()=>{
-   await close();S.date=data.start;S.tab='schedule';S.view='month';history.replaceState(history.state,'','#schedule');await refresh();message('팀 일정에 공유했습니다.');
+   await close();S.date=data.start;
+   if(S.tab==='calendar')history.replaceState({...history.state,calendarDate:S.date},'');
+   else{S.tab='schedule';S.view='month';history.replaceState(history.state,'','#schedule');}
+   await refresh();message('팀 일정에 공유했습니다.');
   });};
  }
  function availability(r){
@@ -171,7 +174,7 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
   const title=r?name(owner)+' · '+labels[r.kind]:'업무 인계';
   const sources=S.staff.filter(x=>x.id===S.me||S.admin);
   function pick(){
-   const rows=parts(owner,r?.day,team);
+   const rows=parts(owner,r?.day,team).filter(x=>x.kind!=='event'||S.management||(x.staff_ids.length===1&&x.staff_ids[0]===S.me));
    if(!r)rows.sort((a,b)=>String(a.date||a.due).localeCompare(String(b.date||b.due)));
    const choice=allowed(owner);
    show(title,`<form id="tmPick" class="ops-form">
@@ -246,5 +249,5 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
    else if(r)availability(r);
   }
  }
- return {headsUp,tools,dayList,calendar,week,click,loadLabel};
+ return {headsUp,tools,dayList,calendar,week,click,loadLabel,share};
 };
