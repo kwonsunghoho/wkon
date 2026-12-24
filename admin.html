@@ -1185,8 +1185,8 @@
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
   <link rel="stylesheet" href="admin-ui.css?v=20261223-align">
-  <link rel="stylesheet" href="admin-members.css?v=20261224-1">
-  <link rel="stylesheet" href="admin-short.css?v=20261224-1">
+  <link rel="stylesheet" href="admin-members.css?v=20261224-2">
+  <link rel="stylesheet" href="admin-short.css?v=20261224-2">
   <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync">
   <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script><script src="monc-promo.js?v=1" defer></script></head>
@@ -1255,10 +1255,6 @@
       </div>
       <div class="mr-tools">
         <label class="ad-srch"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" class="search" id="search" placeholder="이름, 전화번호, 이메일 검색" aria-label="회원 검색"></label>
-          <div class="af-field" style="margin:0">
-            <label for="mrRound">챌린지 기수</label>
-            <select id="mrRound" class="af-select"><option value="">전체 기수</option></select>
-          </div>
       <div class="af-field" id="mFilterField">
         <label for="mFilter">회원 보기</label>
         <select id="mFilter" class="af-select">
@@ -1281,42 +1277,53 @@
           </optgroup>
         </select>
       </div>
+        <button id="mrFilters" data-fold="mSegFold">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+          상세 조건 <b id="mSegOn" hidden></b>
+        </button>
         <button id="mrReset">초기화</button>
       </div>
-      <div class="mr-options">
-        <button data-fold="mSegFold"><span>상세 조건</span> <span id="mSegOn" hidden>적용 중</span></button>
-        <button data-fold="mrDistFold"><span>회원 현황</span></button>
-        <button data-fold="stuFold"><span>재학생 관리</span> <b id="mrPending"></b></button>
-        <button data-fold="mrCohortFold"><span>그룹 관리</span></button>
-        <button data-scope="archive">보관함 <b id="mrArchive">–</b></button>
+      <div class="mr-folds">
+        <details class="sfold" id="mSegFold">
+          <summary>상세 조건</summary>
+          <div class="mr-fields">
+            <label>챌린지 기수<select id="mrRound" class="af-select"><option value="">전체 기수</option></select></label>
+            <label>수동 그룹<select id="mSegCohort" class="af-select"><option value="">전체 그룹</option></select></label>
+            <label>미활동 일수 (이상)<input id="mSegIdle" type="number" min="0" step="1" placeholder="예) 30"></label>
+            <label>태그<input id="mSegTag" placeholder="예) 상담함"></label>
+          </div>
+          <div class="mr-rules">
+            <label><input type="checkbox" id="mSegUnpaid">미입금 있음</label>
+            <label><input type="checkbox" id="mSegNoSub">제출 파일 없음</label>
+            <label id="mSegFupWrap" hidden><input type="checkbox" id="mSegFup">오늘 할 일에 올리기</label>
+            <div class="mr-save">
+              <button class="btn btn-ghost btn-sm" type="button" id="mSegClear">조건 지우기</button>
+              <button class="btn btn-action btn-sm" type="button" id="mSegSave">조건 저장</button>
+            </div>
+          </div>
+          <small>회원 구분 탭, 검색어, 챌린지 기수는 저장되지 않습니다.</small>
+        </details>
+        <button id="mrRoundClear" type="button" hidden><span></span><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="mr-options" role="group" aria-label="회원 관리 도구">
+        <button data-fold="mrDistFold">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v17h18M8 15v-4m5 4V5m5 10V8"/></svg>
+          회원 현황
+        </button>
+        <button data-fold="stuFold">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v5q6 5 12 0v-5m4-2v7"/></svg>
+          재학생 관리 <b id="mrPending"></b>
+        </button>
+        <button data-fold="mrCohortFold">
+          <svg aria-hidden="true"><use href="#i-users"/></svg>
+          그룹 관리
+        </button>
+        <button data-scope="archive">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="5" rx="1.5"/><path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9M10 13h4"/></svg>
+          보관함 <b id="mrArchive">–</b>
+        </button>
       </div>
       <div class="mr-folds">
-      <details class="sfold" id="mSegFold" style="border-top:0;margin-top:0;padding-top:0">
-        <summary>상세 조건</summary>
-        <div style="padding-top:10px;display:flex;flex-direction:column;gap:10px">
-          <label class="bulk-bar" style="margin:0">수동 그룹 <select id="mSegCohort" class="af-select"><option value="">전체 그룹</option></select></label>
-          <label class="bulk-bar" style="margin:0"><input type="checkbox" id="mSegUnpaid"> 미입금 있는 사람만</label>
-          <label class="bulk-bar" style="margin:0"><input type="checkbox" id="mSegNoSub"> 제출 파일 없는 사람만</label>
-          <div class="af-field" style="margin:0">
-            <label for="mSegIdle">무소식 일수 (이상)</label>
-            <input id="mSegIdle" type="number" min="0" step="1" placeholder="예: 30"
-                   style="padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-xs);font-size:14px;width:100%">
-          </div>
-          <div class="af-field" style="margin:0">
-            <label for="mSegTag">태그</label>
-            <input id="mSegTag" placeholder="예: 상담함"
-                   style="padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-xs);font-size:14px;width:100%">
-          </div>
-          <label class="bulk-bar" id="mSegFupWrap" style="margin:0" hidden>
-            <input type="checkbox" id="mSegFup"> '오늘' 할 일에 올리기
-          </label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-ghost btn-sm" type="button" id="mSegSave">이 조건 저장…</button>
-            <button class="btn btn-ghost btn-sm" type="button" id="mSegClear">조건 지우기</button>
-          </div>
-          <small>저장 조건에는 회원 구분 탭과 검색어가 포함되지 않습니다.</small>
-        </div>
-      </details>
         <details class="sfold" id="mrDistFold"><summary>회원 현황</summary>
       <div class="dist" id="mDist" hidden>
         <h3>회원 현황</h3>
@@ -2704,8 +2711,8 @@
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261128-common-reuse"></script>
   <script src="admin-ui.js?v=20261223-practice"></script>
-  <script src="admin-short.js?v=20261224-1"></script>
-  <script src="admin-members.js?v=20261224-1"></script>
+  <script src="admin-short.js?v=20261224-2"></script>
+  <script src="admin-members.js?v=20261224-2"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
   <script src="refund-details.js?v=1"></script>
@@ -3135,9 +3142,6 @@
       g('mSegNoSub').checked = _cond.noSub;
       g('mSegIdle').value = _cond.idleDays || '';
       g('mSegTag').value = _cond.tag;
-      const on = !!(_cond.cohort || _cond.unpaid || _cond.noSub || _cond.idleDays || _cond.tag);
-      g('mSegOn').hidden = !on;
-      if (_cond.unpaid || _cond.noSub || _cond.idleDays || _cond.tag || _mFilter.startsWith('seg:')) g('mSegFold').open = true;   // 걸려 있는데 접혀 있으면 왜 걸렸는지 모른다
       /* '오늘에 올리기'는 **저장한 조건에만** 붙는다 — 저장 안 한 조건은 올릴 대상이 없다 */
       const seg = _segs.find(x => 'seg:' + x.id === _mFilter);
       g('mSegFupWrap').hidden = !seg;
@@ -4119,6 +4123,7 @@
         syncCondUI();
       }
       if (v === 'archived') roster.scope = 'all';
+      if (v.startsWith('seg:')) document.getElementById('mSegFold').open = true;
       mReset();
     });
 
@@ -4140,8 +4145,6 @@
         document.getElementById('mFilter').value = _mFilter;
         syncCondUI();
       }
-      const on = !!(_cond.cohort || _cond.unpaid || _cond.noSub || _cond.idleDays || _cond.tag);
-      document.getElementById('mSegOn').hidden = !on;
       selected.clear();
       mReset();
     }
@@ -4161,6 +4164,7 @@
     });
     document.getElementById('mSegSave').addEventListener('click', saveSegment);
     document.getElementById('mSegClear').addEventListener('click', () => {
+      document.getElementById('mrRound').value = '';
       _cond = { cohort: '', unpaid: false, noSub: false, idleDays: 0, tag: '' };
       if (_mFilter.indexOf('seg:') === 0) { _mFilter = 'all'; document.getElementById('mFilter').value = 'all'; }
       syncCondUI();
@@ -4185,7 +4189,7 @@
       document.getElementById('mrSegmentTitle').textContent = deleting ? '저장한 조건 삭제' : '조건 저장';
       document.getElementById('mrSegmentHelp').textContent = deleting
         ? '선택한 조건만 삭제합니다. 회원 정보는 그대로 유지됩니다.'
-        : '회원 구분 탭과 검색어는 저장되지 않습니다.';
+        : '회원 구분 탭, 검색어, 챌린지 기수는 저장되지 않습니다.';
       input.hidden = input.disabled = input.labels[0].hidden = deleting;
       pick.hidden = pick.disabled = pick.labels[0].hidden = !deleting;
       input.value = '';
@@ -4208,7 +4212,7 @@
 
     async function saveSegment() {
       const rule = currentRule();
-      if (!rule.all.length) { alert('저장할 조건이 없습니다. 위에서 현황이나 조건을 먼저 고르세요.'); return; }
+      if (!rule.all.length) { alert('저장할 조건을 선택해 주세요. 챌린지 기수는 현재 목록에만 적용됩니다.'); return; }
       const name = await askSegment(false);
       if (!name) return;
       if (name.length > 30) { alert('이름은 30자까지입니다.'); return; }
@@ -4368,7 +4372,7 @@
       if (name === 'members' && focus && focus.indexOf('seg:') === 0) {
         const sel = document.getElementById('mFilter');
         if (sel && [...sel.options].some(o => o.value === focus)) {
-          roster.clear(); sel.value = focus; _mFilter = focus; selected.clear(); _mShown = M_PAGE; renderMemberList();
+          roster.clear(); document.getElementById('mSegFold').open = true; sel.value = focus; _mFilter = focus; selected.clear(); _mShown = M_PAGE; renderMemberList();
         }
       }
       // '오늘'의 재학생 승인 대기 → 회원 관리 탭의 '재학생 명단' 접이를 열고 그 자리로(2026-09-16)

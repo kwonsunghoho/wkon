@@ -125,6 +125,24 @@ const roster = (() => {
     }
   }
   filter.onchange = () => { selected.clear(); mReset(); };
+  const roundClear = $('mrRoundClear');
+  roundClear.onclick = () => {
+    filter.value = '';
+    filter.dispatchEvent(new Event('change'));
+    $('mrFilters').focus({preventScroll:true});
+  };
+  function showFilters() {
+    const count = [filter.value,_cond.cohort,_cond.unpaid,_cond.noSub,_cond.idleDays,_cond.tag].filter(Boolean).length;
+    $('mSegOn').hidden = !count;
+    $('mSegOn').textContent = count ? num(count) : '';
+    $('mrFilters').setAttribute('aria-label',count ? '상세 조건 '+num(count)+'개 적용 중' : '상세 조건');
+    roundClear.hidden = !filter.value;
+    if (filter.value) {
+      const label = filter.selectedOptions[0].text;
+      roundClear.firstElementChild.textContent = label;
+      roundClear.setAttribute('aria-label',label+' 조건 해제');
+    }
+  }
 
   async function load() {
     api.started = true;
@@ -326,6 +344,7 @@ const roster = (() => {
     const scope = wantArc ? 'archive' : api.scope;
     const active = members.filter(m => !isArchived(m));
     shortPrograms.render(scope==='short',active);
+    showFilters();
     const missing = [];
     if (!_appsLoaded || _appsTruncated || _loadErr['신청']) missing.push('신청');
     if (!api.creditsLoaded) missing.push('크레딧');
@@ -353,7 +372,8 @@ const roster = (() => {
     $('mrPaid').textContent = missing.length ? (api.finished && _actReady && (api.creditsLoaded || api.creditError) ? '확인 필요' : '–') : num(active.filter(m => receipts.has(m.id)).length);
     $('mrArchive').textContent = num(arcN);
     const pending = _students?.filter(s => s.status === 'pending').length;
-    $('mrPending').textContent = pending ? '승인 대기 ' + num(pending) : '';
+    $('mrPending').textContent = pending ? '대기 ' + num(pending) : '';
+    $('mrPending').parentElement.setAttribute('aria-label',pending ? '재학생 관리, 승인 대기 '+num(pending)+'명' : '재학생 관리');
     all('[data-scope]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === scope));
     all('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (board ? 'board' : 'table')));
     if (scope === 'short') list = list.filter(m=>shortPrograms.filtered(m.id).length);
@@ -455,15 +475,24 @@ const roster = (() => {
   });
   $('mrSort').onchange = () => mReset();
   $('mrReset').onclick = () => { clear(); mReset(); };
+  // 관리 도구는 하나씩 열고, 적용한 검색 조건은 도구를 바꿔도 유지한다.
+  const panels = all('.mr-options [data-fold]').map(b => $(b.dataset.fold));
+  function closePanels(except) {
+    for (const panel of panels) if (panel !== except) panel.open = false;
+  }
   all('[data-fold]').forEach(b => {
     const fold = $(b.dataset.fold);
     b.setAttribute('aria-controls',fold.id);
     b.setAttribute('aria-expanded',fold.open);
-    fold.addEventListener('toggle', () => b.setAttribute('aria-expanded',fold.open));
+    fold.addEventListener('toggle', () => {
+      b.setAttribute('aria-expanded',fold.open);
+      if (fold.open && panels.includes(fold)) closePanels(fold);
+    });
     b.onclick = () => { fold.open = !fold.open; };
   });
   all('[data-scope]').forEach(b => b.onclick = () => {
     const scope = b.dataset.scope;
+    closePanels();
     if (scope === 'archive' || _mFilter === 'archived') {
       clear();
       if (scope === 'archive') _mFilter = $('mFilter').value = 'archived';

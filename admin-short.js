@@ -55,7 +55,6 @@ const shortPrograms = (() => {
   batch.onchange=phase.onchange=change;
   function render(on,active){
     $('spBar').hidden=!on;
-    $('mrRound').options[0].text=on?'챌린지 기수':'전체 기수';
     $('mrShort').textContent=data?active.filter(m=>index.has(m.id)).length.toLocaleString('ko-KR'):'–';
     $('mrClassHead').textContent=on?'단기 프로그램':'신청 기수';
     if(!on)return;
