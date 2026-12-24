@@ -138,7 +138,7 @@ const view=v=>p.click('[data-view='+v+']');
 const scope=s=>p.click('[data-scope='+s+']');
 await p.waitForSelector('body.authed #staffNav .staff-member');
 assert.equal(await p.locator('#tabs aside:visible,#tabs .dock:visible,#tabs .phone:visible').count(),0);
-assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정·업무','정규 회원관리','프로그램','회원','운영','사이트']);
+assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정·업무','정규 회원관리','프로그램','회원목록','운영','사이트']);
 const menu=()=>p.click('#staffNav [data-cal=all]');
 if(w===375||w===1280){
  assert.equal(await p.locator('[data-section=rounds] [data-tab=questions]').count(),0);
@@ -180,7 +180,7 @@ if(w===375||w===1280){
  await p.waitForSelector('#spDialog',{state:'hidden'});
  await p.click('#group-members');
  assert(await p.isVisible('#staffPanel [data-route="members/programs"]'));
- await p.click('#staffPanel [data-fold="회원 목록"]');
+ await p.click('#staffPanel [data-fold="회원 조회"]');
  const pin='#staffPanel button[aria-label="결제 이력 상단 고정"]';
  await p.click(pin);await p.click('#staffNav .staff-member');
  await p.waitForSelector('#layout [data-scope=paid][aria-pressed=true]');

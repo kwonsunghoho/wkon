@@ -23,7 +23,7 @@ window.StaffNav=(()=>{
   if(key==='home')return ['#learn','#report'].includes(id)?'교육 · 보고':'';
   if(key==='classes')return ['academy-desk.html#term','academy-desk.html','academy.html'].includes(id)?'수업 관리':'상담 · 결제';
   if(key==='programs')return id.startsWith('wonder')?'원더몬크':'챌린지 · 강의';
-  if(key==='members')return ['members/all','members/enrolled','members/short','members/paid'].includes(id)?'회원 목록':'관리 도구';
+  if(key==='members')return ['members/all','members/enrolled','members/short','members/paid'].includes(id)?'회원 조회':'관리 도구';
   if(key==='manage'){
    if(['questions','terms'].includes(id))return '학습 도구';
    if(['community','community/studies','labfiles','labfiles/form','reccal'].includes(id))return '커뮤니티 · 자료';
@@ -47,7 +47,7 @@ window.StaffNav=(()=>{
     ...(d.work?[[(d.sales_all??d.management)?'매출 관리':'내 실적',ops('sales')]]:[])
    ]],
    ['programs','프로그램',12,[]],
-   ['members','회원',9,[]],
+   ['members','회원목록',9,[]],
    ['office','운영',11,[]],
    ['manage','사이트',4,d.content?[['홈페이지 편집',ops('content')]]:[]]
   ];
