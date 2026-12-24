@@ -1189,7 +1189,7 @@
   <link rel="stylesheet" href="admin-short.css?v=20261224-2">
   <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync">
   <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
-<link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script><script src="monc-promo.js?v=1" defer></script><link rel="stylesheet" href="operations-header.css?v=20261224-shared"><script src="operations-nav.js?v=20261224-shared"></script></head>
+<link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script><script src="monc-promo.js?v=1" defer></script><link rel="stylesheet" href="operations-header.css?v=20261224-groups"><script src="operations-nav.js?v=20261224-groups"></script></head>
 <body>
   <!-- 라인 아이콘 스프라이트(9대 원칙 3 — 이모지 혼용 금지, currentColor 리컬러) -->
   <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" style="display:none">
@@ -2710,9 +2710,9 @@
 <script src="online-course-admin.js?v=20261104-course-delete"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261128-common-reuse"></script>
-  <script src="admin-ui.js?v=20261224-shared"></script>
+  <script src="admin-ui.js?v=20261224-groups"></script>
   <script src="admin-short.js?v=20261224-2"></script>
-  <script src="admin-members.js?v=20261224-2"></script>
+  <script src="admin-members.js?v=20261224-groups"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
   <script src="refund-details.js?v=1"></script>
@@ -4280,6 +4280,7 @@
       const view = {tab,top:window.scrollY};
       if (tab === 'rounds') view.panelOpen = document.getElementById('missionSchedule').open;
       if (tab === 'apps') view.pay = _appPay;
+      if (tab === 'members') view.roster = roster.snapshot();
       history.replaceState({...history.state,moncAdminView:view},'');
     }
     function recordAdminView(tab, url) {
@@ -4297,12 +4298,13 @@
       if (isChallengeUploadRoute(url)) openChallengeUpload(url);
       else {
         const tab = adminTab(view?.tab) || adminTab('today');
-        if (boot && view?.focus) activateTab(tab.dataset.tab, view.focus);
+        if (boot && view?.focus) activateTab(tab.dataset.tab, view.focus, true);
         else if (tab !== activeAdminTab()) paintAdminTab(tab, true);
         window.MONCMissionSchedule.leaveUpload();
         if (tab.dataset.tab === 'rounds' && typeof view?.panelOpen === 'boolean') {
           document.getElementById('missionSchedule').open = view.panelOpen;
         }
+        if (tab.dataset.tab === 'members' && view?.roster) roster.restore(view.roster);
         if (tab.dataset.tab === 'apps' && view?.pay && view.pay !== _appPay) setAppPay(view.pay);
         if (!boot && Number.isFinite(view?.top)) window.scrollTo({top:view.top,behavior:'instant'});
       }
@@ -4355,17 +4357,22 @@
       if (activeAdminTab().dataset.tab !== 'rounds') paintAdminTab(adminTab('rounds'));
       window.MONCMissionSchedule.openUpload(requestedChallenge,requestedRound);
     }
-    function activateTab(name, focus) {
+    function activateTab(name, focus, initial = false) {
       const button = adminTab(name);
       if (!button) return;
       if (name === 'rounds' && focus === 'upload') return openChallengeUpload();
-      if (button !== activeAdminTab()) {
+      const memberJump=name==='members'&&['all','enrolled','short','paid','board','programs','students'].includes(focus);
+      if (!initial && (button !== activeAdminTab() || memberJump)) {
         const url = new URL(location.href);
         if (isChallengeUploadRoute(url)) for (const key of ['tab','focus','challenge','round']) url.searchParams.delete(key);
         recordAdminView(name,url);
       }
       if (name !== 'rounds') window.MONCMissionSchedule.leaveUpload();
       paintAdminTab(button, false, focus);
+      if (memberJump) {
+        roster.jump(focus);
+        rememberAdminView();
+      }
       if (!focus) return;
       if (name === 'apps' && focus === 'unpaid') { setAppKind('all'); setAppPeriod('all'); setAppPay('unpaid'); }   // 카드 숫자는 전 범위·전 기간 합 — 범위·기간도 '전체'로
       // '오늘'의 후속 조치 → 회원 관리 탭을 그 조건으로 연다(2026-08-22)

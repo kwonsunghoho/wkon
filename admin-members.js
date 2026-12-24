@@ -516,5 +516,23 @@ const roster = (() => {
     }
     if (b.dataset.jump != null) $('mrLane'+b.dataset.jump).scrollIntoView({block:'start'});
   });
-  return Object.assign(api, {today, phoneQuery, load, reloadProgress:async()=>{try{await loadProgress();}catch{progress=null;}}, indexFiles, submissionTotal, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
+  // 메뉴에서 지정한 회원 구분과 보기 방식만 방문 기록에 남긴다.
+  function snapshot(){return {scope:api.scope,board,approval:$('stuFold').open};}
+  function restore(view){
+    if(!['all','students','short','paid'].includes(view.scope))return;
+    if(api.scope!==view.scope||board!==view.board){
+      api.scope=view.scope;board=!!view.board;mReset();
+    }
+    $('stuFold').open=!!view.approval;
+  }
+  function jump(focus){
+    closePanels();
+    if(focus!=='board')clear();
+    if(focus==='short'||focus==='programs')api.scope='short';
+    if(focus==='enrolled')api.scope='students';
+    if(focus==='paid')api.scope='paid';
+    board=focus==='board';mReset();
+    if(focus==='programs')$('spManage').click();
+  }
+  return Object.assign(api, {snapshot,restore,jump,today, phoneQuery, load, reloadProgress:async()=>{try{await loadProgress();}catch{progress=null;}}, indexFiles, submissionTotal, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
 })();

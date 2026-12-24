@@ -121,13 +121,13 @@ const view=v=>p.click('[data-view='+v+']');
 const scope=s=>p.click('[data-scope='+s+']');
 await p.waitForSelector('body.authed #staffNav .staff-member');
 assert.equal(await p.locator('#tabs aside:visible,#tabs .dock:visible,#tabs .phone:visible').count(),0);
-assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정','수업','업무','상담','전체']);
+assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정','수업','업무','상담·결제','회원','사이트']);
 const menu=()=>p.click('#staffNav [data-cal=all]');
 if(w===375||w===1280){
  await menu();await p.click('#staffMenu [data-tool=guide]');await p.click('#opsSearch .close');
  await menu();await p.click('#staffMenu [data-tool=find]');await p.fill('#opsSearch input','재학생 승인');
  assert(await p.isVisible('#opsSearch [data-route="members/students"]'));await p.keyboard.press('Escape');
- await menu();await p.fill('#calSearch','회원관리');await p.click('#calResults [data-route=members]');
+ await menu();await p.fill('#calSearch','전체 회원');await p.click('#calResults [data-route="members/all"]');
  await p.waitForSelector('#panel-members.active');await p.goBack();await p.waitForSelector('#panel-today.active');
 }
 await p.click('#staffNav .staff-member');
@@ -141,6 +141,25 @@ assert.equal(r[0],0);assert.deepEqual(r[3],[],w+" "+name+" 넘침");
 };
 assert.equal(await p.locator('.mitem').count(),100);
 await snap('A');
+if(w===375||w===1280){
+ const jump=async focus=>{
+  await p.click('#group-members');
+  await p.click('#staffPanel [data-route="members/'+focus+'"]');
+ };
+ for(const [focus,target] of [['enrolled','students'],['paid','paid'],['short','short']]){
+  await jump(focus);await p.waitForSelector('#layout [data-scope='+target+'][aria-pressed=true]');
+ }
+ await jump('board');await p.waitForSelector('#layout [data-view=board][aria-pressed=true]');
+ await p.goBack();await p.waitForSelector('#layout [data-view=table][aria-pressed=true]');
+ await jump('programs');await p.waitForSelector('#spDialog[open]');await p.keyboard.press('Escape');
+ await p.waitForSelector('#spDialog',{state:'hidden'});
+ await p.click('#group-members');
+ const pin='#staffPanel button[aria-label="결제 이력 상단 고정"]';
+ await p.click(pin);await p.click('#staffNav .staff-member');
+ await p.waitForSelector('#layout [data-scope=paid][aria-pressed=true]');
+ await p.click('#group-members');await p.click(pin);await p.click('#staffPanel [data-route="members/all"]');
+ await p.waitForSelector('#layout [data-scope=all][aria-pressed=true]');
+}
 await p.evaluate(()=>{mrPending.textContent='대기 123';mrArchive.textContent='1,234'});
 assert(await p.locator('.mr-options button').evaluateAll(nodes=>nodes.every(b=>b.scrollWidth<=b.clientWidth+1)),w+' 관리 버튼 숫자 넘침');
 await p.evaluate(()=>renderMemberList());

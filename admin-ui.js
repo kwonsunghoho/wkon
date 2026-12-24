@@ -375,10 +375,40 @@ async function mountDesk(){
 
 function staffHome(profile,d){
  if(!d||typeof d.plan_class!=='boolean')return;
- const pages=groups.filter(([,,items])=>items[0][0]!=='ops').map(([label,,items])=>{
-  const tab=items[0][0];return [label,'admin.html?tab='+tab,tab];
- });
- pages.push(['인재 채용','talent-admin.html'],['관리자 전체 메뉴','admin.html?tab=menu','menu']);
+ const pages={home:[],classes:[],jobs:[],intake:[],members:[],manage:[]};
+ const add=(key,label,to,words='')=>{
+  const [tab,focus]=to.split('/');
+  const url='admin.html?tab='+tab+(focus?'&amp;focus='+(focus==='upload'?'challenge-upload':focus):'');
+  pages[key].push([label,url,to,words]);
+ };
+ const bucket={today:'home',wonder:'classes',rounds:'classes',members:'members',apps:'intake'};
+ const names={members:'전체 회원',wonder:'원더몬크',apps:'신청 · 결제',rounds:'챌린지'};
+ for(const [label,,items] of groups){
+  const id=items[0][0];
+  if(id==='ops')continue;
+  const key=bucket[id]||'manage';
+  add(key,names[id]||label,id==='members'?'members/all':id,items[0][1]+' '+label);
+  if(id==='members'){
+   add(key,'재학생','members/enrolled');
+   add(key,'단기 수강생','members/short');
+   add(key,'결제 이력','members/paid');
+   add(key,'업무 보드','members/board');
+   add(key,'프로그램 관리','members/programs','무료 이용 기간 권한 단기');
+   add(key,'재학생 승인','members/students');
+  }
+  if(id==='wonder'){
+   for(const [href,title] of lessons.filter(([path])=>path.startsWith('wonder-desk.html')))pages.classes.push(['원더몬크 '+title,href]);
+   for(const [href,title] of wonderSections[1][3].slice(0,2))pages.classes.push([title,href]);
+  }
+  if(id==='apps')add(key,'미입금 확인','apps/unpaid');
+  for(const [route,title,words] of items.slice(1))add(key,title,route,words);
+ }
+ add('classes','영상 업로드','rounds/upload');
+ add('manage','스터디 관리','community/studies');
+ add('manage','자료 등록','labfiles/form');
+ add('manage','후기 승인','reviews/pending');
+ pages.jobs.push(['인재 채용','talent-admin.html']);
+ add('manage','관리자 전체 메뉴','menu');
  window.StaffNav?.admin(d,profile,pages,openSearch,openGuide,desk||'today');
  const school=d.plan_class||d.register||d.teacher;
  const links=[];

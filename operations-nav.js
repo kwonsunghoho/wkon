@@ -9,49 +9,191 @@ window.StaffNav=(()=>{
  const school='academy-desk.html#';
  const hasClass=d=>d.teacher||d.plan_class||d.register;
  const hasIntake=d=>(d.intake??d.register)&&d.stage3!==false;
- function menu(){
-  const d=state,dialog=document.getElementById('staffMenu');
-  const rows=[
-   ['일정',ops('calendar')],['주간표 · 빈자리',ops('schedule'),null,'일정 편집'],['오늘 업무 · 검수 · 미제출',ops('today')],
-   ...(hasClass(d)?[['수업 · 반 관리',school+'term']]:[]),
-   ...(d.teacher?[['과제 · 피드백','academy-desk.html'],['내 수업','academy.html']]:[]),
-   ...(hasIntake(d)?[['상담 · 등록',school+'intake']]:[]),
-   ...(d.work?[['업무 · 공지',ops('work')],[(d.sales_all??d.management)?'매출 관리':'내 실적',ops('sales')]]:[]),
-   ...(d.work&&!d.researcher?[['매뉴얼 · 교육',ops('learn')],['성과 · 보고',ops('report')]]:[]),
-   ...(d.content?[['홈페이지 편집',ops('content')]]:[]),
-   ...(d.staff_admin===true&&d.staff_profiles===true?[['직원 권한',ops('staff')]]:[])
+ // 같은 목록에서 권한별 메뉴, 검색 결과와 고정 가능한 바로가기를 만든다.
+ paths.push('M6 9l6 6 6-6','M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M16 16l6 6','M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2q0-5 7-5t7 5v2M17 4q5 3 0 6M19 15q3 1 3 6','M12 3l2.9 5.9L21.5 10l-4.8 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.5 10l6.6-1.1Z');
+ let sections=[],pinned='',pinKey='',openKey='',hoverTimer,hideTimer,byHover=false;
+ const code=link=>link[2]||link[1].replace(/^operations\.html#/,'#');
+ const shortName=name=>name.replace('원더몬크 ','원더 ').replace('주간표 · 빈자리','주간표').replace('관리자 전체 메뉴','관리자 메뉴');
+ function subgroup(key,item){
+  const id=code(item);
+  if(key==='classes'){
+   if(id.startsWith('wonder'))return '원더몬크';
+   if(item[2])return '교육 과정';
+   return '정규 수업';
+  }
+  if(key==='manage'){
+   if(['community','community/studies','labfiles','labfiles/form','reccal'].includes(id))return '커뮤니티 · 자료';
+   if(['homebanners','homevideos','reviews','reviews/pending','#content'].includes(id))return '홈페이지';
+   return '설정 · 기타';
+  }
+  return '';
+ }
+ function destinations(d){
+  const groups=[
+   ['home','일정',0,[['팀 달력',ops('calendar'),null,'월간 일정'],['주간표 · 빈자리',ops('schedule'),null,'일정 편집']]],
+   ['classes','수업',1,[
+    ...(hasClass(d)?[['반별 명단',school+'term',null,'반 관리']]:[]),
+    ...(d.teacher?[['과제 · 피드백','academy-desk.html'],['내 수업','academy.html']]:[])
+   ]],
+   ['jobs','업무',2,[
+    ...(d.work?[['업무 · 공지',ops('work'),null,'내 업무']]:[]),
+    ['오늘 업무',ops('today'),null,'검수 미제출'],
+    ...(d.work&&!d.researcher?[['매뉴얼 · 교육',ops('learn')],['성과 · 보고',ops('report')]]:[]),
+    ...(d.staff_admin===true&&d.staff_profiles===true?[['직원 권한',ops('staff')]]:[])
+   ]],
+   ['intake',manager?'상담·결제':hasIntake(d)?'상담':'내 실적',3,[
+    ...(hasIntake(d)?[['상담 · 등록',school+'intake',null,'접수 반 배정']]:[]),
+    ...(d.work?[[(d.sales_all??d.management)?'매출 관리':'내 실적',ops('sales')]]:[])
+   ]],
+   ['members','회원',9,[]],
+   ['manage','사이트',4,d.content?[['홈페이지 편집',ops('content')]]:[]]
   ];
-  const sections=[['학원 운영',rows]];
-  if(manager)sections.unshift(['관리자',manager.links]);
+  if(manager)for(const [key,,,list] of groups)list.push(...manager.links[key]||[]);
+  for(const [id,,,items] of groups){
+   if(id!=='manage')continue;
+   const order=['커뮤니티 · 자료','홈페이지','설정 · 기타'];
+   items.sort((a,b)=>order.indexOf(subgroup(id,a))-order.indexOf(subgroup(id,b)));
+  }
+  return groups.filter(([,,,links])=>links.length);
+ }
+ function attrs(link){
+  return 'href="'+link[1]+'"'+(link[2]?' data-route="'+link[2]+'"':'');
+ }
+ const listed=()=>sections.flatMap(g=>g[3]);
+ function shortcut(){
+  const root=host(),items=listed(),chosen=items.find(x=>code(x)===pinned);
+  const link=chosen||items.find(x=>x[2]==='members/all')||items.find(x=>code(x)==='#work')||items[0];
+  const box=root.querySelector('.staff-quick');
+  box.innerHTML='<a class="staff-member" '+attrs(link)+' title="'+link[0]+' 바로가기">'+icon(10)+'<span>'+shortName(link[0])+'</span></a>';
+  box.querySelector('a').classList.toggle('selected',link[2]?.split('/')[0]===page);
+ }
+ function owner(id){
+  if(!id||pinKey)return;
+  pinKey='monc:staff:shortcut:'+id;
+  try{pinned=localStorage.getItem(pinKey)||'';}catch{}
+  if(sections.length&&host()?.classList.contains('staff-bar'))shortcut();
+ }
+ function directory(dialog){
   const input=dialog.querySelector('input'),results=dialog.querySelector('#calResults');
   const norm=s=>s.toLowerCase().replace(/[\s·]/g,'');
   const filter=()=>{
    const term=norm(input.value);
-   results.innerHTML=sections.map(([title,list])=>{
-    const links=list.filter(([label,,,words=''])=>norm(label+words).includes(term)).map(([label,url,tab])=>
-     '<a href="'+url+'"'+(tab?' data-route="'+tab+'"':'')+((tab?page===tab&&!document.getElementById('opsApp'):location.href===new URL(url,location.href).href)?' aria-current="page"':'')+'>'+label+icon(5)+'</a>');
-    return links.length?'<section><h3>'+title+'</h3><div>'+links.join('')+'</div></section>':'';
+   results.innerHTML=sections.map(([,title,,list])=>{
+    const links=list.filter(([label,,,words=''])=>norm(title+label+words).includes(term)||norm(label+words).includes(term));
+    return links.length?'<section><h3>'+title+'</h3><div>'+links.map(x=>'<a '+attrs(x)+'>'+x[0]+icon(5)+'</a>').join('')+'</div></section>':'';
    }).join('')||'<p>일치하는 메뉴가 없습니다.</p>';
+   results.scrollTop=0;
   };
   if(!dialog.open)input.value='';
   input.oninput=filter;filter();
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();results.querySelector('a')?.click();}};
+ }
+ function menu(){
+  collapse();
+  const dialog=document.getElementById('staffMenu');
+  directory(dialog);
   if(!dialog.open){
-   // 일정에서 전체를 연 뒤 뒤로 가면 선택 날짜와 업무 화면은 유지한다.
    if(document.getElementById('opsApp')&&!history.state?.staffMenu)history.pushState({...history.state,staffMenu:true},'');
-   dialog.showModal();results.scrollTop=0;
+   dialog.showModal();dialog.querySelector('input').focus({preventScroll:true});
   }
+ }
+ function selectedGroup(){
+  if(document.getElementById('opsApp')){
+   if(page==='calendar'||page==='schedule')return 'home';
+   if(page==='sales')return 'intake';
+   return page==='content'?'manage':'jobs';
+  }
+  if(document.querySelector('main.ac-desk'))return page==='intake'?'intake':'classes';
+  if(location.pathname.endsWith('/talent-admin.html'))return 'jobs';
+  return sections.find(g=>g[3].some(x=>x[2]?.split('/')[0]===page))?.[0]||'manage';
  }
  function current(key){
   page=key;
   const root=host();
   if(!root?.classList.contains('staff-bar'))return;
-  const selected=({calendar:'home',schedule:'home',term:'classes',class:'classes',intake:'intake',
-   work:'jobs',report:'jobs',learn:'jobs'})[key]||'all';
+  const selected=selectedGroup();
   for(const el of root.querySelectorAll('nav [data-cal]')){
    if(el.dataset.cal===selected)el.setAttribute('aria-current','page');
    else el.removeAttribute('aria-current');
   }
-  root.querySelector('.staff-member').classList.toggle('selected',key==='members');
+  const quick=root.querySelector('.staff-member');
+  quick?.classList.toggle('selected',quick.dataset.route?.split('/')[0]===key);
+ }
+ function cancelTimers(){clearTimeout(hoverTimer);clearTimeout(hideTimer);}
+ function collapse(focus=false){
+  cancelTimers();
+  const root=host();
+  if(!openKey||!root)return;
+  const trigger=root.querySelector('nav [aria-expanded=true]');
+  trigger?.setAttribute('aria-expanded','false');
+  root.querySelector('#staffPanel').hidden=true;
+  openKey='';byHover=false;
+  if(focus)trigger?.focus({preventScroll:true});
+ }
+ function expand(key,hover=false){
+  cancelTimers();
+  const root=host(),section=sections.find(x=>x[0]===key);
+  if(!section||root.querySelector('dialog').open)return;
+  const panel=root.querySelector('#staffPanel');
+  for(const b of root.querySelectorAll('nav [data-cal]'))b.setAttribute('aria-expanded',String(b.dataset.cal===key));
+  const trigger=root.querySelector('nav [aria-expanded=true]');
+  const rect=trigger.getBoundingClientRect();
+  panel.style.setProperty('--trigger',rect.left+rect.width/2+'px');
+  panel.setAttribute('aria-labelledby',trigger.id);
+  openKey=key;byHover=hover;
+  panel.querySelector('h2').textContent=section[1];
+  const list=panel.querySelector('.staff-links-grid');
+  list.innerHTML=section[3].map((item,i)=>{
+   const active=code(item)===pinned;
+   const group=subgroup(key,item);
+   const label=group==='원더몬크'?item[0].replace('원더몬크 ','').replace(/^원더몬크$/,'전체 보기'):item[0];
+   const title=group&&(!i||group!==subgroup(key,section[3][i-1]))?'<h3>'+group+'</h3>':'';
+   return title+'<div><a '+attrs(item)+'>'+label+icon(5)+'</a><button type="button" data-pin="'+i+'" aria-label="'+item[0]+' 상단 고정" title="상단 바로가기 고정" aria-pressed="'+active+'">'+icon(10)+'</button></div>';
+  }).join('');
+  panel.querySelector('[role=status]').textContent='별표로 상단 바로가기 하나를 고정하세요.';
+  panel.hidden=false;list.scrollTop=0;
+ }
+ function bindAccordion(root){
+  const nav=root.querySelector('nav'),panel=root.querySelector('#staffPanel');
+  const desktop=matchMedia('(hover:hover) and (pointer:fine) and (min-width:731px)');
+  nav.addEventListener('pointerover',e=>{
+   const b=e.target.closest('[data-cal]');
+   if(!b||!desktop.matches||e.pointerType!=='mouse'||b.contains(e.relatedTarget))return;
+   cancelTimers();
+   if(b.dataset.cal!==openKey)hoverTimer=setTimeout(()=>expand(b.dataset.cal,true),160);
+  });
+  nav.addEventListener('pointerout',e=>{
+   const b=e.target.closest('[data-cal]');
+   if(b&&!b.contains(e.relatedTarget))clearTimeout(hoverTimer);
+  });
+  for(const area of [nav,panel]){
+   area.addEventListener('pointerenter',()=>clearTimeout(hideTimer));
+   area.addEventListener('pointerleave',()=>{if(byHover)hideTimer=setTimeout(()=>collapse(),240);});
+  }
+  root.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&openKey){e.preventDefault();collapse(true);return;}
+   const b=e.target.closest('nav [data-cal]');
+   if(b&&['ArrowDown','ArrowUp'].includes(e.key)){
+    e.preventDefault();expand(b.dataset.cal);panel.querySelector('a').focus();
+   }
+  });
+  root.addEventListener('focusout',e=>{
+   if(e.relatedTarget&&!root.contains(e.relatedTarget))collapse();
+  });
+  document.addEventListener('pointerdown',e=>{if(!root.contains(e.target))collapse();});
+  window.addEventListener('resize',()=>collapse());
+  window.addEventListener('pagehide',()=>collapse());
+  panel.addEventListener('click',e=>{
+   const btn=e.target.closest('[data-pin]');
+   if(!btn)return;
+   const item=sections.find(s=>s[0]===openKey)[3][Number(btn.dataset.pin)];
+   pinned=pinned===code(item)?'':code(item);
+   let saved=false;
+   try{if(pinKey){localStorage.setItem(pinKey,pinned);saved=true;}}catch{}
+   shortcut();
+   for(const star of panel.querySelectorAll('[data-pin]'))star.setAttribute('aria-pressed',String(!!pinned&&star===btn));
+   panel.querySelector('[role=status]').textContent=pinned?item[0]+(saved?' 상단 고정됨':' 이 화면에서 고정됨'):'기본 바로가기로 돌아갔습니다.';
+  });
  }
  function bar(d,key){
   state=d;
@@ -60,12 +202,17 @@ window.StaffNav=(()=>{
   if(!root.classList.contains('staff-bar')){
    root.className='staff-bar';
    root.innerHTML='<div class="staff-inner"><a class="staff-logo" href="index.html" aria-label="몬크 홈"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC"></a>'+
-    '<nav aria-label="학원 운영"></nav><div class="staff-actions"><a href="admin.html?tab=members" data-route="members" class="staff-member" hidden>회원 관리</a>'+
+    '<nav aria-label="학원 운영"></nav>'+
+    '<section id="staffPanel" hidden><div class="staff-panel-head"><h2></h2><button type="button" data-collapse aria-label="메뉴 접기">'+icon(6)+'</button></div>'+
+    '<div class="staff-links-grid"></div><div role="status"></div></section>'+
+    '<div class="staff-actions"><span class="staff-quick"></span><button type="button" data-cal="all" aria-label="전체 메뉴 검색" aria-haspopup="dialog">'+icon(8)+'</button>'+
     '<button type="button" data-cal="bell" aria-label="업무 알림" hidden>알림</button><a class="staff-me" href="mypage.html"></a></div></div>'+
     '<dialog id="staffMenu" aria-labelledby="staffMenuTitle"><div class="staff-title"><h2 id="staffMenuTitle">전체 메뉴</h2><button type="button" autofocus aria-label="전체 메뉴 닫기">'+icon(6)+'</button></div>'+
     '<input type="search" id="calSearch" aria-label="메뉴 찾기" placeholder="메뉴 찾기"><div id="calResults"></div>'+
     '<div class="staff-foot"><button type="button" data-tool="find" hidden>상세 검색</button><button type="button" data-tool="guide" hidden>사용법</button><button type="button" data-tool="logout">로그아웃</button></div></dialog>';
    const dialog=root.querySelector('dialog');
+   bindAccordion(root);
+   window.MONC?.getSession?.().then(session=>{if(root.isConnected)owner(session?.user?.id);}).catch(()=>{});
    let leaving=false;
    function dismiss(after){
     if(leaving)return;
@@ -78,20 +225,30 @@ window.StaffNav=(()=>{
    if(document.getElementById('opsApp')){
     window.addEventListener('popstate',()=>{
      if(!root.isConnected)return;
-     if(history.state?.staffMenu)menu();else dialog.close();
+     collapse();if(history.state?.staffMenu)menu();else dialog.close();
     });
     dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
    }
    root.addEventListener('click',e=>{
     const target=e.target.closest('button,a');
     if(!target)return;
+    if(target.hasAttribute('data-pin'))return;
+    if(target.closest('nav')){
+     const group=target.dataset.cal;
+     if(openKey!==group)expand(group);
+     else if(byHover){byHover=false;cancelTimers();}
+     else collapse();
+     return;
+    }
+    if(target.hasAttribute('data-collapse')){collapse(true);return;}
+    collapse();
     if(target.dataset.cal==='all'){menu();return;}
     if(target.dataset.cal==='bell'){
      const local=document.getElementById('opBell');
      if(local)local.click();else location.href='operations.html#inbox';
      return;
     }
-    if(target.dataset.cal==='home'&&page==='calendar'&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
+    if(target.getAttribute('href')==='#calendar'&&!dialog.contains(target)&&page==='calendar'&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
      e.preventDefault();document.querySelector('#calHome [data-cal=today]')?.click();return;
     }
     if(dialog.contains(target)){
@@ -116,27 +273,26 @@ window.StaffNav=(()=>{
    root.hidden=false;
    document.body.classList.add('staff-layout');
   }
-  const entries=[
-   ['일정','home',ops('calendar')],['수업','classes',hasClass(d)&&school+'term'],
-   ['업무','jobs',d.work&&ops('work')],['상담','intake',hasIntake(d)&&school+'intake'],['전체','all',true]
-  ];
-  const links=entries.map(([label,k,url],i)=>{
-   if(!url)return '';
-   const control=k==='all'?'button':'a';
-   const attrs=k==='all'?'type="button" aria-haspopup="dialog" aria-controls="staffMenu"':'href="'+url+'"';
-   return '<'+control+' '+attrs+' data-cal="'+k+'">'+icon(i)+label+'</'+control+'>';
-  }).join('');
+  sections=destinations(d);
+  const links=sections.map(([key,label,i])=>'<button type="button" aria-expanded="false" aria-controls="staffPanel" id="group-'+key+'" data-cal="'+key+'">'+icon(i)+'<span>'+label+'</span>'+icon(7)+'</button>').join('');
   if(root.dataset.key!==links){
+   collapse();
    root.dataset.key=links;root.querySelector('nav').innerHTML=links;
   }
-  root.querySelector('.staff-me').textContent=(identity||document.getElementById('opsIdentity')?.textContent||'내 정보')+' ›';
+  shortcut();
+  const me=root.querySelector('.staff-me');
+  const who=identity||document.getElementById('opsIdentity')?.textContent||'내 정보';
+  me.title=who+' 마이페이지';me.setAttribute('aria-label',me.title);
+  me.innerHTML=icon(9)+'<span></span>';me.querySelector('span').textContent=who+' ›';
   root.querySelector('[data-cal=bell]').hidden=!d.work;
-  root.querySelectorAll('.staff-member,[data-tool=find],[data-tool=guide]').forEach(x=>x.hidden=!manager);
+  if(openKey)expand(openKey,byHover);
+  root.querySelectorAll('[data-tool=find],[data-tool=guide]').forEach(x=>x.hidden=!manager);
   current(key);
  }
  function admin(d,profile,links,find,guide,key){
   if(!d.allowed||!d.schedule)return;
   if(d.management&&profile.role==='admin')manager={links,find,guide};
+  owner(profile.id);
   identity=profile.name;
   const initial=document.getElementById('opsApp')?location.hash.slice(1)||'calendar':
    document.querySelector('main.ac-desk')?(location.hash==='#intake'?'intake':'class'):key;
@@ -145,6 +301,7 @@ window.StaffNav=(()=>{
   if(document.getElementById('staffMenu')?.open)menu();
  }
  function clear(){
+  collapse();sections=[];pinKey='';pinned='';
   manager=null;state=null;identity='';page='';
   const root=host();
   if(root?.classList.contains('staff-bar')){

@@ -101,7 +101,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await returnTo('#ctPause');await sameClass();
    await click('roster');await p.waitForSelector('#rsQuery');await sameClass();
    await click('tasks');await p.waitForSelector('#rsPractice');await sameClass();
-   await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('#ctSearch');
+   if(await p.isVisible('#group-intake'))await p.click('#group-intake');await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('#ctSearch');
    await click('inquiry');await p.waitForSelector('#ctForm');await returnTo('#ctSearch');await sameClass();
    assert.equal(await p.locator('[data-term=books]').count(),0);
    await click('roster');await p.waitForSelector('#rsQuery');
@@ -210,7 +210,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.waitForSelector('.rs-roster [data-open-book]');await shot('readers');
    await p.click('[data-open-book="0"]');await p.waitForSelector('#acBook .bk-banner');await p.click('#bkExit');await p.waitForSelector('#acBook',{state:'detached'});await ready();
    assert.equal(await p.locator('[data-term=feedback]').count(),1);
-   await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('[data-term=inquiry]');
+   if(await p.isVisible('#group-intake'))await p.click('#group-intake');await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('[data-term=inquiry]');
    assert.equal(await p.locator('.ct-hint').count(),0);
    const legacy=(await f.ac(0,'create_course',{title:'이전 일반반'})).id;
    const toggle=(i,course_id)=>f.ac(i,'legacy_course_list',{course_id,removed:true});

@@ -29,7 +29,7 @@ await p.route('**/supabase-config.js*',async r=>{
  await r.fulfill({response:res,body:src.replace("if(name!=='operations_api')","if(name==='monc_hub_api'&&args.action==='calendar')return {data:"+meeting+"};if(name!=='operations_api')")});
 });
 await visit(0,'schedule');
-await p.waitForSelector('#staffNav a[aria-current=page]');
+await p.waitForSelector('#staffNav [aria-current=page]');
 assert.equal(await p.locator('.wk-board .wk-event:has-text("김하늘")').count(),1);
 assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 if(process.env.MONC_WEEK_SAMPLE==='1'){

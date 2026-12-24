@@ -154,14 +154,14 @@ const {chromium}=require(process.argv[2]||'playwright'),assert=require('node:ass
      assert.equal(await p.locator('#ctTools').isVisible(),false);await show('[data-term=paid]');await shot('staff-intake');
      await p.click('[data-term=paid]');await show('#ctForm [name=amount]');await shot('staff-paid');
     }
-    if(idx===3){await p.click('#staffNav a[href$="#term"]');await show('#ctPick');await show('#staffNav.staff-bar');await shot(key+'-class');continue;}
+    if(idx===3){await p.click('#group-classes');await p.click('#staffPanel a[href$="#term"]');await show('#ctPick');await show('#staffNav.staff-bar');await shot(key+'-class');continue;}
     await p.goto(base+'operations.html#work');await show('#opSearch');
     assert.equal(await p.locator('[data-scope=all]').count(),idx===0?1:0);await shot(key+'-work');
-    await p.click('#staffNav a[href$="#term"]');await show('#ctPick');await show('#staffNav a');
+    await p.click('#group-classes');await p.click('#staffPanel a[href$="#term"]');await show('#ctPick');await show('#staffNav a');
     await show('#staffNav [data-cal=classes][aria-current=page]');
     await shot(key+'-class');
     if(idx===0){
-     await p.click('#staffNav [data-cal=intake]');await show('#ctSearch');await show('#staffNav [data-cal=intake][aria-current=page]');
+     await p.click('#staffNav [data-cal=intake]');await p.click('#staffPanel a[href$="#intake"]');await show('#ctSearch');await show('#staffNav [data-cal=intake][aria-current=page]');
      await shot('office-intake');await p.goBack();await show('#staffNav [data-cal=classes][aria-current=page]');
     }
    }
