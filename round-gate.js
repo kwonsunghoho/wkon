@@ -77,5 +77,21 @@
     return '학생 화면 열림';
   }
 
-  window.MONC_GATE = { roundStartOf, loadRoundStartMap, pickContentRound, gateLabel, todayYmd };
+  // 일반 구매 내역과 별개로, 원더몬크로 지급된 신청만 서버가 알려 준 기간을 따른다.
+  async function programAccess(apps) {
+    const access = new Map();
+    if (!(apps || []).some(a=>a.wonder_included)) return access;
+    try {
+      const {data,error}=await window.MONC.sb.rpc('my_program_access');
+      if (!error && Array.isArray(data)) for (const row of data) access.set(row.id,row);
+    } catch (_) { /* 권한을 확인하지 못한 무료 항목은 열지 않는다. */ }
+    return access;
+  }
+  function programLabel(row) {
+    if (!row) return '권한 확인 필요';
+    if (!row.start || !row.end || row.start>row.end) return '수강 종료';
+    return row.active ? '수강 중' : new Date(Date.now()+9*3600000).toISOString().slice(0,10)<row.start ? '개강 예정' : '수강 종료';
+  }
+
+  window.MONC_GATE = { programAccess, programLabel, roundStartOf, loadRoundStartMap, pickContentRound, gateLabel, todayYmd };
 })();

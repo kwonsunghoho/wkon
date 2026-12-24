@@ -19,9 +19,16 @@ d.members=Array.from({length:126},(_,i)=>({id:'x'+i,name:names[i%names.length],p
 d.cohorts=[{id:'c0',name:'보신각 12기'},{id:'c1',name:'댄특완 6기'}];
 d.academy_students=[0,1,2,3,4,125].map(i=>({name:names[i%14],phone_norm:d.members[i].phone,status:i===1?'pending':'approved',valid_until:i===2?'2000-01-01':'2099-01-01',created_at:when(i)}));
 d.applications=d.members.filter((m,i)=>i<6||i%7===1).map((m,i)=>({id:'a'+i,member_id:i===5?null:m.id,phone:m.phone,name:m.name,challenges:[{challenge:'expression',round:'4'}],created_at:m.created_at,total_price:i===3?0:79000,paid:i===0,payment_status:['paid','pending','refunded','free','pending','paid'][i]||'pending'}));
+d.applications[0].challenges.push({challenge:'voice',round:11},{challenge:'culture',round:5});
+d.applications[0].challenge_starts={voice:{selected:{round:11}},culture:{selected:{round:5}}};
+d.applications.push({id:'history',member_id:'x0',payment_status:'free',challenges:[{challenge:'voice',round:13}],wonder_included:true,created_at:date},
+ {id:'prior',member_id:'x0',payment_status:'free',challenges:[{challenge:'voice',round:10}],created_at:when(52)},
+ {id:'wait',member_id:'x17',payment_status:'free',challenges:[{challenge:'culture',round:5}],challenge_starts:{culture:{}}},
+ {id:'cancel',member_id:'x18',payment_status:'cancelled',challenges:[{challenge:'voice',round:11}]},
+ {id:'future',member_id:'x19',payment_status:'free',challenges:[{challenge:'voice',round:12}]});
 d.credit_ledger=d.members.map((m,i)=>({member_id:m.id,delta:i%4*8+3,reason:i===6?'purchase':'admin_grant',created_at:m.created_at}));
 d.lab_purchases=[{user_id:'x7',amount:4900},{user_id:'x8',amount:0}];
-d.challenge_submissions=d.members.filter((m,i)=>i%3===0).map(m=>({member_id:m.id,created_at:m.created_at}));
+d.challenge_submissions=d.members.filter((m,i)=>i%3===0).map(m=>({member_id:m.id,challenge:'voice',round:11,created_at:m.created_at}));
 d.answers=d.members.flatMap((m,i)=>Array.from({length:i%4},()=>({member_id:m.id,updated_at:m.created_at})));
 d.member_segments=[{id:'s1',name:'미입금 확인',rule:{all:[{k:'unpaid',op:'eq',v:true}]}}];
 window.__onlineOrders=Array.from({length:22},(_,i)=>({payment_id:'o'+i,member_id:'x'+(i===21?9:10),state:i===21?'paid':'pending',amount:59000,title:'시범 강의',created_at:date}));
@@ -54,6 +61,9 @@ if(k==='admin_activity_series')data=Array.from({length:90},(_,i)=>({day:new Date
 if(k==='wonder_catalog')data=[{slug:'wonder-1',name:'원더몬크 1기',phase:'closed',open:false},{slug:'next-2',name:'면접 실전반',phase:'open',open:true}];
 if(k.includes('community'))data={ok:true,items:[],proofs:7,reports:12,posts:3246,assessed:265,studies:24};
 const prog={id:'w1',slug:'wonder-1',name:'원더몬크 1기',policy:{course:'wondermonc'},phase:'closed'};
+if(k==='admin_challenge_progress')data={
+ rounds:[['voice',11],['voice',10],['expression',4],['culture',5],['voice',12],['voice',13]].map(([challenge,round])=>({challenge,round,start:round>=12?'2099-01-01':'2020-01-01',end:round===10?'2021-01-01':'2099-02-01',opened:true})),
+ answers:[{member_id:'x3',challenge:'expression',round:4,n:1}],blocked:[],partial:[],passes:[{member_id:'x0',start:'2027-01-05',end:'2027-02-22'}]};
 if(k==='is_admin')data=true;
 if(k==='flight_api')data={eligible:12,rounds:[]};
 if(k==='operations_api'){
@@ -104,6 +114,26 @@ await p.check('#selAll');assert.equal(await p.evaluate(()=>selected.size),125);
 await view('board');assert.equal(await p.evaluate(()=>selected.size),125);
 await p.uncheck('#selAll');
 await snap('C');
+const lane=async i=>p.locator('#mrLane'+i+' .minfo').evaluateAll(nodes=>nodes.map(n=>n.dataset.id).sort());
+assert.deepEqual(await lane(1),['x17']);
+assert.deepEqual(await lane(2),['x0','x5']);
+assert.match(await p.innerText('#mrLane2 [data-id=x0]'),/영합각 4기/);
+assert.match(await p.innerText('#mrLane2 [data-id=x0]'),/댄특완 5기/);
+await p.selectOption('#mrRound','wonder');assert.deepEqual(await ids(),['x0']);
+await p.selectOption('#mrRound','multi');assert.deepEqual(await ids(),['x0']);
+await p.click('#mrLane2 .minfo');await p.waitForSelector('#mrHistory strong');
+assert.equal(await p.locator('#mrHistory span').count(),5);
+assert.match(await p.innerText('.app-card[data-app=history]'),/원더몬크 수강 포함/);
+assert.equal(await p.locator('.app-card[data-app=history] button').count(),0);
+await snap('history');await p.click('#mrClose');
+await p.selectOption('#mrRound','voice:13');assert.deepEqual(await lane(3),['x0']);
+await p.selectOption('#mrRound','voice:11');assert.deepEqual(await lane(3),['x0']);
+await p.selectOption('#mrRound','voice:10');assert.deepEqual(await lane(3),['x0']);
+await p.selectOption('#mrRound','voice:12');assert.deepEqual(await lane(3),['x19']);
+await p.selectOption('#mrRound','wait');assert.deepEqual(await ids(),['x17']);
+await p.selectOption('#mrRound','culture:5');assert.deepEqual(await ids(),['x0']);await snap('round');
+if(w===375)assert.equal(await p.locator('.mr-lane:visible').count(),1);
+await p.click('#mrReset');
 assert.equal(await p.evaluate(()=>new Set(Array.from(document.querySelectorAll('.mitem'),e=>e.dataset.id)).size===document.querySelectorAll('.mitem').length),true);
 await p.locator('[data-more]').first().click();
 await p.locator('.mchk').first().check();
@@ -121,7 +151,7 @@ await p.click('#mrNext');
 assert.equal(await p.getAttribute('#mrPeople [aria-current=true]','data-person'),await p.locator('#mrLane0 .minfo').nth(1).getAttribute('data-id'));
 await p.click('#mrClose');
 await view('table');
-await p.selectOption('#mSegCohort','c0');
+await p.click('[data-fold=mSegFold]');await p.selectOption('#mSegCohort','c0');
 assert.equal(await p.evaluate(()=>visibleIds.every(id=>members.find(m=>m.id===id).cohort_id==='c0')),true);
 await p.click('#mrReset');
 await p.selectOption('#mFilter','seg:s1');

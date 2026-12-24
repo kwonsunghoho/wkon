@@ -173,6 +173,8 @@ export async function checkAdvanced({db,json,q,as,ids,yes,deny}) {
   yes(!(await feed()).posts.length,'마지막 영상 삭제 시 빈 게시글 숨김');
   await deny(()=>academy('open',{task_id:days[4].task_id,enrollment_id:en}),'강사 사진 열람과 피드백 차단');
   await db.exec('reset role');
+  const {checkProgramAccess}=await import('./wonder-program-access-tests.mjs');
+  await checkProgramAccess({db,json,q,as,ids,yes,deny,pid,app,student,en,start});
   await q("update academy_private.enrollments set status='revoked' where id=$1",[en]);
   yes(await json("select count(*)=1 and bool_and(payment_id='paid') j from public.online_enrollments where member_id=$1 and revoked_at is null",[student]),'취소 시 기존 구매 보호');
 }

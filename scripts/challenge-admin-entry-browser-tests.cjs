@@ -8,8 +8,10 @@ const origin = 'http://127.0.0.1:42412';
 const codes = ['culture','voice','expression','spinning','answer'];
 const labels = ['댄특완','보신각','영합각','스피닝','승자각'];
 function setup({staff,codes}) {
+  const grant = new URLSearchParams(location.search).get('grant');
   function table(name) {
-    const data=!staff && name==='applications'?[{paid:true,challenges:[{challenge:'culture',round:3}]}]:[];
+    const data=grant && name==='applications'?[{id:'wonder',payment_status:'free',wonder_included:true,challenges:[{challenge:'voice',round:13}]}]:
+      !staff && name==='applications'?[{paid:true,challenges:[{challenge:'culture',round:3}]}]:[];
     const chain=new Proxy({}, {get:(_,key)=>key==='then'?(ok,fail)=>Promise.resolve({data}).then(ok,fail):()=>chain}); return chain;
   }
   const user={id:'00000000-0000-4000-8000-000000000777'};
@@ -21,6 +23,7 @@ function setup({staff,codes}) {
     myAppliedPrograms:async()=>new Set(),programKey:x=>x.challenge+'-'+x.round,
     sb:{from:table,auth:{getSession:async()=>({data:{session:{user}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
       rpc:async(name,args={})=>{
+        if(name==='my_program_access')return grant==='error'?{error:{}}:{data:[{id:'wonder',active:grant==='open',start:grant==='future'?'2099-01-05':'2001-01-05',end:grant==='expired'?'2001-02-22':'2099-02-22'}]};
         if(name==='admin_challenge_participation')return {data:staff?codes.map(challenge=>({challenge,round:3})):[]};
         if(name==='admin_enter_challenge') {
           if(!staff)return {error:{code:'42501'}};
@@ -49,7 +52,7 @@ function setup({staff,codes}) {
      const url=new URL(route.request().url());if(url.origin!==origin)return route.abort();
      const rel=url.pathname.slice(1);
      if(['supabase-config.js','nav.js','inapp.js','challenge-push.js','waitlist.js','scroll-keep.js'].includes(rel))return route.fulfill({contentType:'text/javascript',body:''});
-     if(rel==='round-gate.js')return route.fulfill({contentType:'text/javascript',body:"window.MONC_GATE={loadRoundStartMap:async()=>({}),pickContentRound:(ch,rounds)=>({round:rounds[0],locked:true,start:'2099-01-05'})}"});
+     if(rel==='round-gate.js'&&!route.request().frame().url().includes('grant='))return route.fulfill({contentType:'text/javascript',body:"window.MONC_GATE={loadRoundStartMap:async()=>({}),pickContentRound:(ch,rounds)=>({round:rounds[0],locked:true,start:'2099-01-05'})}"});
      if(rel==='recruit.js')return route.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(root,'recruit.js'),'utf8')+'\n'+"window.loadChallengeStatuses=async()=>{window._challengeStatuses={culture:'open',voice:'open',expression:'upcoming',spinning:'closed',answer:'none'};window._challengeRounds={culture:3,voice:3};}"});
      const file=path.resolve(root,rel);
      return file.startsWith(root+path.sep)&&fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.fulfill({status:404,body:''});
@@ -63,7 +66,23 @@ function setup({staff,codes}) {
      await page.goto(origin+'/challenge-mission.html?challenge=culture&access=admin');
      await page.getByText(/관리자 계정으로 로그인해야/).waitFor();
      await page.goto(origin+'/submit.html?ch=culture&round=3'); await page.getByText(/문항과 제출 칸은 시작일에 열려요/).waitFor();
-     assert.equal(await page.locator('#sbCards a[href^="answers.html"]').count(),0);assert.deepEqual(errors,[]);await ctx.close();continue;
+     assert.equal(await page.locator('#sbCards a[href^="answers.html"]').count(),0);
+     for(const width of [375,1280]){
+       await page.setViewportSize({width,height:812});
+       for(const [grant,label] of [['future','개강 예정'],['expired','수강 종료'],['error','권한 확인 필요'],['open','수강 중']]){
+         await page.goto(origin+'/submit.html?ch=voice&grant='+grant);
+         if(grant==='open')await page.locator('#sbCards [data-cs]').first().waitFor();
+         else {
+           await page.locator('#sbCards').getByText('원더몬크 · '+label).waitFor();
+           assert.equal(await page.locator('#sbCards [data-cs]').count(),0);
+         }
+         await page.goto(origin+'/mypage.html?grant='+grant);
+         await page.locator('#myApps .v2-chip').first().waitFor({state:'attached'});
+         assert.equal(await page.locator('#myApps .v2-chip').first().textContent(),label);
+         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+       }
+     }
+     assert.deepEqual(errors,[]);await ctx.close();continue;
    }
    await links.first().waitFor();
    for(const [i,code] of codes.entries()){
