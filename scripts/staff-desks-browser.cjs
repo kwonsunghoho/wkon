@@ -138,7 +138,7 @@ const {chromium}=require(process.argv[2]||'playwright'),assert=require('node:ass
     await p.evaluate(()=>document.fonts.ready);
     assert.equal(await p.locator('#deskNav').count(),idx===0?1:0);
     await shot(key+'-today');
-    await p.click('#staffNav [data-cal=all]');await p.click('#calResults [aria-controls="results-intake"]');await p.click('#calResults a[href$="#sales"]');await show('.sale-net');
+    await p.click('#staffNav [data-cal=all]');await p.click('#calResults [aria-controls="results-classes"]');await p.click('#calResults a[href$="#sales"]');await show('.sale-net');
     if(idx===2){
      assert.equal(await p.locator('.sale-net strong').textContent(),'4,450,000원');
      assert.match(await p.innerText('.sale-head'),/결제 등록/);
@@ -161,7 +161,7 @@ const {chromium}=require(process.argv[2]||'playwright'),assert=require('node:ass
     await show('#staffNav [data-cal=classes][aria-current=page]');
     await shot(key+'-class');
     if(idx===0){
-     await p.click('#staffNav [data-cal=intake]');await p.click('#staffPanel a[href$="#intake"]');await show('#ctSearch');await show('#staffNav [data-cal=intake][aria-current=page]');
+     await p.click('#group-classes');await p.click('#staffPanel [data-fold="상담 · 결제"]');await p.click('#staffPanel a[href$="#intake"]');await show('#ctSearch');await show('#staffNav [data-cal=classes][aria-current=page]');
      await shot('office-intake');await p.goBack();await show('#staffNav [data-cal=classes][aria-current=page]');
     }
    }

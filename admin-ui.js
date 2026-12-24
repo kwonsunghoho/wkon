@@ -36,10 +36,11 @@ const groups = [
  ['자료실','folder',[['labfiles','연구실 자료'],['reccal','채용·전형 관리']]],
  ['신청·결제','inbox',[['apps','신청자 현황','결제 환불 입금 확인'],['waitlist','오픈 알림'],['creditpay','크레딧 충전']]],
  ['회원 관리','users',[['members','회원 목록'],['credits','회원별 크레딧','지급 회수 잔액 원장']]],
- ['교육 과정','screen',[['rounds','챌린지'],['onlinecourses','온라인 강의'],['lectures','특강'],['questions','소재 문제']]],
+ ['챌린지 · 강의','screen',[['rounds','챌린지'],['onlinecourses','온라인 강의'],['lectures','특강']]],
  ['홈 편집','layout',[['homebanners','메인 배너 관리'],['homevideos','홈 유튜브'],['reviews','수강 후기 관리']]],
  ['학원 일정','cal',[['ops','학원 일정']]],
- ['설정','more',[['creditsettings','크레딧 설정','무료 제공량 단가 상품'],['terms','첨삭 표현 사전','감점 사전']]]
+ ['설정','more',[['creditsettings','크레딧 설정','무료 제공량 단가 상품']]],
+ ['학습 도구','book',[['questions','소재 문제','소재 발굴 공통 문항'],['terms','첨삭 표현 사전','감점 사전']]]
 ];
 const lessons = [
  ['wonder-desk.html?tab=class-list','반별 명단','수강생·담당 선생님·반 설정'],
@@ -127,7 +128,7 @@ function openGuide(){
 
 const searchBtn='<button data-find aria-label="메뉴 찾기">'+icon('search')+'</button>';
 let popup,staffLinks=[],schoolVisible=true,scheduleVisible=false;
-const menuHTML='<aside>'+brand+'<button data-find class="searchbtn">'+icon('search')+'메뉴 찾기<kbd>/</kbd></button><nav aria-label="관리자 메뉴">'+nav(0,4)+'<div class="hr"></div>'+nav(4,8)+'<div class="hr"></div>'+nav(8,10)+'</nav>'+guideButton+'<div class="end"><small id="snWho"></small><button id="logoutBtn">로그아웃</button></div></aside><header class="phone">'+brand+'<div class="phone-tools">'+guideButton+searchBtn+'</div></header><nav class="dock" aria-label="주요 업무">'+nav(0,4,true)+go('menu',icon('grid')+'전체')+'</nav>';
+const menuHTML='<aside>'+brand+'<button data-find class="searchbtn">'+icon('search')+'메뉴 찾기<kbd>/</kbd></button><nav aria-label="관리자 메뉴">'+nav(0,4)+'<div class="hr"></div>'+nav(4,8)+'<div class="hr"></div>'+nav(8,groups.length)+'</nav>'+guideButton+'<div class="end"><small id="snWho"></small><button id="logoutBtn">로그아웃</button></div></aside><header class="phone">'+brand+'<div class="phone-tools">'+guideButton+searchBtn+'</div></header><nav class="dock" aria-label="주요 업무">'+nav(0,4,true)+go('menu',icon('grid')+'전체')+'</nav>';
 // 전용 업무 페이지에서 강사와 직원의 기존 권한은 그대로 둔다.
 if(desk){
  mountDesk().catch(()=>{}); // 프로필 확인 실패 시에는 본래 업무 화면만 유지한다.
@@ -136,7 +137,7 @@ if(desk){
 popup=el('#opsSearch');
 el('#tabs').innerHTML=menuHTML;
 const tiles=(name,a,b)=>sub(name)+'<div class="tiles">'+nav(a,b)+'</div>';
-el('#all').innerHTML=head('전체 메뉴')+tiles('주요 업무',0,4)+tiles('회원·콘텐츠',4,8)+tiles('운영 관리',8,10)+'<button id="opsLogout">로그아웃</button>';
+el('#all').innerHTML=head('전체 메뉴')+tiles('주요 업무',0,4)+tiles('회원·콘텐츠',4,8)+tiles('운영 관리',8,groups.length)+'<button id="opsLogout">로그아웃</button>';
 const entryLinks=items=>items.map(([url,title,note])=>go(url,'<span><b>'+title+'</b><small>'+note+'</small></span>'+arr,'entry')).join('');
 const hub=(name,items)=>head(name)+entryLinks(items);
 const wonderRoot=el('#opsWonder');
@@ -376,35 +377,35 @@ async function mountDesk(){
 
 function staffHome(profile,d){
  if(!d||typeof d.plan_class!=='boolean')return;
- const pages={office:[],classes:[],jobs:[],intake:[],members:[],manage:[]};
+ const pages={office:[],classes:[],programs:[],members:[],manage:[]};
  const add=(key,label,to,words='')=>{
   const [tab,focus]=to.split('/');
   const url='admin.html?tab='+tab+(focus?'&amp;focus='+(focus==='upload'?'challenge-upload':focus):'');
   pages[key].push([label,url,to,words]);
  };
- const bucket={today:'office',wonder:'classes',rounds:'classes',members:'members',apps:'intake'};
- const names={members:'전체 회원',wonder:'원더몬크',apps:'신청 · 결제',rounds:'챌린지'};
+ const bucket={today:'office',wonder:'programs',rounds:'programs',members:'members',apps:'classes'};
+ const names={members:'전체 회원',wonder:'원더몬크',apps:'신청 · 결제',rounds:'챌린지',questions:'소재 문제',creditsettings:'크레딧 설정'};
  for(const [label,,items] of groups){
   const id=items[0][0];
   if(id==='ops')continue;
   const key=bucket[id]||'manage';
-  add(key,names[id]||label,id==='members'?'members/all':id,items[0][1]+' '+label);
+  add(key,names[id]||label,id==='members'?'members/all':id,[label,items[0][1],items[0][2]].join(' '));
   if(id==='members'){
    add(key,'재학생','members/enrolled');
    add(key,'단기 수강생','members/short');
    add(key,'결제 이력','members/paid');
    add(key,'업무 보드','members/board');
-   add(key,'프로그램 관리','members/programs','무료 이용 기간 권한 단기');
+   add(key,'무료 이용 설정','members/programs','프로그램 관리 무료 이용 기간 권한 단기');
    add(key,'재학생 승인','members/students');
   }
   if(id==='wonder'){
-   for(const [href,title] of lessons.filter(([path])=>path.startsWith('wonder-desk.html')))pages.classes.push(['원더몬크 '+title,href]);
-   for(const [href,title] of wonderSections[1][3].slice(0,2))pages.classes.push([title,href]);
+   for(const [href,title] of lessons.filter(([path])=>path.startsWith('wonder-desk.html')))pages.programs.push(['원더몬크 '+title,href]);
+   for(const [href,title] of wonderSections[1][3].slice(0,2))pages.programs.push([title,href]);
   }
   if(id==='apps')add(key,'미입금 확인','apps/unpaid');
   for(const [route,title,words] of items.slice(1))add(key,title,route,words);
  }
- add('classes','영상 업로드','rounds/upload');
+ add('programs','영상 업로드','rounds/upload');
  add('manage','스터디 관리','community/studies');
  add('manage','자료 등록','labfiles/form');
  add('manage','후기 승인','reviews/pending');

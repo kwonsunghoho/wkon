@@ -108,7 +108,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
     assert.equal(await p.locator('#group-office').count(),idx===3?0:1);
     if(idx!==0){
      await p.click('#group-home');
-     assert.deepEqual(await p.locator('#staffPanel a').allTextContents(),['팀 달력','주간표 · 빈자리']);
+     assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['팀 달력','주간표 · 빈자리','업무 · 공지','오늘 업무']);
      await shot('group-home-'+label+w);
      if(idx===1){
       await p.click('#group-office');
@@ -118,10 +118,10 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
      await p.keyboard.press('Escape');
     }
     if(idx===0){
-     for(const k of ['home','classes','jobs','intake','members','office','manage']){
+     for(const k of ['home','classes','programs','members','office','manage']){
       await p.click('#group-'+k);
       assert.equal(await p.locator('#staffNav nav [aria-expanded=true]').count(),1);
-      await p.waitForSelector('#staffPanel a');
+      await p.waitForSelector('#staffPanel:not([hidden])');
       if(k==='classes'){
        const student=p.locator('#staffPanel a[href="academy.html"]');
        assert.equal(await student.getAttribute('target'),'_blank');
@@ -129,29 +129,47 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
       }
       const panel=await p.locator('#staffPanel').boundingBox();
       assert.ok(panel.x>=0&&panel.x+panel.width<=w+1&&panel.y>=0&&panel.y+panel.height<=p.viewportSize().height);
-      if(k==='home')assert.deepEqual(await p.locator('#staffPanel a').allTextContents(),['팀 달력','주간표 · 빈자리']);
+      if(k==='home')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['팀 달력','주간표 · 빈자리','업무 · 공지','오늘 업무']);
       if(k==='office')assert.deepEqual(await p.locator('#staffPanel a').allTextContents(),['운영 홈','인재 채용','직원 권한']);
       await shot('group-'+k+w);
+      const fold=name=>p.locator('#staffPanel [data-fold="'+name+'"]');
       if(k==='classes'){
-       const fold=name=>p.locator('#staffPanel [data-fold="'+name+'"]');
        assert.equal(await p.locator('#staffPanel a:visible').count(),3);
+       await fold('상담 · 결제').click();
+       assert.equal(await p.locator('#staffPanel a:visible').count(),6);
+       assert(await p.isVisible('#staffPanel a[href$="#intake"]'));
+       assert(await p.isVisible('#staffPanel a[href$="#sales"]'));
+       await shot('group-intake'+w);
+       await fold('수업 관리').click();
+      }
+      if(k==='manage'){
+       if(await fold('학습 도구').getAttribute('aria-expanded')==='false')await fold('학습 도구').click();
+       assert(await p.isVisible('#staffPanel [data-route=questions]'));
+       await shot('group-tools'+w);
+       await fold('커뮤니티 · 자료').click();
+      }
+      if(k==='programs'){
+       assert.equal(await p.locator('#staffPanel [data-route=questions]').count(),0);
+       await fold('챌린지 · 강의').click();
+       assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['챌린지','온라인 강의','특강','영상 업로드']);
+       await shot('group-courses'+w);
        await fold('원더몬크').click();
        assert.equal(await p.locator('#staffPanel [aria-expanded=true]').count(),1);
        assert.equal(await p.locator('#staffPanel a:visible').count(),6);
        assert(!await p.isVisible('#staffPanel a[href="academy.html"]'));
        await shot('group-wonder'+w);
        await fold('원더몬크').click();
-       await p.keyboard.press('Escape');await p.click('#group-classes');
+       await p.keyboard.press('Escape');await p.click('#group-programs');
        assert.equal(await p.locator('#staffPanel a:visible').count(),0);
        await shot('group-closed'+w);
-       await fold('정규 수업').click();
+       await fold('원더몬크').click();
       }
      }
      await p.keyboard.press('Escape');assert(!await p.isVisible('#staffPanel'));
     }
     if(idx===0||w!==768){
-     await p.click('#staffNav [data-cal=jobs]');await p.click('#staffPanel [href="#work"]');await p.waitForSelector('#opSearch');
-     assert.deepEqual(await nav('jobs'),pos);
+     await p.click('#staffNav [data-cal=home]');await p.click('#staffPanel [href="#work"]');await p.waitForSelector('#opSearch');
+     assert.deepEqual(await nav('home'),pos);
      assert.ok(await p.evaluate(()=>{
       const add=document.querySelector('#opAddWork').getBoundingClientRect();
       return [...document.querySelectorAll('.ops-tabs button,.job-switch button')].filter(b=>b.offsetWidth).every(b=>{
@@ -174,7 +192,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
      return a.left>=b.left-1&&a.right<=b.right+1&&a.bottom<=b.bottom+1;
     })),true);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),idx===3?['일정','수업','업무','상담']:['일정','수업','업무','상담·결제','회원','운영','사이트']);
+    assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),idx===3?['일정·업무','정규 회원관리']:['일정·업무','정규 회원관리','프로그램','회원','운영','사이트']);
    }
    assert.equal(await p.locator('#opsTitle').isVisible(),false);
    await p.setViewportSize({width:375,height:812});
@@ -182,7 +200,9 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    assert.equal(await p.locator('#calResults a:visible').count(),0);
    assert.equal(await p.locator('#calResults [href="#staff"]').count(),idx===0?1:0);
    assert.equal(await p.locator('#calResults a[href*="tab=today"]').count(),idx===3?0:1);
-   assert.equal(await p.locator('#results-home a').count(),2);
+   assert.equal(await p.locator('#results-home a').count(),idx===3?4:6);
+   assert.equal(await p.locator('#results-classes [href$="#intake"]').count(),1);
+   assert.equal(await p.locator('#results-manage [data-route=questions]').count(),idx===3?0:1);
    assert.equal(await p.locator('#results-office a').count(),idx===3?0:idx===0?3:2);
    await p.click('#staffMenu .staff-title button');await p.waitForSelector('#staffMenu',{state:'hidden'});
    await p.click('#calHome .entry:has-text("정규반 등록 상담")');await p.waitForSelector('#opsDialog[open]');await shot('other-'+label);
@@ -208,7 +228,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    assert.equal(await p.inputValue('#opWorkForm [name=due_date]'),'2027-05-07');await done();
    await p.click('#staffNav [data-cal=all]');await p.goBack();await p.waitForSelector('#staffMenu',{state:'hidden'});
    await p.waitForSelector('#calHome [data-cal-date="2027-05-07"][aria-pressed=true]');
-   await p.click('[data-cal=jobs]');await p.click('#staffPanel [href="#work"]');await p.waitForSelector('#calHome',{state:'hidden'});
+   await p.click('[data-cal=home]');await p.click('#staffPanel [href="#work"]');await p.waitForSelector('#calHome',{state:'hidden'});
    await p.goBack();await p.waitForSelector('#calHome [data-cal-date="2027-05-07"][aria-pressed=true]');
    await p.click('[data-cal-date="2027-05-06"]');
    await due.first().click();await p.waitForSelector('#opsDialog[open] .job-detail');
@@ -218,7 +238,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    await p.click('#calHome .entry:has-text("객실 정규반")');
    await p.waitForSelector('#opsDialog[open]');
    if(idx===0)assert.ok(await p.locator('#opsDialog a[href*="course="]').count());await done();
-   await p.click('[data-cal=all]');await p.click('#calResults [data-fold="일정"]');await p.click('#calResults a[href="#schedule"]');
+   await p.click('[data-cal=all]');await p.click('#calResults [data-fold="일정·업무"]');await p.click('#calResults a[href="#schedule"]');
    await p.waitForSelector('.wk-top');await p.click('#staffNav [data-cal=home]');await p.click('#staffPanel [href="#calendar"]');await p.waitForSelector('#calHome .grid');
    if(idx===3){
     // 다른 기기에서 바꾼 업무가 별도의 일정 등록이나 새로고침 없이 반영되는지 확인한다.
@@ -271,7 +291,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
     if(idx===0){
      await p.click('#staffNav .staff-member');await p.waitForSelector('#panel-members.active');await nav('members');
      await p.click('#staffNav [data-cal=bell]');await p.waitForSelector('#opsDialog[open] .clock-inbox');
-     await done();await nav('jobs');await p.click('#staffNav [data-cal=home]');await p.click('#staffPanel [href="#calendar"]');await nav('home');
+     await done();await nav('home');await p.click('#staffNav [data-cal=home]');await p.click('#staffPanel [href="#calendar"]');await nav('home');
     }
    }
    console.log(label,'관리자 진입·팀/개인·조회·마감·배정·휴무·복귀 검증 통과');

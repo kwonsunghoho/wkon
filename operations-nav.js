@@ -12,7 +12,7 @@ window.StaffNav=(()=>{
  const hasIntake=d=>(d.intake??d.register)&&d.stage3!==false;
  // 같은 목록에서 권한별 메뉴, 검색 결과와 고정 가능한 바로가기를 만든다.
  paths.push('M6 9l6 6 6-6','M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M16 16l6 6','M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2q0-5 7-5t7 5v2M17 4q5 3 0 6M19 15q3 1 3 6','M12 3l2.9 5.9L21.5 10l-4.8 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.5 10l6.6-1.1Z');
- paths.push('M4 20V10M10 20V4M16 20V14M22 20H2');
+ paths.push('M4 20V10M10 20V4M16 20V14M22 20H2','M12 3 2 9l10 6 10-6-10-6ZM6 12v5q6 5 12 0v-5M22 9v7');
  let sections=[],pinned='',pinKey='',openKey='',hoverTimer,hideTimer,byHover=false;
  const folds=new Map();
  let foldPrefix='';
@@ -20,14 +20,12 @@ window.StaffNav=(()=>{
  const shortName=name=>name.replace('원더몬크 ','원더 ').replace('주간표 · 빈자리','주간표').replace('관리자 전체 메뉴','관리자 메뉴');
  function subgroup(key,item){
   const id=code(item);
-  if(key==='classes'){
-   if(id.startsWith('wonder'))return '원더몬크';
-   if(item[2])return '교육 과정';
-   return '정규 수업';
-  }
-  if(key==='intake')return ['#sales','creditpay'].includes(id)?'매출 · 크레딧':'상담 · 신청';
+  if(key==='home')return ['#learn','#report'].includes(id)?'교육 · 보고':'';
+  if(key==='classes')return ['academy-desk.html#term','academy-desk.html','academy.html'].includes(id)?'수업 관리':'상담 · 결제';
+  if(key==='programs')return id.startsWith('wonder')?'원더몬크':'챌린지 · 강의';
   if(key==='members')return ['members/all','members/enrolled','members/short','members/paid'].includes(id)?'회원 목록':'관리 도구';
   if(key==='manage'){
+   if(['questions','terms'].includes(id))return '학습 도구';
    if(['community','community/studies','labfiles','labfiles/form','reccal'].includes(id))return '커뮤니티 · 자료';
    if(['homebanners','homevideos','reviews','reviews/pending','#content'].includes(id))return '홈페이지';
    return '설정 · 기타';
@@ -36,20 +34,19 @@ window.StaffNav=(()=>{
  }
  function destinations(d){
   const groups=[
-   ['home','일정',0,d.schedule===true?[['팀 달력',ops('calendar'),null,'월간 일정'],['주간표 · 빈자리',ops('schedule'),null,'일정 편집']]:[]],
-   ['classes','수업',1,[
-    ...(hasClass(d)?[['반별 명단',school+'term',null,'반 관리']]:[]),
-    ...(d.teacher?[['과제 · 피드백','academy-desk.html'],['학생 화면 ↗','academy.html',null,'내 수업 과제 제출']]:[])
-   ]],
-   ['jobs','업무',2,[
+   ['home',d.schedule?'일정·업무':'업무',d.schedule?0:2,[
+    ...(d.schedule===true?[['팀 달력',ops('calendar'),null,'월간 일정'],['주간표 · 빈자리',ops('schedule'),null,'일정 편집']]:[]),
     ...(d.work?[['업무 · 공지',ops('work'),null,'내 업무']]:[]),
     ['오늘 업무',ops('today'),null,'검수 미제출'],
     ...(d.work&&!d.researcher?[['매뉴얼 · 교육',ops('learn')],['성과 · 보고',ops('report')]]:[])
    ]],
-   ['intake',manager?'상담·결제':hasIntake(d)?'상담':'내 실적',3,[
+   ['classes','정규 회원관리',1,[
+    ...(hasClass(d)?[['반별 명단',school+'term',null,'정규반 단기반 1:1 수업 반 관리']]:[]),
+    ...(d.teacher?[['과제 · 피드백','academy-desk.html',null,'정규반 수업'],['학생 화면 ↗','academy.html',null,'내 수업 과제 제출']]:[]),
     ...(hasIntake(d)?[['상담 · 등록',school+'intake',null,'접수 반 배정']]:[]),
     ...(d.work?[[(d.sales_all??d.management)?'매출 관리':'내 실적',ops('sales')]]:[])
    ]],
+   ['programs','프로그램',12,[]],
    ['members','회원',9,[]],
    ['office','운영',11,[]],
    ['manage','사이트',4,d.content?[['홈페이지 편집',ops('content')]]:[]]
@@ -60,7 +57,7 @@ window.StaffNav=(()=>{
   }
   for(const [id,,,items] of groups){
    if(id!=='manage')continue;
-   const order=['커뮤니티 · 자료','홈페이지','설정 · 기타'];
+   const order=['커뮤니티 · 자료','학습 도구','홈페이지','설정 · 기타'];
    items.sort((a,b)=>order.indexOf(subgroup(id,a))-order.indexOf(subgroup(id,b)));
   }
   return groups.filter(([,,,links])=>links.length);
@@ -120,7 +117,7 @@ window.StaffNav=(()=>{
   const filter=()=>{
    const term=norm(input.value);
    results.innerHTML=sections.map(([key,title,,list])=>{
-    const links=list.filter(([label,,,words=''])=>norm(title+label+words).includes(term)||norm(label+words).includes(term));
+    const links=list.filter(item=>norm([title,subgroup(key,item),item[0],item[3]].join(' ')).includes(term));
     if(!links.length)return '';
     const body=links.map(x=>'<a '+attrs(x)+'>'+x[0]+icon(5)+'</a>').join('');
     return term?'<section><h3>'+title+'</h3><div>'+body+'</div></section>':foldRow('results-'+key,title,body,false);
@@ -144,10 +141,10 @@ window.StaffNav=(()=>{
   if(document.getElementById('opsApp')){
    if(page==='calendar'||page==='schedule')return 'home';
    if(page==='staff')return 'office';
-   if(page==='sales')return 'intake';
-   return page==='content'?'manage':'jobs';
+   if(page==='sales')return 'classes';
+   return page==='content'?'manage':'home';
   }
-  if(document.querySelector('main.ac-desk'))return page==='intake'?'intake':'classes';
+  if(document.querySelector('main.ac-desk'))return 'classes';
   if(location.pathname.endsWith('/talent-admin.html'))return 'office';
   return sections.find(g=>g[3].some(x=>x[2]?.split('/')[0]===page))?.[0]||'manage';
  }
@@ -196,9 +193,10 @@ window.StaffNav=(()=>{
    groups.set(group,(groups.get(group)||'')+link);
   });
   const names=[...groups.keys()];
-  const folded=section[3].length>4&&names.length>1;
+  // 일정과 업무의 기본 동작은 바로 보이고 교육·보고만 접는다.
+  const folded=names.length>1;
   const chosen=folded?lastFold(key,names):'';
-  list.innerHTML=folded?names.map((name,i)=>foldRow('sub-'+key+'-'+i,name,groups.get(name),chosen===name)).join(''):[...groups.values()].join('');
+  list.innerHTML=names.map((name,i)=>folded&&name?foldRow('sub-'+key+'-'+i,name,groups.get(name),chosen===name):groups.get(name)).join('');
   panel.querySelector('[role=status]').textContent='';
   panel.hidden=false;list.scrollTop=0;
  }

@@ -24,10 +24,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     const url=new URL(route.request().url()),file=url.pathname.slice(1);
     if(!url.href.startsWith(base)||file.includes('..'))return route.abort();
     if(file==='supabase-config.js')return route.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};
-    window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'김하늘',role:'${role<4?'admin':'member'}'}),sb:{rpc:async(name,args)=>name==='academy_api'?window.localAcademy(args):name==='operations_api'?{data:{allowed:true,work:true,schedule:true,teacher:true}}:{data:null,error:null}}}`});
+    window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'김하늘',role:'${role<4?'admin':'member'}'}),sb:{rpc:async(name,args)=>name==='academy_api'?window.localAcademy(args):name==='operations_api'?window.localOperations(args):{data:null,error:null}}}`});
     if(!/^(operations-(?:nav|header)\.(js|css)|academy(-desk|-term)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return route.abort();
     await route.fulfill({path:path.resolve(file)});
   });
+  await p.exposeFunction('localOperations',async a=>({data:await f.op(role,a.p_action,a.p),error:null}));
   await p.exposeFunction('localAcademy',async a=>{try{return {data:await ac(role===4?student:people[role],a.p_action,a.p),error:null};}catch(e){console.log(a.p_action,e.message);return {error:{message:e.message}};}});
   const visit=async(i,k)=>{role=i;await p.goto(base+(i===4?'academy.html':'academy-desk.html?staff='+i+'#'+k));if(i===4){await p.waitForSelector('#acEnrollment option',{state:'attached'});await p.selectOption('#acEnrollment',{label:title});await p.click('#acMyTerm summary');}
   await p.waitForSelector(i===4?'#acMyTerm .ct-days':k==='term'?'#ctPick':'#ctSearch');};
@@ -57,7 +58,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await click('confirm');await p.waitForSelector('#ctPick');assert.equal(await p.locator('#ctPick button').count(),expanded?3:2);
    await click('pause');await click('skip');await p.waitForSelector('#ctBody .ct-pause');await click('confirm');await p.waitForSelector('#ctPick');
   }
-  if(await p.isVisible('#group-intake'))await p.click('#group-intake');await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('#ctSearch');assert.equal(await p.locator('#ctTools').isVisible(),false);await shot('cases');
+  if(await p.isVisible('#group-classes')){
+   await p.click('#group-classes');
+   if(!await p.isVisible('#staffPanel a[href$="#intake"]'))await p.click('#staffPanel [data-fold="상담 · 결제"]');
+  }
+  await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('#ctSearch');assert.equal(await p.locator('#ctTools').isVisible(),false);await shot('cases');
   if(expanded){
    await p.locator('.ct-cases li:has-text("K-1032") [data-term=final]').click();
    await p.selectOption('#ctForm [name=months]','one3');

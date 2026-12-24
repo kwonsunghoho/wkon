@@ -11,6 +11,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await f.run("insert into public.academy_students(phone_norm,member_id,status,valid_until) values($1,$2,'approved',current_date+360)",'0000000110'+i,uid);
   }
   await installClassRoster(f);await installBookMemos(f);
+  // 상담 허용과 반 등록 권한을 분리하는 운영 화면의 권한 조회를 함께 검증한다.
+  await f.db.exec(fs.readFileSync('supabase/migrations/20261222143000_monc_staff_desks.sql','utf8'));
   const {ac,op,student,people}=f,base='http://127.0.0.1:5821/',errors=[];
   const p=await browser.newPage({viewport:{width,height:width===375?812:900},timezoneId:'Asia/Seoul'});
   try{
@@ -101,7 +103,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await returnTo('#ctPause');await sameClass();
    await click('roster');await p.waitForSelector('#rsQuery');await sameClass();
    await click('tasks');await p.waitForSelector('#rsPractice');await sameClass();
-   if(await p.isVisible('#group-intake'))await p.click('#group-intake');await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('#ctSearch');
+   if(await p.isVisible('#group-classes')){
+    await p.click('#group-classes');
+    if(!await p.isVisible('#staffPanel a[href$="#intake"]'))await p.click('#staffPanel [data-fold="상담 · 결제"]');
+   }
+   await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('#ctSearch');
    await click('inquiry');await p.waitForSelector('#ctForm');await returnTo('#ctSearch');await sameClass();
    assert.equal(await p.locator('[data-term=books]').count(),0);
    await click('roster');await p.waitForSelector('#rsQuery');
@@ -210,7 +216,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.waitForSelector('.rs-roster [data-open-book]');await shot('readers');
    await p.click('[data-open-book="0"]');await p.waitForSelector('#acBook .bk-banner');await p.click('#bkExit');await p.waitForSelector('#acBook',{state:'detached'});await ready();
    assert.equal(await p.locator('[data-term=feedback]').count(),1);
-   if(await p.isVisible('#group-intake'))await p.click('#group-intake');await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('[data-term=inquiry]');
+   if(await p.isVisible('#group-classes')){
+    await p.click('#group-classes');
+    if(!await p.isVisible('#staffPanel a[href$="#intake"]'))await p.click('#staffPanel [data-fold="상담 · 결제"]');
+   }
+   await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('[data-term=inquiry]');
    assert.equal(await p.locator('.ct-hint').count(),0);
    const legacy=(await f.ac(0,'create_course',{title:'이전 일반반'})).id;
    const toggle=(i,course_id)=>f.ac(i,'legacy_course_list',{course_id,removed:true});
