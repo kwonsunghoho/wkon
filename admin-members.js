@@ -53,6 +53,7 @@ const roster = (() => {
       if (!isChKind(code) || c.lecture_id || c.type==='lecture') continue;
       if (a.payment_status==='partial_refunded' && !progress?.partial.has(a.id+'/'+code)) continue;
       const choice = a.challenge_starts?.[code];
+      if (a.wonder_included && choice?.selected?.id && !shortPrograms.enabled(id,choice.selected.id)) continue;
       const n = Number(choice && !pending ? choice.selected?.round : c.round);
       const waiting = !pending && !(Number.isInteger(n) && n>0);
       if (pending && !(Number.isInteger(n) && n>0)) continue;
@@ -62,17 +63,20 @@ const roster = (() => {
       const end = choice?.selected?.end || schedule?.end;
       const k = trackKey(id,key);
       const count = (files.get(k)||0) + (progress?.answers.get(k)||0);
-      const pass = a.wonder_included && progress?.passes.get(id);
-      const inPeriod = !a.wonder_included || (pass && pass.start<=day && day<=pass.end);
+      const pass = a.shortPeriod || (a.wonder_included && progress?.passes.get(id));
+      const inPeriod = (!a.wonder_included && !a.shortPeriod) || (pass && pass.start<=day && day<=pass.end);
       const active = inPeriod && !waiting && !pending && schedule?.opened && start<=day && day<=end;
       const missing = active && _actReady && !_actMiss.includes('챌린지 제출물') && !count;
       const rank = pending ? 0 : waiting ? 1 : missing ? 2 : active ? 3 : start>day ? 4 : 5;
       const label = CH_LABEL[code]+(waiting ? ' · 시작일 확인' : ' '+n+'기');
-      const status = ['미입금','미확정','미제출','진행 중','예정',end<day?'종료':pass?.start>day?'예정':'신청'][rank];
+      const status = ['미입금','미확정','미제출','진행 중','예정',end<day||pass?.end<day?'종료':pass?.start>day?'예정':'신청'][rank];
       if (!courses.has(id)) courses.set(id,new Map());
       const rows = courses.get(id);
       const prev = rows.get(key);
-      if (prev && !prev.pending) { if (pending) prev.due++; continue; }
+      if (prev && !prev.pending) {
+        if (pending) prev.due++;
+        if (!a.shortPeriod || prev.rank<=rank) continue;
+      }
       rows.set(key,{key,label,status,rank,start,n,count,pending,due:(prev?.due||0)+Number(pending)});
     }
   }
@@ -108,7 +112,8 @@ const roster = (() => {
     if (!host) return;
     const rows = history(currentId), pass = progress?.passes.get(currentId);
     host.replaceChildren();
-    if (pass) {
+    shortPrograms.history(host,currentId);
+    if (pass && !shortPrograms.rows(currentId).some(p=>p.offer.linked)) {
       const line = document.createElement('strong');
       line.textContent = '원더몬크 · '+(pass.start>today()?'개강 예정':pass.end<today()?'종료':'수강 중')+' · '+pass.start+' ~ '+pass.end;
       host.append(line);
@@ -125,7 +130,7 @@ const roster = (() => {
     api.started = true;
     // 대시보드의 승인 대기와 별개로 회원 탭에서만 명단과 구매 원장을 읽는다.
     await Promise.allSettled([
-      loadStudents(), loadProgress(),
+      loadStudents(), loadProgress(), shortPrograms.load(),
       _appLabLoaded ? null : loadAppLab(),
       window.MONCOnlineRefunds.load()
     ]);
@@ -162,6 +167,7 @@ const roster = (() => {
       if (!a.refunded && a.payment_status !== 'refunded') paid.add(id);
       add(id, a.member_id ? '신청' : '신청(번호 일치)');
     }
+    shortPrograms.addRounds(enroll,day);
     choices();
     _programBuyers.forEach(id => add(id, '답변 프로그램'));
     credits?.purchase.forEach(id => add(id, '크레딧'));
@@ -172,6 +178,7 @@ const roster = (() => {
   }
 
   function clear() {
+    shortPrograms.clear();
     filter.value = '';
     api.scope = 'all';
     _mFilter = $('mFilter').value = 'all';
@@ -318,6 +325,7 @@ const roster = (() => {
     index(credIdx);
     const scope = wantArc ? 'archive' : api.scope;
     const active = members.filter(m => !isArchived(m));
+    shortPrograms.render(scope==='short',active);
     const missing = [];
     if (!_appsLoaded || _appsTruncated || _loadErr['신청']) missing.push('신청');
     if (!api.creditsLoaded) missing.push('크레딧');
@@ -327,10 +335,11 @@ const roster = (() => {
     if (filter.value==='wonder') list = list.filter(m => progress?.passes.has(m.id));
     else if (filter.value) list = list.filter(m => filter.value==='multi'
       ? history(m.id).filter(r=>!r.pending && r.rank!==1).length>1 : rowsFor(m.id).length);
-    const incomplete = (filter.value && (!progress || missing.includes('신청'))) || scope === 'paid' && missing.length || scope === 'students' && (!_students || api.studentError);
+    const incomplete = (scope==='short'&&!shortPrograms.ready()) || (filter.value && (!progress || missing.includes('신청'))) || scope === 'paid' && missing.length || scope === 'students' && (!_students || api.studentError);
     const errors = [];
     if (_loadErr['회원']) errors.push('회원 목록을 읽지 못했습니다.');
     if (_membersTruncated) errors.push('일부 회원만 불러왔습니다. 인원과 목록이 실제보다 적습니다.');
+    if (scope==='short' && api.finished && !shortPrograms.ready()) errors.push('단기 프로그램 명단을 불러오지 못했습니다.');
     if (api.studentError) errors.push('재학생 명단을 모두 읽지 못했습니다.');
     if (api.finished && missing.length && (scope === 'paid' || api.creditError || _loadErr['신청'] || _appsTruncated)) {
       errors.push('결제 이력 일부를 확인할 수 없습니다 (' + missing.join(', ') + ').');
@@ -347,6 +356,7 @@ const roster = (() => {
     $('mrPending').textContent = pending ? '승인 대기 ' + num(pending) : '';
     all('[data-scope]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === scope));
     all('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (board ? 'board' : 'table')));
+    if (scope === 'short') list = list.filter(m=>shortPrograms.filtered(m.id).length);
     if (scope === 'students') list = list.filter(m => students.has(m.id));
     if (scope === 'paid') list = list.filter(m => receipts.has(m.id));
     if (_loadErr['회원']) list = [];
@@ -385,12 +395,13 @@ const roster = (() => {
       const status = !appIdx ? '–' : due(m) ? '<span class="mr-due">미입금 ' + due(m) + '건</span>'
         : paid.has(m.id) ? '입금 완료' : free.has(m.id) ? '무료 신청' : receipts.has(m.id) ? '결제 이력' : '–';
       const when = esc(seenLabel(seenOf.get(m.id)) || '–');
-      const who = '<span class="mr-name"><b>' + name + '</b>' + (role ? '<small>'+role+'</small>' : '') + (students.has(m.id) ? '<small>재학생</small>' : '') + (progress?.passes.has(m.id) ? '<small>원더몬크</small>' : '') + '</span>';
+      const shortLabel = progress?.passes.has(m.id)?'원더몬크':shortPrograms.rows(m.id).length?'단기':'';
+      const who = '<span class="mr-name"><b>' + name + '</b>' + (role ? '<small>'+role+'</small>' : '') + (students.has(m.id) ? '<small>재학생</small>' : '') + (shortLabel && scope!=='short' ? '<small>'+shortLabel+'</small>' : '') + '</span>';
       const badges = '<span class="mr-state">' + badge + '</span>';
       const contact = '<span class="mr-contact">' + phone + '<small title="' + email + '">' + email + '</small></span>';
       const body = board
-        ? who + badges + '<span class="mr-task">' + (lane === 0 ? status + (cohort?' · ':'') : '') + cohort + (lane === 2 ? ' · 제출 0건' : '') + '</span>' + contact + '<span class="mr-time">'+when+'</span>'
-        : who + contact + badges + '<span class="mr-class">'+cohort+'</span><span class="mr-pay">'+status+'</span>'
+        ? who + badges + (scope==='short'?'<span class="mr-task">'+shortPrograms.cell(m.id)+'</span>':'') + '<span class="mr-task">' + (lane === 0 ? status + (cohort?' · ':'') : '') + cohort + (lane === 2 ? ' · 제출 0건' : '') + '</span>' + contact + '<span class="mr-time">'+when+'</span>'
+        : who + contact + badges + '<span class="mr-class">'+(scope==='short'?shortPrograms.cell(m.id):cohort)+'</span><span class="mr-pay">'+status+'</span>'
           + '<span class="mr-stat"><span class="mr-sr">제출 </span>'+(subs && (!filter.value || progress) ? num(count) : '–')+'</span>'
           + '<span class="mr-stat"><span class="mr-sr">답변 </span>'+(answers ? num(_ansCount.get(m.id)||0) : '–')+'</span>'
           + '<span class="mr-stat"><span class="mr-sr">크레딧 </span>'+(api.creditsLoaded ? num(_credBal.get(m.id)||0) : '–')+'</span>'
@@ -476,5 +487,5 @@ const roster = (() => {
     }
     if (b.dataset.jump != null) $('mrLane'+b.dataset.jump).scrollIntoView({block:'start'});
   });
-  return Object.assign(api, {today, phoneQuery, load, indexFiles, submissionTotal, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
+  return Object.assign(api, {today, phoneQuery, load, reloadProgress:async()=>{try{await loadProgress();}catch{progress=null;}}, indexFiles, submissionTotal, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
 })();

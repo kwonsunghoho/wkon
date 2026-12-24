@@ -22,7 +22,7 @@ async function route(r){
  }
  const f=path.resolve(site,'.'+u.pathname);
  if(!f.startsWith(site+path.sep)||!fs.existsSync(f)||u.pathname==='/supabase-config.js')return r.abort();
- if(u.pathname==='/classroom-watch.html'){
+ if(['/classroom-watch.html','/classroom.html'].includes(u.pathname)){
   const html=fs.readFileSync(f,'utf8').replace(/<script[^>]+src="https:[^"]+"[^>]*><\/script>/g,'')
    .replace('src="supabase-config.js"', 'src="scripts/online-course-fixture.js"');
   return r.fulfill({contentType:'text/html; charset=utf-8',body:html});
@@ -38,6 +38,22 @@ async function run(){
   p.setDefaultTimeout(8000);
   await p.route('**/*',route);
   p.on('pageerror',e=>errors.push(e.message));
+  for(const width of [1280,375]){
+   const p=await browser.newPage({viewport:{width,height:812},isMobile:width<600,hasTouch:width<600,serviceWorkers:'block'});
+   await p.route('**/*',route);
+   p.on('pageerror',e=>errors.push(e.message));
+   await p.goto(host+'/classroom.html?scenario=short&reset=1');
+   await p.locator('.course-period').filter({hasText:'단기 수강'}).first().waitFor();
+   assert.equal(await p.locator('.fb-library-link').count(),0);
+   await p.locator('.resume-action').first().click();
+   await p.locator('#watch-period').filter({hasText:'단기 수강'}).waitFor();
+   assert.equal(await p.locator('#course-feedback-link').count(),0);
+   await p.evaluate(()=>{document.querySelector('video').muted=true;});
+   await p.locator('#oc-start').click();
+   await p.waitForFunction(()=>document.querySelector('video').currentTime>.4);
+   await p.close();
+   console.log(width+'px 단기 수강 재생 및 피드백 제외 통과');
+  }
   const start=async()=>{
    await p.goto(host+'/classroom-watch.html?scenario=enrolled&reset=1&enrollment=00000000-0000-4000-8000-000000000010');
    await p.evaluate(()=>{
@@ -76,7 +92,7 @@ async function run(){
    for(let i=0;i<30;i++)v.dispatchEvent(new Event('stalled'));
   },mode);
   const advance=(mode='')=>p.evaluate(mode=>{test.mode=mode;test.delta+=79000;},mode);
-  const waitForPlaying=n=>p.waitForFunction(n=>test.playing>=n&&!document.querySelector('video').paused,n);
+  const waitForPlaying=n=>p.waitForFunction(n=>test.playing>=n&&!document.querySelector('video').paused,n).catch(async e=>{console.error(await info(),await p.evaluate(()=>[document.hidden,document.querySelector('video').duration,document.querySelector('#oc-player-notice').textContent,document.querySelector('#oc-play').innerText,document.querySelector('video').readyState]));throw e;});
   await start();
   await p.evaluate(()=>document.querySelector('video').pause());
   const before=await info();
@@ -87,7 +103,7 @@ async function run(){
   assert.ok(Math.abs(before.time-after.time)<.05);
   console.log('일시정지 상태에서 만료와 대기 30회',before.time,after.time);
   await p.evaluate(()=>{const seek=document.querySelector('#oc-seek');seek.value=2;seek.dispatchEvent(new Event('change'));});
-  await p.waitForFunction(()=>test.calls===2&&Math.abs(document.querySelector('video').currentTime-2)<.05);
+  await p.waitForFunction(()=>test.calls===2&&document.querySelector('#oc-player-notice').hidden&&!document.querySelector('video').seeking&&Math.abs(document.querySelector('video').currentTime-2)<.05);
   assert.equal((await info()).paused,true);
   await p.locator('#oc-play').click();
   await waitForPlaying(2);

@@ -87,11 +87,26 @@
     } catch (_) { /* 권한을 확인하지 못한 무료 항목은 열지 않는다. */ }
     return access;
   }
+  // 단기 무료 기수는 판매 원장과 합치지 않고 참가 판정과 본인 화면에만 사용한다.
+  async function shortAccess() {
+    try {
+      const {data,error}=await window.MONC.sb.rpc('short_programs',{p_action:'mine'});
+      if (!error && Array.isArray(data)) return data;
+    } catch (_) { /* 조회 실패 시 기존 결제와 재학생 신청은 유지한다. */ }
+    return [];
+  }
+  function addShortRounds(rounds,grants) {
+    for(const p of grants) {
+      if(!p.active || !['voice','expression','culture','spinning','answer'].includes(p.challenge))continue;
+      const numbers=rounds[p.challenge] ||= [];
+      if(!numbers.includes(p.round))numbers.push(p.round);
+    }
+  }
   function programLabel(row) {
     if (!row) return '권한 확인 필요';
     if (!row.start || !row.end || row.start>row.end) return '수강 종료';
     return row.active ? '수강 중' : new Date(Date.now()+9*3600000).toISOString().slice(0,10)<row.start ? '개강 예정' : '수강 종료';
   }
 
-  window.MONC_GATE = { programAccess, programLabel, roundStartOf, loadRoundStartMap, pickContentRound, gateLabel, todayYmd };
+  window.MONC_GATE = { shortAccess, addShortRounds, programAccess, programLabel, roundStartOf, loadRoundStartMap, pickContentRound, gateLabel, todayYmd };
 })();

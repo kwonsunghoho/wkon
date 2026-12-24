@@ -11,6 +11,7 @@
  const enroll=()=>{if(!state.enrollment)state.enrollment={id:eid,course_id:course.id,title:course.title,access_days:course.accessDays,started_at:null,expires_at:null,revoked_at:null,created_at:new Date().toISOString()};persist();};
  lessons[0].chapters=[{seconds:0,title:'시작 구간 (검증용)'},{seconds:10,title:'연습 구간 (검증용)'},{seconds:20,title:'정리 구간 (검증용)'}];
  if(qs.get('scenario')==='enrolled')enroll();
+ if(qs.get('scenario')==='short'){enroll();Object.assign(state.enrollment,{short_offer_id:'a1',started_at:'2026-01-01T00:00:00+09:00',expires_at:'2099-02-23T00:00:00+09:00'});persist();}
  if(qs.get('scenario')==='expired'){enroll();state.enrollment.started_at=new Date(Date.now()-(course.accessDays+1)*864e5).toISOString();state.enrollment.expires_at=new Date(Date.now()-864e5).toISOString();persist();}
  const ended=()=>state.enrollment?.revoked_at||state.enrollment?.expires_at&&Date.parse(state.enrollment.expires_at)<=Date.now();
  async function invoke(fn,{body:b}){

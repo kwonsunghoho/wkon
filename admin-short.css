@@ -1,0 +1,104 @@
+/* 회원 목록과 같은 네이비, 숫자 폭, 입력 높이를 사용한다. */
+#layout .mr-options [data-scope=archive]{margin-left:auto;gap:5px}
+#layout .mr-options [data-scope=archive]:after{display:none}
+#layout .mr-options [data-scope=archive][aria-pressed=true]{background:#193f75;color:white}
+#layout .mr-scopes button{font-variant-numeric:tabular-nums}
+#spBar{margin-top:16px}
+#spBar+.mr-tools{margin-top:10px}
+#spBar[hidden]+.mr-tools{margin-top:16px}
+.sp-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px}
+#spSummary{margin:10px 0 14px;font-size:13px;line-height:1.6;color:#355c85;font-weight:600;word-break:keep-all}
+#layout :is(#spBar,#spDialog) :is(input:not([type=checkbox]),select,button){
+ appearance:auto;min-width:0;max-width:100%;box-sizing:border-box;box-shadow:none;margin:0;
+ font:inherit;letter-spacing:-.02em;color:#213e61;border:1px solid #cbd8e8;background-color:#fff;
+ border-radius:8px;padding:0 12px;min-height:42px;font-size:14px;font-weight:550;line-height:1.4
+}
+#layout :is(#spBar,#spDialog) :is(input:not([type=checkbox]),select){width:100%;height:44px;background-image:none}
+#layout #spBar .sp-filters select,#layout #spDialog #spForm select{appearance:none;padding-right:30px;background-image:linear-gradient(45deg, transparent 48%,#607995 50%,#607995 64%,transparent 66%),linear-gradient(-45deg, transparent 48%,#607995 50%,#607995 64%,transparent 66%);background-size:6px 6px;background-position:right 18px center,right 13px center;background-repeat:no-repeat}
+#layout :is(#spBar,#spDialog) button{cursor:pointer;font-weight:680}
+#layout :is(#spBar,#spDialog) button:hover{background-color:#ecf3fb}
+#layout :is(#spBar,#spDialog) :focus-visible{outline:3px solid #74a8e7;outline-offset:1px}
+#layout #spBar #spManage,#layout #spDialog #spNext{color:#fff;background-color:#1b3a6b;border-color:#1b3a6b;padding:0 18px}
+#layout #spBar #spManage:hover,#layout #spDialog #spNext:hover{background-color:#132f59}
+#mrHistory .sp-history{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;border-left:3px solid #b7cde8;padding:2px 0 2px 10px;box-sizing:border-box;overflow-wrap:anywhere}
+#mrHistory .sp-history small{font-size:12px;color:#485f7b;font-weight:550;line-height:1.55;font-variant-numeric:tabular-nums}
+#mrHistory .sp-history small:first-child{white-space:nowrap}
+#mrHistory .sp-history small:last-child{width:100%}
+#layout .sp-cell{font-weight:670;line-height:1.45}
+#layout .minfo .sp-state{font-weight:620;margin-top:2px}
+#layout .minfo .sp-state[data-phase="수강 중"]{color:#087261}
+#layout .minfo .sp-state[data-phase="개강 예정"]{color:#245b9c}
+#layout #spDialog{width:min(604px,calc(100vw - 28px));max-width:100%;max-height:min(92dvh,890px);border-radius:18px;background:#fff;box-shadow:0 24px 72px #0c274d40;border:0;padding:0;margin:auto;color:#1b3558;font-size:14px;line-height:1.55;letter-spacing:-.025em;text-align:left;overflow:hidden}
+#layout #spDialog[open]{display:flex;flex-direction:column}
+#spDialog::backdrop{background:rgba(14,34,59,.45)}
+body:has(#spDialog[open]){overflow:hidden}
+#layout #spDialog :is(header,footer){position:static;display:flex;flex:none;align-items:center;justify-content:space-between;width:100%;height:auto;gap:12px;box-sizing:border-box;padding:14px 24px;background:white;box-shadow:none;margin:0}
+#layout #spDialog header{border-bottom:1px solid #dfe7f1}
+#layout #spDialog footer{border-top:1px solid #dfe7f1;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+#spDialog h2,#spDialog h3,#spDialog p,#spDialog dl{margin:0;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+#spDialog h2{font-size:20px;color:#122d52;letter-spacing:-.04em}
+#spDialog h3{font-size:16px;display:flex;align-items:center;gap:9px;margin-bottom:10px}
+#spDialog h3 small{color:#245b9c;font-weight:650;font-size:14px}
+#spDialog p{font-size:13px;color:#536984;margin-top:8px}
+#layout #spDialog #spClose{border:none;padding:0 5px;min-height:36px}
+#layout #spDialog #spNext{margin-left:auto;min-height:44px}
+#layout #spDialog #spForm :disabled{opacity:1;background-color:#f1f5fa;color:#4c647f;cursor:default}
+#spBody{overflow:auto;overscroll-behavior:contain;padding:20px 24px 24px;min-height:0}
+#spList:not([hidden]){display:grid;gap:10px}
+#layout #spDialog #spList button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;text-align:left;align-items:center;padding:16px 36px 16px 16px;position:relative;overflow-wrap:anywhere}
+#spList button:after{content:"";position:absolute;right:18px;top:calc(50% - 4px);width:7px;height:7px;border-top:2px solid #7186a1;border-right:2px solid #7186a1;transform:rotate(45deg)}
+#spList strong{font-size:16px}
+#spList b{color:#245b9c}
+#spList span{font-weight:500;font-size:13px;color:#516886;grid-column:1/-1}
+#spForm .sp-pair,#spForm .sp-dates{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+#spForm .sp-dates{grid-template-columns:repeat(2,minmax(0,1fr))}
+#spForm label{display:grid;min-width:0;gap:6px;font-size:13px;font-weight:650;color:#334e70;margin:0}
+#spForm section{padding:18px 0 0;border:0;border-top:1px solid #e2e9f2;margin:20px 0 0;background:none;box-shadow:none}
+#spForm label.sp-check{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:540;min-height:36px;cursor:pointer;overflow-wrap:anywhere}
+#spForm .sp-check input{width:18px;height:18px;flex:none;margin:0;accent-color:#193f75}
+#spForm #spLinked,#spCourses:not(:empty){margin-bottom:10px}
+#spCourses{display:flex;flex-wrap:wrap;gap:4px 16px}
+#spPicked{display:flex;flex-wrap:wrap;gap:6px}
+#layout #spDialog #spPicked button{border:0;background-color:#eaf1fa;color:#204d84;padding:6px 10px;min-height:34px;margin-top:8px}
+#spPicked button span{font-size:16px;margin-left:4px}
+#spDialog .sp-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#layout #spDialog #spOnly[aria-pressed=true]{background:#e6f1ff;border-color:#648bc1;color:#1b3a6b}
+#spRows{max-height:220px;overflow-y:auto;margin-top:10px}
+#spRows label{border-bottom:1px solid #ebeff4;padding:8px 2px;box-sizing:border-box}
+#spRows label span{font-size:13px;min-width:0;max-width:62%;font-weight:500;margin-left:auto;color:#526988}
+#spDialog #spError,#spReview .sp-alert{color:#a83020;background:#fff4f2;padding:10px 20px;margin:0}
+#spReview dl{display:grid;grid-template-columns:80px 1fr;gap:14px 8px;margin:16px 0}
+#spReview dt{color:#5d718c}
+#spReview dd{margin:0;font-weight:630}
+@container members (max-width:700px){
+ #layout .mr-options [data-scope=archive]{margin:0;gap:1px}
+ #layout .mr-options button{font-size:12px}
+ #layout .mr-scopes button{font-size:13px}
+ #spBar{margin-top:12px}
+ .sp-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
+ #layout #spBar :is(select,#spManage){font-size:14px;padding:0 7px}
+ #layout #spBar .sp-filters select{padding-right:29px}
+ #spSummary{margin:8px 0 10px}
+ #spBar[hidden]+.mr-tools{margin-top:10px}
+}
+@container members (max-width:335px){
+ #layout .mr-scopes button{font-size:12px}
+ #layout .mr-options button{font-size:11px;padding-inline:0}
+}
+@media(min-width:621px) and (max-height:960px){
+ #spForm section{padding-top:11px;margin-top:12px}
+ #spBody{padding-block:14px}
+ #layout #spDialog :is(header,footer){padding-block:11px}
+ #spDialog h3{margin-bottom:7px}
+}
+@media(max-width:620px){
+ #layout #spDialog{width:100vw;max-height:100dvh;height:100dvh;border-radius:0}
+ #layout #spDialog :is(header,footer){padding:12px 16px}
+ #layout #spDialog footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+ #spBody{padding:16px;flex:1}
+ #layout #spDialog :is(input:not([type=checkbox]),select){font-size:16px;padding-inline:8px}
+ #spForm .sp-dates,#spForm .sp-pair{gap:8px}
+ #layout #spDialog #spAdd{padding-right:30px}
+ #spForm input[type=date]{-webkit-appearance:none}
+ #spDialog h2{font-size:18px}
+}

@@ -10,7 +10,7 @@ const labels = ['댄특완','보신각','영합각','스피닝','승자각'];
 function setup({staff,codes}) {
   const grant = new URLSearchParams(location.search).get('grant');
   function table(name) {
-    const data=grant && name==='applications'?[{id:'wonder',payment_status:'free',wonder_included:true,challenges:[{challenge:'voice',round:13}]}]:
+    const data=grant?.startsWith('short')?[]:grant && name==='applications'?[{id:'wonder',payment_status:'free',wonder_included:true,challenges:[{challenge:'voice',round:13}]}]:
       !staff && name==='applications'?[{paid:true,challenges:[{challenge:'culture',round:3}]}]:[];
     const chain=new Proxy({}, {get:(_,key)=>key==='then'?(ok,fail)=>Promise.resolve({data}).then(ok,fail):()=>chain}); return chain;
   }
@@ -23,6 +23,7 @@ function setup({staff,codes}) {
     myAppliedPrograms:async()=>new Set(),programKey:x=>x.challenge+'-'+x.round,
     sb:{from:table,auth:{getSession:async()=>({data:{session:{user}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
       rpc:async(name,args={})=>{
+        if(name==='short_programs')return {data:grant?.startsWith('short')?[{id:'s',name:'면접 캠프',cohort:'1기',challenge:'voice',round:13,active:grant==='shortActive',start:'2001-01-05',end:grant==='shortActive'?'2099-02-22':'2001-02-22'}]:[]};
         if(name==='my_program_access')return grant==='error'?{error:{}}:{data:[{id:'wonder',active:grant==='open',start:grant==='future'?'2099-01-05':'2001-01-05',end:grant==='expired'?'2001-02-22':'2099-02-22'}]};
         if(name==='admin_challenge_participation')return {data:staff?codes.map(challenge=>({challenge,round:3})):[]};
         if(name==='admin_enter_challenge') {
@@ -69,16 +70,17 @@ function setup({staff,codes}) {
      assert.equal(await page.locator('#sbCards a[href^="answers.html"]').count(),0);
      for(const width of [375,1280]){
        await page.setViewportSize({width,height:812});
-       for(const [grant,label] of [['future','개강 예정'],['expired','수강 종료'],['error','권한 확인 필요'],['open','수강 중']]){
+       for(const [grant,label] of [['future','개강 예정'],['expired','수강 종료'],['error','권한 확인 필요'],['open','수강 중'],['shortActive','수강 중'],['shortDone','수강 종료']]){
          await page.goto(origin+'/submit.html?ch=voice&grant='+grant);
-         if(grant==='open')await page.locator('#sbCards [data-cs]').first().waitFor();
+         if(grant==='open'||grant==='shortActive')await page.locator('#sbCards [data-cs]').first().waitFor();
          else {
-           await page.locator('#sbCards').getByText('원더몬크 · '+label).waitFor();
+           await page.locator('#sbCards').getByText((grant.startsWith('short')?'면접 캠프 1기':'원더몬크')+' · '+label).waitFor();
            assert.equal(await page.locator('#sbCards [data-cs]').count(),0);
          }
          await page.goto(origin+'/mypage.html?grant='+grant);
          await page.locator('#myApps .v2-chip').first().waitFor({state:'attached'});
          assert.equal(await page.locator('#myApps .v2-chip').first().textContent(),label);
+         if(grant.startsWith('short'))assert.match(await page.locator('#myApps').textContent(),/보신각 13기/);
          assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
        }
      }

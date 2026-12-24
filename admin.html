@@ -1185,7 +1185,8 @@
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
   <link rel="stylesheet" href="admin-ui.css?v=20261223-align">
-  <link rel="stylesheet" href="admin-members.css?v=20261223-4">
+  <link rel="stylesheet" href="admin-members.css?v=20261224-1">
+  <link rel="stylesheet" href="admin-short.css?v=20261224-1">
   <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync">
   <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
 <link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script><script src="monc-promo.js?v=1" defer></script></head>
@@ -1239,9 +1240,18 @@
         <div class="mr-scopes" role="group" aria-label="회원 구분">
           <button data-scope="all" aria-pressed="true">전체 회원 <b id="mCount">–</b></button>
           <button data-scope="students">재학생 <b id="mrStudents">–</b></button>
+          <button data-scope="short">단기 수강생 <b id="mrShort">–</b></button>
           <button data-scope="paid">결제 이력 <b id="mrPaid">–</b></button>
-          <button data-scope="archive">보관함 <b id="mrArchive">–</b></button>
         </div>
+      </div>
+      <div id="spBar" hidden>
+        <div class="sp-filters">
+          <select id="spProgram" aria-label="단기 프로그램"></select>
+          <select id="spBatch" aria-label="단기 기수"></select>
+          <select id="spPhase" aria-label="수강 상태"><option value="">수강 상태</option><option>개강 예정</option><option>수강 중</option><option>수강 종료</option></select>
+          <button id="spManage" aria-haspopup="dialog">프로그램 관리</button>
+        </div>
+        <div id="spSummary" hidden></div>
       </div>
       <div class="mr-tools">
         <label class="ad-srch"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" class="search" id="search" placeholder="이름, 전화번호, 이메일 검색" aria-label="회원 검색"></label>
@@ -1278,6 +1288,7 @@
         <button data-fold="mrDistFold"><span>회원 현황</span></button>
         <button data-fold="stuFold"><span>재학생 관리</span> <b id="mrPending"></b></button>
         <button data-fold="mrCohortFold"><span>그룹 관리</span></button>
+        <button data-scope="archive">보관함 <b id="mrArchive">–</b></button>
       </div>
       <div class="mr-folds">
       <details class="sfold" id="mSegFold" style="border-top:0;margin-top:0;padding-top:0">
@@ -1396,10 +1407,50 @@
       </div>
       <div id="mrHint" hidden></div>
       <div id="mrLanes" role="group" aria-label="업무 구분" hidden></div>
-      <div id="mrColumns" aria-hidden="true" class="mr-grid" hidden><span>회원명</span><span>연락처</span><span>회원 상태</span><span>신청 기수</span><span>신청 · 입금</span><span>제출</span><span>답변</span><span>크레딧</span><span>최근 활동</span></div>
+      <div id="mrColumns" aria-hidden="true" class="mr-grid" hidden><span>회원명</span><span>연락처</span><span>회원 상태</span><span id="mrClassHead">신청 기수</span><span>신청 · 입금</span><span>제출</span><span>답변</span><span>크레딧</span><span>최근 활동</span></div>
       <ul class="mlist" id="mlist"></ul>
       <div class="mmore" id="mMore" hidden></div>
     </section>
+    <dialog id="spDialog" aria-labelledby="spTitle">
+      <header><h2 id="spTitle">단기 프로그램 관리</h2><button id="spClose" aria-label="프로그램 관리 닫기">닫기</button></header>
+      <div id="spBody">
+        <div id="spList"></div>
+        <form id="spForm" autocomplete="off" hidden>
+          <div class="sp-pair">
+            <label>프로그램명<input id="spName" list="spExisting" required maxlength="48" placeholder="예) 면접 집중반"></label>
+            <datalist id="spExisting"></datalist>
+            <label>기수<input id="spLabel" required maxlength="24" placeholder="예) 2기"></label>
+          </div>
+          <section>
+            <h3>무료 이용 기간 <small id="spDays"></small></h3>
+            <label class="sp-check" id="spLinked"><input id="spAuto" type="checkbox">반별 개강일과 휴강 일정 자동 반영</label>
+            <div class="sp-dates">
+              <label>시작일<input id="spStart" type="date" required></label>
+              <label>종료일<input id="spEnd" type="date" required></label>
+            </div>
+            <p id="spRange"></p>
+          </section>
+          <section>
+            <h3>무료 이용 범위</h3>
+            <div id="spCourses"></div>
+            <select id="spAdd" aria-label="무료 챌린지 기수 추가"></select>
+            <div id="spPicked"></div>
+            <p>선택한 강의와 챌린지만 열립니다. 유료 자료, 개별 피드백, 몬스터디는 포함되지 않습니다.</p>
+          </section>
+          <section>
+            <h3>수강생 <small id="spN"></small></h3>
+            <p id="spSource">원더몬크 반별 확정 명단과 자동으로 연동됩니다.</p>
+            <div id="spPeople">
+              <div class="sp-search"><input type="search" id="spQuery" aria-label="수강생 검색" placeholder="이름, 전화번호, 이메일 검색"><button type="button" id="spOnly" aria-pressed="false">선택만</button></div>
+              <div id="spRows"></div>
+            </div>
+          </section>
+        </form>
+        <div id="spReview" hidden></div>
+      </div>
+      <p role="alert" id="spError" hidden></p>
+      <footer><button id="spBack">목록</button><button id="spNext">새 프로그램 · 기수 추가</button></footer>
+    </dialog>
     <dialog id="mrSegment" aria-labelledby="mrSegmentTitle">
       <form method="dialog">
         <h2 id="mrSegmentTitle">조건 저장</h2>
@@ -2653,7 +2704,8 @@
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261128-common-reuse"></script>
   <script src="admin-ui.js?v=20261223-practice"></script>
-  <script src="admin-members.js?v=20261223-4"></script>
+  <script src="admin-short.js?v=20261224-1"></script>
+  <script src="admin-members.js?v=20261224-1"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
   <script src="refund-details.js?v=1"></script>

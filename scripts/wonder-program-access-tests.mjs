@@ -50,6 +50,8 @@ export async function checkProgramAccess({db,json,q,as,ids,yes,deny,pid,app,stud
   await as(ids[0]);
   yes((await json('select public.admin_challenge_progress() j')).passes.length===3,'관리자 권한 표시');
   await db.exec('reset role');
+  const {checkShort}=await import('./short-program-tests.mjs');
+  await checkShort({db,json,q,as,ids,yes,deny,student,rid,allowed});
   const shift=async (offset,rest)=>{
     await q(`update wonder_private.programs set policy=jsonb_set(policy,'{training_start}',to_jsonb((now() at time zone 'Asia/Seoul')::date+$2::int)) where id=$1`,[pid,offset]);
     await q(`update wonder_private.groups set break_start=case when $3::boolean then (now() at time zone 'Asia/Seoul')::date+$2::int+28 end where program_id=$1`,[pid,offset,rest]);

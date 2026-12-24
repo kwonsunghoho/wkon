@@ -15,7 +15,7 @@ const old=MONC.sb.from;
 const d={member_tags:[],member_notes:[]};
 const names='김서연 이지우 박하은 최유진 정민서 윤지민 장유나 한지율 강서현 조아린 박유림 임가은 한예슬 오유나'.split(' ');
 const when=i=>new Date(Date.now()-i*790000).toISOString();
-d.members=Array.from({length:126},(_,i)=>({id:'x'+i,name:names[i%names.length],phone:'0100000'+(4827+i),email:'member'+(i+1)+'@example.org',role:i===17?'admin':'member',verified_at:i===4?null:date,cohort_id:i%7===1||i%7===2?null:'c'+i%2,archived_at:i===125?date:null,created_at:when(i)}));
+d.members=Array.from({length:126},(_,i)=>({id:'x'+i,name:names[i%names.length],phone:'0100000'+(4827+i),email:'member'+(i+1)+'@example.org',agreed_at:date,role:i===17?'admin':'member',verified_at:i===4?null:date,cohort_id:i%7===1||i%7===2?null:'c'+i%2,archived_at:i===125?date:null,created_at:when(i)}));
 d.cohorts=[{id:'c0',name:'보신각 12기'},{id:'c1',name:'댄특완 6기'}];
 d.academy_students=[0,1,2,3,4,125].map(i=>({name:names[i%14],phone_norm:d.members[i].phone,status:i===1?'pending':'approved',valid_until:i===2?'2000-01-01':'2099-01-01',created_at:when(i)}));
 d.applications=d.members.filter((m,i)=>i<6||i%7===1).map((m,i)=>({id:'a'+i,member_id:i===5?null:m.id,phone:m.phone,name:m.name,challenges:[{challenge:'expression',round:'4'}],created_at:m.created_at,total_price:i===3?0:79000,paid:i===0,payment_status:['paid','pending','refunded','free','pending','paid'][i]||'pending'}));
@@ -53,6 +53,18 @@ MONC.sb.from=k=>{
  }});
  return q;
 };
+const shift=n=>new Date(Date.now()+n*86400000+9*3600000).toISOString().slice(0,10);
+const enroll=(ids,start,end)=>ids.map(id=>({id:'x'+id,start,end}));
+const short={courses:[{id:'expression-advanced',title:'영합각 심화'}],
+ rounds:[{id:'r1',challenge:'voice',round:13,start:'2027-01-04'},
+ {id:'r2',challenge:'expression',round:7,start:'2027-01-18',reserved:true},
+ {id:'r3',challenge:'culture',round:6,start:'2026-12-28'}],
+ offers:[
+ {id:'w',name:'원더몬크',cohort:'1기',revision:1,linked:true,originalStart:'2027-01-05',originalEnd:'2027-02-22',available:['r1','r2'],rounds:['r1','r2'],courses:['expression-advanced'],people:enroll([0,3,4,17,20,22],'2027-01-05','2027-02-22')},
+ {id:'c2',name:'영상면접 집중반',cohort:'2기',revision:1,start:shift(-2),end:shift(11),rounds:[],courses:['expression-advanced'],people:enroll([0,2,5,9,10,12,13,14],shift(-2),shift(11))},
+ {id:'c1',name:'영상면접 집중반',cohort:'1기',revision:1,start:shift(-29),end:shift(-16),rounds:[],courses:['expression-advanced'],people:enroll([7,9,12,15,19],shift(-29),shift(-16))}
+ ]};
+window.testShort=short;
 MONC.sb.rpc=async(k,b={})=>{
 window.calls.push([k,b.p_action||b.action]);
 let data=[];
@@ -65,6 +77,14 @@ if(k==='admin_challenge_progress')data={
  rounds:[['voice',11],['voice',10],['expression',4],['culture',5],['voice',12],['voice',13]].map(([challenge,round])=>({challenge,round,start:round>=12?'2099-01-01':'2020-01-01',end:round===10?'2021-01-01':'2099-02-01',opened:true})),
  answers:[{member_id:'x3',challenge:'expression',round:4,n:1}],blocked:[],partial:[],passes:[{member_id:'x0',start:'2027-01-05',end:'2027-02-22'}]};
 if(k==='is_admin')data=true;
+if(k==='short_programs'){
+ if(b.p_action==='save'){
+   const input=b.p_data;
+   const o={...input,id:input.id||'saved',revision:(input.revision||0)+1,people:input.members.map(id=>({id,start:input.start,end:input.end}))};
+   short.offers=[o,...short.offers.filter(r=>r.id!==o.id)];short.saved=o.id;
+ }
+ data=structuredClone(short);
+}
 if(k==='flight_api')data={eligible:12,rounds:[]};
 if(k==='operations_api'){
 if(b.p_action==='access')Object.assign(data,{staff_admin:true,courses:['원더몬크','정규반'],schedule:true});
@@ -106,6 +126,44 @@ assert.equal(r[0],0);assert.deepEqual(r[3],[],w+" "+name+" 넘침");
 };
 assert.equal(await p.locator('.mitem').count(),100);
 await snap('A');
+await scope('short');assert.equal((await ids()).length,16);await snap('short');
+await p.selectOption('#spProgram','영상면접 집중반');
+assert.equal((await ids()).length,11);
+await p.selectOption('#spPhase','수강 종료');assert.equal((await ids()).length,5);
+await p.selectOption('#spBatch','c2');assert.deepEqual(await ids(),[]);
+await p.selectOption('#spPhase','수강 중');assert.equal((await ids()).length,8);
+await snap('filtered');
+await view('board');assert.equal((await ids()).length,8);await snap('short-board');await view('table');
+await p.selectOption('#spProgram','원더몬크');await p.selectOption('#spPhase','');await p.selectOption('#spBatch','w');
+assert.equal((await ids()).length,6);
+await p.click('#spManage');
+assert(await p.isChecked('#spAuto'));assert(await p.isDisabled('#spStart'));assert(!await p.isVisible('#spPeople'));
+const dialogShot=async name=>{
+ const dims=await p.evaluate(()=>[spDialog.scrollWidth-spDialog.clientWidth,spBody.scrollWidth-spBody.clientWidth,
+  spDialog.getBoundingClientRect().right-innerWidth,spNext.getBoundingClientRect().bottom-innerHeight]);
+ assert(dims.every(x=>x<=1),name+' dialog overflow '+dims);
+ if(tag)await p.screenshot({path:tag+'/'+w+'-'+name+'.png'});
+};
+await dialogShot('automatic');
+await p.uncheck('#spAuto');assert(await p.isEnabled('#spEnd'));await p.click('#spBack');await dialogShot('programs');
+await p.click('#spNext');await p.fill('#spName','면접 실전 캠프');await p.fill('#spLabel','1기');
+await p.fill('#spStart','2027-02-01');await p.fill('#spEnd','2027-01-31');
+await p.click('#spNext');assert(await p.isVisible('#spForm'));assert(!(await p.locator('#spEnd').evaluate(el=>el.validity.valid)));
+await p.fill('#spEnd','2027-02-14');
+assert.equal(await p.innerText('#spDays'),'14일');
+await p.check('#spCourses input');await p.selectOption('#spAdd','r1');await p.selectOption('#spAdd','r3');
+assert.equal(await p.locator('#spPicked button').count(),2);
+assert.equal(await p.locator('#spAdd option[value=r2]').count(),0);
+await p.check('#spRows input[value=x6]');await p.fill('#spQuery','member9@example.org');
+await p.check('#spRows input[value=x8]');await p.fill('#spQuery','');await p.click('#spOnly');assert.equal(await p.locator('#spRows input').count(),2);
+await p.evaluate(()=>spBody.scrollTop=0);await dialogShot('settings');
+await p.click('#spNext');assert.match(await p.innerText('#spReview'),/2명 추가/);await dialogShot('review');
+await p.click('#spBack');await p.click('#spNext');await p.click('#spNext');
+await p.waitForSelector('#spDialog',{state:'hidden'});assert.deepEqual(await ids(),['x6','x8']);
+await p.click('#spManage');await p.click('#spPicked [data-remove=r1]');await p.uncheck('#spRows input[value=x6]');await p.click('#spNext');
+assert.match(await p.innerText('#spReview'),/1명 제외/);await p.click('#spNext');
+await p.waitForSelector('#spDialog',{state:'hidden'});assert.deepEqual(await ids(),['x8']);await p.click('#mrReset');
+
 await p.fill('#search','no-match-4827');assert.deepEqual(await ids(),[]);
 await p.fill('#search','member1@example.org');assert.deepEqual(await ids(),['x0']);
 await p.fill('#search','010-0000-4827');assert.deepEqual(await ids(),['x0']);
