@@ -93,10 +93,8 @@ body:has(#wiCamera[open]){overflow:hidden}
 .wi-types{display:flex;border-radius:12px;background:#eff3f9;gap:3px;padding:4px;margin:12px 0}
 .wi-types button{flex:1;padding:7px 2px;background:none;border:0;letter-spacing:-.03em;color:#435472}
 .wi-types button[aria-pressed=true]{background:#1b3a6b;color:white}
-.wi #wiWords{margin:0 0 6px;min-height:94px;line-height:1.5}
-.wi-cues #wiLength{width:auto}
 #wiPick,#wiPractice{width:100%;display:flex;align-items:center;justify-content:center;gap:6px}
-#wiPractice{margin-top:10px}
+#wiPractice{margin-top:14px;padding:14px 8px;font-size:16px;border-radius:12px}
 #wiFilename{margin:8px 0;text-align:center}
 #wiPreview{width:100%;max-height:270px;object-fit:contain;background:#eef2f8;border-radius:8px}
 .wi-step{display:flex;align-items:center;justify-content:center;gap:8px;font-variant-numeric:tabular-nums}
@@ -105,14 +103,6 @@ body:has(#wiCamera[open]){overflow:hidden}
 #wiLevel{width:100%;accent-color:#6be6ad}
 #wiCamera .wi-controls button{padding:8px 12px}
 #wiCamera .wi-frame{overflow:hidden}
-#wiCamera.wi-answering #wiLive{opacity:0;pointer-events:none}
-#wiReference{outline:none;position:absolute;inset:0;background:#fff;color:#172b49;display:grid;place-items:center;padding-top:54px;overflow:hidden}
-#wiPage{display:block;position:absolute;inset:54px 0 0;width:100%;height:calc(100% - 54px);object-fit:contain;touch-action:pan-y}
-#wiText{font-size:clamp(23px,min(4vw,7dvh),46px);font-weight:750;letter-spacing:-.035em;line-height:1.6;white-space:pre-line;text-align:center;padding:12px 6%;width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain}
-#wiText.wi-long{font-size:clamp(19px,3.3vw,30px);text-align:left;line-height:1.72;font-weight:600}
-#wiCamera.wi-answering .wi-livebar{inset:0 0 auto;height:54px;padding:0 16px;background:#f2f5fa;color:#172b49;border-bottom:1px solid #dae2ee}
-#wiCamera.wi-answering .wi-livebar>*{background:none;padding:0}
-#wiCamera.wi-answering #wiCount{inset:0 calc(50% - 22px) auto;width:44px;height:44px;top:5px;background:#1b3a6b;border-radius:50%;font-size:28px}
 @media (orientation:landscape) and (max-height:550px){
   #wiCamera .wi-controls{min-height:0;overflow:auto;justify-content:safe center;gap:6px;padding:8px 10px}
   #wiCamera .wi-controls p{font-size:13px}
@@ -121,7 +111,6 @@ body:has(#wiCamera[open]){overflow:hidden}
   #wiCamera #wiPager{font-size:13px}
   #wiCamera #wiPager button{padding:0}
   #wiCamera #wiLive,#wiCamera #wiTest{height:100%}
-  #wiCamera #wiText{position:absolute;top:54px;bottom:0;align-content:safe center}
 }
 @media(max-height:350px) and (orientation:landscape){
   #wiCamera .wi-controls p{font-size:12px;line-height:1.25}
@@ -130,3 +119,63 @@ body:has(#wiCamera[open]){overflow:hidden}
 .wi .wi-sharing{display:grid;gap:3px;padding:12px 14px;margin:14px 0 10px;border:1px solid #c4d8f2;border-radius:12px;box-shadow:0 2px 0 #deebfa;background:#f1f7ff;color:#193f74;line-height:1.5}
 .wi .wi-sharing strong{font-size:15px;letter-spacing:-.035em}
 .wi .wi-sharing span{font-size:13px;color:#415d7e}
+
+.wi-answer-field{margin:14px 0 8px}
+.wi .wi-answer-field textarea{margin-top:8px;min-height:100px}
+.wi .wi-answer-field .wi-question{min-height:0;line-height:1.45;background:#f5f8fc;border-color:#e1e8f2;padding:9px 10px;field-sizing:content}
+.wi-cues :is(input,select){width:100%;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:white;border:1px solid #cdd7e5;padding:10px;border-radius:9px;margin:6px 0 0}
+.wi-cues .wi-heading{margin:14px 0 6px;border-top:1px solid var(--border-soft);padding-top:12px}
+.wi-heading button{padding:8px 12px;font-size:14px}
+#wiOutline{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin-top:10px}
+#wiOutline>div{background:#f5f8fc;border-radius:12px;padding:10px 12px 12px;min-width:0}
+#wiOutline b{display:block;font-size:14px;color:#34567d}
+#wiOutline .wi-key{font-weight:700;color:#1b3a6b}
+#wiHint:not(:empty){margin-top:8px;color:#934408}
+#wiCamera .wi-controls #wiNext{background:white;color:#193861;border:1px solid white}
+.wi #wiCamera.wi-answering{--side:14.5%;position:fixed;inset:0;display:block;width:100vw;max-width:none;height:100dvh;max-height:100dvh;margin:0;padding:0;background:#ecf1f7;border-radius:0;overflow:hidden;color:#142e51}
+#wiCamera.wi-answering .wi-frame{display:block;position:absolute;inset:0;height:100%;background:transparent;min-height:0}
+#wiCamera.wi-answering #wiLive{position:absolute;left:0;top:0;width:var(--side);height:auto;aspect-ratio:16/9;object-fit:contain;border-radius:0 0 8px 0;pointer-events:none;z-index:2}
+#wiReference,#wiResults{position:absolute;inset:0;margin:auto;width:71%;height:auto;aspect-ratio:16/9;max-height:100%;background:white;color:#172b49;display:grid;place-items:center;outline:none;container-type:inline-size}
+#wiPage{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none}
+#wiReference:has(#wiPage:not([hidden])){aspect-ratio:auto;height:100%}
+#wiText{display:flex;width:100%;height:100%;align-items:stretch;overflow:hidden;justify-content:center;padding:5% 0;letter-spacing:-.025em;line-height:1.3}
+#wiText:has(>div+div){height:auto;align-self:center;padding-block:1.4%}
+#wiText:has(>div+div) strong{max-width:100%;overflow-wrap:anywhere}
+#wiText>div{display:flex;flex:1;flex-direction:column;justify-content:flex-start;width:50%;min-width:0;padding:0 3.4%;gap:1.75cqw;font-size:clamp(12px,2.36cqw,32px);font-weight:500;word-break:keep-all}
+#wiText>div+div{border-left:1px solid #cedbec}
+#wiText>div:only-child{justify-content:center;width:100%;text-align:center;font-size:clamp(15px,3.2cqw,46px);gap:1.6cqw}
+#wiText span{font-weight:700;color:#48678e;font-size:clamp(12px,2.08cqw,28px);white-space:pre-wrap}
+#wiText strong{color:#173f78;font-size:1.5em;line-height:1.2;margin-bottom:1cqw;letter-spacing:-.045em}
+#wiText>div:only-child strong{font-size:1.55em}
+#wiCamera.wi-answering .wi-livebar{inset:4% 0 auto auto;width:var(--side);flex-direction:column;gap:3px;text-align:center}
+#wiCamera.wi-answering .wi-livebar>*{background:none;color:#1b3a6b;padding:0;font-size:clamp(12px,1.6vw,20px)}
+#wiCamera.wi-answering .wi-livebar b{font-size:clamp(18px,3vw,42px)}
+#wiCamera.wi-answering #wiCount{inset:0;background:#07132542;color:white;font-size:clamp(50px,20dvh,148px);text-shadow:0 1px 12px #0d284a66}
+#wiCamera.wi-answering .wi-controls{position:absolute;inset:auto 0 0 auto;display:grid;grid-template-columns:100%;padding:0 .65vw max(2vh,env(safe-area-inset-bottom));width:var(--side);gap:8px;overflow:visible}
+#wiCamera.wi-answering #wiTip{display:none}
+#wiCamera.wi-answering .wi-controls button,#wiCamera #wiSpot{white-space:normal;word-break:keep-all;letter-spacing:-.035em;font-size:clamp(12px,1.55vw,16px);min-height:36px;padding:5px 1px;border-radius:9px;width:100%;min-width:0}
+#wiCamera.wi-answering button:not(#wiStart,#wiTry,#wiStop),#wiCamera #wiSpot{color:#1b3a6b;background:white;border-color:#b0c3d9}
+#wiCamera.wi-answering :is(#wiStart,#wiTry){background:#1b3a6b;border-color:#1b3a6b;color:white;font-weight:700}
+#wiCamera.wi-answering #wiPager{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:14px;text-align:center}
+#wiCamera #wiPager span{grid-column:span 2;grid-row:1}
+#wiCamera.wi-answering #wiPager button{font-size:20px}
+#wiGazeMenu{display:grid;gap:8px;min-width:0;grid-template-columns:100%}
+#wiGazeMenu label{font-size:13px;text-align:center;margin:0;color:#1b3a6b}
+#wiCamera #wiSpot{font-size:16px}
+#wiTarget{position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;border:4px solid white;background:#2068cc;box-shadow:0 0 0 2px #2068cc;pointer-events:none}
+#wiTarget.wi-lens{position:fixed;top:12px!important}
+#wiResults{aspect-ratio:auto;height:100%;padding:10px;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));overflow:auto;align-content:safe center}
+#wiResults>div{width:100%;font-size:14px}
+#wiCamera #wiResults video{width:100%;height:auto;max-height:36dvh}
+#wiCamera.wi-gazing #wiPager{display:none}
+#wiCamera.wi-answering .wi-livebar span:before{display:none}
+#wiCamera.wi-answering:has(#wiStop:not([hidden])) .wi-livebar span:before{display:inline-block}
+@media(max-height:400px){
+  #wiGazeMenu label{display:none}
+  #wiCamera.wi-answering .wi-controls,#wiGazeMenu{gap:5px}
+  #wiCamera.wi-answering .wi-controls button{min-height:32px}
+}@media(max-width:730px){
+  #wiText>div{gap:1cqw;line-height:1.17;padding:0 2%}
+  #wiText{padding:2.5% 0}
+  #wiText strong{font-size:1.25em}
+}
