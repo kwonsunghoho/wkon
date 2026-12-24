@@ -14,7 +14,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   try{
    p.setDefaultTimeout(5200);
    let role=0,failOnce=false;
-   await p.clock.setFixedTime(new Date('2027-05-06T15:00:00+09:00'));
+   await p.clock.install({time:new Date('2027-05-06T15:00:00+09:00')});
    p.on('pageerror',e=>errors.push(e.stack||e.message));
    p.on('dialog',d=>d.accept());
 
@@ -46,8 +46,17 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
   }
  }
  for(const i of [0,1,2,3]){
-  await req(i,'work_save',{type:'task',title:i===3?'보이스 과제 피드백':'다음 주 시간표 확인',body:'테스트',assignees:[staff[i]],due_date:d,due_time:'18:00'});
+  await req(i===3?0:i,'work_save',{type:'task',title:i===3?'보이스 과제 피드백':'다음 주 시간표 확인',body:'테스트',assignees:[staff[i]],due_date:d,due_time:'18:00'});
  }
+ // 운영자가 배정한 업무를 시간표에 따로 등록하지 않아도 담당자에게만 표시해야 한다.
+ const assign=(title,due_date,due_time,assignee=3)=>req(0,'work_save',{
+  type:'task',title,body:'달력 연동 확인',assignees:[staff[assignee]],due_date,due_time
+ });
+ await assign('모의 면접 질문 정리',d,'20:30');
+ await assign('수업안 검토','2027-05-11','16:00');
+ await assign('기출 정리','2027-05-19','19:00');
+ await assign('영상 검토','2027-05-25','19:30');
+ await assign('동료 업무','2027-05-10','14:00',1);
  await p.exposeFunction('localCall',async (name,a)=>{
     try{
      if(failOnce&&a.p_action==='schedule_list'){failOnce=false;return {error:{message:'test_error'}};}
@@ -71,9 +80,28 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
 for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    role=idx;
    await p.goto(base+'admin.html');await p.waitForURL('**/operations.html#calendar');await p.waitForSelector('#calHome .grid');
+   const cell=day=>p.locator('#calHome [data-cal-date="'+day+'"]');
+   const mark=day=>cell(day).locator('.due-mark');
+   const due=p.locator('#calHome .todo [data-work]');
+   assert.equal(await due.count(),idx===3?2:1);
+   assert.equal(await mark('2027-05-10').count(),idx===1?1:0);
+   assert.equal(await mark('2027-05-11').count(),idx===3?1:0);
+   assert.equal(await cell(d).locator('.marks .chip').count(),1);
+   if(idx===3){
+    assert.match(await cell(d).getAttribute('aria-label'),/내 업무 마감 2건/);
+    assert.match(await due.first().innerText(),/18:00 마감/);
+    assert.match(await due.last().innerText(),/20:30 마감/);
+    assert.doesNotMatch(await p.innerText('#calHome'),/동료 업무/);
+   }
    for(const w of [1280,375,768,320]){
     await p.setViewportSize({width:w,height:w===375?812:900});
     await shot('dash-'+label+w);
+    assert.ok(await mark(d).isVisible());
+    assert.equal(await mark(d).evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+    assert.equal(await p.locator('#calHome .due-mark').evaluateAll(nodes=>nodes.every(el=>{
+     const a=el.getBoundingClientRect(),b=el.closest('.day').getBoundingClientRect();
+     return a.left>=b.left-1&&a.right<=b.right+1&&a.bottom<=b.bottom+1;
+    })),true);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(await p.locator('#calHome nav button').allTextContents(),['일정','수업','업무','상담','전체']);
    }
@@ -90,9 +118,12 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    await p.click('#calHome .flag');await p.waitForSelector('.cal-conflict');
    assert.match(await p.innerText('.cal-conflict'),/30분/);await done();
    await p.click('#calHome [data-cal=self]');
+   assert.ok(await mark(d).isVisible());
    if(idx===3)assert.equal(await p.locator('#calHome .entry:has-text("정규반 등록 상담")').count(),0);
    await p.click('#calHome [data-cal=team]');
    await p.click('#calHome [data-cal=week]');assert.equal(await p.locator('#calHome .day').count(),7);
+   assert.ok(await mark(d).isVisible());
+   if(idx===3)await shot('week-teacher375');
    await p.click('#calHome [data-cal=week]');await p.click('[data-cal-date="2027-05-07"]');
    await p.click('#calHome .new');await p.click('[data-add=event]');
    assert.equal(await p.inputValue('#opEventForm [name=start]'),'2027-05-07');
@@ -104,7 +135,9 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    await p.click('[data-cal=jobs]');await p.waitForSelector('#calHome',{state:'hidden'});
    await p.goBack();await p.waitForSelector('#calHome [data-cal-date="2027-05-07"][aria-pressed=true]');
    await p.click('[data-cal-date="2027-05-06"]');
-   await p.click('#calHome [data-work]');await p.waitForSelector('#opsDialog[open]');await done();
+   await due.first().click();await p.waitForSelector('#opsDialog[open] .job-detail');
+   if(idx===3)assert.match(await p.innerText('#opsDialogTitle'),/보이스 과제 피드백/);
+   await done();
    await p.click('#calHome .entry:has-text("보이스 수업")');await p.click('#opEditEvent');await p.waitForSelector('#opEventForm');await done();
    await p.click('#calHome .entry:has-text("객실 정규반")');
    await p.waitForSelector('#opsDialog[open]');
@@ -112,6 +145,40 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    await p.click('[data-cal=all]');await p.click('#calResults a[href="#schedule"]');
    await p.waitForSelector('.wk-top');await p.click('#staffNav a[href$="#calendar"]');await p.waitForSelector('#calHome .grid');
    if(idx===3){
+    // 다른 기기에서 바꾼 업무가 별도의 일정 등록이나 새로고침 없이 반영되는지 확인한다.
+    const tick=async()=>{await p.clock.fastForward(60500);};
+    const current=async title=>(await op(0,'work_list',{})).items.find(w=>w.title===title);
+    const title='운영 공지 검토',oldDay='2027-05-17',newDay='2027-05-24';
+    const update=async (day,owner)=>{
+     const {id,revision}=await current(title);
+     await req(0,'work_save',{id,revision,type:'task',title,body:'배정 변경',assignees:[staff[owner]],due_date:day,due_time:'21:00'});
+    };
+    await assign(title,oldDay,'17:00');
+    await tick();await mark(oldDay).waitFor({state:'visible'});
+    await cell(oldDay).click();
+    assert.equal(await due.count(),1);
+    assert.match(await due.first().innerText(),/17:00 마감/);
+    assert.equal(await p.locator('#calHome .none').count(),0);
+    await update(newDay,3);
+    await tick();await mark(newDay).waitFor({state:'visible'});
+    assert.equal(await mark(oldDay).count(),0);
+    await cell(newDay).click();
+    assert.match(await due.first().innerText(),/21:00 마감/);
+    await update(newDay,1);await tick();await mark(newDay).waitFor({state:'detached'});
+    await update(newDay,3);await tick();await mark(newDay).waitFor({state:'visible'});
+    const record=await current(title);
+    await req(0,'work_archive',{id:record.id,revision:record.revision,note:'등록 오류'});
+    await tick();await mark(newDay).waitFor({state:'detached'});
+    const pending=await current('수업안 검토');
+    await op(3,'work_detail',{id:pending.id});
+    await req(3,'work_confirm',{id:pending.id,revision:pending.revision});
+    await req(3,'work_transition',{id:pending.id,revision:pending.revision+1,to:'doing'});
+    await req(3,'work_transition',{id:pending.id,revision:pending.revision+2,to:'done'});
+    await tick();await mark('2027-05-11').waitFor({state:'detached'});
+    await cell(d).click();
+    assert.equal(await due.count(),2);
+    assert.match(await p.innerText('#calHome .flag'),/30분/);
+    console.log('담당자 자동 표시·기한 이동·재배정·보관·완료·시간 충돌 분리 통과');
     failOnce=true;await p.click('[data-cal=next]');
     await p.waitForSelector('#opsContent:has-text("불러오지 못했습니다")');await p.click('#opsRefresh');
     await p.waitForSelector('#calHome .grid');await p.click('[data-cal=today]');

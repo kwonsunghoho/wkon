@@ -5,13 +5,35 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
  const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';
 
  const kinds=['수업','상담','업무','휴무'],shifts={off:'휴무',field:'외근',trip:'출장',early:'탄력근무'};
- let week=false,personal=false,items=[],byDate,alerts=[];
+ let week=false,personal=false,items=[],byDate,deadlines,alerts=[];
  const fmt=t=>t?.slice(0,5)||'';
  const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
  const weekday='일월화수목금토';
  const allowedClass=()=>S.teacher||S.plan_class||S.register;
+ // 시간표에 복사하지 않고 현재 담당자의 남은 업무를 마감일별로 묶는다.
+ const dueTime=w=>fmt(w.due_time)||'23:59';
+ function myDeadlines(list){
+  return list.filter(w=>w.assignee_id===S.me&&w.type==='task'&&w.due_date&&!w.archived_at&&w.status!=='done')
+   .sort((a,b)=>dueTime(a).localeCompare(dueTime(b))||a.title.localeCompare(b.title,'ko')||a.id.localeCompare(b.id));
+ }
+ function syncDeadlines(list){
+  const signature=rows=>JSON.stringify(myDeadlines(rows).map(w=>[w.id,w.due_date,w.due_time,w.title]));
+  const changed=signature(list)!==signature(S.items);
+  S.items=list;
+  if(!changed)return;
+  const focus=host.contains(document.activeElement)?document.activeElement.dataset:null;
+  paint();
+  if(focus){
+   const attr=['cal','calDate','work','event','cover'].find(key=>focus[key]);
+   if(attr)Array.from(host.querySelectorAll('button')).find(el=>el.dataset[attr]===focus[attr])?.focus({preventScroll:true});
+  }
+ }
  function collect(){
-  items=[];byDate=new Map();
+  items=[];byDate=new Map();deadlines=new Map();
+  for(const w of myDeadlines(S.items)){
+   if(!deadlines.has(w.due_date))deadlines.set(w.due_date,[]);
+   deadlines.get(w.due_date).push(w);
+  }
   const add=x=>{
    if(personal&&!x.mine)return;
    x.index=items.length;items.push(x);
@@ -57,16 +79,24 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
   const rows=byDate.get(S.date)||[],rest=U.restDay(S.date);
   alerts=conflicts(rows);
   const hit=alerts[0];
-  const tasks=S.items.filter(w=>w.assignee_id===S.me&&!w.archived_at&&w.status!=='done'&&w.due_date===S.date&&w.type!=='notice')
-   .sort((a,b)=>(a.due_time||'23:59').localeCompare(b.due_time||'23:59'));
-  return '<div class="flex"><h2>'+E(dateLabel(S.date))+'</h2><div class="smallrow"><span class="muted">'+(personal?'내 일정':'팀 전체')+' '+rows.length+
-   '건</span><button class="new" data-cal="add">＋ 등록</button></div></div>'+
+  const tasks=deadlines.get(S.date)||[];
+  const summary=tasks.length?((rows.length?'일정 '+rows.length+'건 · ':'')+'<b class="due-count">마감 '+tasks.length+'건</b>'):(personal?'내 일정':'팀 전체')+' '+rows.length+'건';
+  return '<div class="flex"><h2>'+E(dateLabel(S.date))+'</h2><div class="smallrow"><span class="muted">'+summary+
+   '</span><button class="new" data-cal="add">＋ 등록</button></div></div>'+
+   (tasks.length?'<section class="todo k2" aria-label="내 업무 마감">'+tasks.map(w=>
+    '<button type="button" class="due-row" data-work="'+E(w.id)+'"><span>'+E(dueTime(w))+' 마감</span><strong>'+E(w.title)+'</strong>'+icon(5)+'</button>'
+   ).join('')+'</section>':'')+
    (rest?'<p class="holiday">'+E(rest)+'</p>':'')+
    (hit?'<button class="flag" data-cal="conflict">'+E(name(hit.id))+' · '+E(kinds[hit.x.k])+' 및 '+E(kinds[hit.y.k])+' '+hit.duration+'분 겹침'+
     (alerts.length>1?' 외 '+(alerts.length-1)+'건':'')+'　›</button>':'')+
-   (rows.map(eventLine).join('')||'<p class="none">등록된 일정이 없어요.</p>')+
-   (tasks.length?'<div class="todo"><div class="flex"><h3>'+(S.date===U.today()?'오늘':'이날')+' 마감　'+tasks.length+'건</h3><small>내 업무</small></div>'+
-   tasks.map(w=>'<button class="entry" data-work="'+E(w.id)+'"><span><strong>'+E(w.title)+'</strong><small>'+E(fmt(w.due_time)||'23:59')+' 마감</small></span>'+icon(5)+'</button>').join('')+'</div>':'');
+   (rows.map(eventLine).join('')||(tasks.length?'':'<p class="none">등록된 일정이 없어요.</p>'));
+ }
+ function dueMark(tasks){
+  if(!tasks.length)return '';
+  const text=tasks.length===1?tasks[0].title:tasks.length+'건';
+  const tip=tasks.map(w=>dueTime(w)+' 마감 · '+w.title).join('\n');
+  return '<span class="due-mark k2" title="'+E(tip)+'"><b>마감</b><span>'+E(text)+'</span>'+
+   (tasks.length>1?'<b class="due-total">'+(tasks.length>99?'99+':tasks.length+'건')+'</b>':'')+'</span>';
  }
  function cells(d){
   const m=d.getMonth(),y=d.getFullYear(),start=new Date(y,m,1);
@@ -75,13 +105,14 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
   const today=U.today();
   return [...weekday].map((w,i)=>'<div class="wd '+(i<2?'off':'')+'">'+w+'</div>').join('')+
    Array.from({length:count},(_,j)=>{
-    const day=U.shift(first,j),t=U.parseYmd(day),rows=byDate.get(day)||[],max=week?6:2;
+    const day=U.shift(first,j),t=U.parseYmd(day),rows=byDate.get(day)||[],tasks=deadlines.get(day)||[];
+    const max=(week?6:2)-(tasks.length?1:0);
     const rest=U.restDay(day)==='정기 휴무'?'':U.restDay(day);
     const styles=[t.getDay()<2?'off':'',day===S.date?'sel':'',day===today?'now':'',t.getMonth()!==m?'out':''].join(' ');
     const dots=[...new Set(rows.map(x=>x.k))];
-    return '<button aria-pressed="'+(day===S.date)+'" aria-label="'+E(dateLabel(day))+' 일정 '+rows.length+'건" class="day '+styles+'" data-cal-date="'+day+'">'+
+    return '<button aria-pressed="'+(day===S.date)+'" aria-label="'+E(dateLabel(day))+' 일정 '+rows.length+'건'+(tasks.length?', 내 업무 마감 '+tasks.length+'건':'')+'" class="day '+styles+'" data-cal-date="'+day+'">'+
      '<span class="num">'+t.getDate()+'</span>'+(conflicts(rows).length?'<span class="warn">겹침</span>':'')+
-     '<span class="marks">'+(rest?'<span class="chip k3">'+E(rest)+'</span>':'')+
+     dueMark(tasks)+'<span class="marks">'+(rest?'<span class="chip k3">'+E(rest)+'</span>':'')+
      rows.slice(0,max).map(x=>'<span class="chip k'+x.k+'" title="'+E(x.title)+'">'+E(x.title)+'</span>').join('')+
      (rows.length>max?'<span class="more">+'+(rows.length-max)+'건</span>':'')+'</span>'+
      '<span class="dots">'+dots.map(k=>'<i class="k'+k+'"></i>').join('')+'</span></button>';
@@ -187,5 +218,5 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
   bell.setAttribute('aria-label','업무 알림 '+n+'건');
   bell.innerHTML='알림'+(n?' <b>'+n+'</b>':'');
  }
- return {paint,updateBell};
+ return {paint,updateBell,syncDeadlines};
 };

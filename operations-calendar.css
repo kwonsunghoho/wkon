@@ -68,9 +68,19 @@ body.cal-active #hubAlerts:not(:empty){max-width:1400px;margin:12px auto;padding
 #calHome .entry svg{margin-left:auto;color:#7f91a8;width:16px}
 #calHome .time{font-variant-numeric:tabular-nums;font-weight:700;color:#203c60}
 #calHome .time small{font-weight:450}
-#calHome .todo{padding-top:18px;border-top:1px solid #dfe5ee;margin-top:17px}
-#calHome .todo .entry{padding:12px 0 2px}
-#calHome .todo .entry:before{background:transparent;height:15px;width:15px;border-radius:4px;border:1.5px solid #adb9ca}
+/* 보라색 마감 표시는 시간 예약과 분리하고 숨은 일정 수에 포함하지 않는다. */
+#calHome .due-mark{display:flex;align-items:center;gap:5px;max-width:100%;width:100%;font-size:12.5px;color:var(--ink);background:var(--bg);padding:3px 5px;border-radius:4px;text-align:left}
+#calHome .due-mark b{font-weight:750;flex:none}
+#calHome .due-mark span{min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#calHome .due-total{display:none}
+@media(min-width:731px){#calHome .due-mark b:first-child{padding-right:5px;border-right:1px solid #d7c5f3;line-height:1}}
+#calHome .due-count{color:#7143ad;font-weight:690}
+#calHome .todo{margin-top:14px;padding:0 12px;border-radius:9px;background:#f7f3ff}
+#calHome .due-row{display:flex;align-items:center;width:100%;min-height:46px;padding:10px 0;gap:11px;text-align:left}
+#calHome .due-row+.due-row{border-top:1px solid #e6dcf8}
+#calHome .due-row span{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px;font-weight:680;color:var(--ink)}
+#calHome .due-row strong{font-size:14.5px;line-height:1.4;overflow-wrap:anywhere;font-weight:680}
+#calHome .due-row svg{flex:none;margin-left:auto;width:16px;color:var(--ink)}
 #calHome .week .day{min-height:230px}
 #calHome .more{color:#4f6480;font-size:12px;padding:2px 4px}
 #calHome .none{color:#73849a;margin-top:18px}
@@ -130,7 +140,14 @@ body.cal-active #hubAlerts:not(:empty){max-width:1400px;margin:12px auto;padding
 #calHome .panel{margin-top:5px;padding-top:12px}
 #calHome .entry{padding:8px 0}
 #calHome .new{padding:5px 9px}
-#calHome .todo{margin-top:12px}
+#calHome .todo{margin-top:11px}
+#calHome .due-row{min-height:44px}
+#calHome .day:has(.due-mark){gap:2px;padding-bottom:5px}
+#calHome .due-mark{order:1;justify-content:center;gap:2px;width:auto;background:#eee5fc;color:#6436a1;border-radius:5px;padding:1px 5px;font-size:11px;line-height:15px;letter-spacing:-.03em}
+#calHome .due-mark span{display:none}
+#calHome .due-mark .due-total{display:block;font-variant-numeric:tabular-nums}
+#calHome .day .due-mark:has(.due-total){padding-inline:3px;letter-spacing:-.06em}
+#calHome .day .dots:empty{display:none}
 }
 
 #calHome button{min-width:0;min-height:0;box-shadow:none}
