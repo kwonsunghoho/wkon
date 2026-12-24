@@ -78,7 +78,7 @@ body>#staffNav.staff-bar nav [data-cal][aria-current]{border-color:#215fd4;color
  #staffNav #staffMenu a{font-size:14px;padding-block:6px}
  #staffNav #staffMenu a svg{width:13px}
 }
-/* 여섯 업무 분류가 하나의 펼침 영역을 공유한다. */
+/* 권한에 따라 표시하는 분류가 하나의 펼침 영역을 공유한다. */
 body>#staffNav.staff-bar nav{gap:clamp(10px,1.4vw,22px)}
 body>#staffNav.staff-bar nav button{gap:5px;font-size:15px}
 body>#staffNav.staff-bar nav button svg:last-child{width:15px;height:15px;transition:transform .16s}
@@ -144,6 +144,8 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
  #staffNav .staff-inner{gap:8px}
  body>#staffNav.staff-bar nav{gap:6px}
  body>#staffNav.staff-bar nav button{min-width:44px;gap:2px;font-size:14px;padding-inline:3px}
+ body>#staffNav.staff-bar nav:has(button:nth-child(7)){gap:3px}
+ body>#staffNav.staff-bar nav:has(button:nth-child(7)) button{padding-inline:1px}
 }
 @media(max-width:730px){
  #staffNav .staff-actions{gap:4px}
@@ -174,6 +176,7 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
  #staffNav.staff-bar .staff-actions .staff-member{max-width:128px}
 }
 @media(max-width:354px){
+ body>#staffNav.staff-bar nav:has(button:nth-child(7)) [data-cal=intake]{font-size:11px}
  #staffNav .staff-logo img{width:58px}
  #staffNav .staff-inner{padding-inline:8px}
  #staffNav.staff-bar .staff-actions [data-cal=bell]{padding-inline:4px;min-width:41px}

@@ -126,7 +126,7 @@ function openGuide(){
 }
 
 const searchBtn='<button data-find aria-label="메뉴 찾기">'+icon('search')+'</button>';
-let popup,staffLinks=[],schoolVisible=true;
+let popup,staffLinks=[],schoolVisible=true,scheduleVisible=false;
 const menuHTML='<aside>'+brand+'<button data-find class="searchbtn">'+icon('search')+'메뉴 찾기<kbd>/</kbd></button><nav aria-label="관리자 메뉴">'+nav(0,4)+'<div class="hr"></div>'+nav(4,8)+'<div class="hr"></div>'+nav(8,10)+'</nav>'+guideButton+'<div class="end"><small id="snWho"></small><button id="logoutBtn">로그아웃</button></div></aside><header class="phone">'+brand+'<div class="phone-tools">'+guideButton+searchBtn+'</div></header><nav class="dock" aria-label="주요 업무">'+nav(0,4,true)+go('menu',icon('grid')+'전체')+'</nav>';
 // 전용 업무 페이지에서 강사와 직원의 기존 권한은 그대로 둔다.
 if(desk){
@@ -328,7 +328,8 @@ function bindWonderLog(profile){
 }
 function search(input){
  const norm=s=>s.toLowerCase().replace(/[\s·]/g,'');
- const entries=groups.flatMap(([name,,items])=>items.map(([r,label,keywords])=>[r,label,name,keywords||'']));
+ const entries=groups.flatMap(([name,,items])=>items.map(([r,label,keywords])=>[r,label,name,keywords||'']))
+  .filter(([id])=>id!=='ops'||scheduleVisible);
  const results=[...staffLinks,...entries.filter(([id])=>schoolVisible||id!=="academy-desk.html"),...extra,...wonderSections.flatMap(([,section,,items])=>items.map(([r,label,words])=>[r,label,'원더몬크 · '+section,words])),...ops].filter(([,name,h,k])=>norm(name+h+(k||'')).includes(norm(input)));
  el('#opsSearch .results').innerHTML=results.map(([r,label,name])=>go(r,'<span>'+label+(name===label?'':'<br><small>'+name+'</small>')+'</span>'+arr)).join('')||'<p>검색한 메뉴가 없습니다.</p>';
 }
@@ -375,13 +376,13 @@ async function mountDesk(){
 
 function staffHome(profile,d){
  if(!d||typeof d.plan_class!=='boolean')return;
- const pages={home:[],classes:[],jobs:[],intake:[],members:[],manage:[]};
+ const pages={office:[],classes:[],jobs:[],intake:[],members:[],manage:[]};
  const add=(key,label,to,words='')=>{
   const [tab,focus]=to.split('/');
   const url='admin.html?tab='+tab+(focus?'&amp;focus='+(focus==='upload'?'challenge-upload':focus):'');
   pages[key].push([label,url,to,words]);
  };
- const bucket={today:'home',wonder:'classes',rounds:'classes',members:'members',apps:'intake'};
+ const bucket={today:'office',wonder:'classes',rounds:'classes',members:'members',apps:'intake'};
  const names={members:'전체 회원',wonder:'원더몬크',apps:'신청 · 결제',rounds:'챌린지'};
  for(const [label,,items] of groups){
   const id=items[0][0];
@@ -407,7 +408,7 @@ function staffHome(profile,d){
  add('manage','스터디 관리','community/studies');
  add('manage','자료 등록','labfiles/form');
  add('manage','후기 승인','reviews/pending');
- pages.jobs.push(['인재 채용','talent-admin.html']);
+ pages.office.push(['인재 채용','talent-admin.html']);
  add('manage','관리자 전체 메뉴','menu');
  window.StaffNav?.admin(d,profile,pages,openSearch,openGuide,desk||'today');
  const school=d.plan_class||d.register||d.teacher;
@@ -423,11 +424,13 @@ function staffHome(profile,d){
  if(d.teacher)staffLinks.push(['academy-desk.html','과제·피드백','내 업무','담당 수업 제출물']);
  if(!d.allowed){
   ops.splice(0,ops.length,...ops.filter(([id])=>id!=='operations.html'));
-  document.querySelectorAll('a[href="operations.html"]').forEach(a=>a.hidden=true);
+  document.querySelectorAll('a[href="operations.html"],a[data-route="ops"]').forEach(a=>a.hidden=true);
  }
+ scheduleVisible=d.allowed&&d.schedule===true;
  if(d.allowed){
   document.querySelectorAll('a[data-route="ops"]').forEach(a=>{
-   a.href='operations.html';a.removeAttribute('data-route');
+   if(!scheduleVisible){a.hidden=true;return;}
+   a.href='operations.html#calendar';a.removeAttribute('data-route');
    if(desk==='ops')a.setAttribute('aria-current','page');
   });
   const all=el('#all .tiles:last-of-type');

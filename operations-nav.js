@@ -1,7 +1,8 @@
 // 같은 메뉴에서 화면만 전환한다. 열람과 수정 권한은 기존 서버가 판정한다.
 window.StaffNav=(()=>{
  const host=()=>document.getElementById('staffNav');
- // 일정이 있는 직원은 첫 화면과 후속 화면에서 같은 메뉴를 쓴다.
+ // 일정과 운영 권한은 별도로 확인한다. 분류에 허용된 항목이 없으면 메뉴에서도 뺀다.
+ const sharedBar=d=>d.schedule===true||d.management===true;
  const paths=['M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7M7 14H9M14 14H16M7 17H9','M3 5Q8 3 12 6Q16 3 21 5V20Q16 18 12 21Q8 18 3 20ZM12 6V21','M8 5H4V21H20V5H16M8 3H16V7H8ZM8 14L11 17L16 11','M3 4H21V18H10L5 22V18H3ZM7 9H17M7 13H13','M3 3H10V10H3ZM14 3H21V10H14ZM14 14H21V21H14ZM3 14H10V21H3Z','M9 6L15 12L9 18','M6 6L18 18M18 6L6 18'];
  const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';
  let manager=null,state=null,page='',identity='';
@@ -11,6 +12,7 @@ window.StaffNav=(()=>{
  const hasIntake=d=>(d.intake??d.register)&&d.stage3!==false;
  // 같은 목록에서 권한별 메뉴, 검색 결과와 고정 가능한 바로가기를 만든다.
  paths.push('M6 9l6 6 6-6','M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M16 16l6 6','M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2q0-5 7-5t7 5v2M17 4q5 3 0 6M19 15q3 1 3 6','M12 3l2.9 5.9L21.5 10l-4.8 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.5 10l6.6-1.1Z');
+ paths.push('M4 20V10M10 20V4M16 20V14M22 20H2');
  let sections=[],pinned='',pinKey='',openKey='',hoverTimer,hideTimer,byHover=false;
  const folds=new Map();
  let foldPrefix='';
@@ -23,7 +25,6 @@ window.StaffNav=(()=>{
    if(item[2])return '교육 과정';
    return '정규 수업';
   }
-  if(key==='jobs')return ['#staff','talent-admin.html'].includes(id)?'직원 · 채용':'업무 · 보고';
   if(key==='intake')return ['#sales','creditpay'].includes(id)?'매출 · 크레딧':'상담 · 신청';
   if(key==='members')return ['members/all','members/enrolled','members/short','members/paid'].includes(id)?'회원 목록':'관리 도구';
   if(key==='manage'){
@@ -35,7 +36,7 @@ window.StaffNav=(()=>{
  }
  function destinations(d){
   const groups=[
-   ['home','일정',0,[['팀 달력',ops('calendar'),null,'월간 일정'],['주간표 · 빈자리',ops('schedule'),null,'일정 편집']]],
+   ['home','일정',0,d.schedule===true?[['팀 달력',ops('calendar'),null,'월간 일정'],['주간표 · 빈자리',ops('schedule'),null,'일정 편집']]:[]],
    ['classes','수업',1,[
     ...(hasClass(d)?[['반별 명단',school+'term',null,'반 관리']]:[]),
     ...(d.teacher?[['과제 · 피드백','academy-desk.html'],['학생 화면 ↗','academy.html',null,'내 수업 과제 제출']]:[])
@@ -43,17 +44,20 @@ window.StaffNav=(()=>{
    ['jobs','업무',2,[
     ...(d.work?[['업무 · 공지',ops('work'),null,'내 업무']]:[]),
     ['오늘 업무',ops('today'),null,'검수 미제출'],
-    ...(d.work&&!d.researcher?[['매뉴얼 · 교육',ops('learn')],['성과 · 보고',ops('report')]]:[]),
-    ...(d.staff_admin===true&&d.staff_profiles===true?[['직원 권한',ops('staff')]]:[])
+    ...(d.work&&!d.researcher?[['매뉴얼 · 교육',ops('learn')],['성과 · 보고',ops('report')]]:[])
    ]],
    ['intake',manager?'상담·결제':hasIntake(d)?'상담':'내 실적',3,[
     ...(hasIntake(d)?[['상담 · 등록',school+'intake',null,'접수 반 배정']]:[]),
     ...(d.work?[[(d.sales_all??d.management)?'매출 관리':'내 실적',ops('sales')]]:[])
    ]],
    ['members','회원',9,[]],
+   ['office','운영',11,[]],
    ['manage','사이트',4,d.content?[['홈페이지 편집',ops('content')]]:[]]
   ];
   if(manager)for(const [key,,,list] of groups)list.push(...manager.links[key]||[]);
+  if(d.staff_admin===true&&d.staff_profiles===true){
+   groups.find(([key])=>key==='office')[3].push(['직원 권한',ops('staff')]);
+  }
   for(const [id,,,items] of groups){
    if(id!=='manage')continue;
    const order=['커뮤니티 · 자료','홈페이지','설정 · 기타'];
@@ -139,11 +143,12 @@ window.StaffNav=(()=>{
  function selectedGroup(){
   if(document.getElementById('opsApp')){
    if(page==='calendar'||page==='schedule')return 'home';
+   if(page==='staff')return 'office';
    if(page==='sales')return 'intake';
    return page==='content'?'manage':'jobs';
   }
   if(document.querySelector('main.ac-desk'))return page==='intake'?'intake':'classes';
-  if(location.pathname.endsWith('/talent-admin.html'))return 'jobs';
+  if(location.pathname.endsWith('/talent-admin.html'))return 'office';
   return sections.find(g=>g[3].some(x=>x[2]?.split('/')[0]===page))?.[0]||'manage';
  }
  function current(key){
@@ -241,6 +246,7 @@ window.StaffNav=(()=>{
  }
  function bar(d,key){
   state=d;
+  if(!d.management)manager=null;
   let root=host();
   if(!root){root=document.createElement('header');root.id='staffNav';}
   if(!root.classList.contains('staff-bar')){
@@ -336,11 +342,11 @@ window.StaffNav=(()=>{
   current(key);
  }
  function admin(d,profile,links,find,guide,key){
-  if(!d.allowed||!d.schedule)return;
-  if(d.management&&profile.role==='admin')manager={links,find,guide};
+  if(!d.allowed||!sharedBar(d))return;
+  manager=d.management===true&&profile.role==='admin'?{links,find,guide}:null;
   owner(profile.id);
   identity=profile.name;
-  const initial=document.getElementById('opsApp')?location.hash.slice(1)||'calendar':
+  const initial=document.getElementById('opsApp')?location.hash.slice(1)||(d.schedule?'calendar':'today'):
    document.querySelector('main.ac-desk')?(location.hash==='#intake'?'intake':'class'):key;
   bar(state||d,page||initial);
   // 먼저 연 전체 메뉴에도 뒤늦게 확인된 관리자 권한을 반영한다.
@@ -364,7 +370,7 @@ window.StaffNav=(()=>{
   const active=({content:'today',schedule:personal?'schedule':'today',report:'work',learn:'work',staff:'work',term:'class',intake:personal?'sales':'intake'})[key]||key;
   main.dataset.workspace=personal?'personal':'office';
   main.dataset.section=key==='intake'?'intake':active;
-  if(d.schedule){
+  if(sharedBar(d)){
    const heading=main.querySelector('.ops-heading h1');
    if(heading)heading.textContent=key==='work'?'업무':'학원 운영';
    bar(d,key);return;
