@@ -89,7 +89,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
     // 실제 인증 코드와 외부 요청은 불러오지 않는다.
     if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};window.MONC={requireAdmin:async()=>({name:'검수 담당자',role:'admin'}),requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 담당자',role:'admin'}),sb:{rpc:window.localCall,auth:{onAuthStateChange(){}}}};`});
-    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio)\.js|monc-hub\.(js|css)|operations(-nav|-utils|-slots|-team|-center)?\.(html|js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|wonder-submission.js|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio)\.js|monc-hub\.(js|css)|operations(-nav|-utils|-slots|-team|-center|-calendar)?\.(html|js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|wonder-submission.js|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
     await r.fulfill({path:path.resolve(file)});
    });
    const layout=[];
@@ -100,6 +100,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
      for(const size of [320,360,390,600,768,820,1024,1280,1440,375]){
       await p.setViewportSize({width:size,height:size<600?812:900});
       const bad=await p.evaluate(async()=>{
+       await document.fonts.load('16px MoncDesk');
        await document.fonts.ready;
        const problems=[];
        if(![...document.fonts].some(f=>f.family==='MoncDesk'&&f.status==='loaded'))problems.push('글꼴');
@@ -127,7 +128,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    const show=async selector=>p.waitForSelector(selector,{timeout:8500});
    await ac(0,'set_staff',{course_id:f.course_id,member_id:people[3],enabled:true});
    role=3;
-   await p.goto(base+'admin.html');await p.waitForURL('**/operations.html#today');await show('#staffTop');
+   await p.goto(base+'admin.html');await p.waitForURL('**/operations.html#calendar');await show('#calHome .grid');
    assert.equal(await p.locator('#deskNav').count(),0);
    for(const [idx,key] of [[0,'office'],[2,'staff'],[3,'teacher']]){
     role=idx;

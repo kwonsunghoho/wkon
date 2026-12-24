@@ -2652,7 +2652,7 @@
 <script src="online-course-admin.js?v=20261104-course-delete"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261128-common-reuse"></script>
-  <script src="admin-ui.js?v=20261223-practice"></script>
+  <script src="admin-ui.js?v=20261224-calendar"></script>
   <script src="admin-members.js?v=20261223-4"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
@@ -10034,6 +10034,11 @@
       if (!(await MONC.requireConsent())) return;   // 관리자도 약관 동의(가입 시 1회) 예외 없음
       const access=await MONC.sb.rpc('operations_api',{p_action:'access',p:{}});
       if(access.error||!access.data){alert('직원 권한을 확인하지 못했습니다. 다시 로그인해 주세요.');location.replace('mypage.html');return;}
+      // 운영 홈·회원 관리 등 목적지가 명시된 경우와 브라우저의 복귀 기록을 보존한다.
+      const requested=new URL(location.href).searchParams.get('tab');
+      if(access.data.allowed && access.data.schedule && (access.data.researcher || (!requested && !history.state?.moncAdminView && !location.hash))){
+        location.replace('operations.html#calendar');return;
+      }
       if(access.data.researcher){location.replace(access.data.allowed?'operations.html#today':'mypage.html');return;}
       myProfile = admin;
       const homeHeading=document.querySelector('#opsHome .head');

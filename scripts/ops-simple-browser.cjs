@@ -48,7 +48,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
     if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
     // 실제 인증 코드와 외부 요청은 불러오지 않는다.
     if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${role===4?student:people[role]}"}};window.MONC={requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'검수 담당자',role:'admin'}),sb:{rpc:window.localCall,auth:{onAuthStateChange(){}}}};`});
-    if(!/^(monc-hub\.(js|css)|operations(-nav|-utils|-slots|-team|-center)?\.(html|js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+    if(!/^(monc-hub\.(js|css)|operations(-nav|-utils|-slots|-team|-center|-calendar)?\.(html|js|css)|academy(-desk|-term|-regular|-learning|-log|-guide)?\.(html|js|css)|admin-ui\.(css|js)|media-storage.js|nav\.(js|css)|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
     await r.fulfill({path:path.resolve(file)});
    });
    role=0;
@@ -82,7 +82,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await show('.day-grid a[data-jump-class]');
    await shot('today');
    await p.click('.day-top a[href="#schedule"]');await show('.team-mode');
-   await p.click('#staffNav a[href$="#today"]');await show('.day-grid');
+   await p.click('#staffNav a[href$="#calendar"]');await show('#calHome .grid');
+   await p.click('[data-cal=all]');await p.click('#calResults a[href="#today"]');await show('.day-grid');
    console.log(width,'직원 업무 이어쓰기·통합 일정 통과');
    await p.click('.day-grid a[data-jump-class]');await show('.rs-roster [data-open-book]');
    assert.equal(await p.getAttribute('#ctPick [aria-pressed=true]','data-course-id'),f.course_id);

@@ -137,8 +137,8 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
    assert.equal((await op(newId,'access')).teacher,true);
    assert.equal((await op(newId,'access')).management,false);
    await p.goto(base+'operations.html#content');
-   await p.waitForSelector('#hbForm .hb-add');await p.waitForSelector('.ve-add');
-   assert.equal(await p.isEnabled('.ve-add'),true);
+   await p.waitForSelector('#hbForm .hb-add');await p.waitForSelector('.ve-foot button:enabled');
+   assert.equal(await p.innerText('.ve-foot button'),'목록 새로고침');
    await shot('content');
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    const added=(await list()).find(s=>s.member_id===newId);
