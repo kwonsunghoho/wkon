@@ -42,6 +42,12 @@
 .wi .wi-result{padding:20px;border:1px solid var(--border);border-radius:16px;margin-top:22px}
 .wi-result strong{color:var(--accent-ink);font-size:18px}
 .wi-result p{font-size:15px;margin:10px 0 4px}
+.wi-result .wi-line span{border-radius:20px;background:#edf3fb;color:#244975;font-size:13px;font-weight:700;padding:5px 10px}
+.wi-result .wi-decision{margin-top:16px;padding-top:4px;border-top:1px solid var(--border)}
+.wi-result .wi-decision p{font-size:14px;line-height:1.55;color:#425574}
+.wi-result .wi-decision b{font-size:16px;color:var(--accent-ink)}
+.wi-result #wiFinal{margin-top:12px}
+.wi-remove #wiStatus:empty{display:none}
 .wi-remove{margin-top:16px;border-top:1px solid var(--border)}
 .wi #wiRemove{border:0;background:transparent;color:#a12d35;margin:6px 0 -8px}
 .wi #wiRemove svg{width:17px;height:17px}

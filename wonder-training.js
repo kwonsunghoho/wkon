@@ -124,6 +124,7 @@ async function refresh() {
         : '')) + '</details>';
   const taskRow = (t, submitted = false, primary = false) => '<li><div><strong>' + h(t.title) + '</strong>' +
       '<p class="hint">' + (t.required ? '필수' : '선택') + ' · ' + h(when(t.due_at)) + ' 마감</p>' +
+      (t.video_pending ? '<p class="hint">임시 제출 · 최종 확정 전</p>' : '') +
       (t.challenge ? '<p class="hint">DAY ' + h(t.challenge.day) + ' · ' +
         (t.challenge.at ? '챌린지 제출 자동 반영' : t.submitted_at ? '직접 제출' : t.challenge.mission ? '챌린지에서 한 번만 제출하세요.' : '연결 전 · 직접 제출 가능') + '</p>' : '') + '</div>' +
       (!d.own || t.status !== 'upcoming' ? '<span class="wm-mission-state" data-state="' +
@@ -131,8 +132,10 @@ async function refresh() {
       (t.reason ? '<p class="hint wm-record-reason">' + h(t.reason) + '</p>' : '') +
       (d.own && (t.status !== 'excused' || t.submitted_at) ? '<a class="wm-btn ' + (primary ? 'primary' : 'quiet') +
         ' wm-mission-action" href="' + h(missionUrl(t)) +
-        '" aria-label="' + h(t.title + (submitted ? ' 제출본 보기' : t.fullbody ? ' 영상 올리기' : t.intro ? ' 촬영하기' : ' 미션 열기')) + '">' +
-        (submitted ? '제출본 보기' : t.fullbody ? '영상 올리기' : t.intro ? '촬영하기' : t.challenge?.mission ? '챌린지 열기' : '미션 열기') + '</a>' : '') +
+        '" aria-label="' + h(t.title + (t.video_pending ? ' 임시 영상 확인' : submitted ? ' 제출본 보기' : t.fullbody ? ' 영상 올리기' : t.intro ? ' 촬영하기' : ' 미션 열기')) + '">' +
+        (t.video_pending ? '임시 영상 확인' : submitted ? '제출본 보기' : t.fullbody ? '영상 올리기' : t.intro ? '촬영하기' : t.challenge?.mission ? '챌린지 열기' : '미션 열기') + '</a>' : '') +
+      (d.admin && !d.own && t.reopen_version && !r.refund_state
+        ? '<button class="wm-mission-action" data-reopen-video="' + h(t.id) + '">영상 확정 해제</button>' : '') +
       (d.admin && !r.refund_state
         ? '<button class="wm-mission-action" data-task="' + h(t.id) + '" data-required="' + t.required + '">' +
           (t.required ? '선택 미션으로 변경' : '필수 미션으로 변경') + '</button>' : '') + '</li>';
@@ -178,7 +181,7 @@ async function refresh() {
   const refundStatus = r.refund_state ? label(r.refund_state) : d.eligible ? '승인 대기' : '조건 확인 중';
   stopFeed?.();
   host.innerHTML = d.practice
-    ? '<p class="hint">제출한 영상은 관리자끼리만 볼 수 있어요. 실제 반과 챌린지에는 기록되지 않아요.</p><div id="wmFeed" hidden></div>' + taskSection + reportSection
+    ? '<p class="hint">확정한 영상은 관리자끼리만 볼 수 있어요. 실제 반과 챌린지에는 기록되지 않아요.</p><div id="wmFeed" hidden></div>' + taskSection + reportSection
     : (d.own ? '<div id="wmFeed" hidden></div>' +
     '<section class="wm-training-section"><a class="wm-btn" href="' + h('sojae.html?' + new URLSearchParams({
       category: 'wonder', app, tab: 'archive',
@@ -309,6 +312,19 @@ async function refresh() {
     el.className = 'wm-player';
     await player(el, d.video);
   });
+  for(const button of host.querySelectorAll('[data-reopen-video]')){
+    button.onclick=run(async()=>{
+      const task=d.tasks.find(x=>x.id===button.dataset.reopenVideo);
+      if(!task?.reopen_version || !d.admin || d.own)return;
+      if(!confirm(d.student+' 학생의 '+task.title+' ('+when(task.due_at)+' 마감) 확정을 해제할까요?\n\n학생만 보는 임시 영상으로 돌아갑니다. 반 공유와 연결 과제 인정이 해제되며 다시 확정한 시각으로 지각 여부를 판정합니다.'))return;
+      const {data,error}=await MONC.sb.rpc('academy_api',{p_action:'reopen_video',p:{
+        app,task_id:task.id,version_id:task.reopen_version
+      }});
+      if(error || !data?.reopened)throw Error('확정을 해제하지 못했습니다. 최신 수강 기록과 권한을 확인해 주세요.');
+      await refresh();
+      notice('확정을 해제했습니다. 학생이 임시 영상을 확인하고 다시 확정할 수 있습니다.');
+    });
+  }
   if (byId('compare')) {
     byId('compare').onclick = run(async () => {
       const res = await MONC.sb.functions.invoke('academy-media', {

@@ -33,10 +33,20 @@ await ctx.addInitScript(()=>{
   const app='sample';
   const record={own:mode!=='teacher',practice:mode==='practice',receipt:{class:'1반'},baseline:{},student:'연습생',week_count:6,weeks,tasks,outcomes:[],present:1,mission_start:'2027-01-05',mission_now:now};
   const log={book:{student_name:'연습생',grp:'g',editable:true,program_name:'가상 수업'},schema:{sections:weeks.map(({week})=>({id:'w'+week,label:week+'주차',title:'면접 연습',items:[{id:'plan',type:'fields',title:'수업 연습',labels:['느낀 점','다음 연습','피드백','목표']}]}))},rev:0,classID:'g',user:'test',editable:true,changes:[],online:[],teachers:[],opened:now};
+  if(mode==='manager'){
+    Object.assign(record,{admin:true,can_teach:true,own:false,diagnostics:[],guidance:'',care:{},training_videos:[]});
+    Object.assign(tasks[0],{status:'submitted',submitted_at:now,reopen_version:'final'});
+  }
+  if(mode==='pending')Object.assign(tasks[0],{intro:true,video_pending:true});
   window.saved=[];
   window.MONC={requireSession:async()=>({user:{id:'test'}}),requireConsent:async()=>true,sb:{
     channel:()=>({on(){return this},subscribe(){}}),removeChannel:async()=>{},
     rpc:async(name,{act,p_action:a,p}={})=>{
+      if(name==='academy_api'&&a==='reopen_video'){
+        if(mode!=='manager'||p.app!==app||p.task_id!==tasks[0].id||p.version_id!=='final')throw Error('다른 제출본');
+        tasks[0].reopen_version=null;tasks[0].status='upcoming';tasks[0].submitted_at=null;
+        return {data:{reopened:true}};
+      }
       if(name==='wonder_api'&&a==='training')return {data:structuredClone(record)};
       if(name==='wonder_api'&&a==='report'){
         window.saved.push(p);
@@ -112,6 +122,18 @@ try{
     await page.waitForTimeout(100);
     assert.equal(await guide.count(),0);
   }
+  await go('pending');
+  await page.getByText('임시 영상 확인',{exact:true}).waitFor();
+  assert.equal(await page.locator('[data-reopen-video]').count(),0);
+  await go('manager');
+  const unlock=page.locator('[data-reopen-video]');
+  await unlock.waitFor();
+  await unlock.evaluate(el=>el.scrollIntoView({block:'center'}));
+  await shot('admin-confirm-375');
+  page.once('dialog',d=>d.dismiss());await unlock.click();
+  assert.equal(await unlock.count(),1);
+  page.once('dialog',d=>d.accept());await unlock.click();
+  await unlock.waitFor({state:'detached'});
   await go('closed');
   await guide.waitFor();
   assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);

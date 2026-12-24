@@ -40,6 +40,8 @@ export async function checkAdvanced({db,json,q,as,ids,yes,deny}) {
   yes(await json("select count(*) filter(where wonder_free)=3 and count(*) filter(where public.oc_feedback_eligible(member_id,id))=1 j from public.online_enrollments"),'무료 중복 발급 방지와 유료 피드백 보존');
   const academy=(action,p)=>json('select public.academy_api($1,$2) j',[action,JSON.stringify(p)]);
   const days=await q('select * from wonder_private.advanced_days d join wonder_private.advanced_passes p using(group_id) where p.app_id=$1 order by day_no',[app]);
+  await db.exec(await readFile('supabase/migrations/20261223124500_wonder_video_confirmation.sql','utf8'));
+  const training=()=>json("select public.wonder_api('training',$1) j",[JSON.stringify({app})]);
   const removed=[],kept=[];
   for(const d of days){
     await as(student);
@@ -62,6 +64,24 @@ export async function checkAdvanced({db,json,q,as,ids,yes,deny}) {
       await q("insert into storage.objects(bucket_id,name,metadata) values('academy-media',$1,$2)",[m.object_path,{size:42,mimetype:mime}]);
       await as(student);await academy('media_finish',{id:m.id});send.media_id=m.id;
     }
+    if(d.source_task || d.day_no>=9){
+      await deny(()=>academy('submit',send),'임시 저장 없는 구버전 확정 거부');
+      yes((await academy('stage_video',send)).staged && (await academy('stage_video',send)).staged,'비공개 임시 제출 재시도');
+      const staged=await open(d.source_task||d.task_id);
+      yes(!staged.versions.length && staged.video_stage.media_id===send.media_id && !staged.task.feed_shared && !(await open(d.task_id)).versions.length,'확정 전 비공개와 미제출 유지');
+      yes((await training()).tasks.find(t=>t.id===(d.source_task||d.task_id)).video_pending,'본인 미션에서 임시 제출 확인');
+      if(d.day_no===9){
+        await db.exec('reset role');
+        await q("update academy_private.media set uploaded_at=now()-interval '2 days' where id=$1",[send.media_id]);
+        await as(null,'service_role');
+        yes(!(await academy('cleanup_claim',{})).items.some(m=>m.id===send.media_id),'하루 넘은 임시 영상 정리 제외');
+        await as(student);
+        await deny(()=>academy('discard_video',send),'이전 탭의 임시 삭제 차단');
+      }
+      send.revision=staged.work.revision;
+      await deny(()=>academy('submit',send),'명시적인 최종 확정 필요');
+      send.confirm_video=true;
+    }
     yes((await academy('submit',send)).ok && (await open(d.task_id)).versions.length===1,'제출과 동시 인정');
     if(d.day_no>=9)yes(task.fullbody && (await open(d.task_id)).task.feed_shared,'실전 영상 피드 공유');
     const source=d.source_task||d.task_id;
@@ -73,11 +93,29 @@ export async function checkAdvanced({db,json,q,as,ids,yes,deny}) {
       await deny(remove,'영상 외 취소 차단');
       continue;
     }
-    yes(before.can_remove_video && (!d.source_task||before.credit_day===d.day_no),'영상 본인 취소와 연결 과제 안내');
+    yes(!before.can_remove_video && !before.video_stage && (!d.source_task||before.credit_day===d.day_no),'확정 후 삭제 잠금과 연결 과제 안내');
+    const unlock={app,task_id:source,version_id:args.version_id};
+    await deny(remove,'본인 확정본 삭제 차단');
+    await deny(()=>academy('discard_video',{...args,media_id:send.media_id}),'임시 삭제로 확정본 삭제 차단');
+    await deny(()=>academy('reopen_video',unlock),'학생 확정 해제 차단');
+    yes((await academy('submit',send)).id===args.version_id,'확정 중복 방지');
     await as(ids[0]);await deny(remove,'관리자도 타인 영상 삭제 불가');
+    yes((await training()).tasks.find(t=>t.id===source)?.reopen_version===args.version_id,'관리자에게 해제할 확정본 표시');
+    await deny(()=>academy('reopen_video',{...unlock,version_id:randomUUID()}),'다른 창의 변경 보호');
+    yes((await academy('reopen_video',unlock)).reopened,'관리자만 학생 확정 해제');
+    yes(!(await training()).tasks.find(t=>t.id===source)?.video_pending,'관리자에게 임시 상태 비공개');
+    await deny(()=>academy('media_read',{id:send.media_id}),'관리자에게 임시 영상 비공개');
     await as(student);
-    await deny(()=>academy('withdraw_video',{...args,revision:args.revision-1}),'다른 창의 변경 보호');
-    yes((await remove()).removed,'학생 영상 삭제');
+    const back=await open(source);
+    yes(back.video_stage.media_id===send.media_id && !back.versions.length && !back.task.feed_shared,'해제 후 비공개 영상 보존');
+    let rev=back.work.revision;
+    if(d.day_no===3){
+      const restored=await academy('submit',{...send,revision:rev,request_id:randomUUID()});
+      yes(restored.ok && (await open(d.task_id)).versions.length===1,'해제한 영상을 재업로드 없이 다시 확정');
+      await as(ids[0]);await academy('reopen_video',{...unlock,version_id:restored.id});await as(student);
+      rev=(await open(source)).work.revision;
+    }
+    yes((await academy('discard_video',{...send,revision:rev})).removed,'본인 임시 제출 삭제');
     const next=await open(source);
     yes(next.work.state==='draft' && next.work.draft===send.body && !next.versions.length && !next.task.feed_shared,'원고 유지와 공유 해제');
     yes(!(await open(d.task_id)).versions.length,'심화 자동 인정 취소');
@@ -87,12 +125,14 @@ export async function checkAdvanced({db,json,q,as,ids,yes,deny}) {
     await db.exec('reset role');
     await q("insert into storage.objects(bucket_id,name,metadata) values('academy-media',$1,$2)",[m.object_path,{size:43,mimetype:'video/mp4'}]);
     await as(student);await academy('media_finish',{id:m.id});
-    await academy('submit',{...send,request_id:randomUUID(),media_id:m.id,revision:next.work.revision});
+    await academy('stage_video',{...send,media_id:m.id,revision:next.work.revision});
+    await academy('submit',{...send,request_id:randomUUID(),media_id:m.id,revision:(await open(source)).work.revision});
     removed.push(send.media_id);kept.push(m.id);
     const latest=await open(source);
     yes(latest.versions.length===1 && latest.versions[0].media.id===m.id && latest.task.feed_shared,'새 영상만 반 피드에 공유');
     yes((await open(d.task_id)).versions[0].submitted_at===latest.versions[0].submitted_at,'심화 새 제출 시각 반영');
-    await deny(remove,'이전 삭제 요청 재시도로 새 영상 삭제 방지');
+    await as(ids[0]);
+    await deny(()=>academy('reopen_video',unlock),'이전 해제 요청 재시도로 새 영상 해제 방지');
   }
   await as(ids[0]);
   await deny(()=>academy('cleanup_claim',{}),'사용자가 직접 정리 불가');
@@ -114,6 +154,19 @@ export async function checkAdvanced({db,json,q,as,ids,yes,deny}) {
     const p=await academy('open',{task_id:board.tasks.find(t=>t.title===item.title).id,enrollment_id:mine});
     yes(p.can_remove_video,'관리자 테스트반 본인 영상');
     await academy('withdraw_video',{work_id:p.work.id,version_id:p.versions[0].id,revision:p.work.revision});
+    const empty=await academy('open',{task_id:p.task.id,enrollment_id:mine});
+    const fresh={work_id:empty.work.id,revision:empty.work.revision,feed_class:empty.task.feed_class,body:'다시 연습',request_id:randomUUID()};
+    const m=await academy('media_prepare',{work_id:fresh.work_id,name:'테스트',mime:'video/mp4',bytes:43});
+    await db.exec('reset role');
+    await q("insert into storage.objects(bucket_id,name,metadata) values('academy-media',$1,$2)",[m.object_path,{size:43,mimetype:'video/mp4'}]);
+    await as(ids[0]);await academy('media_finish',{id:m.id});
+    await academy('stage_video',{...fresh,media_id:m.id});
+    const staged=await academy('open',{task_id:p.task.id,enrollment_id:mine});
+    yes(staged.video_practice && staged.video_stage && !staged.versions.length,'관리자 테스트반 비공개 임시 제출');
+    const final=await academy('submit',{...fresh,media_id:m.id,revision:staged.work.revision,confirm_video:true});
+    const saved=await academy('open',{task_id:p.task.id,enrollment_id:mine});
+    yes(saved.can_remove_video && final.id===saved.versions[0].id,'관리자 테스트반 재확정 후 삭제 허용');
+    await academy('withdraw_video',{work_id:p.work.id,version_id:final.id,revision:saved.work.revision});
     const left=await feed();
     if(left.posts.length)yes(left.posts[0].items.length===1 && left.posts[0].comments.some(c=>c.body==='오늘의 일반 의견') && !left.posts[0].comments.some(c=>c.clip===clip.id),'다른 과제와 일반 댓글 유지, 삭제된 장면 댓글 숨김');
   }
