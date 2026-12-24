@@ -88,15 +88,23 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
 @media(min-width:731px){body>#staffNav.staff-bar nav button{padding-inline:4px}}
 #staffNav .staff-actions{gap:8px}
 #staffNav.staff-bar .staff-me svg{display:none}
-#staffNav .staff-links-grid h3{grid-column:1/-1;font:680 13px/1.4 MoncDesk,OpsPretendard,sans-serif;margin:7px 1px 0;color:#546884;letter-spacing:inherit}
-#staffNav .staff-links-grid h3:first-child{margin-top:0}
+#staffNav .staff-fold{grid-column:1/-1;margin:0;padding:0;min-width:0;background:none;border:0;box-shadow:none}
+#staffNav .staff-fold h3{margin:0;padding:0;font:inherit;color:inherit;letter-spacing:inherit}
+#staffNav .staff-fold button[data-fold]{width:100%;justify-content:space-between;text-align:left;min-height:48px;padding:0 14px;color:#304967;font-weight:660;border:1px solid #dee6f1;border-radius:10px;background:#fff;box-shadow:0 1px 2px #142f5610}
+#staffNav .staff-fold button[data-fold]:hover{background:#f5f8fc;border-color:#c5d5eb}
+#staffNav .staff-fold button[aria-expanded=true]{background:#eef5ff;border-color:#cbdffb;color:#164fa5;box-shadow:none}
+#staffNav .staff-fold button svg{width:18px;height:18px;stroke-width:2}
+#staffNav .staff-fold button[aria-expanded=true] svg{transform:rotate(180deg)}
+#staffNav .staff-fold>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 4px}
+#staffMenu #calResults .staff-fold{margin-top:8px}
+#staffMenu .staff-fold>div{padding-inline:8px;row-gap:0}
 #staffNav .staff-quick{display:flex;min-width:0}
 #staffNav.staff-bar .staff-quick a{display:flex;gap:6px;min-width:0}
 #staffNav .staff-quick span{max-width:126px;overflow:hidden;text-overflow:ellipsis}
 #staffNav .staff-quick svg{height:16px;width:16px;color:#2758a8;fill:#cbdffd}
 #staffNav.staff-bar .staff-actions [data-cal=all]{width:40px;padding:0;background:transparent}
 #staffNav #staffPanel{
- --pw:min(620px,calc(100vw - 40px));width:var(--pw);position:absolute;top:100%;
+ --pw:min(510px,calc(100vw - 40px));width:var(--pw);position:absolute;top:100%;
  left:clamp(20px,calc(var(--trigger) - var(--pw) / 2),calc(100% - var(--pw) - 20px));
  display:flex;flex-direction:column;max-height:calc(100dvh - var(--bar-height) - 20px);
  background:white;border:1px solid #d9e2ef;border-radius:0 0 18px 18px;
@@ -107,9 +115,11 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
 #staffNav .staff-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;margin-bottom:6px}
 #staffNav .staff-panel-head h2{color:#142d51;font:750 19px/1.4 MoncDesk,OpsPretendard,sans-serif;letter-spacing:-.03em;margin:0}
 #staffNav #staffPanel .staff-panel-head button{min-width:44px;margin-right:-9px;color:#536989}
-#staffNav .staff-links-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:1px 2px 3px}
-#staffNav .staff-links-grid>div{display:flex;border:1px solid #dce5f1;align-items:stretch;background:#f7f9fc;border-radius:10px;box-shadow:0 1px 2px #1c3c6410}
-#staffNav .staff-links-grid>div:hover{background:#edf4ff;border-color:#c5d9f4}
+#staffNav .staff-links-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:1px 2px 3px;overflow-anchor:none}
+#staffNav .staff-dest{display:flex;border:1px solid #dce5f1;align-items:stretch;background:#f7f9fc;border-radius:10px;box-shadow:0 1px 2px #1c3c6410}
+#staffNav .staff-dest:hover{background:#edf4ff;border-color:#c5d9f4}
+#staffNav .staff-fold .staff-dest{background:transparent;box-shadow:none;border-color:transparent}
+#staffNav .staff-fold .staff-dest:hover{background:#f3f7fd}
 #staffNav #staffPanel a{flex:1;min-width:0;min-height:48px;padding:8px 8px 8px 14px;gap:4px;justify-content:space-between;text-align:left;white-space:normal;word-break:keep-all;font-size:15px;font-weight:640}
 #staffNav #staffPanel a svg{width:15px;color:#60789a}
 #staffNav #staffPanel [data-pin]{flex:none;width:44px;color:#70829b;position:relative}
@@ -117,6 +127,7 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
 #staffNav #staffPanel [data-pin] svg{width:18px;height:18px}
 #staffNav #staffPanel [data-pin][aria-pressed=true] svg{fill:#2663c2;color:#2663c2}
 #staffNav #staffPanel [role=status]{margin:12px 2px 2px;font-size:13px;color:#526882;line-height:1.5}
+#staffNav #staffPanel [role=status]:empty{margin:0}
 @media(max-width:1230px){
  #staffNav .staff-inner{gap:20px}
  body>#staffNav.staff-bar nav{gap:12px}
@@ -149,6 +160,9 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
  #staffNav .staff-panel-head{margin:0 4px 3px}
  #staffNav .staff-panel-head h2{font-size:17px}
  #staffNav .staff-links-grid{gap:6px}
+ #staffNav .staff-fold>div{gap:4px;margin:4px 0}
+ #staffNav .staff-fold button[data-fold]{font-size:15px;min-height:46px;padding-inline:11px}
+ #staffNav .staff-fold .staff-dest{background:#f6f8fb}
  #staffNav #staffPanel a{padding:7px 4px 7px 10px;font-size:14px;min-height:46px}
  #staffNav #staffPanel a svg{display:none}
  #staffNav #staffPanel [role=status]{font-size:12px;margin-top:6px}

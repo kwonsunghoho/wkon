@@ -12,6 +12,8 @@ window.StaffNav=(()=>{
  // 같은 목록에서 권한별 메뉴, 검색 결과와 고정 가능한 바로가기를 만든다.
  paths.push('M6 9l6 6 6-6','M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M16 16l6 6','M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2q0-5 7-5t7 5v2M17 4q5 3 0 6M19 15q3 1 3 6','M12 3l2.9 5.9L21.5 10l-4.8 4.6 1.1 6.4-5.8-3-5.8 3 1.1-6.4L2.5 10l6.6-1.1Z');
  let sections=[],pinned='',pinKey='',openKey='',hoverTimer,hideTimer,byHover=false;
+ const folds=new Map();
+ let foldPrefix='';
  const code=link=>link[2]||link[1].replace(/^operations\.html#/,'#');
  const shortName=name=>name.replace('원더몬크 ','원더 ').replace('주간표 · 빈자리','주간표').replace('관리자 전체 메뉴','관리자 메뉴');
  function subgroup(key,item){
@@ -21,6 +23,9 @@ window.StaffNav=(()=>{
    if(item[2])return '교육 과정';
    return '정규 수업';
   }
+  if(key==='jobs')return ['#staff','talent-admin.html'].includes(id)?'직원 · 채용':'업무 · 보고';
+  if(key==='intake')return ['#sales','creditpay'].includes(id)?'매출 · 크레딧':'상담 · 신청';
+  if(key==='members')return ['members/all','members/enrolled','members/short','members/paid'].includes(id)?'회원 목록':'관리 도구';
   if(key==='manage'){
    if(['community','community/studies','labfiles','labfiles/form','reccal'].includes(id))return '커뮤니티 · 자료';
    if(['homebanners','homevideos','reviews','reviews/pending','#content'].includes(id))return '홈페이지';
@@ -72,23 +77,55 @@ window.StaffNav=(()=>{
  function owner(id){
   if(!id||pinKey)return;
   pinKey='monc:staff:shortcut:'+id;
+  foldPrefix='monc:staff:fold:'+id+':';
   try{pinned=localStorage.getItem(pinKey)||'';}catch{}
   if(sections.length&&host()?.classList.contains('staff-bar'))shortcut();
+ }
+ // 제목과 표시 상태는 허용된 메뉴 목록에서만 만든다. 빈 문자열은 모두 접은 상태다.
+ function lastFold(key,names){
+  let saved=folds.get(key);
+  if(saved===undefined&&pinKey)try{saved=localStorage.getItem(foldPrefix+key);}catch{}
+  return saved===''||names.includes(saved)?saved:names[0];
+ }
+ function foldRow(id,title,body,open){
+  return '<section class="staff-fold"><h3><button type="button" data-fold="'+title+'" aria-expanded="'+open+'" aria-controls="'+id+'">'+
+   title+icon(7)+'</button></h3><div id="'+id+'"'+(open?'':' hidden')+'>'+body+'</div></section>';
+ }
+ function toggleFold(btn){
+  const box=btn.closest('#calResults,.staff-links-grid');
+  const show=btn.getAttribute('aria-expanded')==='false';
+  for(const row of box.querySelectorAll('[data-fold]')){
+   const active=row===btn&&show;
+   row.setAttribute('aria-expanded',String(active));
+   document.getElementById(row.getAttribute('aria-controls')).hidden=!active;
+  }
+  if(box.id!=='calResults'){
+   const name=show?btn.dataset.fold:'';
+   folds.set(openKey,name);
+   if(pinKey)try{localStorage.setItem(foldPrefix+openKey,name);}catch{}
+   byHover=false;cancelTimers();
+   box.closest('#staffPanel').querySelector('[role=status]').textContent='';
+  }
+  // 작은 화면에서 앞의 묶음이 접혀도 방금 누른 제목과 첫 항목이 보이게 한다.
+  const top=btn.getBoundingClientRect().top-box.getBoundingClientRect().top;
+  if(top<0||top+(show?100:44)>box.clientHeight)box.scrollTop+=top;
  }
  function directory(dialog){
   const input=dialog.querySelector('input'),results=dialog.querySelector('#calResults');
   const norm=s=>s.toLowerCase().replace(/[\s·]/g,'');
   const filter=()=>{
    const term=norm(input.value);
-   results.innerHTML=sections.map(([,title,,list])=>{
+   results.innerHTML=sections.map(([key,title,,list])=>{
     const links=list.filter(([label,,,words=''])=>norm(title+label+words).includes(term)||norm(label+words).includes(term));
-    return links.length?'<section><h3>'+title+'</h3><div>'+links.map(x=>'<a '+attrs(x)+'>'+x[0]+icon(5)+'</a>').join('')+'</div></section>':'';
+    if(!links.length)return '';
+    const body=links.map(x=>'<a '+attrs(x)+'>'+x[0]+icon(5)+'</a>').join('');
+    return term?'<section><h3>'+title+'</h3><div>'+body+'</div></section>':foldRow('results-'+key,title,body,false);
    }).join('')||'<p>일치하는 메뉴가 없습니다.</p>';
    results.scrollTop=0;
   };
   if(!dialog.open)input.value='';
   input.oninput=filter;filter();
-  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();results.querySelector('a')?.click();}};
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();results.querySelector('div:not([hidden])>a')?.click();}};
  }
  function menu(){
   collapse();
@@ -145,14 +182,19 @@ window.StaffNav=(()=>{
   openKey=key;byHover=hover;
   panel.querySelector('h2').textContent=section[1];
   const list=panel.querySelector('.staff-links-grid');
-  list.innerHTML=section[3].map((item,i)=>{
+  const groups=new Map();
+  section[3].forEach((item,i)=>{
    const active=code(item)===pinned;
    const group=subgroup(key,item);
    const label=group==='원더몬크'?item[0].replace('원더몬크 ','').replace(/^원더몬크$/,'전체 보기'):item[0];
-   const title=group&&(!i||group!==subgroup(key,section[3][i-1]))?'<h3>'+group+'</h3>':'';
-   return title+'<div><a '+attrs(item)+'>'+label+icon(5)+'</a><button type="button" data-pin="'+i+'" aria-label="'+item[0]+' 상단 고정" title="상단 바로가기 고정" aria-pressed="'+active+'">'+icon(10)+'</button></div>';
-  }).join('');
-  panel.querySelector('[role=status]').textContent='별표로 상단 바로가기 하나를 고정하세요.';
+   const link='<div class="staff-dest"><a '+attrs(item)+'>'+label+icon(5)+'</a><button type="button" data-pin="'+i+'" aria-label="'+item[0]+' 상단 고정" title="상단 바로가기 고정" aria-pressed="'+active+'">'+icon(10)+'</button></div>';
+   groups.set(group,(groups.get(group)||'')+link);
+  });
+  const names=[...groups.keys()];
+  const folded=section[3].length>4&&names.length>1;
+  const chosen=folded?lastFold(key,names):'';
+  list.innerHTML=folded?names.map((name,i)=>foldRow('sub-'+key+'-'+i,name,groups.get(name),chosen===name)).join(''):[...groups.values()].join('');
+  panel.querySelector('[role=status]').textContent='';
   panel.hidden=false;list.scrollTop=0;
  }
  function bindAccordion(root){
@@ -176,7 +218,7 @@ window.StaffNav=(()=>{
    if(e.key==='Escape'&&openKey){e.preventDefault();collapse(true);return;}
    const b=e.target.closest('nav [data-cal]');
    if(b&&['ArrowDown','ArrowUp'].includes(e.key)){
-    e.preventDefault();expand(b.dataset.cal);panel.querySelector('a').focus();
+    e.preventDefault();expand(b.dataset.cal);panel.querySelector('[data-fold],a')?.focus();
    }
   });
   root.addEventListener('focusout',e=>{
@@ -235,6 +277,7 @@ window.StaffNav=(()=>{
     const target=e.target.closest('button,a');
     if(!target)return;
     if(target.hasAttribute('data-pin'))return;
+    if(target.hasAttribute('data-fold')){toggleFold(target);return;}
     if(target.closest('nav')){
      const group=target.dataset.cal;
      if(openKey!==group)expand(group);
@@ -304,7 +347,7 @@ window.StaffNav=(()=>{
   if(document.getElementById('staffMenu')?.open)menu();
  }
  function clear(){
-  collapse();sections=[];pinKey='';pinned='';
+  collapse();sections=[];pinKey='';pinned='';foldPrefix='';folds.clear();
   manager=null;state=null;identity='';page='';
   const root=host();
   if(root?.classList.contains('staff-bar')){

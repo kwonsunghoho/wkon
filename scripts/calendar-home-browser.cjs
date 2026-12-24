@@ -118,6 +118,20 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
       const panel=await p.locator('#staffPanel').boundingBox();
       assert.ok(panel.x>=0&&panel.x+panel.width<=w+1&&panel.y>=0&&panel.y+panel.height<=p.viewportSize().height);
       await shot('group-'+k+w);
+      if(k==='classes'){
+       const fold=name=>p.locator('#staffPanel [data-fold="'+name+'"]');
+       assert.equal(await p.locator('#staffPanel a:visible').count(),3);
+       await fold('원더몬크').click();
+       assert.equal(await p.locator('#staffPanel [aria-expanded=true]').count(),1);
+       assert.equal(await p.locator('#staffPanel a:visible').count(),6);
+       assert(!await p.isVisible('#staffPanel a[href="academy.html"]'));
+       await shot('group-wonder'+w);
+       await fold('원더몬크').click();
+       await p.keyboard.press('Escape');await p.click('#group-classes');
+       assert.equal(await p.locator('#staffPanel a:visible').count(),0);
+       await shot('group-closed'+w);
+       await fold('정규 수업').click();
+      }
      }
      await p.keyboard.press('Escape');assert(!await p.isVisible('#staffPanel'));
     }
@@ -151,6 +165,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    assert.equal(await p.locator('#opsTitle').isVisible(),false);
    await p.setViewportSize({width:375,height:812});
    await p.click('[data-cal=all]');await shot('all-'+label);
+   assert.equal(await p.locator('#calResults a:visible').count(),0);
    assert.equal(await p.locator('#calResults [href="#staff"]').count(),idx===0?1:0);
    assert.equal(await p.locator('#calResults a[href*="tab=today"]').count(),idx===3?0:1);
    await p.click('#staffMenu .staff-title button');await p.waitForSelector('#staffMenu',{state:'hidden'});
@@ -187,7 +202,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    await p.click('#calHome .entry:has-text("객실 정규반")');
    await p.waitForSelector('#opsDialog[open]');
    if(idx===0)assert.ok(await p.locator('#opsDialog a[href*="course="]').count());await done();
-   await p.click('[data-cal=all]');await p.click('#calResults a[href="#schedule"]');
+   await p.click('[data-cal=all]');await p.click('#calResults [data-fold="일정"]');await p.click('#calResults a[href="#schedule"]');
    await p.waitForSelector('.wk-top');await p.click('#staffNav [data-cal=home]');await p.click('#staffPanel [href="#calendar"]');await p.waitForSelector('#calHome .grid');
    if(idx===3){
     // 다른 기기에서 바꾼 업무가 별도의 일정 등록이나 새로고침 없이 반영되는지 확인한다.
@@ -230,7 +245,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
     await p.waitForSelector('#calHome [data-cal-date="2027-05-06"][aria-pressed=true]');
    }
    if(idx!==3){
-    await p.click('[data-cal=all]');await p.click('#calResults a[href*="tab=today"]');
+    await p.click('[data-cal=all]');await p.fill('#calSearch','운영 홈');await p.click('#calResults a[href*="tab=today"]');
     await p.waitForSelector('#panel-today.active');
     assert.equal(await p.evaluate(()=>history.state?.moncAdminView?.tab),'today');
     // 화면 전환 도중 연속 새로고침으로 브라우저가 전환을 취소하지 않도록 한다.

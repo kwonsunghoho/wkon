@@ -138,7 +138,7 @@ const {chromium}=require(process.argv[2]||'playwright'),assert=require('node:ass
     await p.evaluate(()=>document.fonts.ready);
     assert.equal(await p.locator('#deskNav').count(),idx===0?1:0);
     await shot(key+'-today');
-    await p.click('#staffNav [data-cal=all]');await p.click('#calResults a[href$="#sales"]');await show('.sale-net');
+    await p.click('#staffNav [data-cal=all]');await p.click('#calResults [aria-controls="results-intake"]');await p.click('#calResults a[href$="#sales"]');await show('.sale-net');
     if(idx===2){
      assert.equal(await p.locator('.sale-net strong').textContent(),'4,450,000원');
      assert.match(await p.innerText('.sale-head'),/결제 등록/);

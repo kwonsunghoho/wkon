@@ -144,7 +144,9 @@ await snap('A');
 if(w===375||w===1280){
  const jump=async focus=>{
   await p.click('#group-members');
-  await p.click('#staffPanel [data-route="members/'+focus+'"]');
+  const target=p.locator('#staffPanel [data-route="members/'+focus+'"]');
+  if(!await target.isVisible())await p.click('#staffPanel [data-fold="관리 도구"]');
+  await target.click();
  };
  for(const [focus,target] of [['enrolled','students'],['paid','paid'],['short','short']]){
   await jump(focus);await p.waitForSelector('#layout [data-scope='+target+'][aria-pressed=true]');
@@ -154,6 +156,8 @@ if(w===375||w===1280){
  await jump('programs');await p.waitForSelector('#spDialog[open]');await p.keyboard.press('Escape');
  await p.waitForSelector('#spDialog',{state:'hidden'});
  await p.click('#group-members');
+ assert(await p.isVisible('#staffPanel [data-route="members/programs"]'));
+ await p.click('#staffPanel [data-fold="회원 목록"]');
  const pin='#staffPanel button[aria-label="결제 이력 상단 고정"]';
  await p.click(pin);await p.click('#staffNav .staff-member');
  await p.waitForSelector('#layout [data-scope=paid][aria-pressed=true]');
