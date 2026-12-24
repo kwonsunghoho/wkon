@@ -33,7 +33,7 @@ window.StaffNav=(()=>{
    ['home','일정',0,[['팀 달력',ops('calendar'),null,'월간 일정'],['주간표 · 빈자리',ops('schedule'),null,'일정 편집']]],
    ['classes','수업',1,[
     ...(hasClass(d)?[['반별 명단',school+'term',null,'반 관리']]:[]),
-    ...(d.teacher?[['과제 · 피드백','academy-desk.html'],['내 수업','academy.html']]:[])
+    ...(d.teacher?[['과제 · 피드백','academy-desk.html'],['학생 화면 ↗','academy.html',null,'내 수업 과제 제출']]:[])
    ]],
    ['jobs','업무',2,[
     ...(d.work?[['업무 · 공지',ops('work'),null,'내 업무']]:[]),
@@ -57,7 +57,9 @@ window.StaffNav=(()=>{
   return groups.filter(([,,,links])=>links.length);
  }
  function attrs(link){
-  return 'href="'+link[1]+'"'+(link[2]?' data-route="'+link[2]+'"':'');
+  // 학생용 내 수업은 운영 화면을 유지한 채 별도 탭에서 연다.
+  const external=link[1]==='academy.html'?' target="_blank" rel="noopener" aria-label="학생용 내 수업 (새 탭)"':'';
+  return 'href="'+link[1]+'"'+external+(link[2]?' data-route="'+link[2]+'"':'');
  }
  const listed=()=>sections.flatMap(g=>g[3]);
  function shortcut(){
@@ -253,6 +255,7 @@ window.StaffNav=(()=>{
     }
     if(dialog.contains(target)){
      if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.defaultPrevented)return;
+     if(target.target==='_blank'){dismiss();return;}
      if(target.href&&history.state?.staffMenu){
       e.preventDefault();dismiss(()=>{location.href=target.href;});return;
      }

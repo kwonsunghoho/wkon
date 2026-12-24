@@ -110,6 +110,11 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
       await p.click('#group-'+k);
       assert.equal(await p.locator('#staffNav nav [aria-expanded=true]').count(),1);
       await p.waitForSelector('#staffPanel a');
+      if(k==='classes'){
+       const student=p.locator('#staffPanel a[href="academy.html"]');
+       assert.equal(await student.getAttribute('target'),'_blank');
+       assert.match(await student.innerText(),/학생 화면/);
+      }
       const panel=await p.locator('#staffPanel').boundingBox();
       assert.ok(panel.x>=0&&panel.x+panel.width<=w+1&&panel.y>=0&&panel.y+panel.height<=p.viewportSize().height);
       await shot('group-'+k+w);
