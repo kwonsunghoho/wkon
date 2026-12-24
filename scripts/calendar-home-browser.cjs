@@ -77,6 +77,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(await p.locator('#calHome nav button').allTextContents(),['일정','수업','업무','상담','전체']);
    }
+   assert.equal(await p.locator('#opsTitle').isVisible(),false);
    await p.setViewportSize({width:375,height:812});
    await p.click('[data-cal=all]');await shot('all-'+label);
    assert.equal(await p.locator('#calResults [href="#staff"]').count(),idx===0?1:0);
