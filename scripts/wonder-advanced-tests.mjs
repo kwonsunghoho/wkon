@@ -42,7 +42,7 @@ export async function checkAdvanced({db,json,q,as,ids,yes,deny}) {
   const days=await q('select * from wonder_private.advanced_days d join wonder_private.advanced_passes p using(group_id) where p.app_id=$1 order by day_no',[app]);
   await db.exec(await readFile('supabase/migrations/20261223124500_wonder_video_confirmation.sql','utf8'));
   const training=()=>json("select public.wonder_api('training',$1) j",[JSON.stringify({app})]);
-  const removed=[],kept=[];
+  const removed=[],kept=[],claimed=[];
   for(const d of days){
     await as(student);
     const open=task_id=>academy('open',{task_id,enrollment_id:en});
@@ -74,7 +74,8 @@ export async function checkAdvanced({db,json,q,as,ids,yes,deny}) {
         await db.exec('reset role');
         await q("update academy_private.media set uploaded_at=now()-interval '2 days' where id=$1",[send.media_id]);
         await as(null,'service_role');
-        yes(!(await academy('cleanup_claim',{})).items.some(m=>m.id===send.media_id),'하루 넘은 임시 영상 정리 제외');
+        claimed.push(...(await academy('cleanup_claim',{})).items);
+        yes(!claimed.some(m=>m.id===send.media_id),'하루 넘은 임시 영상 정리 제외');
         await as(student);
         await deny(()=>academy('discard_video',send),'이전 탭의 임시 삭제 차단');
       }
@@ -137,8 +138,8 @@ export async function checkAdvanced({db,json,q,as,ids,yes,deny}) {
   await as(ids[0]);
   await deny(()=>academy('cleanup_claim',{}),'사용자가 직접 정리 불가');
   await as(null,'service_role');
-  const cleanup=await academy('cleanup_claim',{});
-  yes(removed.every(id=>cleanup.items.some(m=>m.id===id)) && !cleanup.items.some(m=>kept.includes(m.id)),'삭제된 영상만 정리 대상으로 회수');
+  claimed.push(...(await academy('cleanup_claim',{})).items);
+  yes(removed.every(id=>claimed.some(m=>m.id===id)) && !claimed.some(m=>kept.includes(m.id)),'삭제된 영상만 정리 대상으로 회수');
   await as(ids[0]);
   const practice=await json('select public.wonder_admin_practice() j');
   const feed=(action='list',extra={})=>json('select public.wonder_feed($1,$2) j',[action,JSON.stringify({app:practice,...extra})]);
