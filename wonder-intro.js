@@ -11,7 +11,7 @@ window.MONC_INTRO = (() => {
   };
   const icon = name => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
 
-  function mount({root,task,work,version,lesson='',practice,canEdit,canRemove,creditDay,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
+  function mount({root,task,work,version,lesson='',practice,stage,canEdit,canRemove,creditDay,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
     const $ = id => root.querySelector('#'+id);
     const abort = new AbortController(), events = {signal:abort.signal};
     const full = !!task.fullbody;
@@ -23,7 +23,7 @@ window.MONC_INTRO = (() => {
     const prev = task.previous, first = task.first_clip;
     const clips = [first && {...first,label:'첫 영상'},prev && first?.media_id!==prev.media_id && {...prev,label:'직전 영상'}].filter(x=>x?.media_id);
     const saved = version ? version.body : work.revision || work.draft ? work.draft : prev?.body;
-    const live = !version && canEdit;
+    const live = !version && !stage && canEdit;
     const canShoot=live && (!full || !!task.advanced);
     let busy=false, chosen=null, pending=null, confirmed=false, take=0;
     root.classList.add('wi');
@@ -43,29 +43,37 @@ window.MONC_INTRO = (() => {
           </svg><small>머리부터 발끝까지 화면에 담아 주세요</small>
         </div>
         <video hidden class="${full?'wi-answer':''}" id="wiReview" playsinline controls></video>
-        ${auto && practice ? '<div class="wi-sharing" id="wiSharing"><strong>관리자 테스트반에만 영상을 공유해요</strong><span>실제 학생에게는 보이지 않아요. 개인 원고는 비공개예요.</span></div>' : auto?'<div class="wi-sharing" id="wiSharing"><strong>제출하면 반 피드에 영상이 올라가요</strong><span>같은 반 학생과 담당 선생님만 볼 수 있어요. 개인 원고와 원더로그는 공유되지 않아요.</span></div>':''}
+        ${auto && practice ? '<div class="wi-sharing" id="wiSharing"><strong>최종 확정하면 테스트반에만 공유돼요</strong><span>실제 학생에게는 보이지 않아요. 개인 원고는 비공개예요.</span></div>' : auto?'<div class="wi-sharing" id="wiSharing"><strong>최종 확정하면 반 피드에 올라가요</strong><span>같은 반 학생과 담당 선생님만 볼 수 있어요. 개인 원고와 원더로그는 공유되지 않아요.</span></div>':''}
         <div class="wi-btns"><button class="ac-primary" id="wiOpen">${full?icon('upload')+' 영상 파일 선택':icon('camera')+' 카메라 연결'}</button>
-          <button class="ac-primary" id="wiSubmit" hidden>이 영상 제출하기 ${icon('arrow')}</button></div>
+          <button class="ac-primary" id="wiSubmit" hidden>임시 제출 ${icon('arrow')}</button></div>
         ${canShoot && full?'<button id="wiPractice">'+icon('camera')+' 자료 보며 직접 촬영</button>':''}
         <button id="wiCancel" hidden>압축 취소</button>
         <progress aria-label="영상 처리 진행률" id="wiProgress" max="100" value="0" hidden></progress>
         <p id="wiStatus" role="status"></p>
         <p class="ac-meta" id="wiHelp">${full?'파일을 선택하면 기기에서 자동으로 압축해요. 미리 본 뒤 제출할 수 있어요.':'가로 화면에서 5초간 녹화해 소리를 확인한 뒤 1분간 촬영해요. 제출 전까지 다시 찍을 수 있어요.'}</p>
-      </div>` : version ? `<div class="wi-result"><strong>${icon('check')} 제출 완료${version.late?' · 지각':''}</strong>
-        <p>${esc(date(version.submitted_at))} 제출</p>
+      </div>` : stage || version ? `<div class="wi-result">
+        ${stage?`<div class="wi-line"><strong>임시 제출</strong><span>나만 보기</span></div>
+          <p>${esc(date(stage.saved_at))} 저장</p>`:`<strong>${icon('check')} 최종 확정 완료${version.late?' · 지각':''}</strong>
+        <p>${esc(date(version.submitted_at))} 제출</p>`}
         <button id="wiPlay">내 영상 보기</button><div id="wiPlayer"></div>
-        ${feedUrl?`<p>${task.feed_shared?'같은 반 피드에 영상을 공유했어요. 공유를 꺼도 제출 기록은 남아요.':'이 영상은 현재 반 피드에 공유되지 않아요.'}</p><button id="wiFeed" class="ac-primary">반 피드에서 공유 관리 ${icon('arrow')}</button>`:''}
-        ${canRemove?`<div class="wi-remove">
-          <button id="wiRemove" aria-expanded="false" aria-controls="wiConfirm">${icon('trash')} 제출 영상 삭제</button>
+        ${stage?`<div class="wi-decision">
+            <p><b>최종 확정해야 제출로 인정돼요.</b><br>확정한 시각을 기준으로 지각 여부를 판단해요.</p>
+            <p>${practice?'확정하면 관리자 테스트반에만 공개돼요. 테스트반에서는 확정 후에도 삭제할 수 있어요.':(auto?'확정하면 같은 반에 공개돼요. ':'')+'확정 후에는 직접 삭제할 수 없어요.'}</p>
+            ${creditDay?`<p>영합각 심화 DAY ${esc(creditDay)}도 함께 인정돼요.</p>`:''}
+            ${canEdit?'<button id="wiFinal" class="ac-primary">최종 확정</button>':'<p>제출 가능 기간이 끝났어요.</p>'}
+          </div>`:feedUrl?`<p>${task.feed_shared?'같은 반 피드에 영상을 공유했어요. 공유를 꺼도 제출 기록은 남아요.':'이 영상은 현재 반 피드에 공유되지 않아요.'}</p><button id="wiFeed" class="ac-primary">반 피드에서 공유 관리 ${icon('arrow')}</button>`:''}
+        ${version&&!canRemove?'<p class="ac-meta">다시 제출해야 한다면 관리자에게 확정 해제를 요청해 주세요.</p>':''}
+        ${(stage?canEdit:canRemove)?`<div class="wi-remove">
+          <button id="wiRemove" aria-expanded="false" aria-controls="wiConfirm">${icon('trash')} ${stage?'임시 영상 삭제':'제출 영상 삭제'}</button>
           <div id="wiConfirm" hidden role="group" aria-labelledby="wiQuestion">
             <h2 id="wiQuestion">이 영상을 삭제할까요?</h2>
-            <p>영상은 복구할 수 없고, 다시 제출할 때까지 미제출로 표시돼요.${full?'':' 자기소개 원고는 남아요.'}</p>
+            <p>${stage?'삭제하면 새 영상을 올릴 수 있어요. 삭제한 영상은 복구할 수 없어요.':'영상은 복구할 수 없고, 다시 제출할 때까지 미제출로 표시돼요.'}${full?'':' 자기소개 원고는 남아요.'}</p>
             ${task.feed_shared?'<p>반 피드에서 이 영상과 장면 댓글이 사라져요.</p>':''}
-            ${creditDay?`<p>영합각 심화 DAY ${esc(creditDay)}도 다시 제출하면 함께 인정돼요.</p>`:''}
+            ${!stage&&creditDay?`<p>영합각 심화 DAY ${esc(creditDay)}도 다시 제출하면 함께 인정돼요.</p>`:''}
             <p class="wi-deadline">마감 후 다시 제출하면 지각으로 처리돼요.</p>
             <div><button id="wiKeep">취소</button><button id="wiDelete">영상 삭제</button></div>
-            <p id="wiStatus" role="status"></p>
           </div>
+          <p id="wiStatus" role="status"></p>
         </div>`:''}
       </div>`:'<p>지금은 제출할 수 없는 미션이에요.</p>'}
       ${!full && (live || saved)?`<section class="wi-script">
@@ -136,11 +144,44 @@ window.MONC_INTRO = (() => {
       watch(clips[i].media_id,$('wiOld'+i));
     });
     if($('wiFeed'))$('wiFeed').onclick=()=>location.href=feedUrl;
-    if($('wiPlay'))$('wiPlay').onclick=()=>watch(version.media.id,$('wiPlayer'));
+    if($('wiPlay'))$('wiPlay').onclick=()=>watch(stage?.media_id||version.media.id,$('wiPlayer'));
+    if($('wiFinal')){
+      const request=crypto.randomUUID();
+      $('wiFinal').onclick=async()=>{
+        if(busy)return;
+        busy=true;
+        const controls=[...root.querySelectorAll('button')];
+        controls.forEach(b=>b.disabled=true);
+        $('wiPlayer').querySelector('video')?.pause();
+        try{
+          if(!confirmed){
+            status('제출을 확정하고 있어요.');
+            const payload={work_id:work.id,revision:work.revision,media_id:stage.media_id,body:work.draft||'',
+              feed_class:task.feed_class,request_id:request,confirm_video:true};
+            const send=()=>api('submit',payload);
+            const result=window.WonderSubmission
+              ? await WonderSubmission.submit({source:'daily',work:work.id},payload,send) : await send();
+            if(!result?.ok)throw Error('confirm_failed');
+            confirmed=true;
+          }
+          await done();
+          reset();
+        }catch(e){
+          if(confirmed)$('wiFinal').textContent='제출 기록 열기';
+          status(confirmed?'확정됐어요. 제출 기록을 다시 열어 주세요.':
+            /video_feed_refresh|conflict|40001/.test(e.code+' '+e.message)?'제출 정보가 바뀌었어요. 미션을 다시 열어 확인해 주세요.':
+            '확정 여부를 확인하지 못했어요. 다시 시도해 주세요.',true);
+        }finally{
+          busy=false;
+          if(!abort.signal.aborted)controls.forEach(b=>b.disabled=confirmed && b.id!=='wiFinal' && b.id!=='wiBack');
+        }
+      };
+    }
     if($('wiRemove')){
       function confirmRemoval(open){
         $('wiConfirm').hidden=!open;
         $('wiRemove').hidden=open;
+        if($('wiFinal'))$('wiFinal').hidden=open;
         $('wiRemove').setAttribute('aria-expanded',String(open));
         status('');
         $(open?'wiKeep':'wiRemove').focus();
@@ -159,7 +200,8 @@ window.MONC_INTRO = (() => {
         try{
           if(!confirmed){
             status('제출 영상을 삭제하고 있어요.');
-            const result=await api('withdraw_video',{work_id:work.id,version_id:version.id,revision:work.revision});
+            const result=await api(stage?'discard_video':'withdraw_video',{work_id:work.id,revision:work.revision,
+              ...(stage?{media_id:stage.media_id}:{version_id:version.id})});
             if(!result?.removed)throw Error('remove_failed');
             confirmed=true;
             $('wiPlayer').replaceChildren();
@@ -248,7 +290,7 @@ window.MONC_INTRO = (() => {
       if(chosen)URL.revokeObjectURL(chosen.url);
       take++;
       chosen={file,url:URL.createObjectURL(file)};
-      $('wiSubmit').textContent=full?'이 영상 제출하기':take+'번째 영상 제출';
+      $('wiSubmit').textContent=full?'임시 제출':take+'번째 영상 임시 제출';
       $('wiReview').setAttribute('aria-label',full?task.title+' 미리보기':take+'번째 자기소개 영상');
       pending=null;
       $('wiProgress').value=0;
@@ -257,7 +299,7 @@ window.MONC_INTRO = (() => {
       $('wiReview').hidden=$('wiSubmit').hidden=false;
       $('wiOpen').classList.remove('ac-primary');
       $('wiOpen').textContent=full?'다시 선택':'다시 촬영';
-      $('wiHelp').textContent='제출 후에도 영상을 삭제하고 다시 올릴 수 있어요. 보관 기간은 2개월이에요.';
+      $('wiHelp').textContent='임시 제출한 영상은 나만 볼 수 있어요. 최종 확정 전까지 삭제하고 다시 올릴 수 있어요.';
       const amount=file.size<source.size ? size(source.size)+' → '+size(file.size) : size(file.size);
       status(amount+' · 소리와 화면을 확인해 주세요.');
     }
@@ -271,7 +313,7 @@ window.MONC_INTRO = (() => {
       if(body)body.readOnly=true;
       try {
         await flush();
-        pending ||= {request_id:crypto.randomUUID()};
+        pending ||= {};
         const p=pending;
         if(!confirmed){
           status('영상을 올리고 있어요. 화면을 닫지 마세요.');
@@ -288,12 +330,10 @@ window.MONC_INTRO = (() => {
           p.media ||= await MONC_MEDIA.finish(p.ticket.id);
           trace?.done();
           trace=null;
-          status('제출을 확인하고 있어요.');
+          status('나만 볼 수 있도록 저장하고 있어요.');
           p.submitting=true;
-          const payload={feed_class:task.feed_class,work_id:work.id,revision:work.revision,body:body?.value||'',media_id:p.media.id,request_id:p.request_id};
-          const send=()=>api('submit',payload);
-          if(window.WonderSubmission)await WonderSubmission.submit(target,payload,send);
-          else await send();
+          const result=await api('stage_video',{work_id:work.id,revision:work.revision,body:body?.value||'',media_id:p.media.id});
+          if(!result?.staged)throw Error('stage_failed');
           confirmed=true;
         }
         await done();
@@ -302,8 +342,8 @@ window.MONC_INTRO = (() => {
         if(trace?.stage==='upload')trace.pct=progress.value;
         trace?.fail(e);
         if(e.resume && pending)pending.resume=e.resume;
-        $('wiSubmit').textContent=confirmed?'제출 기록 열기':'다시 시도';
-        status(confirmed?'제출됐어요. 기록을 다시 열어 주세요.':/video_feed_refresh/.test(e.message)?friendly(e):pending?.submitting?'제출 확인이 지연되고 있어요. 같은 영상으로 다시 시도해 주세요.':
+        $('wiSubmit').textContent=confirmed?'임시 영상 열기':'다시 시도';
+        status(confirmed?'임시 저장됐어요. 영상을 다시 열어 주세요.':/video_feed_refresh/.test(e.message)?friendly(e):pending?.submitting?'임시 저장 여부를 확인하지 못했어요. 다시 시도해 주세요.':
           pending?'업로드를 완료하지 못했어요. 이 화면에서 다시 시도해 주세요.':friendly(e),true);
       }finally{
         busy=false;

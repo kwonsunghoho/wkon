@@ -37,6 +37,11 @@ await ctx.addInitScript(()=>{
   const app='sample';
   const record={own:mode!=='teacher',practice:mode==='practice',receipt:{class:'1반'},baseline:{},student:'연습생',week_count:6,weeks,tasks,outcomes:[],present:1,mission_start:'2027-01-05',mission_now:now};
   const log={book:{student_name:'연습생',grp:'g',editable:true,program_name:'가상 수업'},schema:{sections:weeks.map(({week})=>({id:'w'+week,label:week+'주차',title:'면접 연습',items:[{id:'plan',type:'fields',title:'수업 연습',labels:['느낀 점','다음 연습','피드백','목표']}]}))},rev:0,classID:'g',user:'test',editable:true,changes:[],online:[],teachers:[],opened:now};
+  if(mode==='manager'){
+    Object.assign(record,{admin:true,can_teach:true,own:false,diagnostics:[],guidance:'',care:{},training_videos:[]});
+    Object.assign(tasks[0],{status:'submitted',submitted_at:now,reopen_version:'final'});
+  }
+  if(mode==='pending')Object.assign(tasks[0],{intro:true,video_pending:true});
   window.saved=[];
   window.advance=value=>{
     now=record.mission_now=value;
@@ -52,6 +57,11 @@ await ctx.addInitScript(()=>{
       if(name==='wonder_api'&&a==='consent'){
         weeks[p.week-1].consent_at=p.consent?now:null;
         return {data:{}};
+      }
+      if(name==='academy_api'&&a==='reopen_video'){
+        if(mode!=='manager'||p.app!==app||p.task_id!==tasks[0].id||p.version_id!=='final')throw Error('다른 제출본');
+        tasks[0].reopen_version=null;tasks[0].status='upcoming';tasks[0].submitted_at=null;
+        return {data:{reopened:true}};
       }
       if(name==='wonder_api'&&a==='report'){
         window.saved.push(p);
@@ -160,6 +170,25 @@ try{
     if(i===3)await shot('log',log);
     await log.close();
     await page.bringToFront();
+    if(i===1){
+      // 첫 주 원더로그를 보고 돌아와도 주간 미션은 별도 제출해야 한다.
+      assert.deepEqual(await page.evaluate(()=>window.saved),[]);
+      await submit.click();
+      for(const name of ['summary','review','change','goal']){
+        await page.fill('#report [name='+name+']','첫 주 연습 '+name);
+      }
+      await page.click('#report button.primary');
+      await submit.filter({hasText:'제출 확인'}).waitFor();
+      assert.deepEqual(await page.evaluate(()=>window.saved.map(p=>p.week)),[1]);
+      await submit.click();
+      assert.equal(await page.inputValue('#report [name=goal]'),'첫 주 연습 goal');
+      await page.evaluate(()=>window.advance('2027-01-09T00:00:00+09:00'));
+      await checkWeek(2);
+      assert(await submit.isHidden());
+      assert.match(await report.locator('summary').innerText(),/1주차 · 제출 완료/);
+      assert.deepEqual(await page.evaluate(()=>window.saved.map(p=>p.week)),[1]);
+      console.log('1주차 원더로그 열람 후 별도 제출 1건, 토요일 2주차 안내와 1주차 제출 유지 확인');
+    }
   }
   for(const [mode,date,week] of [['','01-02',1],['','02-06',5],['','02-13',6],
     ['saturday','01-09',1],['saturday','01-16',2],['saturday','02-06',4],['saturday','02-13',5],['saturday','02-20',6]]){
@@ -182,6 +211,18 @@ try{
     assert.equal(await guide.count(),0);
     if(mode==='teacher'||mode==='practice')assert.equal(await page.locator('#week').count(),1);
   }
+  await go('pending');
+  await page.getByText('임시 영상 확인',{exact:true}).waitFor();
+  assert.equal(await page.locator('[data-reopen-video]').count(),0);
+  await go('manager');
+  const unlock=page.locator('[data-reopen-video]');
+  await unlock.waitFor();
+  await unlock.evaluate(el=>el.scrollIntoView({block:'center'}));
+  await shot('admin-confirm-375');
+  page.once('dialog',d=>d.dismiss());await unlock.click();
+  assert.equal(await unlock.count(),1);
+  page.once('dialog',d=>d.accept());await unlock.click();
+  await unlock.waitFor({state:'detached'});
   await go('closed');
   await guide.waitFor();
   assert.deepEqual(outside,[]);assert.deepEqual(errors,[]);

@@ -685,7 +685,7 @@
   <!-- 모집 상태 판정(challenge_rounds) — 시작 안내 줄의 '모집 중' 배지용. 함수만 정의하는 파일이라 부작용 없음. -->
   <script src="recruit.js?v=20261221-speed"></script>
   <!-- 제출 카드의 기수 시작 전 잠금 판정(2026-09-03) — 판정은 이 파일 한 곳(submit·admin 과 공용). -->
-  <script src="round-gate.js?v=1"></script>
+  <script src="round-gate.js?v=2"></script>
   <!-- 비포/애프터 음성 동시 재생 차단(전역). 이 화면엔 .ba-cell 이 없어 UI 는 그대로다 -->
   <script src="ba-audio.js" defer></script>
   <script>
@@ -1868,8 +1868,10 @@
 
       // 참가 챌린지 → 제출 카드 재료. 결제완료·무료(미환불)만.
       // ⚠️ 이 판정은 '카드를 그릴지'만 정한다 — 업로드 허용의 원장은 DB RLS(is_challenge_participant)다.
+      const included = await window.MONC_GATE?.programAccess?.(myApps) || new Map();
       const roundsOf = {};
       (myApps || []).forEach(a => {
+        if (a.wonder_included && !included.get(a.id)?.active) return;
         const st = stateOf(a)[0];
         if (st !== '결제완료' && st !== '무료 참여' && st !== '부분 환불') return;
         (Array.isArray(a.challenges) ? a.challenges : []).forEach(c => {
@@ -1893,11 +1895,14 @@
 
       if (myApps && myApps.length) {
         document.getElementById('myApps').innerHTML = myApps.map(a => {
-          const [label, cls] = stateOf(a);
+          const pass = included.get(a.id);
+          const [label, cls] = a.wonder_included
+            ? [window.MONC_GATE?.programLabel?.(pass) || '권한 확인 필요',pass?.active?'is-ok':''] : stateOf(a);
           const names = Array.isArray(a.challenges) ? a.challenges.map(plainLabel).filter(Boolean).join(', ') : '';
           return `<li class="v2-item">
               <div class="v2-pay-top"><span class="v2-pay-t">${esc(names)}</span><span class="v2-chip ${cls}">${label}</span></div>
               <div class="v2-pay-d"><span class="v2-num">${(a.total_price || 0).toLocaleString()}원</span><span class="v2-num">${fmtDot(a.created_at)}</span></div>
+              ${a.wonder_included ? '<p class="v2-pay-d">원더몬크 수강 포함'+(pass?.start && pass?.end ? ' · '+esc(pass.start)+' ~ '+esc(pass.end) : '')+'</p>' : ''}
               ${MONC_REFUNDS.history(a)}
             </li>`;
         }).join('');
