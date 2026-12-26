@@ -12,9 +12,12 @@ window.MONC_INTRO = (() => {
   };
   const icon = name => `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`;
 
-  function mount({root,task,work,version,lesson='',practice,stage,canEdit,canRemove,creditDay,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
+  function mount({root,task,work,version,lesson='',stopLesson,practice,stage,canEdit,canRemove,creditDay,esc,date,changed,flush,api,leave,done,backupKey,friendly}) {
     const $ = id => root.querySelector('#'+id);
     const abort = new AbortController(), events = {signal:abort.signal};
+    if(stopLesson)root.addEventListener('play',e=>{
+      if(e.target.matches('video')&&!e.target.closest('#wvLesson'))stopLesson();
+    },{...events,capture:true});
     const full = !!task.fullbody;
     const auto = !!task.feed_class;
     const prompt = (task.prompt || (full?'전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요.':'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요.'))
@@ -151,6 +154,7 @@ window.MONC_INTRO = (() => {
       }catch(e){status(friendly(e),true);}
     };
     async function watch(id,box){
+      stopLesson?.();
       box.textContent='영상을 불러오고 있어요.';
       try {
         const r=await MONC_MEDIA.read(id);
@@ -262,11 +266,13 @@ window.MONC_INTRO = (() => {
     }catch{}
     if(capture)capture.onclick=()=>{
       if(busy||pending?.submitting||material.preparing())return;
+      stopLesson?.();
       root.querySelectorAll('video').forEach(v=>v.pause());
       if(chosen&&!full)status('다시 촬영을 마칠 때까지 '+take+'번째 영상이 유지돼요.');
       if(material.ready())camera.open();
     };
     if(full)$('wiOpen').onclick=()=>{
+      stopLesson?.();
       root.querySelectorAll('video').forEach(v=>v.pause());
       $('wiFile').click();
     };

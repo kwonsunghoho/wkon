@@ -1,10 +1,12 @@
-/* 보신각 관리자 테스트반도 기존 챌린지 플레이어를 사용한다. */
+/* 관리자 테스트반의 보신각·영합각·영합각 심화 공통 영상 영역 */
 .ac-main:has(#acEditor:not([hidden]) #wvLesson) :is(.ac-top,.ac-intro,#acMessage:empty){display:none}
 #acEditor:has(#wvLesson) .ac-actions:first-child{margin-top:0}
 #acEditor .ac-card:has(#wvLesson){margin-top:14px;word-break:keep-all;overflow-wrap:anywhere}
 #wvLesson{margin-top:16px;word-break:keep-all;overflow-wrap:anywhere}
+.wi #wvLesson{margin-bottom:20px;padding-bottom:8px;border-bottom:1px solid var(--border-soft)}
+#wvLesson .chapter-player{margin:0;padding:0;border:0}
 #wvLesson .wv-head,#wvLesson .chapter-caption{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#wvLesson select{width:auto;min-width:112px;min-height:44px;padding:8px 12px;font-weight:700;color:var(--accent-ink)}
+#wvLesson select{width:auto;min-width:112px;min-height:44px;padding:8px 12px;font-size:16px;font-weight:700;color:var(--accent-ink)}
 #wvLesson h2{margin:0;font-size:17px}
 #wvLesson h3{margin:12px 0;font-size:16px;line-height:1.5}
 #wvLesson .chapter-screen{background:#0b203b;border-radius:12px;overflow:hidden;width:100%;aspect-ratio:16/9;position:relative;display:grid;place-items:center}

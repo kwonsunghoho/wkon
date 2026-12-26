@@ -2,7 +2,7 @@ import { byId, field, h, label, notice, options, player, rpc, run, when, won } f
 import { careServices } from './wonder-services.js';
 import { weekStarts } from './wonder-mission-periods.js?v=20261222-break';
 import { missionLabel } from './wonder-class-training.js?v=20261222-break';
-import { dailyFeed, hasVoiceLesson } from './wonder-feed.js?v=20261224-voice';
+import { dailyFeed, videoLessonTitle } from './wonder-feed.js?v=20261226-lessons';
 import { createWeeklyGuide, weeklyState } from './wonder-weekly-guide.js?v=20261223-saturday';
 import { dayOf } from './wonder-feed-api.js?v=20261215a';
 let app = new URLSearchParams(location.search).get('app');
@@ -129,9 +129,9 @@ async function refresh() {
           field('예외 인정 사유', 'reason') + '<button>출석 기록 저장</button></div></form>'
         : '')) + '</details>';
   const taskRow = (t, submitted = false, primary = false) => {
-    const voice=hasVoiceLesson(t,d.practice);
-    const name=voice&&d.practice?'보신각 · 영상과 음성 제출':t.title;
-    const action=t.video_pending?'임시 영상 확인':voice?(submitted?'영상·제출본 보기':'영상 보기'):submitted?'제출본 보기':
+    const lesson=videoLessonTitle(t,d.practice);
+    const name=lesson||t.title;
+    const action=t.video_pending?'임시 영상 확인':lesson?(submitted?'영상·제출본 보기':'영상 보기'):submitted?'제출본 보기':
       t.fullbody?'영상 올리기':t.intro?'촬영하기':t.challenge?.mission?'챌린지 열기':'미션 열기';
     return '<li><div><strong>' + h(name) + '</strong>' +
       '<p class="hint">' + (t.required ? '필수' : '선택') + ' · ' + h(when(t.due_at)) + ' 마감</p>' +

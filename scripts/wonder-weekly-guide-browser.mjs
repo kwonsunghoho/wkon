@@ -34,7 +34,11 @@ await ctx.addInitScript(()=>{
     report_opens_at:'2027-'+starts[i]+(sat?'T14':'T15')+':00:00+09:00'
   }));
   const tasks=['1분 자기소개','전신 답변','보신각'].map((title,i)=>({id:'task-'+i,course_id:'course',title,status:'upcoming',required:true,due_at:today+'T23:59:00+09:00'}));
-  if(mode==='practice')tasks[2].title='보신각 · 음성 제출';
+  if(mode==='practice'){
+    tasks[2].title='보신각 · 음성 제출';
+    tasks.push({...tasks[2],id:'task-3',title:'영합각 · 글 제출'},
+      {...tasks[2],id:'task-4',title:'3분 실전 영상면접',fullbody:true});
+  }
   if(mode==='voice')tasks[2].challenge={code:'voice',mission:'published',day:1};
   const app='sample';
   const record={own:mode!=='teacher',practice:mode==='practice',receipt:{class:'1반'},baseline:{},student:'연습생',week_count:6,weeks,tasks,outcomes:[],present:1,mission_start:'2027-01-05',mission_now:now};
@@ -215,12 +219,19 @@ try{
   }
   for(const mode of ['voice','practice']){
     await go(mode);
-    const target=mode==='voice'?'challenge-mission.html?id=published':'academy.html?course=course&task=task-2';
-    const link=page.locator('.wm-mission-action').filter({hasText:'영상 보기'});
-    assert((await link.getAttribute('href')).startsWith(target));
+    const targets=mode==='voice'?['challenge-mission.html?id=published']:[2,3,4].map(i=>'academy.html?course=course&task=task-'+i);
+    const checkLinks=async selector=>{
+      const links=page.locator(selector).filter({hasText:'영상 보기'});
+      assert.equal(await links.count(),targets.length);
+      for(const target of targets)assert.equal(await links.and(page.locator('a[href^="'+target+'"]')).count(),1);
+    };
+    await checkLinks('.wm-mission-action');
     await page.click('[data-mine]');
-    const action=page.locator('dialog[open] .wf-link').filter({hasText:'영상 보기'});
-    assert((await action.getAttribute('href')).startsWith(target));
+    await checkLinks('dialog[open] .wf-link');
+    if(mode==='practice'){
+      await page.locator('dialog[open]').getByText('영합각 · 영상과 글 제출',{exact:false}).waitFor();
+      await page.locator('dialog[open]').getByText('영합각 심화 · 3분 실전 영상면접',{exact:false}).waitFor();
+    }
     await shot('voice-'+mode+'-375',page.locator('dialog[open]'));
   }
   await go('pending');
