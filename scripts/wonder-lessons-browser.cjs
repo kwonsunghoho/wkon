@@ -15,6 +15,7 @@ function session(){
   const versions=saved?[{id:'version',media:{id:'clip'},submitted_at:task.due_at,body:'',reviews:[]}]:[];
   const courseId='expression-advanced';
   window.submits=0;window.catalog=[];window.plays=[];
+  window.complete=mode==='expression-complete';
   const lesson=(position,days)=>({id:'lesson-'+position,position,course_id:courseId,published:true,duration_seconds:8,
     chapters:[{title:'강의 소개',seconds:0},...days.map((day,i)=>({title:day+'일차 · 영상면접 연습',seconds:i+1}))]});
   window.MONC={requireSession:async()=>({user:{id:'viewer'}}),requireConsent:async()=>true,sb:{
@@ -24,10 +25,10 @@ function session(){
         catalog.push(name);
         if(!admin||advanced||a!=='admin-curriculum'||d.challenge!=='expression')throw Error('공통자료 조회 범위');
         if(mode==='expression-error'&&catalog.length===1)return {error:{code:'42501'}};
-        // 2주차까지 저장된 뒤에도 관리자가 요청한 1~5일차만 연습할 수 있어야 한다.
-        const complete=mode==='expression-complete';
-        return {data:{ready:complete,week_videos:(complete?[1,2]:[1]).map(week_no=>({week_no,provider:'storage'})),
-          days:Array.from({length:complete?10:5},(_,i)=>({day_no:i+1,title:'영상면접 답변 연습',body:'연습할 답변을 작성해 보세요.',
+        // 2주차 원본부터 올리고 미션을 순차 저장하는 상황을 재현한다.
+        const count=window.complete?10:mode==='expression-partial'?9:5;
+        return {data:{ready:window.complete,week_videos:(count>5?[1,2]:[1]).map(week_no=>({week_no,provider:'storage'})),
+          days:Array.from({length:count},(_,i)=>({day_no:i+1,title:'영상면접 답변 연습',body:'연습할 답변을 작성해 보세요.',
             chapter_start_seconds:i%5+1,chapter_end_seconds:i%5===4?8:i%5+2}))}};
       }
       if(name!=='academy_api')throw Error(name);
@@ -54,7 +55,8 @@ function session(){
       }
       window.plays.push(b);
       const valid=advanced?name==='online-course'&&b.action==='admin-preview'&&b.courseId===courseId&&b.kind==='video'&&/^lesson-[12]$/.test(b.lessonId)
-        :name==='challenge-week-video'&&b.action==='curriculum-preview'&&b.challenge==='expression'&&b.week_no===1;
+        :name==='challenge-week-video'&&b.action==='curriculum-preview'&&b.challenge==='expression'&&
+          (b.week_no===1||window.complete&&b.week_no===2);
       if(!admin||!valid)throw Error('강의 재생 범위');
       if(window.failPlay){window.failPlay=false;return {error:true};}
       return {data:{ok:true,url:location.origin+'/sample.mp4'}};
@@ -143,7 +145,21 @@ function session(){
     await expectDays(false);assert.equal(await select.inputValue(),'4');
     assert.equal(await page.inputValue('#acSource'),'내 답변입니다.');
     await play.click();await playing(4);assert.equal(await page.evaluate(()=>submits),1);
-    await go('expression-complete');await expectDays(false);
+    await go('expression-partial');await expectDays(false);
+    await select.selectOption('4');await page.fill('#acBody','작성 중인 글입니다.');
+    await page.evaluate(()=>{window.complete=true;window.dispatchEvent(new Event('focus'));});
+    await select.locator('option[value="10"]').waitFor({state:'attached'});
+    await expectDays(false,10);
+    assert.equal(await select.inputValue(),'4');
+    assert.equal(await page.inputValue('#acBody'),'작성 중인 글입니다.');
+    assert.deepEqual(await page.evaluate(()=>[plays,submits]),[[],0]);
+    await select.selectOption('6');await play.click();await playing(1);
+    assert.deepEqual(await page.evaluate(()=>plays.map(p=>p.week_no)),[2]);
+    await go('expression-complete');await expectDays(false,10);
+    for(let day=5;day<=10;day++){
+      await select.selectOption(String(day));await play.click();await playing((day-1)%5+1);
+    }
+    assert.deepEqual(await page.evaluate(()=>plays.map(p=>p.week_no)),[1,2,2,2,2,2]);
     await go('expression-error');assert(await page.isEnabled('#acSubmit'));
     await panel.getByText('다시 시도',{exact:true}).click();await expectDays(false);
 
@@ -182,6 +198,6 @@ function session(){
       assert.deepEqual(await page.evaluate(()=>[catalog,plays]),[[],[]]);
     }
     assert.deepEqual(errors,[]);
-    console.log('영합각 1~5일·글 제출·재생 복구, 심화 1~10일·상하편·촬영 시 정지·제출 후 복습, 학생 권한 분리 통과');
+    console.log('영합각 1~5일·완성 후 6~10일 자동 추가·글 유지와 제출·재생 복구, 심화 1~10일·상하편·촬영 시 정지·제출 후 복습, 학생 권한 분리 통과');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

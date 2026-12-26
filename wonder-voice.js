@@ -28,14 +28,15 @@ async function readDays(kind){
     if(error)throw error;
     return advancedDays(data);
   }
-  // 영합각은 기수 예약 전에도 공통 자료의 첫 주만 연습할 수 있다.
+  // 영합각은 공통 자료 열흘치가 모두 준비되기 전까지 첫 주만 연다.
   const expression=kind==='expression';
   const {data,error}=expression
     ?await MONC.sb.rpc('challenge_curriculum',{p_action:'admin-curriculum',p_data:{challenge:'expression'}})
     :await MONC.sb.rpc('challenge_room',{p_action:'admin-list',p_data:cohort});
   if(error)throw error;
   const missions=expression?data.days:data.missions;
-  return missions.filter(m=>Number.isInteger(m.day_no)&&m.day_no>=1&&m.day_no<=(expression?5:10)).map(m=>{
+  const lastDay=expression&&data.ready!==true?5:10;
+  return missions.filter(m=>Number.isInteger(m.day_no)&&m.day_no>=1&&m.day_no<=lastDay).map(m=>{
     const week=m.day_no<=5?1:2, source=data.week_videos.find(v=>v.week_no===week);
     return {day:m.day_no,week,title:m.title,body:m.body,provider:source?.provider,
       video_id:source?.provider==='youtube'?new URL(source.video_url).searchParams.get('v'):null,
@@ -45,7 +46,7 @@ async function readDays(kind){
 
 async function previewURL(kind,item){
   const body=kind==='advanced'?{action:'admin-preview',courseId,lessonId:item.lessonId,kind:'video'}:
-    kind==='expression'?{action:'curriculum-preview',challenge:'expression',week_no:1}:
+    kind==='expression'?{action:'curriculum-preview',challenge:'expression',week_no:item.week}:
     {action:'admin-preview',...cohort,week_no:item.week};
   const {data,error}=await MONC.sb.functions.invoke(kind==='advanced'?'online-course':'challenge-week-video',{body});
   if(error||!data?.ok||!data.url)throw Error('video unavailable');
@@ -113,6 +114,28 @@ export function practiceLesson(host, taskId, kind) {
     });
     if(!dead && current.day===day)fullLabel(current);
   };
+  let refreshing=false,timer;
+  function stopRefresh(){
+    clearInterval(timer);
+    window.removeEventListener('focus',refreshDays);
+  }
+  async function refreshDays(){
+    if(dead||refreshing||document.hidden||!host.isConnected)return;
+    refreshing=true;
+    try{
+      const updated=await readDays(kind);
+      if(dead||updated.length!==10)return;
+      // 작성 중인 글과 재생 중인 영상은 유지하고 선택 목록만 확장한다.
+      chapter=updated.sort((a,b)=>a.day-b.day);
+      choices();
+      stopRefresh();
+    }catch{ /* 기존 일차를 유지하고 다음 확인 때 다시 시도한다. */ }
+    finally{refreshing=false;}
+  }
+  function choices(){
+    select.replaceChildren(...chapter.map(m=>new Option('DAY '+m.day,String(m.day))));
+    select.value=String(day);
+  }
   async function load(){
     note.textContent='영상을 불러오고 있어요.';
     try{
@@ -124,9 +147,12 @@ export function practiceLesson(host, taskId, kind) {
       if(!result.length)throw Error('missing lessons');
       chapter=result.sort((a,b)=>a.day-b.day);
       if(!chapter.some(m=>m.day===day))day=chapter[0].day;
-      select.replaceChildren(...chapter.map(m=>new Option('DAY '+m.day,String(m.day))));
-      select.value=String(day);
+      choices();
       show();
+      if(kind==='expression'&&chapter.length<10){
+        window.addEventListener('focus',refreshDays);
+        timer=setInterval(refreshDays,60000);
+      }
     }catch{
       if(dead)return;
       note.textContent='영상을 불러오지 못했어요. ';
@@ -139,6 +165,6 @@ export function practiceLesson(host, taskId, kind) {
   return {
     recording(value){recording=value;show();},
     stop(){if(body.querySelector('video,iframe,button[data-chapter-play]:disabled'))show();},
-    dispose(){dead=true;select.onchange=body.onclick=null;window.ChallengeChapter?.close();}
+    dispose(){dead=true;stopRefresh();select.onchange=body.onclick=null;window.ChallengeChapter?.close();}
   };
 }
