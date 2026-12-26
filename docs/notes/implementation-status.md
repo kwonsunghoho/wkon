@@ -2,6 +2,10 @@
 
 운영에서 마지막으로 확인한 함수 버전, SQL 적용 근거와 남은 작업을 기록한다. GitHub Pages 배포, Supabase 콘솔 적용, 실제 회원 동작은 각각 확인한다. SQL 파일 이름이나 저장소의 버전만으로 운영 적용을 판단하지 않는다. 답변 프로그램 전용 상태는 [별도 원장](../monc-answer-program/implementation-status.md), 배포 순서는 [Supabase 변경·적용 절차](supabase.md)를 따른다.
 
+## 학생 통합 관리
+
+- 2026-12-26 운영 DB에 `20261226072055_monc_student_center.sql` 적용 (운영 이력 `20261226074516`). 직원별 조회 범위와 등록 권한에 따른 미배정 명단 분리를 확인했다. [학생 통합 관리](academy.md#학생-통합-관리)
+
 ## 상담 관리와 달력
 
 2026-12-26 운영 DB에 [상담 이력과 달력 연동](../../supabase/migrations/20261226055444_monc_consult_notes.sql)을 `monc_consult_notes_calendar` 한 건으로 적용했다(이력 20261226061719). 다시 실행하지 않는다. 운영 DB에서 검증용 예약 생성·담당자 변경·타인 열람 제한·연락 완료 후 전체 검증 기록을 되돌렸다. [상담 관리](academy.md#상담-관리)와 [일정](operations.md#일정) 기준을 따른다.
