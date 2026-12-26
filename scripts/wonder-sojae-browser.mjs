@@ -4,9 +4,9 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 // 동일한 실제 PostgreSQL RPC를 사용하고 브라우저의 운영 Supabase와 AI 연결을 가로챈다.
-export async function verifyWonderSojaeBrowser({ api, ai, as, student, peer, first, admin, app, peerApp, program, classA, training, card30 }) {
+export async function verifyWonderSojaeBrowser({ api, ai, as, enterPractice, student, peer, first, admin, app, peerApp, program, classA, training, card30 }) {
   const runtime = createRequire(path.join(process.env.ACADEMY_RUNTIME_MODULES, 'package.json'));
-  const { chromium } = runtime('playwright');
+  const { chromium } = runtime(process.env.WONDER_PLAYWRIGHT || 'playwright');
   const browser = await chromium.launch({ executablePath: process.env.WONDER_CHROME, args: ['--disable-background-networking'] });
   const origin = 'https://wonder-sojae.test';
   const shots = process.env.WONDER_SOJAE_SHOTS;
@@ -35,7 +35,7 @@ export async function verifyWonderSojaeBrowser({ api, ai, as, student, peer, fir
     });
     await page.exposeFunction('fixtureRpc', (action, input) => serial(async () => {
       if (action === 'save' && failSave) return { error: { code: '500', message: '네트워크 오류' } };
-      try { await as(actor); return { data: await api(action, input) }; }
+      try { await as(actor); return { data: action === 'enter-practice' ? await enterPractice() : await api(action, input) }; }
       catch (error) { return { error: { code: error.code, message: error.message } }; }
     }));
     await page.exposeFunction('fixtureAi', (input) => serial(async () => {
@@ -61,6 +61,7 @@ export async function verifyWonderSojaeBrowser({ api, ai, as, student, peer, fir
         sb: {
           auth: { getSession: async () => ({ data: { session } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
           rpc: async (name, input) => {
+            if (name === 'wonder_admin_practice') return window.fixtureRpc('enter-practice');
             if (name === 'wonder_sojae') return window.fixtureRpc(input.p_action, input.p);
             if (name === 'ap_program_view' && fixture) return { data: { ok: true, program: fixture.program, enrolled: true,
               days: [{ day_no: 1, unlocked: true, has_question: true, question: fixture.question, session: answerSession }] } };
@@ -100,7 +101,7 @@ export async function verifyWonderSojaeBrowser({ api, ai, as, student, peer, fir
     const page = await pageFor(peer);
     await page.goto(origin + '/sojae.html');
     await page.locator('.pv-levels .pv-lv').first().waitFor();
-    assert.deepEqual(await page.locator('.pv-lv-t').allTextContents(), ['초급','중급','고급','심화','KE20','원더몬크']);
+    assert.deepEqual(await page.locator('.pv-lv-t').allTextContents(), ['초급','중급','고급','심화','원더몬크']);
     for (const width of [1280,768,375]) {
       await page.setViewportSize({ width, height: 812 });
       const positions = await page.locator('.pv-levels .pv-lv').evaluateAll((nodes) => nodes.map((node) => {
@@ -111,8 +112,8 @@ export async function verifyWonderSojaeBrowser({ api, ai, as, student, peer, fir
       assert.ok(positions.every((item, index) => item.top === positions[0].top && item.right <= width &&
         (!index || item.left >= positions[index - 1].right)));
     }
-    await button(page, 'KE20 1문제').click();
-    assert.match(await page.locator('#pvToday').innerText(), /ke20 검증 문제/);
+    await button(page, '심화 1문제').click();
+    assert.match(await page.locator('#pvToday').innerText(), /deep 검증 문제/);
     await shot(page, '원더몬크-카테고리-375.png');
     await page.getByRole('link', { name: '원더몬크', exact: true }).click();
     await page.locator('#swQuestions .sw-row').last().waitFor();
@@ -206,10 +207,36 @@ export async function verifyWonderSojaeBrowser({ api, ai, as, student, peer, fir
 
     const manager = await pageFor(admin);
     await manager.goto(url());
+    await manager.locator('#swQuestions .sw-row').last().waitFor();
+    assert.equal(await manager.locator('#swQuestions .sw-row').count(), 30);
+    await waitText(manager,'#swContent','관리자 테스트반');
+    for (const width of [1280,768,375]) {
+      await manager.setViewportSize({width,height:812});
+      await fit(manager,width);
+    }
+    await shot(manager,'admin-practice-375.png');
+    await manager.locator('#swQuestions .sw-row').last().click();
+    await waitText(manager,'.sw-question','Q30');
+    await manager.getByLabel('작성 원문').fill('관리자의 비공개 테스트 원문');
+    await waitText(manager,'#swSaveStatus','저장 완료');
+    await button(manager,'AI와 더 찾아보기').click();
+    await waitText(manager,'#swTurns','직접 한 행동');
+    assert.equal(new URL(manager.url()).searchParams.get('view'),'practice');
+    assert.equal(new URL(manager.url()).searchParams.has('app'),false);
+    await manager.reload();
+    await waitText(manager,'.sw-question','Q30');
+    assert.equal(await manager.getByLabel('작성 원문').inputValue(),'관리자의 비공개 테스트 원문');
+    await manager.getByRole('link',{name:'담당 반 아카이브'}).click();
     await manager.getByRole('heading', { name: '원더몬크 소재 아카이브', exact: true }).waitFor();
     assert.equal(new URL(manager.url()).searchParams.get('view'), 'staff');
     await fit(manager, 375);
-    console.log('통과 · 소재 발굴에서 관리자 아카이브 진입 (375px)');
+    await manager.getByRole('link',{name:'학생으로 테스트'}).click();
+    await waitText(manager,'#swContent','관리자 테스트반');
+    await manager.getByRole('link',{name:'내 소재'}).click();
+    await waitText(manager,'#swContent','관리자의 비공개 테스트 원문');
+    await closed.goto(url({view:'practice'}));
+    await waitText(closed,'#swNotice','관리자만');
+    console.log('통과 · 관리자 30문항·작성·저장·AI 코칭·아카이브 전환과 재입장, 학생 테스트 차단');
     await manager.setViewportSize({ width: 768, height: 812 });
     await manager.goto(url({ view: 'questions', question: 1 }));
     const heading = manager.getByLabel('질문 원문');

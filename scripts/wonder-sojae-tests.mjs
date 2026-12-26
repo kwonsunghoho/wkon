@@ -59,7 +59,10 @@ try {
   await db.exec((await migration('20260730150000_answer_program.sql')).replace(/^create extension if not exists pgcrypto;$/m, ''));
   await db.exec(await migration('20261013064830_academy_coursework.sql'));
   await db.exec(await migration('20261203152702_wonder_programs.sql'));
+  await db.exec(await migration('20261204073140_wonder_intake_selection.sql'));
   await db.exec(await migration('20261215101744_wonder_sojae.sql'));
+  await db.exec(await migration('20261223105732_wonder_admin_practice.sql'));
+  await db.exec(await migration('20261226115831_wonder_sojae_admin_practice.sql'));
   await db.exec('grant select,insert,update,delete on experience_cards,experience_facts to authenticated');
   const program = await one("select id value from wonder_private.programs where slug='wonder-1'");
   await query("insert into public.researchers(member_id) values($1)", [researcher]);
@@ -108,6 +111,46 @@ try {
     await assert.rejects(api('boot'), { code: '42501' });
     await as(null, 'anon');
     await assert.rejects(api('boot'), { code: '42501' });
+  });
+
+  const enterPractice = () => one('select public.wonder_admin_practice() value');
+  await test('관리자 본인만 테스트반에 작성·이어쓰기·AI 코칭 가능, 정규반과 권한 분리', async () => {
+    await as(outsider);
+    await assert.rejects(enterPractice(), { code:'42501' });
+    await as(admin);
+    const qa = await enterPractice(), card = randomUUID();
+    assert.equal(await enterPractice(), qa);
+    const boot = await api('boot');
+    assert.equal(boot.mine.length,0);
+    assert(!boot.staff.some(row=>row.slug==='wonder-qa-missions'));
+    const own = await api('read',{app:qa});
+    assert.equal(own.questions.length,30);
+    await assert.rejects(api('roster',{program:own.program, class:own.class}),{code:'42501'});
+    await api('save',{app:qa,card,question:1,raw:'관리자 테스트 기록'});
+    await api('complete',{app:qa,question:1});
+    assert.equal((await api('read',{app:qa})).completed,1);
+    await assert.rejects(api('save',{app,card:randomUUID(),question:1,raw:'학생 대리 작성'}),{code:'42501'});
+    await as(student);
+    await assert.rejects(api('read',{app:qa}),{code:'42501'});
+    const request = {app:qa,card,request:randomUUID(),mode:'coach',message:'테스트'};
+    await as(null,'service_role');
+    await assert.rejects(ai('start',request,student),{code:'42501'});
+    await ai('start',request,admin);
+    await ai('finish',{...request,result:'다음에는 어떻게 하셨나요?'},admin);
+    const otherAdmin=randomUUID();
+    await db.exec('reset role');
+    await query("insert into public.members(id,name,role,agreed_at) values($1,'테스트 관리자','admin',now())",[otherAdmin]);
+    await as(otherAdmin);
+    await assert.rejects(api('read',{app:qa,staff:true}),{code:'42501'});
+    const otherQa=await enterPractice();
+    assert.notEqual(qa,otherQa);
+    assert.equal((await api('read',{app:otherQa})).cards.length,0);
+    await db.exec('reset role');
+    await query("update public.members set role='member' where id=$1",[otherAdmin]);
+    await as(otherAdmin);
+    await assert.rejects(api('read',{app:otherQa}),{code:'42501'});
+    await as(admin);
+    assert.equal((await api('read',{app:qa})).cards[0].wonder_raw,'관리자 테스트 기록');
   });
 
   const card30 = randomUUID(), card2 = Array.from({ length: 5 }, randomUUID);
@@ -237,7 +280,7 @@ try {
   });
   if (process.env.WONDER_SOJAE_BROWSER === '1') {
     const { verifyWonderSojaeBrowser } = await import('./wonder-sojae-browser.mjs');
-    await verifyWonderSojaeBrowser({ api, ai, as, student, peer, first, admin, app, peerApp, program, classA, training, card30 });
+    await verifyWonderSojaeBrowser({ api, ai, as, enterPractice, student, peer, first, admin, app, peerApp, program, classA, training, card30 });
   }
   console.log(`${checks}개 시나리오 통과`);
 } finally {

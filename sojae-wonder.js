@@ -19,7 +19,14 @@ const qno = (number) => 'Q' + String(number).padStart(2, '0');
 const opt = (value, label, selected) => `<option value="${h(value)}"${String(value) === String(selected) ? ' selected' : ''}>${h(label)}</option>`;
 const text = (value, className = 'sw-copy') => value ? `<p class="${className}">${h(value)}</p>` : '';
 const btn = (label, action, value = '', primary = false) => `<button type="button" class="sw-btn${primary ? ' primary' : ''}" data-do="${action}" data-value="${h(value)}">${label}</button>`;
-const makeUrl = (args = {}) => 'sojae.html?' + new URLSearchParams({ category: 'wonder', ...args });
+const makeUrl = (args = {}) => {
+  const params = new URLSearchParams({ category: 'wonder', ...args });
+  if (args.app && args.app === boot.practice && !args.view) {
+    params.delete('app');
+    params.set('view', 'practice');
+  }
+  return 'sojae.html?' + params;
+};
 const nav = (label, args, current = false, primary = false) => `<a class="sw-btn${primary ? ' primary' : ''}" data-sw-nav href="${h(makeUrl(args))}"${current ? ' aria-current="page"' : ''}>${label}</a>`;
 const mode = () => route.view || '';
 const staff = () => mode() === 'staff';
@@ -124,6 +131,7 @@ function links() {
     (staff() ? nav('문항별 기록', { ...args, tab: 'records' }, current === 'records') : '') +
     nav(staff() ? '학생 소재' : '내 소재', { ...args, tab: 'archive' }, current === 'archive') +
     nav('캐릭터 분석', { ...args, tab: 'analysis' }, current === 'analysis') +
+    (!staff() && boot.admin && app !== boot.practice ? nav('학생으로 테스트', { view: 'practice' }) : '') +
     (!staff() && boot.staff.length ? nav('담당 반 아카이브', { view: 'staff' }) : '') + '</nav>';
 }
 
@@ -327,12 +335,13 @@ function analysisMarkup() {
 }
 
 async function deskMarkup() {
-  if (!boot.staff.length) return '<p class="sw-card">배정된 원더몬크 반이 없습니다.</p>';
+  const practice = boot.admin ? '<div class="sw-actions"><a class="sw-btn" href="sojae.html?category=wonder&amp;view=practice">학생으로 테스트</a></div>' : '';
+  if (!boot.staff.length) return practice + '<p class="sw-card">배정된 원더몬크 반이 없습니다.</p>';
   const program = boot.staff.find((item) => item.id === route.program)?.id || boot.staff[0].id;
   let roster = await rpc('roster', { program, class: route.class || null });
   const group = roster.classes.find((item) => item.id === route.class)?.id || roster.classes[0]?.id;
   if (group && group !== route.class) roster = await rpc('roster', { program, class: group });
-  return `<div class="sw-stack"><h2>원더몬크 소재 아카이브</h2><div class="sw-controls">
+  return `<div class="sw-stack"><h2>원더몬크 소재 아카이브</h2>${practice}<div class="sw-controls">
     <label>기수<select id="swProgram">${boot.staff.map((item) => opt(item.id, item.name, program)).join('')}</select></label>
     ${group ? `<label>수업반<select id="swClass" data-program="${h(program)}">${roster.classes.map((item) => opt(item.id, item.name, group)).join('')}</select></label>` : ''}
     </div>${group ? '' : '<p class="sw-muted">등록된 수업반이 없습니다.</p>'}
@@ -378,7 +387,8 @@ function renderWorkspace() {
   editor = null;
   footer.hidden = true;
   footer.replaceChildren();
-  host.innerHTML = `<div class="sw-stack">${links()}${q ? openEditor(q) : route.tab === 'analysis' ? analysisMarkup()
+  const hint = app === boot.practice && !staff() ? '<p class="sw-tag">관리자 테스트반 · 내 계정에만 저장돼요.</p>' : '';
+  host.innerHTML = `<div class="sw-stack">${hint}${links()}${q ? openEditor(q) : route.tab === 'analysis' ? analysisMarkup()
     : staff() && route.tab === 'records' ? staffRecords() : staff() || route.tab === 'archive' ? archive() : rows()}</div>`;
   if (el('swRaw')) el('swRaw').value = editor.raw;
   renderMaterials();
@@ -436,11 +446,7 @@ async function refreshWorkspace(quiet = false) {
 async function renderRoute() {
   const load = ++activeLoad;
   route = readUrl();
-  if (boot.admin === true && !boot.mine.length && !route.view && !route.app) {
-    route.view = 'staff';
-    history.replaceState(null, '', makeUrl(route));
-  }
-  // 주소가 담당 반 화면으로 자동 전환되는 경우에도 같은 관리자 메뉴를 사용한다.
+  // 학생용 테스트에는 관리 메뉴를 넣지 않는다.
   if (boot.admin && (staff() || mode() === 'questions') && !document.querySelector('script[data-admin-section]')) {
     const menu = document.createElement('script');
     menu.dataset.adminSection = 'wonder';
@@ -465,7 +471,19 @@ async function renderRoute() {
       if (load === activeLoad) host.innerHTML = markup;
     } else {
       const own = boot.mine.find((entry) => entry.id === route.app);
-      const requested = staff() ? route.app : route.app ? own?.id : boot.mine.length === 1 ? boot.mine[0].id : null;
+      let requested = staff() ? route.app : route.app ? own?.id : boot.mine.length === 1 ? boot.mine[0].id : null;
+      if (mode() === 'practice' && !boot.admin) throw Error('관리자만 테스트반을 이용할 수 있어요.');
+      const defaultPractice = !mode() && !route.app && !boot.mine.length;
+      if (boot.admin && (mode() === 'practice' || defaultPractice)) {
+        // 주소에 있는 타인의 ID로 테스트를 시작하지 않고 서버가 확인한 본인 기록만 사용한다.
+        if (!boot.practice) {
+          const result = await MONC.sb.rpc('wonder_admin_practice');
+          if (load !== activeLoad) return;
+          if (result.error || !result.data) throw Error('관리자 테스트반을 열지 못했어요. 다시 시도해 주세요.');
+          boot.practice = result.data;
+        }
+        requested = !route.app || route.app === boot.practice ? boot.practice : null;
+      }
       if (requested) {
         const loaded = await rpc('read', { app: requested, staff: staff() });
         if (load !== activeLoad) return;
@@ -478,6 +496,7 @@ async function renderRoute() {
         host.innerHTML = '<div class="sw-stack"><h2>원더몬크</h2>' + (route.app ? '<p class="sw-card">이 수강 기록을 열 수 없어요.</p>' :
           boot.mine.length ? `<div class="sw-actions">${boot.mine.map((entry) => nav(h(entry.name), { app: entry.id })).join('')}</div>`
             : '<p class="sw-card">원더몬크 수강 등록을 마치면 소재 발굴을 시작할 수 있어요.</p>') +
+          (boot.admin ? nav('학생으로 테스트', { view: 'practice' }) : '') +
           (boot.staff.length ? nav('선생님용 학생 아카이브', { view: 'staff' }) : '') + '</div>';
       }
     }

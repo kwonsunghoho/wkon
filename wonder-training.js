@@ -192,7 +192,8 @@ async function refresh() {
   const refundStatus = r.refund_state ? label(r.refund_state) : d.eligible ? '승인 대기' : '조건 확인 중';
   stopFeed?.();
   host.innerHTML = d.practice
-    ? '<p class="hint">확정한 영상은 관리자끼리만 볼 수 있어요. 실제 반과 챌린지에는 기록되지 않아요.</p><div id="wmFeed" hidden></div>' + taskSection + reportSection
+    ? '<p class="hint">확정한 영상은 관리자끼리만 볼 수 있어요. 실제 반과 챌린지에는 기록되지 않아요.</p><div id="wmFeed" hidden></div>' +
+      '<section class="wm-training-section"><a class="wm-btn" href="sojae.html?category=wonder&amp;view=practice">원더몬크 소재 발굴 테스트</a></section>' + taskSection + reportSection
     : (d.own ? '<div id="wmFeed" hidden></div>' +
     '<section class="wm-training-section"><a class="wm-btn" href="' + h('sojae.html?' + new URLSearchParams({
       category: 'wonder', app, tab: 'archive',
