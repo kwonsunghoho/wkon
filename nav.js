@@ -280,7 +280,7 @@
         '"><span class="primary-label">' + esc(item.label) + '</span>' + chevron + '</button>';
     });
     // 홈에서는 자료만 바로 열고, 커뮤니티의 기존 링크는 기출을 포함한 전체 목록을 연다.
-    controls.splice(2, 0, '<a href="' + AIRLINE + '?kind=airline" data-menu-destination>항공사 자료</a>');
+    controls.splice(2, 0, '<a href="' + AIRLINE + '?kind=airline" data-menu-destination>승준 자료실</a>');
     var panels = items.map(function (item) {
       return '<div class="primary-panel' + (item.sections.length > 1 ? ' has-columns' : '') +
         '" id="primary-menu-' + item.id + '" role="group" aria-labelledby="primary-title-' +
