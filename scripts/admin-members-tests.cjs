@@ -114,6 +114,71 @@ await p.goto(base+'/'+site);
 await p.locator('.tabbtn[data-tab="members"]').first().waitFor({state:'attached'});
 await p.evaluate(()=>document.fonts.ready);return p;
 }
+async function favorites(b,w){
+ const p=await open(b,w);
+ try{
+  p.setDefaultTimeout(5000);
+  const top=p.locator('#staffNav .staff-member'),show=p.locator('#staffNav [data-cal=favorites]');
+  const box=p.locator('#staffMenu'),list=box.locator('.fav-list');
+  const pin=name=>p.locator('#staffPanel [aria-label="'+name+' 즐겨찾기"]');
+  const snap=async name=>{if(tag)await p.screenshot({path:tag+'/'+w+'-favorites-'+name+'.png'})};
+  await show.waitFor();
+  const key=await p.evaluate(async()=>'monc:staff:shortcut:'+(await MONC.getSession()).user.id);
+  await p.evaluate(k=>localStorage.setItem(k,'members/enrolled'),key);
+  await p.reload();await show.waitFor();
+  assert.equal(await top.innerText(),'재학생');
+  await p.click('#group-members');
+  for(const name of ['결제 이력','단기 수강생'])await pin(name).click();
+  assert.equal(await p.locator('#staffPanel [data-pin][aria-pressed=true]').count(),3);
+  await snap('panel');
+  await show.click();
+  assert.equal(await list.locator('a').count(),3);
+  await box.locator('[data-fav=add]').click();
+  await box.locator('#staffFavorites input').fill('오늘업무');
+  await list.locator('[data-fav=star]').click();
+  await box.locator('[data-fav=edit]').click();
+  assert.equal(await list.locator('a').count(),4);
+  await snap('list');
+  await box.locator('[data-fav=edit]').click();
+  await list.locator('[aria-label="결제 이력 위로"]').click();
+  await list.locator('[aria-label="단기 수강생 즐겨찾기"]').click();
+  assert.equal(await top.innerText(),'결제 이력');
+  await snap('edit');
+  await p.keyboard.press('Escape');
+  await p.reload();await show.waitFor();
+  assert.equal(await top.innerText(),'결제 이력');
+  await show.click();
+  assert.deepEqual(await list.locator('a').evaluateAll(nodes=>nodes.map(a=>a.dataset.route||a.getAttribute('href'))),['members/paid','members/enrolled','operations.html#today']);
+  await list.locator('[data-route="members/enrolled"]').click();
+  await p.waitForSelector('#layout [data-scope=students][aria-pressed=true]');
+  await top.click();await p.waitForSelector('#layout [data-scope=paid][aria-pressed=true]');
+  await p.click('#staffNav [data-cal=all]');await p.fill('#calSearch','영상 업로드');
+  await p.waitForSelector('#calResults a[data-route="rounds/upload"]');await p.keyboard.press('Escape');
+  await p.evaluate(k=>localStorage.setItem(k,JSON.stringify(['bad-route','members/paid','members/paid','homevideos','homebanners'])),key);
+  await p.reload();await show.waitFor();await show.click();
+  assert.equal(await list.locator('a').count(),2);
+  assert.equal(await list.locator('[data-route=homebanners]').count(),1);
+  await box.locator('[data-fav=edit]').click();
+  await list.locator('[data-fav=star]').first().click();
+  await list.locator('[data-fav=star]').first().click();
+  assert.equal(await top.innerText(),'전체 회원');
+  assert.equal(await show.innerText(),'');
+  await p.keyboard.press('Escape');
+  const restricted=await open(b,w,'admin.html?tab=today',false);
+  try{
+   await restricted.waitForSelector('#staffNav [data-cal=favorites]');
+   await restricted.evaluate(k=>localStorage.setItem(k,JSON.stringify(['#calendar','members/paid','#schedule'])),key);
+   await restricted.reload();
+   await restricted.click('#staffNav [data-cal=favorites]');
+   assert.equal(await restricted.locator('#staffFavorites a').count(),1);
+   assert.equal(await restricted.locator('#staffFavorites a').getAttribute('data-route'),'members/paid');
+   await restricted.click('#staffMenu [data-fav=add]');
+   assert.equal(await restricted.locator('#staffFavorites .fav-row').filter({hasText:/팀 달력|주간표/}).count(),0);
+  }finally{await restricted.close()}
+  assert.deepEqual(errors,[]);
+  console.log(w,'기존 고정값·복수 등록·검색·순서·저장·이동·중복 제거·전체 해제 통과');
+ }finally{await p.close()}
+}
 async function officeOnly(b,w){
  const p=await open(b,w,'admin.html?tab=today',false);
  await p.waitForSelector('body.authed #group-office[aria-current=page]');
@@ -254,7 +319,7 @@ if(w===375||w===1280){
  await p.click('#group-members');
  assert(await p.isVisible('#staffPanel [data-route="members/programs"]'));
  await p.click('#staffPanel [data-fold="회원 조회"]');
- const pin='#staffPanel button[aria-label="결제 이력 상단 고정"]';
+ const pin='#staffPanel button[aria-label="결제 이력 즐겨찾기"]';
  await p.click(pin);await p.click('#staffNav .staff-member');
  await p.waitForSelector('#layout [data-scope=paid][aria-pressed=true]');
  await p.click('#group-members');await p.click(pin);await p.click('#staffPanel [data-route="members/all"]');
@@ -504,6 +569,7 @@ assert.deepEqual(errors,[]);await p.close();console.log(w,'credits ok')
  const b=await chromium.launch({headless:true,channel:process.argv[3]||undefined});
  try{
   const widths=[375,768,1280,320,1024,1440];
+  for(const w of [375,1280])await favorites(b,w);
   for(const w of [375,768,1280])await movedMenus(b,w);
   if(process.env.MONC_MENU_ONLY)return;
   await deskWidths(b);

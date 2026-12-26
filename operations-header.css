@@ -30,7 +30,7 @@ body.staff-layout #main #layout #mBulkWrap{top:calc(var(--bar-height) + 8px)}
 #staffNav.staff-bar :is(a,button):hover{color:#124fba}
 #staffNav.staff-bar :focus-visible{outline:2px solid #215fd4;outline-offset:-2px}
 #staffNav.staff-bar svg{flex:none;width:21px;height:21px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
-#staffNav .staff-inner{display:flex;align-items:center;height:var(--bar-height);gap:38px;max-width:1460px;padding:0 3%;margin:auto}
+#staffNav .staff-inner{display:flex;align-items:center;height:var(--bar-height);gap:22px;max-width:1560px;padding:0 min(2%,32px);margin:auto}
 #staffNav .staff-logo img{display:block;width:90px}
 body>#staffNav.staff-bar nav{display:flex;gap:24px;align-items:stretch;flex-wrap:nowrap;margin:0;padding:0;height:100%;border:0}
 body>#staffNav.staff-bar nav :is(a,button){height:100%;min-width:56px;flex:none;border-bottom:3px solid transparent;gap:7px;color:#53637a;font-size:16px;font-weight:620;padding-top:3px;white-space:nowrap}
@@ -92,14 +92,14 @@ body>#staffNav.staff-bar nav [data-cal][aria-current]{border-color:#215fd4;color
  #staffNav #staffMenu a svg{width:13px}
 }
 /* 권한에 따라 표시하는 분류가 하나의 펼침 영역을 공유한다. */
-body>#staffNav.staff-bar nav{gap:clamp(10px,1.4vw,22px)}
+body>#staffNav.staff-bar nav{gap:clamp(10px,1vw,18px)}
 body>#staffNav.staff-bar nav button{gap:5px;font-size:15px}
 body>#staffNav.staff-bar nav button svg:last-child{width:15px;height:15px;transition:transform .16s}
 body>#staffNav.staff-bar nav button[aria-expanded=true]{color:#155ac4;border-color:#206ad8}
 body>#staffNav.staff-bar nav button[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
 body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-expanded=true]){border-color:transparent;color:#53637a;font-weight:620}
 @media(min-width:731px){body>#staffNav.staff-bar nav button{padding-inline:4px}}
-#staffNav .staff-actions{gap:8px}
+#staffNav .staff-actions{gap:8px;flex:1}
 #staffNav.staff-bar .staff-me svg{display:none}
 #staffNav .staff-fold{grid-column:1/-1;margin:0;padding:0;min-width:0;background:none;border:0;box-shadow:none}
 #staffNav .staff-fold h3{margin:0;padding:0;font:inherit;color:inherit;letter-spacing:inherit}
@@ -119,10 +119,57 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
 #staffNav .staff-fold>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 4px}
 #staffMenu #calResults .staff-fold{margin-top:8px}
 #staffMenu .staff-fold>div{padding-inline:8px;row-gap:0}
+#staffNav .staff-hub{flex:1;min-width:0;display:flex;justify-content:flex-end;align-items:center;container-type:inline-size}
+#staffNav.staff-bar .staff-hub [data-cal=favorites]{min-width:44px;min-height:44px;padding:0 8px;gap:4px;color:#fff;background:#1b3a6b;border-radius:10px 0 0 10px;font-size:13px;flex:none;font-variant-numeric:tabular-nums}
+#staffNav .staff-hub [data-cal=favorites]:focus-visible{outline-color:#a8c7f0;outline-offset:-4px}
+#staffNav .staff-hub [data-cal=favorites] svg{height:17px;width:17px}
+#staffNav .staff-hub [data-cal=favorites]:has(span:not(:empty)) svg{fill:#ffda80;stroke:#ffda80}
+#staffNav .staff-hub [data-cal=favorites] span:empty{display:none}
 #staffNav .staff-quick{display:flex;min-width:0}
-#staffNav.staff-bar .staff-quick a{display:flex;gap:6px;min-width:0}
+#staffNav.staff-bar .staff-actions .staff-quick a{display:flex;min-width:0;min-height:44px;border-radius:0 10px 10px 0;padding-inline:9px;white-space:nowrap}
+#staffNav.staff-bar .staff-actions .staff-quick a.staff-extra{display:none;border-radius:10px;margin-left:5px;background:#f1f5fb;font-size:13px}
+#staffNav.staff-bar .staff-actions .staff-quick a:is(:hover,.selected){background:#e4eeff;color:#144fb6}
 #staffNav .staff-quick span{max-width:126px;overflow:hidden;text-overflow:ellipsis}
-#staffNav .staff-quick svg{height:16px;width:16px;color:#2758a8;fill:#cbdffd}
+/* 표시 가능한 폭만큼 앞쪽 메뉴를 한 번에 연다. 나머지는 별표에 모인다. */
+@container (min-width:260px){
+ #staffNav.staff-bar .staff-actions .staff-quick a:nth-child(2){display:flex}
+}
+@container (min-width:370px){
+ #staffNav.staff-bar .staff-actions .staff-quick a:nth-child(3){display:flex}
+}
+#staffMenu[data-favorites]{width:min(480px,calc(100% - 24px));padding:16px 20px 18px}
+#staffMenu[data-favorites] :is(#calResults,#calSearch,.staff-foot){display:none}
+#staffFavorites{display:flex;flex-direction:column;min-height:0}
+#staffMenu[data-favorites] .staff-title{gap:8px}
+#staffMenu[data-favorites] .staff-title>button{order:1}
+#staffMenu .fav-tools{display:flex;align-items:center;gap:6px;flex:1}
+#staffMenu .fav-tools b{margin-right:auto;color:#265fb7;font-size:17px;font-variant-numeric:tabular-nums}
+#staffNav #staffMenu .fav-tools button{width:auto;min-width:48px;margin:0;font-size:14px;font-weight:650;border-radius:9px;padding:0 12px;background:#edf3fc;color:#1b3a6b}
+#staffNav #staffMenu .fav-tools button[data-fav=edit]{background:#1b3a6b;color:white}
+#staffNav #staffMenu .fav-tools button:focus-visible{outline-offset:2px}
+#staffFavorites p,#staffFavorites [role=status]{font-size:13px;color:#536580;line-height:1.5;margin:10px 0;word-break:keep-all}
+#staffFavorites [role=status]{margin:10px 0 0}
+#staffFavorites [role=status]:empty{display:none}
+#staffFavorites input{margin:0 0 12px}
+#staffFavorites .fav-list{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-top:1px solid #dae2ee}
+#staffFavorites .fav-row{display:flex;align-items:center;border-bottom:1px solid #e4eaf2;min-height:62px;padding:0 4px}
+#staffFavorites .fav-row:hover{background:#f5f8fc}
+#staffNav #staffFavorites .fav-row :is(a,button){min-width:44px;min-height:44px;border:0;border-radius:7px;color:#48678e}
+#staffNav #staffFavorites .fav-row a,#staffNav #staffMenu[data-favorites=add] .fav-row button{width:100%;display:flex;justify-content:flex-start;min-height:60px;text-align:left;padding:6px 0;gap:0}
+#staffFavorites .fav-name{flex:1;min-width:0;font-size:15px;font-weight:650;line-height:1.4;color:#132e52;text-align:left;word-break:keep-all}
+#staffFavorites .fav-name small{display:block;color:#61738d;font-size:12px;font-weight:500}
+#staffFavorites .fav-rank{flex:none;width:28px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:#4f698b}
+#staffNav #staffFavorites .fav-row svg{width:19px;height:19px;stroke-width:2}
+#staffNav #staffFavorites .fav-row [data-fav=up] svg{transform:rotate(180deg)}
+#staffNav #staffFavorites .fav-row [aria-pressed=true] svg{color:#205eb8;fill:currentColor}
+#staffNav #staffFavorites .fav-row button:disabled{opacity:.25;cursor:default}
+#staffNav #staffFavorites .fav-row button:enabled:hover{background:#e7effb}
+@media(max-width:480px){
+ #staffMenu[data-favorites]{padding:10px 14px 14px}
+ #staffMenu[data-favorites] h2{font-size:18px}
+ #staffFavorites .fav-row{padding:0}
+ #staffFavorites .fav-rank{width:22px}
+}
 #staffNav.staff-bar .staff-actions [data-cal=all]{width:40px;padding:0;background:transparent}
 #staffNav #staffPanel{
  --pw:min(510px,calc(100vw - 40px));width:var(--pw);position:absolute;top:100%;
@@ -147,13 +194,13 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
 #staffNav #staffPanel [data-pin][aria-pressed=true] svg{fill:#2663c2;color:#2663c2}
 #staffNav #staffPanel [role=status]{margin:12px 2px 2px;font-size:13px;color:#526882;line-height:1.5}
 #staffNav #staffPanel [role=status]:empty{margin:0}
-@media(max-width:1230px){
+@media(max-width:1279px){
  #staffNav .staff-inner{gap:20px}
  body>#staffNav.staff-bar nav{gap:12px}
  body>#staffNav.staff-bar nav button svg:first-child{display:none}
  body>#staffNav.staff-bar nav button svg:last-child{display:block}
 }
-@media(min-width:731px) and (max-width:960px){
+@media(min-width:731px) and (max-width:1080px){
  #staffNav .staff-inner{gap:13px;padding-inline:14px}
  #staffNav .staff-logo img{width:66px}
  #staffNav .staff-actions{gap:4px}
@@ -189,11 +236,19 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
  #staffNav #staffPanel a svg{width:14px}
  #staffNav #staffPanel [role=status]{font-size:12px;margin-top:6px}
 }
-@media(max-width:390px),(min-width:731px) and (max-width:960px){
+@media(max-width:450px),(min-width:731px) and (max-width:1080px){
  #staffNav.staff-bar .staff-me{display:grid;place-items:center;width:34px;flex:none}
  #staffNav.staff-bar .staff-me span{display:none}
  #staffNav.staff-bar .staff-me svg{display:block}
  #staffNav.staff-bar .staff-actions .staff-member{max-width:128px}
+}
+@media(min-width:731px) and (max-width:820px){
+ body>#staffNav.staff-bar nav button svg:last-child{display:none}
+ #staffNav .staff-hub [data-cal=favorites]{padding-inline:5px}
+}
+@media(max-width:390px){
+ #staffNav.staff-bar .staff-actions .staff-quick a{padding-inline:6px}
+ #staffNav.staff-bar .staff-hub [data-cal=favorites]{padding-inline:5px}
 }
 @media(max-width:354px){
  body>#staffNav.staff-bar nav:has(button:nth-child(6)) button{font-size:11px;min-width:44px}
