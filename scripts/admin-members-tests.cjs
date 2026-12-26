@@ -142,6 +142,15 @@ async function movedMenus(b,w){
    await p.click('#group-'+group);
    const item=p.locator('#staffPanel [data-route="'+route+'"]');
    if(!await item.isVisible())await p.click('#staffPanel [data-fold="'+fold+'"]');
+   if(fold){
+    const distinct=await item.evaluate(a=>{
+     const toggle=a.closest('.staff-fold').querySelector('[data-fold]');
+     return getComputedStyle(toggle,'::after').content.includes('접기')&&
+      Number(getComputedStyle(toggle).fontWeight)>Number(getComputedStyle(a).fontWeight)&&
+      a.querySelector('svg').getBoundingClientRect().width>0;
+    });
+    assert(distinct,w+'px '+route+' 묶음 제목과 이동 화살표 구분');
+   }
    await item.click();
    await p.waitForSelector('#panel-'+route.split('/')[0]+'.active');
    await p.waitForSelector('#group-'+group+'[aria-current=page]');

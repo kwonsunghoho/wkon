@@ -51,7 +51,7 @@ body>#staffNav.staff-bar nav [data-cal][aria-current]{border-color:#215fd4;color
 #staffMenu #calResults{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding-bottom:16px}
 #staffMenu h3{margin:18px 0 8px;font:650 13px/1.5 MoncDesk,OpsPretendard,sans-serif;letter-spacing:inherit;color:#596c84}
 #staffMenu section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
-#staffNav #staffMenu a{min-height:46px;justify-content:space-between;gap:4px;border-bottom:1px solid #e4eaf2;white-space:normal;word-break:keep-all;text-align:left;font-size:15px;font-weight:620}
+#staffNav #staffMenu a{min-height:46px;justify-content:space-between;gap:4px;border-bottom:1px solid #e4eaf2;white-space:normal;word-break:keep-all;text-align:left;font-size:15px;font-weight:500}
 #staffNav #staffMenu a[aria-current]{color:#175bc8}
 #staffNav #staffMenu a svg{color:#75859d;width:16px;height:16px}
 #staffMenu .staff-foot{position:relative;box-shadow:0 -9px 12px #fff;border-top:1px solid #dfe6ef;padding-top:8px;margin-bottom:-6px;color:#50647e;font-size:14px}
@@ -103,10 +103,18 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
 #staffNav.staff-bar .staff-me svg{display:none}
 #staffNav .staff-fold{grid-column:1/-1;margin:0;padding:0;min-width:0;background:none;border:0;box-shadow:none}
 #staffNav .staff-fold h3{margin:0;padding:0;font:inherit;color:inherit;letter-spacing:inherit}
-#staffNav .staff-fold button[data-fold]{width:100%;justify-content:space-between;text-align:left;min-height:48px;padding:0 14px;color:#304967;font-weight:660;border:1px solid #dee6f1;border-radius:10px;background:#fff;box-shadow:0 1px 2px #142f5610}
-#staffNav .staff-fold button[data-fold]:hover{background:#f5f8fc;border-color:#c5d5eb}
-#staffNav .staff-fold button[aria-expanded=true]{background:#eef5ff;border-color:#cbdffb;color:#164fa5;box-shadow:none}
-#staffNav .staff-fold button svg{width:18px;height:18px;stroke-width:2}
+/* 묶음은 한 줄 전체를 쓰고, 이동 링크는 오른쪽 화살표와 별표를 분리한다. */
+#staffNav .staff-fold button[data-fold]{
+ width:100%;justify-content:flex-start;gap:6px;text-align:left;min-height:50px;padding:0 14px;
+ color:#173962;font-size:16px;font-weight:750;background:#eaf1fb;border:1px solid #c8d9ee;border-radius:10px
+}
+/* 보조 기술에는 버튼 이름과 aria-expanded가 이미 제공된다. */
+#staffNav .staff-fold button[data-fold]::after{content:"펼치기" / "";margin-left:auto;color:#315784;font-size:13px;font-weight:600}
+#staffNav .staff-fold button[data-fold]:hover{background:#deebfc;border-color:#98b6de}
+#staffNav .staff-fold button[data-fold][aria-expanded=true]{background:#1b3a6b;border-color:#1b3a6b;color:white}
+#staffNav .staff-fold button[data-fold][aria-expanded=true]::after{content:"접기" / "";color:#e0edff}
+#staffNav .staff-fold button[data-fold][aria-expanded=true]:focus-visible{outline:2px solid #b9d9ff;outline-offset:-4px}
+#staffNav .staff-fold button svg{order:1;width:18px;height:18px;stroke-width:2.25}
 #staffNav .staff-fold button[aria-expanded=true] svg{transform:rotate(180deg)}
 #staffNav .staff-fold>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 4px}
 #staffMenu #calResults .staff-fold{margin-top:8px}
@@ -129,12 +137,10 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
 #staffNav .staff-panel-head h2{color:#142d51;font:750 19px/1.4 MoncDesk,OpsPretendard,sans-serif;letter-spacing:-.03em;margin:0}
 #staffNav #staffPanel .staff-panel-head button{min-width:44px;margin-right:-9px;color:#536989}
 #staffNav .staff-links-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:1px 2px 3px;overflow-anchor:none}
-#staffNav .staff-dest{display:flex;border:1px solid #dce5f1;align-items:stretch;background:#f7f9fc;border-radius:10px;box-shadow:0 1px 2px #1c3c6410}
-#staffNav .staff-dest:hover{background:#edf4ff;border-color:#c5d9f4}
-#staffNav .staff-fold .staff-dest{background:transparent;box-shadow:none;border-color:transparent}
-#staffNav .staff-fold .staff-dest:hover{background:#f3f7fd}
-#staffNav #staffPanel a{flex:1;min-width:0;min-height:48px;padding:8px 8px 8px 14px;gap:4px;justify-content:space-between;text-align:left;white-space:normal;word-break:keep-all;font-size:15px;font-weight:640}
-#staffNav #staffPanel a svg{width:15px;color:#60789a}
+#staffNav .staff-dest{display:flex;border:1px solid #dce5f1;align-items:stretch;background:white;border-radius:9px;box-shadow:0 1px 2px #1c3c640a}
+#staffNav .staff-dest:is(:hover,:focus-within){background:#f4f8fe;border-color:#adc9ee}
+#staffNav #staffPanel a{flex:1;min-width:0;min-height:48px;padding:8px 8px 8px 14px;gap:4px;justify-content:space-between;text-align:left;white-space:normal;word-break:keep-all;font-size:15px;font-weight:500}
+#staffNav #staffPanel a svg{width:16px;color:#50719a;stroke-width:2}
 #staffNav #staffPanel [data-pin]{flex:none;width:44px;color:#70829b;position:relative}
 #staffNav #staffPanel [data-pin]:before{content:"";position:absolute;left:0;height:18px;border-left:1px solid #dae2ee}
 #staffNav #staffPanel [data-pin] svg{width:18px;height:18px}
@@ -179,9 +185,8 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
  #staffNav .staff-links-grid{gap:6px}
  #staffNav .staff-fold>div{gap:4px;margin:4px 0}
  #staffNav .staff-fold button[data-fold]{font-size:15px;min-height:46px;padding-inline:11px}
- #staffNav .staff-fold .staff-dest{background:#f6f8fb}
- #staffNav #staffPanel a{padding:7px 4px 7px 10px;font-size:14px;min-height:46px}
- #staffNav #staffPanel a svg{display:none}
+ #staffNav #staffPanel a{padding:6px 4px 6px 9px;gap:2px;font-size:14px;min-height:46px}
+ #staffNav #staffPanel a svg{width:14px}
  #staffNav #staffPanel [role=status]{font-size:12px;margin-top:6px}
 }
 @media(max-width:390px),(min-width:731px) and (max-width:960px){
