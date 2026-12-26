@@ -34,9 +34,9 @@ const groups = [
  ['원더몬크','plane',[['wonder','원더몬크']]],
  ['커뮤니티','chat',[['community','커뮤니티 관리']]],
  ['자료실','folder',[['labfiles','연구실 자료'],['reccal','채용·전형 관리']]],
- ['신청·결제','inbox',[['apps','신청자 현황','결제 환불 입금 확인'],['waitlist','오픈 알림'],['creditpay','크레딧 충전']]],
+ ['신청·결제','inbox',[['apps','신청자 현황','결제 환불 입금 확인'],['creditpay','크레딧 충전']]],
  ['회원 관리','users',[['members','회원 목록'],['credits','회원별 크레딧','지급 회수 잔액 원장']]],
- ['챌린지 · 강의','screen',[['rounds','챌린지'],['onlinecourses','온라인 강의'],['lectures','특강']]],
+ ['챌린지 · 강의','screen',[['rounds','챌린지'],['waitlist','오픈 알림','챌린지 모집 알림 신청자 대기 명단'],['onlinecourses','온라인 강의'],['lectures','특강']]],
  ['홈 편집','layout',[['homebanners','메인 배너 관리'],['homevideos','홈 유튜브'],['reviews','수강 후기 관리']]],
  ['학원 일정','cal',[['ops','학원 일정']]],
  ['설정','more',[['creditsettings','크레딧 설정','무료 제공량 단가 상품']]],
@@ -65,7 +65,7 @@ const wonderSections = [
   ['wonder-desk.html?tab=settings','모집 설정','기수별 공고와 접수 일정']
  ]]
 ];
-const ops = [['operations.html','수업·업무 열기','오늘 · 반 관리 · 상담·등록 · 직원 업무 · 매출 관리'],['talent-admin.html','인재 채용','채용 지원서 확인']];
+const ops = [['operations.html','수업·업무 열기','오늘 · 상담 관리 · 직원 업무 · 반 관리 · 매출 관리'],['talent-admin.html','인재 채용','채용 지원서 확인']];
 const extra = [['members/students','재학생 승인','회원 관리'],['community/studies','스터디·활동','커뮤니티','지원자 참여자 관리'],['community/proofs','면접 경험 인증','커뮤니티 · 회원·인증'],['community/profiles','몬크 실력검증','커뮤니티 · 회원·인증'],['reviews/pending','후기 승인 대기','홈 편집'],['community/history','처리 이력','커뮤니티'],
  ['labfiles/form','자료 등록','자료실'],['labfiles/log','열람 기록','자료실'],['rounds/upload','영상 업로드','챌린지']];
 const arr='<span class="arr">'+icon('next')+'</span>';
@@ -88,7 +88,7 @@ const manuals=[
  ["신고 확인과 처리 이력","커뮤니티 › 운영 › 신고·이용 제한","community/reports","신고 목록 열기",["대기 중인 신고에서 ‘관리’를 눌러 사유와 대상 글을 확인하세요.","조치가 필요하면 ‘콘텐츠 숨김·신고 처리’를, 사유가 충분하지 않으면 ‘조치 없이 신고 종결’을 선택하세요.","처리 사유를 기록하고 ‘운영 › 처리 이력’에서 결과를 확인하세요."]],
  ["재학생 수업 권한 승인","회원 관리 › 회원 목록 › 재학생 명단","members/students","재학생 명단 열기",["재학생 명단 위쪽의 신청 대기 목록에서 수강생을 확인하세요.","실제 수강 기간에 맞춰 종료일을 정하고 승인하세요.","명단에 반영된 상태와 종료일을 확인하세요."],"면접 경험 인증과 별개인 수업 접근 권한입니다."],
  ["신청자와 입금 상태 확인","신청·결제 › 신청자 현황","apps","신청자 현황 열기",["상품 종류와 신청 기간을 선택하세요. 필요하면 이름이나 상품명으로 검색하세요.","계좌이체 확인이 필요한 경우 ‘미입금만 보기’를 선택하세요.","실제 입금 내역에서 금액과 입금자를 대조한 뒤 처리하세요."],"온라인 강의 결제 대기는 계좌이체 미입금 건수에 포함되지 않습니다."],
- ["오픈 알림 연락 대상 확인","신청·결제 › 오픈 알림","waitlist/waiting","연락 전 목록 열기",["챌린지를 고르고 ‘연락 완료 숨기기’를 켜세요.","기존 상담 기록을 먼저 확인해 중복 연락을 피하세요.","연락을 마친 회원만 완료로 표시하고 목록을 다시 확인하세요."],"‘연락 전’은 관리자 화면에 기록된 상태입니다."],
+ ["오픈 알림 연락 대상 확인","챌린지 · 강의 › 오픈 알림","waitlist/waiting","연락 전 목록 열기",["챌린지를 고르고 ‘연락 완료 숨기기’를 켜세요.","기존 상담 기록을 먼저 확인해 중복 연락을 피하세요.","연락을 마친 회원만 완료로 표시하고 목록을 다시 확인하세요."],"‘연락 전’은 관리자 화면에 기록된 상태입니다."],
  ["크레딧 충전·지급·설정 구분","회원 관리 › 회원별 크레딧","credits","회원별 크레딧 열기",["구매 내역과 결제번호는 ‘신청·결제 › 크레딧 충전’에서 확인하세요.","개별 잔액이나 지급·회수 내역은 ‘회원 관리 › 회원별 크레딧’에서 이름이나 이메일로 찾으세요.","하루 무료분, 사용 단가, 충전 상품은 ‘설정 › 크레딧 설정’에서 변경합니다."],"상품 가격과 사용 단가는 여러 회원에게 영향을 줍니다. 개별 보상은 회원별 크레딧에서 처리하세요."],
  ["홈 모집 포스터 바꾸기","홈 편집 › 메인 배너 관리","homebanners","배너 관리 열기",["‘배너 추가’ 또는 기존 배너의 ‘편집’을 누르세요.","제목, 포스터, 연결 링크를 확인하고 위아래 버튼으로 순서를 맞추세요.","‘홈에 저장’을 누르고 공개 홈에서 제목과 이동 경로를 확인하세요."],"모집이 끝나도 표시됩니다. 내리려면 ‘홈에서 내리기’를 누른 후 저장하세요."],
  ["항공사 자료 등록","자료실 › 자료 등록","labfiles/form","자료 등록 열기",["서가와 항공사를 고르고 제목과 설명을 입력하세요.","파일과 열람 방식, 가격, 비밀번호 설정을 확인하세요.","‘자료 올리기’를 누른 뒤 등록 목록에서 제목과 열람 조건을 확인하세요."],"관리자는 유료 자료도 바로 열 수 있으므로 회원의 구매 여부는 결제 내역에서 확인하세요."],
@@ -383,18 +383,24 @@ function staffHome(profile,d){
   const url='admin.html?tab='+tab+(focus?'&amp;focus='+(focus==='upload'?'challenge-upload':focus):'');
   pages[key].push([label,url,to,words]);
  };
- const bucket={today:'office',wonder:'programs',rounds:'programs',members:'members',apps:'classes'};
+ const bucket={today:'office',wonder:'programs',rounds:'programs',members:'members',apps:'office'};
  const names={members:'전체 회원',wonder:'원더몬크',apps:'신청 · 결제',rounds:'챌린지',questions:'소재 문제',creditsettings:'크레딧 설정'};
  for(const [label,,items] of groups){
   const id=items[0][0];
   if(id==='ops')continue;
+  // 배너와 유튜브는 홈 편집 내부 탭으로 전환한다. 기존 개별 주소도 유지한다.
+  if(id==='homebanners'){
+   add('manage','홈 편집','homebanners','홈페이지 편집 메인 배너 관리 홈 유튜브 동영상');
+   add('manage','수강 후기 관리','reviews');
+   continue;
+  }
   const key=bucket[id]||'manage';
   add(key,names[id]||label,id==='members'?'members/all':id,[label,items[0][1],items[0][2]].join(' '));
   if(id==='members'){
    add(key,'재학생','members/enrolled');
    add(key,'단기 수강생','members/short');
    add(key,'결제 이력','members/paid');
-   add(key,'업무 보드','members/board');
+   add(key,'회원 처리 현황','members/board','업무 보드 기수 미확정 미제출');
    add(key,'무료 이용 설정','members/programs','프로그램 관리 무료 이용 기간 권한 단기');
    add(key,'재학생 승인','members/students');
   }
@@ -415,10 +421,10 @@ function staffHome(profile,d){
  const school=d.plan_class||d.register||d.teacher;
  const links=[];
  if(d.allowed)links.push(d.schedule?['operations.html#calendar','일정','cal','팀 달력·내 업무 확인']:['operations.html#today','오늘','cal','내 업무 확인']);
- if(school)links.push(['academy-desk.html#term','반 관리','book','학생·과제·로그북']);
- if(d.intake??d.register)links.push(['academy-desk.html#intake','상담·등록','users','접수·반 배정']);
+ if((d.intake??d.register)&&d.stage3!==false)links.push(['academy-desk.html#intake','상담 관리','users','상담·등록·예약']);
  if(d.work)links.push(['operations.html#work','직원 업무','cal',d.targets>1?'배정 가능 '+d.targets+'명':'본인 업무 등록']);
- if(d.management&&d.work)links.push(['operations.html#sales',d.sales_all===false?'내 실적':'매출 관리','inbox',d.sales_all===false?'개인 실적':'월별 매출·개인 실적']);
+ if(school)links.push(['academy-desk.html#term','반 관리','book','학생·과제·로그북']);
+ if(d.work)links.push(['operations.html#sales',(d.sales_all??d.management)?'매출 관리':'내 실적','inbox',(d.sales_all??d.management)?'월별 매출·개인 실적':'개인 실적']);
  if(profile.is_owner===true&&d.staff_admin===true)links.push(['operations.html#staff','직원 권한','approve','직급·개별 권한']);
  staffLinks=links.map(([url,label,,desc])=>[url,label,'내 업무',desc]);
  if(d.schedule)staffLinks.push(['operations.html#schedule','통합 일정','내 업무','일정 확인·등록']);

@@ -72,9 +72,18 @@ async function main(){
    assert.match(await p.innerText(own),/16:00/);
    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    if(out)await p.screenshot({path:path.join(out,'calendar'+width+'.png')});
-   await click(own);await show('.cs-log');
+   await click(own);await show('.cs-log');await show('#group-home[aria-current=page]');
    assert.equal(await p.inputValue('[name=name]'),'이서현');
    await click('[data-term=back]');await show('#ctSearch');
+  }
+  for(const width of [375,768,1280]){
+   await p.setViewportSize({width,height:width===375?812:900});
+   await p.goto(base+'operations.html#calendar');await show('#calHome .panel .entry');
+   await click('#group-home');await show('#staffPanel a[href$="#intake"]');
+   if(out)await p.screenshot({path:path.join(out,'menu'+width+'.png'),animations:'disabled'});
+   await click('#staffPanel a[href$="#intake"]');await show('.cs-person');await show('#group-home[aria-current=page]');
+   assert.match(await p.title(),/상담 관리/);
+   await p.goBack();await show('#calHome .panel .entry');
   }
   await p.goto(base+'academy-desk.html#intake');await show('.cs-person');await show('#staffNav');
   const sizes=async key=>{for(const width of [375,768,1280,320,1440,960]){await p.setViewportSize({width,height:width<=400?812:900});await shot(key,width)}await p.setViewportSize({width:375,height:812})};

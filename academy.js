@@ -7,7 +7,7 @@
   const date=s=>s?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(s)):'';
   const msg=(text,error=false,id='acMessage')=>{const el=$(id);if(el){el.textContent=text;el.classList.toggle('ac-error',error);}};
   let boot,user,offset=0,current=null,dirty=false,blocked=false,timer,saveTail=Promise.resolve(),uploadTicket=null,uploadedId=null,resumeUpload=null,recorder=null,recordStream=null,requestingMic=false,busyUpload=false,submitRequest=null;
-  const friendly=e=>e.message==='use_admission'?'정규반 기존 결제자는 반 관리에서 학생 추가를, 신규 결제는 상담·등록을 이용하세요.':e.message==='linked_teacher'?'시간표에 배정된 강사입니다. 수업 담당을 해제할 수 없습니다.':/PGRST202|PGRST205|42P01/.test(e.code||'')?'수업 기능을 준비하고 있어요. 등록이 끝나면 이용할 수 있어요.':
+  const friendly=e=>e.message==='use_admission'?'정규반 기존 결제자는 반 관리에서 학생 추가를, 신규 결제는 일정·업무의 상담 관리를 이용하세요.':e.message==='linked_teacher'?'시간표에 배정된 강사입니다. 수업 담당을 해제할 수 없습니다.':/PGRST202|PGRST205|42P01/.test(e.code||'')?'수업 기능을 준비하고 있어요. 등록이 끝나면 이용할 수 있어요.':
     /video_feed_refresh/.test(e.message)?'반 배정이나 공유 설정이 바뀌었어요. 과제를 다시 열어 공유할 반을 확인해 주세요.':
     /mission_unreleased/.test(e.message)?'아직 공개되지 않은 미션입니다. 해당 주차가 시작되면 열 수 있어요.':
     /existing_enrollment_conflict/.test(e.message)?'같은 개강일의 수강 내역이 있습니다. 종료일과 수강 상태를 확인해 주세요.':

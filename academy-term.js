@@ -99,7 +99,8 @@
   }
   function mode(k){
    tab=k;version++;window.StaffNav?.change(k==='guide'?'class':k);
-   document.querySelector('.ac-intro h1').textContent='수업 운영';
+   document.title=(k==='intake'?'상담 관리':k==='term'?'반별 명단':k==='guide'?'로그북 양식':'수업 피드백')+' — MONC 몬크';
+   document.querySelector('.ac-intro h1').textContent=k==='intake'?'상담 관리':'수업 운영';
    document.querySelector('.ac-intro p').textContent=k==='term'?'반을 선택해 학생과 과제를 관리하세요.':k==='intake'?'최종 상담부터 반 배정과 결제 확인까지 관리합니다.':'담당 반의 제출물을 확인하고 피드백을 남겨 주세요.';
    for(const b of tools.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===k));
    $('ctPanel').hidden=!tab;$('acTools').hidden=!!tab||($('acPlan').hidden&&$('acRegister').hidden);
@@ -292,7 +293,7 @@
       ${x.final?caption([x.student,x.course,courseLabel(x),roles[x.method],x.registrar?'배정 '+x.registrar:'',x.verified?'확인 '+x.verified:''].filter(Boolean).join(' · ')):''}
       ${x.receipt?caption(x.receipt+' · 잔액 '+x.balance.toLocaleString('ko-KR')+'원'):''}</div><div class="ct-actions">${actions}</div></li>`;
    };
-   box.innerHTML=`<header class="ct-head"><h2>상담·등록</h2>${state.consult?btn('상담 접수','inquiry','',true):''}</header>
+   box.innerHTML=`<header class="ct-head"><h2>상담 관리</h2>${state.consult?btn('상담 접수','inquiry','',true):''}</header>
     ${link}
     <form id="ctSearch"><select aria-label="조회 범위" name="filter">${choices([['open','진행 중'],['all','전체 내역']],filters.filter)}</select>
      <input name="query" aria-label="상담번호" maxlength="40" placeholder="상담번호" value="${esc(filters.query)}"><button>조회</button></form>

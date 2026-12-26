@@ -58,10 +58,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await click('confirm');await p.waitForSelector('#ctPick');assert.equal(await p.locator('#ctPick button').count(),expanded?3:2);
    await click('pause');await click('skip');await p.waitForSelector('#ctBody .ct-pause');await click('confirm');await p.waitForSelector('#ctPick');
   }
-  if(await p.isVisible('#group-classes')){
-   await p.click('#group-classes');
-   if(!await p.isVisible('#staffPanel a[href$="#intake"]'))await p.click('#staffPanel [data-fold="상담 · 결제"]');
-  }
+  if(await p.isVisible('#group-home'))await p.click('#group-home');
   await p.click('#staffNav a[href$="#intake"]');await p.waitForSelector('#ctSearch');assert.equal(await p.locator('#ctTools').isVisible(),false);await shot('cases');
   if(expanded){
    await p.locator('.ct-cases li:has-text("K-1032") [data-term=final]').click();

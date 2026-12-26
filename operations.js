@@ -73,7 +73,7 @@
   window.StaffNav?.paint(S,S.tab);
   if(home)$('#opsContent').replaceChildren();
   $('#main').classList.toggle('profiles-mode',S.tab==='staff'&&!!S.staff_profiles);
-  $('#opsTitle').textContent={calendar:'학원 일정',content:'홈페이지 편집',sales:(S.sales_all??S.management)?'매출 관리':'내 실적',today:'오늘',schedule:'학원 일정',work:'업무·공지',learn:'매뉴얼·교육',report:'성과·보고',staff:'직원 권한'}[S.tab];
+  $('#opsTitle').textContent={calendar:'학원 일정',content:'홈 편집',sales:(S.sales_all??S.management)?'매출 관리':'내 실적',today:'오늘',schedule:'학원 일정',work:'업무·공지',learn:'매뉴얼·교육',report:'성과·보고',staff:'직원 권한'}[S.tab];
   $('#opsSubtitle').textContent=S.tab==='content'?'메인 배너와 유튜브를 관리합니다.':S.tab==='today'?dateLabel(U.today()):S.tab==='schedule'?'수업과 상담, 함께 확인할 일정':S.tab==='learn'?'직무별 교육과 반복 업무':S.tab==='report'?'기간별 업무 현황과 월간 MVP':S.tab==='work'?'내가 맡은 일과 확인할 공지':'홈페이지 회원에게 필요한 메뉴만 연결합니다.';
   updateBell();$('#main').classList.toggle('team-mode',S.tab==='schedule');$('#main').classList.toggle('work-mode',S.tab==='work');$('#opsTools').innerHTML='';
   if(home)calendar.paint();else if(S.tab==='content')window.MoncHomeEditor($('#opsContent'));else if(S.tab==='sales')renderSales();else if(S.tab==='today')renderToday();else if(S.tab==='schedule')renderSchedule();else if(S.tab==='work')renderWork();else if(S.tab==='staff')renderStaff();else center.render();
@@ -82,7 +82,7 @@
   const r=S.sales,month=r.month.slice(0,7),[year,m]=month.split('-').map(Number);
   const won=n=>Number(n).toLocaleString('ko-KR')+'원';
   const next=month>=U.today().slice(0,7);
-  const intake=S.refund?'결제·환불':S.card||S.transfer?'결제 등록':'상담·등록';
+  const intake=S.refund?'결제·환불':S.card||S.transfer?'결제 등록':'상담 관리';
   $('#opsTools').innerHTML=`<div class="sale-head"><div><button id="salePrev" aria-label="이전 달">‹</button><h2>${year}년 ${m}월</h2><button id="saleNext" aria-label="다음 달" ${next?'disabled':''}>›</button></div>
    ${S.intake?'<a href="academy-desk.html#intake">'+intake+' ↗</a>':''}</div>`;
   function moveMonth(delta){
@@ -109,7 +109,7 @@
  function renderToday(){
   $('#opsTools').innerHTML=`<div class="day-top">
     <div><h2>오늘</h2><span>${E(dateLabel(U.today()))}</span><button id="dayRefresh" type="button" aria-label="새로고침">↻</button></div>
-    <div>${S.researcher?(S.intake?'<a href="academy-desk.html#intake">상담·등록</a>':''):(S.schedule?'<a href="#schedule">통합 일정</a>':'')}${S.work?button('＋ 업무 등록','id="opAddWork" class="primary"'):''}</div>
+    <div>${S.researcher?(S.intake?'<a href="academy-desk.html#intake">상담 관리</a>':''):(S.schedule?'<a href="#schedule">통합 일정</a>':'')}${S.work?button('＋ 업무 등록','id="opAddWork" class="primary"'):''}</div>
    </div>${S.content?'<div class="pf-links"><a href="#content">홈 편집 ›</a></div>':''}${team.headsUp()}<span id="opsFollow"></span>`;
   $('#dayRefresh').onclick=refresh;
   const follow=$('#opsFollow');
@@ -286,7 +286,7 @@
   }
   const trail=log.items.map(h=>`<div class="ops-history"><strong>${E(h.before.map(name).join(', '))} → ${E(h.after.map(name).join(', '))}</strong>
     <p>${E(stamp(h.at))} · ${E(name(h.actor))} 인계</p><p>${E(h.note)}</p></div>`).join('');
-  show(e.title,`<span class="ops-tag">${E(e.category)}</span><p>${E(dateLabel(e.date))} · ${E(e.start_time?.slice(0,5)||'시간 미정')}${e.end_time?'–'+E(e.end_time.slice(0,5)):''}</p><p>${E((e.staff_ids||[]).map(name).join(' · '))} ${E(e.legacy_staff)}</p><div class="ops-detail-body">${E(e.body)}</div>${trail}<div class="ops-actions">${canTeach?'<a class="school-jump" href="academy-desk.html?course='+encodeURIComponent(e.series_id)+'">반 과제·피드백</a>':''}${linked?'<a class="school-jump" href="academy-desk.html?course='+encodeURIComponent(e.series_id)+'#term">반 명단·시간표</a>':''}${e.category==='상담'&&S.intake&&editable(e)?'<a class="school-jump" href="academy-desk.html#intake">상담·등록 목록</a>':''}${!editable(e)?'<span class="ops-caption">공유 일정 · 읽기 전용</span>':''}${!linked&&editable(e)?(!e.archived_at?button('일정 수정','id="opEditEvent"'):'')+button(e.archived_at?'일정 복원':'일정 보관','id="opArchiveEvent"'):''}</div>`);if(linked||!editable(e))return;if(!e.archived_at)$('#opEditEvent').onclick=()=>editEvent(e).catch(err=>message(errorText(err),true));$('#opArchiveEvent').onclick=()=>run(()=>write('schedule_batch',{expected:[{id:e.id,revision:e.revision}],operation:e.archived_at?'restore':'archive'}));}
+  show(e.title,`<span class="ops-tag">${E(e.category)}</span><p>${E(dateLabel(e.date))} · ${E(e.start_time?.slice(0,5)||'시간 미정')}${e.end_time?'–'+E(e.end_time.slice(0,5)):''}</p><p>${E((e.staff_ids||[]).map(name).join(' · '))} ${E(e.legacy_staff)}</p><div class="ops-detail-body">${E(e.body)}</div>${trail}<div class="ops-actions">${canTeach?'<a class="school-jump" href="academy-desk.html?course='+encodeURIComponent(e.series_id)+'">반 과제·피드백</a>':''}${linked?'<a class="school-jump" href="academy-desk.html?course='+encodeURIComponent(e.series_id)+'#term">반 명단·시간표</a>':''}${e.category==='상담'&&S.intake&&editable(e)?'<a class="school-jump" href="academy-desk.html#intake">상담 관리</a>':''}${!editable(e)?'<span class="ops-caption">공유 일정 · 읽기 전용</span>':''}${!linked&&editable(e)?(!e.archived_at?button('일정 수정','id="opEditEvent"'):'')+button(e.archived_at?'일정 복원':'일정 보관','id="opArchiveEvent"'):''}</div>`);if(linked||!editable(e))return;if(!e.archived_at)$('#opEditEvent').onclick=()=>editEvent(e).catch(err=>message(errorText(err),true));$('#opArchiveEvent').onclick=()=>run(()=>write('schedule_batch',{expected:[{id:e.id,revision:e.revision}],operation:e.archived_at?'restore':'archive'}));}
  function batch(op){const selected=S.events.filter(e=>editable(e)&&S.selected.has(e.id));if(!selected.length){message('변경할 일정을 먼저 선택해 주세요.',true);return;}show('선택 일정 '+({title:'제목 수정',archive:'보관',restore:'복원'}[op]),`<form id="opBatchForm" class="ops-form"><p>${selected.length}건에 적용합니다.</p><ul>${selected.map(e=>`<li>${E(e.date)} · ${E(e.title)}</li>`).join('')}</ul>${op==='title'?'<label>새 제목<input name="title" required maxlength="160"></label>':''}<button class="primary">${selected.length}건 ${op==='title'?'수정':op==='archive'?'보관':'복원'}</button></form>`);$('#opBatchForm').onsubmit=ev=>{ev.preventDefault();run(()=>write('schedule_batch',{operation:op,title:new FormData(ev.target).get('title'),expected:selected.map(({id,revision})=>({id,revision}))}));};}
  function editWork(detail){
   const w=detail?.item,assigned=w?(w.type==='notice'?detail.group.map(x=>x.assignee_id):[w.assignee_id]):[],staff=S.staff.filter(s=>s.active&&s.work&&s.member_id||s.id===w?.reviewer_id),targets=staff.filter(s=>s.assignable!==false);

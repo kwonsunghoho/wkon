@@ -119,7 +119,7 @@ async function officeOnly(b,w){
  await p.waitForSelector('body.authed #group-office[aria-current=page]');
  assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['업무','프로그램','정규 회원관리','회원목록','운영','사이트']);
  await p.click('#group-office');
- assert.deepEqual(await p.locator('#staffPanel a').allTextContents(),['운영 홈','인재 채용']);
+ assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['운영 홈','매출 관리','인재 채용']);
  if(tag)await p.screenshot({path:tag+'/'+w+'-office-only.png'});
  await p.click('#staffNav [data-cal=all]');
  assert.equal(await p.locator('#calResults a[href*="#calendar"],#calResults a[href*="#schedule"]').count(),0);
@@ -130,6 +130,41 @@ async function officeOnly(b,w){
  await p.click('#group-office');await p.click('#staffPanel a[data-route=today]');
  await p.waitForSelector('#panel-today.active');await p.waitForSelector('#group-office[aria-current=page]');
  await p.close();console.log(w,'일정 없는 운영 관리자 통과');
+}
+// 메뉴와 실제 도착 화면, 뒤로가기의 선택 표시가 일치해야 한다.
+async function movedMenus(b,w){
+ const p=await open(b,w);
+ try{
+  p.setDefaultTimeout(7000);
+  await p.setViewportSize({width:w,height:w===375?812:900});
+  await p.waitForSelector('body.authed #group-office');
+  async function visit(group,fold,route){
+   await p.click('#group-'+group);
+   const item=p.locator('#staffPanel [data-route="'+route+'"]');
+   if(!await item.isVisible())await p.click('#staffPanel [data-fold="'+fold+'"]');
+   await item.click();
+   await p.waitForSelector('#panel-'+route.split('/')[0]+'.active');
+   await p.waitForSelector('#group-'+group+'[aria-current=page]');
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),route+' 화면 넘침');
+  }
+  await visit('office','결제 관리','apps');
+  await visit('office','결제 관리','apps/unpaid');
+  await p.waitForFunction(()=>document.querySelector('#afUnpaid').checked);
+  await visit('office','결제 관리','creditpay');
+  await visit('programs','챌린지 · 강의','waitlist');
+  assert(await p.isVisible('[data-section=rounds] [data-tab=waitlist]'));
+  await visit('manage','홈페이지','homebanners');
+  await p.click('#opsSections [data-tab=homevideos]');
+  await p.waitForSelector('#panel-homevideos.active');
+  await p.waitForSelector('#group-manage[aria-current=page]');
+  await p.goBack();await p.waitForSelector('#panel-homebanners.active');
+  await p.goBack();await p.waitForSelector('#panel-waitlist.active');
+  await p.waitForSelector('#group-programs[aria-current=page]');
+  await visit('members','관리 도구','members/board');
+  await p.waitForSelector('#layout [data-view=board][aria-pressed=true]');
+  assert.equal(await p.locator('#layout [data-view=board] span').textContent(),'회원 처리 현황');
+  console.log(w,'결제·미입금·충전·오픈 알림·홈 편집 전환·뒤로가기·회원 처리 현황 통과');
+ }finally{await p.close()}
 }
 // 제목과 본문이 서로 다른 폭으로 좌측에 붙거나, 넓은 명단에서 복귀한 뒤 폭이 남지 않아야 한다.
 async function deskWidths(b){
@@ -460,6 +495,8 @@ assert.deepEqual(errors,[]);await p.close();console.log(w,'credits ok')
  const b=await chromium.launch({headless:true,channel:process.argv[3]||undefined});
  try{
   const widths=[375,768,1280,320,1024,1440];
+  for(const w of [375,768,1280])await movedMenus(b,w);
+  if(process.env.MONC_MENU_ONLY)return;
   await deskWidths(b);
   await Promise.all([375,1280].map(w=>officeOnly(b,w)));
   for(let i=0;i<widths.length;i+=3)await Promise.all(widths.slice(i,i+3).map(w=>run(b,w)));

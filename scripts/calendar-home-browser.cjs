@@ -108,11 +108,11 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
     assert.equal(await p.locator('#group-office').count(),idx===3?0:1);
     if(idx!==0){
      await p.click('#group-home');
-     assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['팀 달력','주간표 · 빈자리','업무 · 공지','오늘 업무']);
+     assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['팀 달력','주간표 · 빈자리','상담 관리','업무 · 공지','오늘 업무',...(idx===3?['내 실적']:[])]);
      await shot('group-home-'+label+w);
      if(idx===1){
       await p.click('#group-office');
-      assert.deepEqual(await p.locator('#staffPanel a').allTextContents(),['운영 홈','인재 채용']);
+      assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['운영 홈','매출 관리','인재 채용']);
       await shot('group-office-'+label+w);
      }
      await p.keyboard.press('Escape');
@@ -129,29 +129,40 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
       }
       const panel=await p.locator('#staffPanel').boundingBox();
       assert.ok(panel.x>=0&&panel.x+panel.width<=w+1&&panel.y>=0&&panel.y+panel.height<=p.viewportSize().height);
-      if(k==='home')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['팀 달력','주간표 · 빈자리','업무 · 공지','오늘 업무']);
-      if(k==='office')assert.deepEqual(await p.locator('#staffPanel a').allTextContents(),['운영 홈','인재 채용','직원 권한']);
+      if(k==='home')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['팀 달력','주간표 · 빈자리','상담 관리','업무 · 공지','오늘 업무']);
+      if(k==='office')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['운영 홈','매출 관리','인재 채용','직원 권한']);
       await shot('group-'+k+w);
       const fold=name=>p.locator('#staffPanel [data-fold="'+name+'"]');
       if(k==='classes'){
        assert.equal(await p.locator('#staffPanel a:visible').count(),3);
-       await fold('상담 · 결제').click();
-       assert.equal(await p.locator('#staffPanel a:visible').count(),6);
-       assert(await p.isVisible('#staffPanel a[href$="#intake"]'));
-       assert(await p.isVisible('#staffPanel a[href$="#sales"]'));
-       await shot('group-intake'+w);
-       await fold('수업 관리').click();
+       assert.equal(await p.locator('#staffPanel a').count(),3);
+       assert.equal(await p.locator('#staffPanel [data-fold]').count(),0);
+      }
+      if(k==='office'){
+       await fold('결제 관리').click();
+       assert.deepEqual(await p.locator('#staffPanel .staff-fold a:visible').allTextContents(),['신청 · 결제','미입금 확인','크레딧 충전']);
+       await shot('payments'+w);
+       await fold('결제 관리').click();
+      }
+      if(k==='members'){
+       await fold('관리 도구').click();
+       assert.equal(await p.locator('#staffPanel [data-route="members/board"]').innerText().then(s=>s.trim()),'회원 처리 현황');
+       await shot('member-tools'+w);
+       await fold('회원 조회').click();
       }
       if(k==='manage'){
        if(await fold('학습 도구').getAttribute('aria-expanded')==='false')await fold('학습 도구').click();
        assert(await p.isVisible('#staffPanel [data-route=questions]'));
        await shot('group-tools'+w);
+       await fold('홈페이지').click();
+       assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['홈 편집','수강 후기 관리','후기 승인']);
+       await shot('site-home'+w);
        await fold('커뮤니티 · 자료').click();
       }
       if(k==='programs'){
        assert.equal(await p.locator('#staffPanel [data-route=questions]').count(),0);
        await fold('챌린지 · 강의').click();
-       assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['챌린지','온라인 강의','특강','영상 업로드']);
+       assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['챌린지','오픈 알림','온라인 강의','특강','영상 업로드']);
        await shot('group-courses'+w);
        await fold('원더몬크').click();
        assert.equal(await p.locator('#staffPanel [aria-expanded=true]').count(),1);
@@ -202,10 +213,25 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    assert.equal(await p.locator('#calResults a:visible').count(),0);
    assert.equal(await p.locator('#calResults [href="#staff"]').count(),idx===0?1:0);
    assert.equal(await p.locator('#calResults a[href*="tab=today"]').count(),idx===3?0:1);
-   assert.equal(await p.locator('#results-home a').count(),idx===3?4:6);
-   assert.equal(await p.locator('#results-classes [href$="#intake"]').count(),1);
+   assert.equal(await p.locator('#results-home a').count(),idx===3?6:7);
+   assert.equal(await p.locator('#results-classes [href$="#intake"]').count(),0);
+   assert.equal(await p.locator('#results-home [href$="#intake"]').count(),1);
+   const menu=await p.locator('#calResults section').evaluateAll(rows=>rows.map(row=>[row.querySelector('h3').innerText,[...row.querySelectorAll('a')].map(a=>[a.textContent,a.getAttribute('href')])]));
+   const paths=menu.flatMap(([,links])=>links.map(([,url])=>url));
+   assert.equal(new Set(paths).size,paths.length,'같은 메뉴 주소가 중복되었습니다.');
+   if(process.env.MONC_CLASS_SHOTS)fs.writeFileSync(path.join(process.env.MONC_CLASS_SHOTS,'menu-'+label+'.json'),JSON.stringify(menu,null,2));
+   assert.equal(await p.locator('#results-'+(idx===3?'home':'office')+' a[href$="#sales"]').count(),1);
+   if(idx!==3){
+    for(const [q,label] of [['홈 유튜브','홈 편집'],['홈페이지 편집','홈 편집'],['업무 보드','회원 처리 현황'],['오픈 알림','오픈 알림']]){
+     await p.fill('#calSearch',q);
+     assert.deepEqual(await p.locator('#calResults a:visible').allTextContents(),[label]);
+    }
+   }
+   await p.fill('#calSearch','상담·등록');
+   assert.deepEqual(await p.locator('#calResults a:visible').allTextContents(),['상담 관리']);
+   await p.fill('#calSearch','');
    assert.equal(await p.locator('#results-manage [data-route=questions]').count(),idx===3?0:1);
-   assert.equal(await p.locator('#results-office a').count(),idx===3?0:idx===0?3:2);
+   assert.equal(await p.locator('#results-office a').count(),idx===3?0:idx===0?7:6);
    await p.click('#staffMenu .staff-title button');await p.waitForSelector('#staffMenu',{state:'hidden'});
    await p.click('#calHome .entry:has-text("정규반 등록 상담")');await p.waitForSelector('#opsDialog[open]');await shot('other-'+label);
    assert.equal(await p.locator('#opEditEvent').count(),idx===3?0:1);
