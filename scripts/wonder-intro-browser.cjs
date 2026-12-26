@@ -233,6 +233,7 @@ const config=full=>{
     await shot('device');
     await wait('#wiNext',28000);
     await rotateAfterCheck();
+    assert.equal(await page.textContent('#wiTime'),'03:00');
     const visible=()=>page.evaluate(()=>{
       const v=document.getElementById('wiLive'),box=v.getBoundingClientRect(),s=getComputedStyle(v);
       const slide=document.querySelector('#wiReference').getBoundingClientRect();
@@ -392,6 +393,8 @@ const config=full=>{
     await page.waitForFunction(()=>document.querySelector('#wiPlayer video')?.readyState>=2);
     assert(await page.locator('#wiPlayer video').evaluate(v=>Math.abs(v.clientHeight-v.clientWidth*v.videoHeight/v.videoWidth)<2 && v.clientWidth===innerWidth && document.documentElement.scrollWidth<=innerWidth));
   }else{
+    assert.match(await page.textContent('.wi-copy'),/최대 100초/);
+    assert.match(await page.textContent('#wiHelp'),/최대 100초/);
     assert.equal(await page.locator('#acBody').inputValue(),'안녕하세요. 만나서 반갑습니다.');
     for(const width of [1280,768,375]){
       await page.setViewportSize({width,height:812});
@@ -428,6 +431,7 @@ const config=full=>{
     console.log('점검 녹음 및 안내 음성',volume);
     assert(volume.every(v=>v.peak>.001&&v.duration>4));
     await rotateAfterCheck();
+    assert.equal(await page.textContent('#wiTime'),'01:40');
     await click('#wiStart');await wait('#wiCount');
     assert(await page.isHidden('#wiOrientationWarning'));
     await wait('#wiStop');
@@ -453,7 +457,7 @@ const config=full=>{
     await page.waitForFunction(()=>!document.getElementById('wiTest').paused);
     await click('#wiNext');await click('#wiStart');await wait('#wiStop');
     if(process.env.INTRO_FULL){
-      await page.waitForSelector('#wiCamera',{state:'hidden',timeout:70000});
+      await page.waitForSelector('#wiCamera',{state:'hidden',timeout:115000});
       assert.equal(await page.locator('#wiStatus.ac-error').count(),0);
     }else{
       await page.waitForTimeout(2400);await click('#wiStop');await click('#wiStop');
@@ -486,7 +490,7 @@ const config=full=>{
     assert.equal(calls.filter(x=>x==='wonder_submit').length,2);
     assert.equal(requests.length,2);assert.deepEqual(requests[0],requests[1]);assert.equal(requests[0].body,'저는 경청과 관찰력을 중요하게 생각합니다. 도서관에서 30명의 방문객을 안내했습니다. 글씨가 큰 안내판을 제작했습니다. 먼저 불편을 발견하겠습니다.');
     assert.equal(calls.filter(x=>x==='prepare').length,1);assert(calls.includes('resume'));
-    if(process.env.INTRO_FULL)assert(duration>=59 && duration<61);
+    if(process.env.INTRO_FULL)assert(duration>=99 && duration<101);
   }
   await page.setViewportSize({width:375,height:812});
   await page.evaluate(()=>{document.querySelector('#wiPlayer').replaceChildren();window.scrollTo(0,0);});
@@ -531,7 +535,7 @@ const config=full=>{
     await shot((full?'full-bg-':'intro-bg-')+width);
   }
   await click('.wf-post summary');await click('[data-play]');await wait('[data-mark]');
-  const at=full&&process.env.LONG_VIDEO?75:1;
+  const at=(full?process.env.LONG_VIDEO:process.env.INTRO_FULL)?75:1;
   const reached=()=>page.waitForFunction(sec=>{
     const video=document.querySelector('.wf-item video');
     return video?.readyState>=2 && !video.seeking && video.currentTime>=sec;

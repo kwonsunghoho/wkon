@@ -423,7 +423,7 @@ export function dailyFeed(root, app, allTasks, missionUrl, teaching = null, prac
       const item=active.posts.find(p=>p.id===post.dataset.post)?.items.find(i=>i.id===b.dataset.mark);
       if(!item)return;
       const second=Math.floor(video.currentTime);
-      stamp(post,{clip:item.id,second:item.fullbody?second:Math.min(60,second)});
+      stamp(post,{clip:item.id,second:item.fullbody?second:Math.min(100,second)});
       post.querySelector('[data-comment] textarea').focus();
     } else if(b.hasAttribute('data-stamp')){
       stamp(post,null);

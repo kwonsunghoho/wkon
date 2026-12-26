@@ -1,6 +1,7 @@
 /* 촬영본은 제출 전까지 현재 화면의 메모리에만 보관한다. */
 window.MONC_INTRO = (() => {
   'use strict';
+  const introSeconds = 100;
   const time = n => String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
   const icons = {
     trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
@@ -20,8 +21,10 @@ window.MONC_INTRO = (() => {
     },{...events,capture:true});
     const full = !!task.fullbody;
     const auto = !!task.feed_class;
-    const prompt = (task.prompt || (full?'전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요.':'가로 화면으로 1분 자기소개를 촬영해 제출해 주세요.'))
-      .replace(' 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.', '');
+    const savedPrompt = (task.prompt || '').replace(' 반에 공유하면 같은 반 친구들과 영상에 댓글을 남길 수 있어요.', '');
+    const prompt = full ? savedPrompt || '전신이 보이도록 직접 촬영한 답변 영상을 올려 주세요.'
+      : !savedPrompt || savedPrompt === '가로 화면으로 1분 자기소개를 촬영해 제출해 주세요.'
+        ? `가로 화면으로 최대 ${introSeconds}초까지 촬영할 수 있어요.` : savedPrompt;
     const day = new Date(Date.parse(task.due_at)+9*3600000).toISOString().slice(0,10);
     const feedUrl = task.intro_app && 'wonder-training.html?'+new URLSearchParams({app:task.intro_app,day,mission:task.id});
     const prev = task.previous, first = task.first_clip;
@@ -56,7 +59,7 @@ window.MONC_INTRO = (() => {
         <button id="wiCancel" hidden>압축 취소</button>
         <progress aria-label="영상 처리 진행률" id="wiProgress" max="100" value="0" hidden></progress>
         <p id="wiStatus" role="status"></p>
-        <p class="ac-meta" id="wiHelp">${pair?'두 문항을 연속으로 촬영해요. 미리 찍은 영상도 제출할 수 있어요.':full?'파일을 선택하면 기기에서 자동으로 압축해요. 미리 본 뒤 제출할 수 있어요.':'점검 영상에서 내 목소리를 확인한 뒤 1분간 촬영해요. 제출 전까지 다시 찍을 수 있어요.'}</p>
+        <p class="ac-meta" id="wiHelp">${pair?'두 문항을 연속으로 촬영해요. 미리 찍은 영상도 제출할 수 있어요.':full?'파일을 선택하면 기기에서 자동으로 압축해요. 미리 본 뒤 제출할 수 있어요.':`점검 영상에서 내 목소리를 확인한 뒤 최대 ${introSeconds}초간 촬영해요. 제출 전까지 다시 찍을 수 있어요.`}</p>
       </div>` : stage || version ? `<div class="wi-result">
         ${stage?`<div class="wi-line"><strong>임시 제출</strong><span>나만 보기</span></div>
           <p>${esc(date(stage.saved_at))} 저장</p>`:`<strong>${icon('check')} 최종 확정 완료${version.late?' · 지각':''}</strong>
@@ -476,7 +479,7 @@ window.MONC_INTRO = (() => {
     },events);
     events.signal.addEventListener('abort',()=>{release(pages);pages=[];},{once:true});
     return {
-      seconds:()=>pair?180:60,restore:summary.restore,
+      seconds:()=>pair?180:introSeconds,restore:summary.restore,
       preparing:()=>kind==='slides' && loading,
       ready(){
         if(kind==='slides' && !pages.length){if(!loading)pick.click();return false;}
