@@ -282,7 +282,7 @@
     }
     return tusLoader;
   }
-  async function transferFile(ticket, file, signal) {
+  async function transferFile(ticket, file, signal, label='원본 영상') {
     const [tus, session] = await Promise.all([ensureTus(), MONC.getSession()]);
     if (signal.aborted) throw new DOMException('upload_cancelled','AbortError');
     if (!session?.access_token) throw new Error('session_expired');
@@ -296,7 +296,7 @@
         onProgress(sent,total) {
           if (!signal.aborted && total > 0) {
             transferBar.value = Math.round(sent / total * 100);
-            transferLabel.textContent = '영상 업로드 ' + transferBar.value + '%';
+            transferLabel.textContent = label + ' 업로드 ' + transferBar.value + '%';
           }
         },
         onSuccess() { signal.removeEventListener('abort', cancel); resolve(); },
@@ -329,10 +329,21 @@
     try {
       if (!ticket) {
         const scope = common ? {expected_source_revision:sourceRevision} : {round:Number(round)};
-        ticket = await videoApi(common ? 'curriculum-upload' : 'admin-upload',{challenge,...scope,week_no:week,name:file.name,size:file.size,contentType});
-        if (controller.signal.aborted) throw new DOMException('upload_cancelled','AbortError');
-        await transferFile(ticket,file,controller.signal);
-        if (controller.signal.aborted) throw new DOMException('upload_cancelled','AbortError');
+        const {signal} = controller;
+        const playback = await MONCLessonVideo.prepare(file,signal,p=>{
+          transferBar.value=p;
+          transferLabel.textContent='영상 압축 '+p+'% · 창을 열어 두세요.';
+        });
+        try {
+          signal.throwIfAborted();
+          ticket = await videoApi(common ? 'curriculum-upload' : 'admin-upload',{challenge,...scope,week_no:week,name:file.name,size:file.size,contentType,webVideo:!!playback});
+          signal.throwIfAborted();
+          if (playback && !ticket.web?.token) throw new Error('upload_unavailable');
+          await transferFile(ticket,file,signal);
+          if (playback) await transferFile({...ticket,...ticket.web},playback.file,signal,'재생용 영상');
+          signal.throwIfAborted();
+        } finally { await playback?.dispose(); }
+        signal.throwIfAborted();
         transferred = {file,ticket,common};
       }
       committing = true; stopTransfer.hidden = true; transferBar.value = 100;
@@ -546,6 +557,7 @@
     if (transferred?.file !== videoInput.files[0]) dropStaged();
     msg.textContent = '';
   });
+  window.addEventListener('beforeunload',e=>{ if(uploadAbort){e.preventDefault();e.returnValue='';} });
   stopTransfer.addEventListener('click', () => { stopTransfer.hidden = true; uploadAbort?.abort(); });
   document.getElementById('msPreviewClose').addEventListener('click', () => { closePreview(); previewButton?.focus(); });
   previewPlayer.addEventListener('error', () => {

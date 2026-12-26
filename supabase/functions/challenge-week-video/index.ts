@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0';
 
 const bucket = 'challenge-room-video';
 const ttl = 600;
-const FN_VERSION = '2026-11-28.first-preview-54';
+const FN_VERSION = '2026-12-26-lesson-compress';
 const curriculumActions = ['curriculum-upload', 'curriculum-commit', 'curriculum-cancel', 'curriculum-preview'];
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -127,7 +127,7 @@ Deno.serve(async (request) => {
     if (!token) return reply({ ok: false, error: 'unauthenticated' }, 401);
     const user = await db.auth.getUser(token);
     if (user.error || !user.data.user) return reply({ ok: false, error: 'unauthenticated' }, 401);
-    const { action, ...input } = body;
+    const { action, webVideo, ...input } = body;
     const firstPreview = action === 'admin-first-preview';
     if (firstPreview && (input.challenge !== 'voice' || input.week_no !== 1)) return reply({ok:false,error:'invalid_request'},400);
     const { data, error } = await db.rpc(curriculum ? 'challenge_curriculum_media' : 'challenge_video_media', {
@@ -138,8 +138,16 @@ Deno.serve(async (request) => {
       const signed = await db.storage.from(bucket).createSignedUploadUrl(data.path, { upsert: false });
       if (signed.error || !signed.data?.token) return reply({ ok: false, error: 'upload_unavailable' }, 503);
       const endpoint = base.replace('.supabase.co', '.storage.supabase.co') + '/storage/v1/upload/resumable/sign';
+      let web;
+      if (webVideo === true) {
+        const path = data.path.replace(/\.(mp4|webm)$/i, '.web-720p.mp4');
+        if (path === data.path) return reply({ ok:false, error:'invalid_file' },400);
+        const rendition = await db.storage.from(bucket).createSignedUploadUrl(path, { upsert:false });
+        if (rendition.error || !rendition.data?.token) return reply({ ok:false, error:'upload_unavailable' },503);
+        web = { path, token:rendition.data.token, contentType:'video/mp4' };
+      }
       return reply({ ok: true, upload_id: data.upload_id, path: data.path, token: signed.data.token,
-        bucket, contentType: data.contentType, endpoint });
+        bucket, web, contentType: data.contentType, endpoint });
     }
     if (firstPreview || action === 'play' || action === 'admin-preview' || action === 'curriculum-preview') {
       let url;

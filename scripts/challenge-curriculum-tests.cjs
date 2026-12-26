@@ -237,7 +237,7 @@ async function run() {
 
 async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,storeObject,root,q,courseMedia}) {
   const {chromium}=require(process.argv[2]);
-  const {dashboardDatabase}=require('./challenge-week-upload-admin-tests.cjs');
+  const {dashboardDatabase,mockCompressor}=require('./challenge-week-upload-admin-tests.cjs');
   const browser=await chromium.launch({...(process.argv[3]?{executablePath:process.argv[3]}:{}),args:['--no-sandbox']});
   const origin='http://127.0.0.1:43332';
   let queue=Promise.resolve(),uploads=0;
@@ -285,7 +285,9 @@ async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,s
       try {
         if (name==='challenge-week-video') {
           await edge();
-          const result=await commonMedia(action,data);
+          const {webVideo,...params}=data;
+          const result=await commonMedia(action,params);
+          if(webVideo)result.web={path:result.path.replace(/\.(mp4|webm)$/,'.web-720p.mp4'),token:'web',contentType:'video/mp4'};
           return {data:{ok:true,...result,bucket:'challenge-room-video',token:'fixture',endpoint:origin+'/upload'}};
         }
         await user(admin);
@@ -297,6 +299,7 @@ async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,s
     await page.route('**/*',async route=>{
       const url=new URL(route.request().url());
       if (url.origin!==origin) return route.fulfill({body:'',contentType:'text/javascript'});
+      if (url.pathname==='/lesson-video.js') return route.fulfill({body:'('+mockCompressor.toString()+')()',contentType:'text/javascript'});
       if (url.pathname==='/supabase-config.js') {
         const body='('+browserFixture.toString()+')();('+dashboardDatabase.toString()+')('+JSON.stringify({rounds,slow:false})+');';
         return route.fulfill({body,contentType:'text/javascript; charset=utf-8'});
@@ -304,8 +307,8 @@ async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,s
       const file=path.join(site,url.pathname.slice(1));
       return fs.existsSync(file)&&fs.statSync(file).isFile()?route.fulfill({path:file}):route.fulfill({status:404,body:''});
     });
-    await page.goto(origin+'/admin.html');
-    await page.locator('#msDashboardUpload').click();
+    await page.goto(origin+'/admin.html?tab=rounds');
+    await page.locator('#msChallengeUpload').click();
     await page.locator('#msChallenge').selectOption('culture');
     // 공통 영상과 DAY 편집은 기수를 선택하지 않아도 사용할 수 있다.
     for (const week of [1,2]) {
@@ -334,7 +337,7 @@ async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,s
         await editor.waitFor({state:'hidden'});
       }
     }
-    assert.equal(uploads,2);
+    assert.equal(uploads,4);
     for(const [number,move] of [[73,0],[74,14]]) {
       await page.locator('#msRound').selectOption(String(number));
       const start=offset(monday,move);
@@ -351,7 +354,7 @@ async function browserTest({admin,rounds,monday,user,edge,rpc,room,commonMedia,s
         assert.deepEqual(days.slice(3,5).map(d=>d.release_date),[offset(start,3),offset(start,4)]);
       });
     }
-    assert.equal(uploads,2);
+    assert.equal(uploads,4);
     for(const width of [375,1280]) {
       await page.setViewportSize({width,height:900});
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

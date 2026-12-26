@@ -79,6 +79,13 @@ async function verify() {
   assert.equal(rejected.calls.reads.length + rejected.calls.uploads.length, 0);
 
   const ok = fixture();
+  for (const action of ['admin-upload','curriculum-upload']) {
+    const pair=fixture();
+    const res=await pair.post({...upload,action,webVideo:true,path:'untrusted.mp4'});
+    assert.equal(res.body.web.path,objectPath.replace('.webm','.web-720p.mp4'));
+    assert.equal(res.body.web.contentType,'video/mp4');
+    assert.deepEqual(pair.calls.uploads,[{key:objectPath,upsert:false},{key:res.body.web.path,upsert:false}]);
+  }
   const result = await ok.post({...upload, p_user: 'other-user', path: 'untrusted-path'});
   assert.equal(result.body.bucket, bucket);
   assert.equal(result.body.token, 'upload-ticket');

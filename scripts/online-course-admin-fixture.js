@@ -16,6 +16,7 @@
  else if(b.action==='admin-upload')r={ok:true,path:`${cid}/${b.lessonId}/${b.kind}/${crypto.randomUUID()}.${b.name.split('.').pop()}`,token:'local-only',bucket:'local-only',endpoint:'/local-only',contentType:b.kind==='video'?'video/mp4':'application/pdf'};
  else if(b.action==='admin-preview')r={ok:true,url:'/outputs/course-test-runtime/test-video.mp4'};
  else if(b.action==='admin-lesson'){const old=state.lessons.find(l=>l.id===b.lessonId);if(old.revision!==p.revision)r={ok:false,error:'edit_conflict'};else if(p.published&&(!p.video_path||p.duration_seconds<1))r={ok:false,error:'lesson_not_ready'};else if(state.lessons.some(l=>l.id!==old.id&&l.position===p.position))r={ok:false,error:'position_taken'};else{r.lesson={...old,...p,revision:p.revision+1};state.lessons=state.lessons.map(l=>l.id===old.id?r.lesson:l);}}
+ if(b.action==='admin-upload'&&b.webVideo&&b.kind==='video')r.web={path:r.path.replace(/\.(mp4|webm)$/,'.web-720p.mp4'),token:'web-local',contentType:'video/mp4'};
  persist();return{data:JSON.parse(JSON.stringify(r)),error:null};}
  const profile={id:uid,name:'로컬 검증 관리자',role:'admin',is_owner:true};const session={user:{id:uid},access_token:'local-only'};
  const query=()=>{let q=new Proxy({},{get(_t,k){if(k==='then')return(resolve)=>Promise.resolve({data:[],count:0,error:null}).then(resolve);if(k==='single'||k==='maybeSingle')return async()=>({data:null,error:null});return()=>q;}});return q;};

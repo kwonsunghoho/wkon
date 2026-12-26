@@ -5,6 +5,12 @@ const path = require('node:path');
 const {chromium} = require(process.argv[2] || 'playwright');
 const site = path.resolve(__dirname, '..');
 
+function mockCompressor(){
+  window.MONCLessonVideo={prepare:async(file,signal,report)=>{
+    report(50);signal.throwIfAborted();
+    return {file:new Blob(['compressed'],{type:'video/mp4'}),dispose:async()=>{}};
+  }};
+}
 function adminFixture() {
   const intents = new Map();
   const old = {challenge:'voice',round:2,week_no:1,provider:'youtube',video_url:'https://www.youtube.com/watch?v=oldWeek0001',locked:false};
@@ -41,7 +47,7 @@ function adminFixture() {
           case 'admin-upload': {
             const id='upload-'+operations.length;
             intents.set(id,body);
-            return {data:{ok:true,upload_id:id,token:'signature',path:id,bucket:'challenge-room-video',contentType:body.contentType,endpoint:'https://host.example.test/upload/resumable/sign'}};
+            return {data:{ok:true,upload_id:id,web:body.webVideo?{path:id+'.web-720p.mp4',contentType:'video/mp4',token:'web-signature'}:undefined,token:'signature',path:id,bucket:'challenge-room-video',contentType:body.contentType,endpoint:'https://host.example.test/upload/resumable/sign'}};
           }
           case 'admin-commit': {
             if (window.failCommit) return {error:{message:'unavailable'}};
@@ -74,6 +80,8 @@ function adminFixture() {
 // 관리자 진입 가드, 대시보드 탭 전환, 기수 목록은 실제 페이지에서 동작한다.
 function dashboardDatabase({rounds,slow}) {
   const stub=window.MONC;
+  const rpc=stub.sb.rpc;
+  stub.sb.rpc=(name,args)=>name==='operations_api'?Promise.resolve({data:{allowed:true,schedule:false}}):rpc(name,args);
   stub.requireAdmin=async()=>({id:'qa',name:'운영자'});
   stub.requireConsent=async()=>true;
   stub.sb.from=table=>{
@@ -118,6 +126,7 @@ async function dashboardEntry(browser) {
     await context.route('**/*',async route=>{
       const url=new URL(route.request().url()), file=decodeURIComponent(url.pathname.slice(1));
       if (url.origin!==origin) return route.fulfill({body:'',contentType:'text/javascript'});
+      if (file==='lesson-video.js') return route.fulfill({body:'('+mockCompressor.toString()+')()',contentType:'text/javascript'});
       if (file==='supabase-config.js') {
         const body='('+adminFixture.toString()+')();('+dashboardDatabase.toString()+')('+JSON.stringify({rounds:items,slow})+');';
         return route.fulfill({body,contentType:'text/javascript; charset=utf-8'});
@@ -135,8 +144,8 @@ async function dashboardEntry(browser) {
   const direct='?tab=rounds&focus=voice-upload';
   const opened=page=>page.locator('#panel-rounds.active #missionSchedule[open]');
   for (const width of [375,1280]) {
-    const page=await visit(width);
-    const shortcut=page.locator('#msDashboardUpload');
+    const page=await visit(width,'?tab=rounds');
+    const shortcut=page.locator('#msChallengeUpload');
     await shortcut.waitFor();
     const box=await shortcut.boundingBox();
     assert(box && box.y>=0 && box.y<900 && box.x>=0 && box.x+box.width<=width+1);
@@ -153,7 +162,7 @@ async function dashboardEntry(browser) {
     await page.locator('#msChallengeUpload').click();
     await file.waitFor();
     assert.equal(await file.evaluate(el=>el.files[0].name),'대기중.mp4');
-    // 뒤로 가기는 첫 화면, 앞으로 가기는 동일한 업로드 진입점으로 이동한다.
+    // 뒤로 가기는 기수 관리, 앞으로 가기는 동일한 업로드 진입점으로 이동한다.
     await page.goBack();
     await shortcut.waitFor();
     await page.goForward();
@@ -250,10 +259,10 @@ async function dashboardEntry(browser) {
   await expanded.locator('#msWeekVideos').getByText('스피닝.mp4').waitFor();
   await expanded.close();
   assert.deepEqual(errors,[]);
-  console.log('PASS 관리자 첫 화면·챌린지 바로가기, 파일 선택 유지, 뒤로/앞으로, 기수 지정/지연/빈 목록, 375·1280px');
+  console.log('PASS 관리자 기수 관리·챌린지 바로가기, 파일 선택 유지, 뒤로/앞으로, 기수 지정/지연/빈 목록, 375·1280px');
 }
 
-module.exports={dashboardDatabase};
+module.exports={dashboardDatabase,mockCompressor};
 if (require.main===module) (async()=>{
   const browser=await chromium.launch({...(process.argv[3]?{executablePath:process.argv[3]}:{}),args:['--no-sandbox']});
   try {
@@ -266,6 +275,7 @@ if (require.main===module) (async()=>{
     const css=html.match(/<style>([\s\S]*?)<\/style>/)[1];
     await page.setContent('<style>'+css+'</style><body class="authed"><main class="smain"><div class="rounds-wrap">'+panel+'</div></main>');
     await page.evaluate(adminFixture);
+    await page.evaluate(mockCompressor);
     await page.addScriptTag({path:path.join(site,'challenge-curriculum-admin.js')});
     await page.addScriptTag({path:path.join(site,'challenge-mission-admin.js')});
     await page.evaluate(()=>MONCMissionSchedule.setRounds([{challenge:'voice',round:2}]));
@@ -292,7 +302,9 @@ if (require.main===module) (async()=>{
     await submit.click();
     await page.locator('#msWeekVideos').getByText('보신각 1주차.mp4').waitFor();
     const result=await page.evaluate(()=>({operations,transfers}));
-    assert.equal(result.transfers.length,2);
+    assert.equal(result.transfers.length,3);
+    assert.equal(result.transfers[2].headers['x-signature'],'web-signature');
+    assert.equal(result.transfers[2].metadata.objectName,result.transfers[1].metadata.objectName+'.web-720p.mp4');
     assert.equal(result.transfers[1].chunk,6*1024*1024);
     assert.equal(result.transfers[1].metadata.bucketName,'challenge-room-video');
     assert.equal(result.transfers[1].headers['x-signature'],'signature');

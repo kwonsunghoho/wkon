@@ -1,26 +1,26 @@
 // 영합각 심화: 공개 소개 / 본인 수강권 / 최초 재생 / 비공개 자산 / 진도.
 // 콘솔 한 파일 배포. Verify JWT는 켜둔다. 운영 데이터는 서버에서만 접근한다.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0'
-const FN_VERSION = '2026-12-26-advanced-web'
+const FN_VERSION = '2026-12-26-lesson-compress'
 const CORS = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'}
 const reply = (body: unknown,status=200) => new Response(JSON.stringify(body),{status,headers:{...CORS,'Content-Type':'application/json','Cache-Control':'no-store'}})
 const fail = (error:string) => reply({ok:false,error})
 const bucket = 'online-course-assets'
-// DB에 저장된 영합각 심화 원본에만 대응한다. 자료나 별도 과정의 파일은 변경하지 않는다.
+// 서버가 발급한 강의 영상 경로에서만 재생본 경로를 계산한다.
 function webVideo(path:string){
- return /^expression-advanced\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/video\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.mp4$/.test(path)
-  ? path.slice(0,-4)+'.web-720p.mp4' : null
+ return /^[a-zA-Z0-9_-]+\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/video\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.(mp4|webm)$/.test(path)
+  ? path.replace(/\.(mp4|webm)$/,'.web-720p.mp4') : null
 }
 type AssetResult={error:string}|{url:string,ttl:number}
 async function signLessonAsset(supa:Pick<ReturnType<typeof createClient>,'storage'>,lesson:{id:string,course_id:string},path:string,material:boolean,preview:boolean,expiresAt:string|null):Promise<AssetResult>{
  const storage=supa.storage.from(bucket)
- const web=!material&&lesson.course_id==='expression-advanced'&&path.startsWith('expression-advanced/'+lesson.id+'/video/')?webVideo(path):null
+ const web=!material&&path.startsWith(lesson.course_id+'/'+lesson.id+'/video/')?webVideo(path):null
  let useWeb=false
  if(!preview||web){
   // 한 번의 목록 조회로 원본과 재생용 파일을 모두 확인한다. 원본이 없으면 수강을 시작하지 않는다.
   const slash=path.lastIndexOf('/'),folder=slash<0?'':path.slice(0,slash),name=path.slice(slash+1)
   try{
-   const {data:files,error}=await storage.list(folder,{search:web?name.slice(0,-4):name,limit:100})
+   const {data:files,error}=await storage.list(folder,{search:web?name.slice(0,name.lastIndexOf('.')):name,limit:100})
    if(!error&&files?.some(f=>f.name===name)){
     useWeb=!!web&&files.some(f=>f.name===web.slice(slash+1)&&!!f.id&&Number(f.metadata?.size)>0&&f.metadata?.mimetype==='video/mp4')
    }else if(!preview)return {error:'content_not_ready'}
@@ -235,7 +235,15 @@ Deno.serve(async(req)=>{
     const {data,error}=await supa.storage.from(bucket).createSignedUploadUrl(path)
     if(error||!data)return fail('upload_unavailable')
     const base=Deno.env.get('SUPABASE_URL')!.replace('.supabase.co','.storage.supabase.co')
-    return reply({ok:true,path,token:data.token,bucket,contentType:types[extension(b.name)],endpoint:base+'/storage/v1/upload/resumable/sign'})
+    let web
+    if(b.kind==='video'&&b.webVideo===true){
+     const target=webVideo(path)
+     if(!target)return fail('upload_unavailable')
+     const signed=await supa.storage.from(bucket).createSignedUploadUrl(target,{upsert:false})
+     if(signed.error||!signed.data?.token)return fail('upload_unavailable')
+     web={path:target,token:signed.data.token,contentType:'video/mp4'}
+    }
+    return reply({ok:true,path,token:data.token,bucket,web,contentType:types[extension(b.name)],endpoint:base+'/storage/v1/upload/resumable/sign'})
    }
    if(b.action==='admin-preview'){
     const path=b.kind==='video'?l.video_path:b.kind==='material'?l.material_path:null
