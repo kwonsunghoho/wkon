@@ -72,6 +72,7 @@ function session(){
           (b.week_no===1||window.complete&&b.week_no===2);
       if(!admin||!valid)throw Error('강의 재생 범위');
       if(window.failPlay){window.failPlay=false;return {error:true};}
+      if(mode==='advanced')return {data:{ok:true,url:location.origin+'/sample.mp4?test='+plays.length}};
       if(mode==='expression-complete')return {data:{ok:true,url:location.origin+'/sample.mp4?test='+plays.length,
         urlExpiresAt:new Date(Date.now()+600000).toISOString()}};
       return {data:{ok:true,url:location.origin+'/sample.mp4'}};
@@ -199,6 +200,16 @@ function session(){
     await select.selectOption('6');assert.equal(await panel.locator('video').count(),0);
     await retry();await playing(1);
     assert.deepEqual(await page.evaluate(()=>plays.map(p=>p.lessonId)),['lesson-1','lesson-2','lesson-2']);
+    // 권한은 매번 확인하되 같은 편을 바로 다시 열면 유효한 재생 주소만 유지한다.
+    const currentTest=()=>panel.locator('video').evaluate(v=>new URL(v.src).searchParams.get('test'));
+    await select.selectOption('7');await play.click();await playing(2);
+    assert.equal(await currentTest(),'3');
+    await select.selectOption('8');await page.evaluate(()=>{window.failPlay=true;});await play.click();
+    await panel.getByText('다시 시도',{exact:true}).waitFor();
+    assert.equal(await panel.locator('video').count(),0);
+    await page.evaluate(()=>{const now=Date.now.bind(Date);Date.now=()=>now()+31000;});
+    await play.click();await playing(3);assert.equal(await currentTest(),'6');
+    assert.equal(await page.evaluate(()=>plays.length),6);
     await select.selectOption('9');
     const range=panel.locator('.chapter-caption span');
     assert.equal(await range.innerText(),'0:04 – 0:08');

@@ -63,18 +63,20 @@ async function readDays(kind){
 }
 
 async function previewURL(kind,item,weekly,retry){
+  const requested=Date.now();
   const body=kind==='advanced'?{action:'admin-preview',courseId,lessonId:item.lessonId,kind:'video'}:
     kind==='expression'?{action:'curriculum-preview',challenge:'expression',week_no:item.week}:
     {action:'admin-preview',...cohort,week_no:item.week};
   const {data,error}=await MONC.sb.functions.invoke(kind==='advanced'?'online-course':'challenge-week-video',{body});
   if(error||!data?.ok||!data.url)throw Error('video unavailable');
-  if(kind==='advanced')return data.url;
   // 일차를 바꿀 때도 권한을 매번 확인한다. 같은 원본에 한해 유효한 주소를 유지해
   // 서버가 매번 큰 파일 전체를 다시 준비하지 않도록 한다. 재연결은 새 주소를 쓴다.
   const source=new URL(data.url), previous=weekly.get(item.week);
   const file=source.origin+source.pathname;
-  if(!retry && previous?.file===file && previous.expires>Date.now()+120000)return previous.url;
-  weekly.set(item.week,{file,url:data.url,expires:Date.parse(data.urlExpiresAt)});
+  if(!retry && previous?.file===file && requested>=previous.requested && previous.reuseUntil>Date.now())return previous.url;
+  // 심화 관리자 주소는 90초만 유효해 처음 30초 동안에만 같은 편의 일차 이동에 쓴다.
+  const reuseUntil=kind==='advanced'?requested+30000:Date.parse(data.urlExpiresAt)-120000;
+  weekly.set(item.week,{file,url:data.url,requested,reuseUntil});
   return data.url;
 }
 
