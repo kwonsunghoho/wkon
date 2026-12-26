@@ -205,7 +205,7 @@
     const recentPosts = posts.items.slice(0,4).map(postHTML).join('')
       || empty('아직 올라온 글이 없어요.','궁금한 점이나 함께 나눌 정보를 첫 글로 남겨 주세요.');
     main.classList.add('cm-overview');
-    main.innerHTML = `<div class="cm-overview-grid"><section class="cm-section" aria-labelledby="cm-recent-heading">
+    main.innerHTML = `<monstudy-notice></monstudy-notice><div class="cm-overview-grid"><section class="cm-section" aria-labelledby="cm-recent-heading">
         <div class="cm-section-head">
           <h2 id="cm-recent-heading">최근 게시판 글</h2>
           <a class="cm-text-link" href="${path('board')}" data-route="board">전체 보기 →</a>
