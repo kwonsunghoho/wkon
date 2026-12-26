@@ -1184,6 +1184,7 @@
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
+  <link rel="stylesheet" href="admin-program-rosters.css?v=1">
   <link rel="stylesheet" href="admin-ui.css?v=20261226-center">
   <link rel="stylesheet" href="admin-members.css?v=20261224-2">
   <link rel="stylesheet" href="admin-short.css?v=20261224-2">
@@ -2708,7 +2709,8 @@
   <link rel="stylesheet" href="online-course-refunds.css?v=20261103-applicants">
   <script src="online-course-refunds.js?v=20261103-applicants"></script>
 <script src="lesson-video.js?v=20261226-auto"></script>
-<script src="online-course-admin.js?v=20261226-auto"></script>
+<script src="admin-program-rosters.js?v=1"></script>
+<script src="online-course-admin.js?v=roster1"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261226-auto"></script>
   <script src="admin-ui.js?v=20261226-menugroups"></script>
@@ -4925,18 +4927,20 @@
             ${gateOf(r) ? `<div class="ri-sub ri-gate${/잠김/.test(gateOf(r)) ? ' is-locked' : ''}">${esc(gateOf(r))}</div>` : ''}
           </div>
           <div class="ri-actions">
+            <button type="button" class="pr-open" data-program="round" data-code="${esc(r.challenge)}" data-round="${esc(r.round)}" aria-label="${esc(CH_LABEL[r.challenge] || r.challenge)} ${esc(r.round)}기 신청 명단">신청 명단</button>
             ${(r.weekly_voice || r.weekly_culture) ? '<span class="apl-tag g">자동 편성</span>' : `<button class="ri-edit" data-id="${r.id}">수정</button>
             <button class="ri-del is-danger" data-id="${r.id}">삭제</button>`}
           </div>
         </div>`;
-      // 위 판에 없는 챌린지는 '모집 중인 기수 없음' 한 줄(버튼 없음) — 다음 기수를 등록할 차례라는 표시
+      // 모집 마감 뒤에도 해당 종목 전체에서 지난 기수와 미확정 신청을 찾을 수 있다.
       const idle = CH_ORDER.filter(ch => !cur.some(r => r.challenge === ch)).map(ch => {
         const last = data.filter(r => r.challenge === ch).sort((a, b) => Number(b.round) - Number(a.round))[0];
         const sub = !last ? '등록된 기수가 없어요'
           : '마지막 ' + last.round + '기 · ' + (last.recruit_end ? fmtDay(last.recruit_end) + ' 마감' : '선착순');
         return `<div class="round-item is-off"><div>
             <div class="ri-main">${esc(CH_LABEL[ch])} <span class="apl-tag g">모집 중인 기수 없음</span></div>
-            <div class="ri-sub">${esc(sub)}</div></div></div>`;
+            <div class="ri-sub">${esc(sub)}</div></div>
+            <div class="ri-actions"><button type="button" class="pr-open" data-program="round" data-code="${esc(ch)}" aria-label="${esc(CH_LABEL[ch])} 전체 신청 명단">신청 명단</button></div></div>`;
       });
       const wasOpen = !!(listEl.querySelector('.rl-past') || {}).open;
       listEl.innerHTML =
@@ -5371,6 +5375,7 @@
           <div class="ri-main">${esc(l.title)}</div>
         </div>
         <div class="ri-actions">
+          <button type="button" class="pr-open" data-program="lecture" data-lecture="${esc(l.id)}" aria-label="${esc(l.title)} 신청 명단">신청 명단</button>
           <button type="button" class="ri-edit" data-id="${esc(l.id)}" aria-label="${esc(l.title)} 수정">수정</button>
           <button type="button" class="ri-del is-danger" data-id="${esc(l.id)}" aria-label="${esc(l.title)} 삭제">삭제</button>
         </div>
@@ -5382,6 +5387,7 @@
       </article>`;
     }
 
+    let rosterLectures = new Map();
     async function loadLectures() {
       const listEl = document.getElementById('lectureList');
       const { data, error } = await MONC.sb.from('special_lectures')
@@ -5396,6 +5402,7 @@
         return;
       }
       await LEC.attachSlots(MONC.sb, data);
+      rosterLectures = new Map(data.map(l => [String(l.id),l]));
       const expanded = new Set([...listEl.querySelectorAll('details[open]')].map(el => el.id));
       const now = new Date();
       const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
@@ -5908,11 +5915,11 @@
     let _appSlot = '', _appOtherPeriod = 'm1', _appSchedule = null, _appScheduleLoading = false;
     let _appLectureFiltersOpen = false;
 
-    function appMatchesLecture(a) {
+    function appMatchesLecture(a, lecture = _appSub) {
       if (!appIsLecture(a)) return false;
-      if (!_appSub || a.lecture_id === _appSub) return true;
+      if (!lecture || a.lecture_id === lecture) return true;
       return (Array.isArray(a.challenges) ? a.challenges : [])
-        .some(c => c && (c.type === 'lecture' || c.lecture_id) && appLectureKey(a, c) === _appSub);
+        .some(c => c && (c.type === 'lecture' || c.lecture_id) && appLectureKey(a, c) === lecture);
     }
 
     function renderAppFilterControls() {
@@ -5963,7 +5970,7 @@
     }
 
     // 주문의 회차 ID와 구 신청 명세를 함께 사용하고 같은 회차는 한 번만 표시한다.
-    function appScheduleEntries(a, lecture = _appSub) {
+    function appScheduleEntries(a, lecture = _appSub, scheduleData = _appSchedule) {
       const items = (Array.isArray(a.challenges) ? a.challenges : [])
         .filter(c => c && (c.type === 'lecture' || c.lecture_id));
       const ids = [...new Set([...(Array.isArray(a.slot_ids) ? a.slot_ids : []), a.slot_id].filter(Boolean))];
@@ -5972,7 +5979,7 @@
       }));
       for (const id of ids) {
         if (entries.some(e => e.id === id)) continue;
-        const lecture = _appSchedule?.slots.get(id)?.lecture_id || a.lecture_id || entries[0]?.lecture;
+        const lecture = scheduleData?.slots.get(id)?.lecture_id || a.lecture_id || entries[0]?.lecture;
         const same = entries.find(e => e.lecture === lecture && !e.id);
         if (same && ids.length === 1) same.id = id;
         else entries.push({ lecture, id, title: same?.title });
@@ -5982,8 +5989,8 @@
       for (const e of entries) {
         if (lecture && lecture !== e.lecture) continue;
         if (!e.id && !e.saved && entries.some(other => other.lecture === e.lecture && (other.id || other.saved))) continue;
-        const l = _appSchedule?.lectures.get(e.lecture);
-        const known = _appSchedule?.slotsByLecture.get(e.lecture) || [];
+        const l = scheduleData?.lectures.get(e.lecture);
+        const known = scheduleData?.slotsByLecture.get(e.lecture) || [];
         const iso = String(e.saved || '').match(/^(\d{4}-\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?/);
         const short = String(e.saved || '').match(/^(\d{1,2})\/(\d{1,2})\s+(\d{2}:\d{2})/);
         const md = short ? '-' + short.slice(1, 3).map(n => n.padStart(2, '0')).join('-') : '';
@@ -5991,7 +5998,7 @@
         const matches = known.filter(s => (iso ? s.slot_date === iso[1] : md && s.slot_date.endsWith(md))
           && (!start || String(s.start_time || '').slice(0, 5) === start));
         const slot = known.find(s => s.id === e.id) || (!e.id && matches.length === 1 ? matches[0] : null);
-        const single = !e.id && !e.saved && !known.length && !_appSchedule?.warning;
+        const single = !e.id && !e.saved && !known.length && !scheduleData?.warning;
         const date = slot?.slot_date || iso?.[1] || (single && l?.lecture_date) || '';
         const time = slot ? [slot.start_time, slot.end_time].filter(Boolean).map(t => t.slice(0, 5)).join('–')
           : start || (single && l?.schedule_text?.match(/\b\d{1,2}:\d{2}\b/)?.[0]) || '';
@@ -6025,7 +6032,7 @@
         select.innerHTML = '<option>일정 불러오는 중…</option>';
         return;
       }
-      const groups = appScheduleGroups(periodApps().filter(appMatchesLecture), '');
+      const groups = appScheduleGroups(periodApps().filter(a => appMatchesLecture(a)), '');
       select.disabled = !groups.length;
       if (!groups.some(g => g.key === _appSlot)) _appSlot = '';
       select.innerHTML = '<option value="">모든 회차</option>' + groups.map(g =>
@@ -10105,6 +10112,21 @@
       }
       if(access.data.researcher){location.replace(access.data.allowed?'operations.html#today':'mypage.html');return;}
       myProfile = admin;
+      window.MoncProgramRosters?.init({
+        admin, rememberAdminView, esc, fmtDate, appPaid, appFree, appIsUnpaid, appChOnly, appMatchesLecture, appScheduleEntries,
+        label: code => CH_LABEL[code] || code, rounds: () => _roundsData,
+        lecture: id => rosterLectures.get(id),
+        async applications(force) {
+          if (force || !_appsLoaded || _loadErr['신청']) await loadApplications();
+          if (!_appsLoaded || _loadErr['신청']) throw Error('applications');
+          return {rows:_apps, truncated:_appsTruncated};
+        },
+        async online(force) {
+          await MONCOnlineRefunds.load(force);
+          if (!MONCOnlineRefunds.ready()) throw Error('online');
+          return {rows:MONCOnlineRefunds.applications(members)};
+        }
+      });
       const homeHeading=document.querySelector('#opsHome .head');
       if (admin.role==='admin' && admin.is_owner===true && homeHeading) {
         homeHeading.insertAdjacentHTML('afterend',`<section id="ops-alerts" aria-labelledby="ops-title">

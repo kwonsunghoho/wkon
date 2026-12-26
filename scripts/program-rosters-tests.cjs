@@ -1,0 +1,83 @@
+// 관리자 테스트의 격리된 가상 회원과 운영 호출 차단 경로를 재사용한다.
+const assert=require('node:assert/strict');
+function seedPrograms(d) {
+ const day=n=>new Date(Date.now()+86400000*n).toISOString().slice(0,10);
+ d.challenge_rounds=[['voice',12],['expression',7],['voice',11],['answer',5]].map(([challenge,round],i)=>({
+  id:'round-'+i,challenge,round,weekly_voice:i===0,recruit_start:day(i===2?-90:-4),recruit_end:day(i===2?-74:5),program_start:day(i===2?-73:6)
+ }));
+ d.special_lectures=['영상 면접 실전 특강','객실 승무원 영어 면접','영상 면접 실전 특강'].map((title,i)=>({
+  id:'l'+i,title,price:40000,capacity:18,visible:true,lecture_date:day(i===2?-40:9),recruit_start:day(-3),recruit_end:day(i===2?-44:7)
+ }));
+ d.lecture_slots=[14,17].map((h,i)=>({id:'s'+i,slot_date:day(9),start_time:h+':00',end_time:(h+2)+':00',capacity:9,lecture_id:'l0'}));
+ const names=['김서연','이하은','정민서','박소윤','최유진','한지우','윤지안','백수빈'];
+ const app=(i,details)=>({id:'row-'+i,name:names[i%8],phone:'0100000'+(9210+i),payment_status:'paid',created_at:new Date(Date.now()-[9,54,146,435,1437,2463,3405,82000][i%8]*60000).toISOString(),...details});
+ d.applications=names.map((_,i)=>app(i,{
+   challenges:[{challenge:'voice',round:i===6?11:'12'},{challenge:'expression',round:i===6?7:6}],
+   payment_status:['paid','free','paid','pending','paid','refunded','paid','paid'][i],
+   challenge_starts:i===4?{voice:{booked:12}}:undefined
+ }));
+ d.applications.push(...names.slice(0,6).map((_,i)=>app(i+8,{
+  lecture_id:'l0',challenges:[{type:'lecture',lecture_id:'l0',name:'영상 면접 실전 특강',slot_id:i===3?'s1':'s0'}],
+  slot_ids:i===0?['s0','s1']:undefined,slot_id:i===3?'s1':'s0',
+  payment_status:['paid','free','pending','paid','cancelled','partial_refunded'][i]
+ })),app(14,{lecture_id:'l2',challenges:[]}));
+ window.__onlineOrders=[{payment_id:'order-1',course_id:'expression-advanced',memberName:'김서연',memberPhone:'01000009210',state:'paid',created_at:new Date().toISOString(),title:'예시 강의'},
+  {payment_id:'order-2',course_id:'other',memberName:'다른 과정 회원',state:'paid'}];
+}
+async function check(b,w,open,tag){
+ const p=await open(b,w,'admin.html?tab=rounds',true,seedPrograms);
+ try{
+  p.setDefaultTimeout(6500);
+  await p.setViewportSize({width:w,height:w<400?812:900});
+  const dlg=p.locator('#programRoster'),rows=dlg.locator('li');
+  const wait=async n=>{await p.waitForFunction(n=>document.querySelectorAll('#programRoster li').length===n,n);};
+  const close=async()=>{await dlg.locator('.pr-close').click();await p.waitForFunction(()=>!history.state?.programRoster)};
+  const shot=async(name,selector='#programRoster')=>{
+   await p.evaluate(()=>document.fonts.ready);
+   const issues=await p.evaluate(s=>[...document.querySelectorAll(s+' button,'+s+' li,'+s+' .ri-actions')].filter(e=>e.offsetWidth&&(e.getBoundingClientRect().right>innerWidth+1||e.scrollWidth>e.clientWidth+1)).map(e=>e.outerHTML.slice(0,80)),selector);
+   assert.deepEqual(issues,[],name+' '+w);
+   if(tag)await p.screenshot({path:tag+'/'+name+w+'.png',animations:'disabled'});
+  };
+  const first=p.locator('#roundList [data-code=voice][data-round="12"]');
+  await first.waitFor();await first.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+  await shot('rounds','#roundList');
+  const y=await p.evaluate(()=>window.scrollY);await first.click();await wait(7);await shot('challenge');
+  assert(!await dlg.getByText('윤지안').count());
+  await dlg.locator('[data-group="2"]').click();await wait(2);
+  await dlg.locator('[data-group="0"]').click();await wait(7);
+  await dlg.locator('input').fill('010-0000-9217');await wait(1);assert.match(await rows.innerText(),/백수빈/);
+  await dlg.locator('input').fill('');await dlg.locator('select').selectOption('11');await wait(1);assert.match(await rows.innerText(),/윤지안/);
+  await p.goBack();await dlg.waitFor({state:'hidden'});assert(await first.isVisible());assert(Math.abs(await p.evaluate(()=>window.scrollY)-y)<3);
+  await p.goForward();await wait(7);await close();
+  await p.click('.rl-past summary');await p.click('#roundList [data-code=voice][data-round="11"]');await wait(1);await close();
+  assert(await p.locator('.rl-past').evaluate(e=>e.open));
+  await p.click('#roundList [data-code=expression][data-round="7"]');await wait(1);assert.match(await rows.innerText(),/윤지안/);await close();
+  await p.click('#roundList [data-code=answer][data-round="5"]');await dlg.getByText('아직 신청 내역이 없습니다.').waitFor();await close();
+  await p.evaluate(()=>activateTab('lectures'));
+  const lecture=p.locator('[data-lecture=l0].pr-open');await lecture.waitFor();
+  await lecture.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await shot('lectures','#lectureList');
+  await lecture.click();await wait(6);await shot('lecture');
+  await dlg.locator('select').selectOption({index:2});await wait(2);
+  assert.match(await rows.first().innerText(),/김서연/);
+  await p.keyboard.press('Escape');await p.waitForFunction(()=>!history.state?.programRoster);
+  await p.click('#lec-group-ended summary');await p.click('[data-lecture=l2].pr-open');await wait(1);
+  assert.match(await rows.innerText(),/윤지안/);await close();assert(await p.locator('#lec-group-ended').evaluate(e=>e.open));
+  await p.evaluate(()=>activateTab('onlinecourses'));await p.click('.pr-open[data-program=online]');await wait(1);
+  assert.match(await rows.innerText(),/김서연/);await shot('online');await close();
+  await p.evaluate(()=>activateTab('lectures'));
+  await lecture.click();await wait(6);
+  await p.evaluate(()=>{window.oldFrom=MONC.sb.from;MONC.sb.from=k=>{if(k==='applications')throw Error('offline');return window.oldFrom(k)}});
+  await dlg.locator('.pr-sync').click();await dlg.getByRole('alert').waitFor();
+  assert.equal(await rows.count(),0);
+  await p.evaluate(()=>MONC.sb.from=window.oldFrom);
+  await dlg.locator('.pr-sync').click();await wait(6);
+  assert.equal(await dlg.locator('button:has-text("삭제"),button:has-text("환불 처리")').count(),0);
+  await close();
+  await p.evaluate(()=>{MONC.getSession=async()=>({user:{id:'another'}})});
+  await lecture.click();await dlg.getByRole('alert').waitFor();assert.equal(await rows.count(),0);
+  await close();
+  console.log(w,'챌린지 기수·중복 종목·기간·상태·검색·복귀·특강 회차·같은 이름의 특강·온라인 과정 확인');
+ }catch(e){console.log((await p.locator('body').innerText()).slice(-390));throw e;}
+ finally{await p.close()}
+}
+module.exports=check;

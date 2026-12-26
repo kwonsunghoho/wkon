@@ -7,7 +7,7 @@ const tag=process.argv[4],root=path.resolve(__dirname,'..');
 const read=f=>fs.readFileSync(path.join(root,f),'utf8');
 const base='http://127.0.0.1:5531';
 const fx=read('scripts/online-course-admin-fixture.js').split(" document.addEventListener('DOMContentLoaded'")[0]+'})();';
-function seed(schedule=true){
+function seed(schedule=true,extra){
 window.calls=[];MONC.requireSession=MONC.getSession;MONC.getProfile=MONC.getMyProfile;
 MONC.applicationProgramKeys=()=>[];MONC.isLiveApplication=a=>true;
 const date=new Date().toISOString();
@@ -35,6 +35,7 @@ window.__onlineOrders=Array.from({length:22},(_,i)=>({payment_id:'o'+i,member_id
 d.program_enrollments=[{member_id:'x11',source:'purchase'},{member_id:'x12',source:'admin'}];
 d.applications.push(...[{member_id:'x13',pay_method:'test',payment_status:'paid',total_price:3000},{member_id:'x14',payment_status:'failed',total_price:4000},{member_id:'x15',payment_status:'partial_refunded',total_price:8000},{member_id:'x16',payment_status:'paid',total_price:0}].map((a,i)=>({...a,id:'other'+i,created_at:when(13+i),challenges:[]})));
 
+extra?.(d);
 MONC.sb.from=k=>{
  if(!d[k])return old(k);
  let rows=d[k],patch,remove;
@@ -98,7 +99,7 @@ return {data,error:null};
 }
 const errors=[];
 // 기본 주소는 팀 달력으로 이동하므로 운영 홈을 명시한 뒤 회원 메뉴로 들어간다.
-async function open(b,w,site='admin.html?tab=today',schedule=true){
+async function open(b,w,site='admin.html?tab=today',schedule=true,extra){
 const p=await b.newPage({viewport:{width:w,height:880},locale:'ko-KR',reducedMotion:'reduce'});
 p.setDefaultTimeout(20000);p.on('pageerror',err=>{console.log('ERROR',w,err.stack?.slice(0,220));errors.push(err.message)});p.on('dialog',d=>d.dismiss());
 await p.route('**/*',r=>{
@@ -106,7 +107,7 @@ let u=new URL(r.request().url()),f=decodeURIComponent(u.pathname.slice(1));
 if(u.origin!==base||f.includes('..')||f.includes('supabase-config')||r.request().method()!=='GET')return r.abort();
 if(f.endsWith('.html')&&fs.existsSync(path.join(root,f))){
 const src=read(f).replace(/<script\b[^>]*src="(?:https:[^"]+|supabase-config\.js[^"]*|pay-methods\.js[^"]*)"[^>]*><\/script>/g,'');
-return r.fulfill({contentType:'text/html',body:src.replace('<head>',()=>'<head><script>'+fx+';('+seed.toString()+')('+JSON.stringify(schedule)+')</script>')})
+return r.fulfill({contentType:'text/html',body:src.replace('<head>',()=>'<head><script>'+fx+';('+seed.toString()+')('+JSON.stringify(schedule)+','+(extra?.toString()||'null')+')</script>')})
 }
 if(fs.existsSync(path.join(root,f))&&fs.statSync(path.join(root,f)).isFile())return r.fulfill({path:path.join(root,f)});return r.abort();
 });
@@ -568,6 +569,11 @@ assert.deepEqual(errors,[]);await p.close();console.log(w,'credits ok')
  if(tag)fs.mkdirSync(tag,{recursive:true});
  const b=await chromium.launch({headless:true,channel:process.argv[3]||undefined});
  try{
+  if(process.env.MONC_ROSTERS_ONLY){
+   const test=require('./program-rosters-tests.cjs');
+   for(const w of [375,1280,768,320])await test(b,w,open,tag);
+   assert.deepEqual(errors,[]);return;
+  }
   const widths=[375,768,1280,320,1024,1440];
   for(const w of [375,1280])await favorites(b,w);
   for(const w of [375,768,1280])await movedMenus(b,w);
