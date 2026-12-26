@@ -1,11 +1,42 @@
 // 영합각 심화: 공개 소개 / 본인 수강권 / 최초 재생 / 비공개 자산 / 진도.
 // 콘솔 한 파일 배포. Verify JWT는 켜둔다. 운영 데이터는 서버에서만 접근한다.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.118.0'
-const FN_VERSION = '2026-11-04-course-delete'
+const FN_VERSION = '2026-12-26-advanced-web'
 const CORS = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Access-Control-Allow-Methods':'POST, OPTIONS'}
 const reply = (body: unknown,status=200) => new Response(JSON.stringify(body),{status,headers:{...CORS,'Content-Type':'application/json','Cache-Control':'no-store'}})
 const fail = (error:string) => reply({ok:false,error})
 const bucket = 'online-course-assets'
+// DB에 저장된 영합각 심화 원본에만 대응한다. 자료나 별도 과정의 파일은 변경하지 않는다.
+function webVideo(path:string){
+ return /^expression-advanced\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/video\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.mp4$/.test(path)
+  ? path.slice(0,-4)+'.web-720p.mp4' : null
+}
+type AssetResult={error:string}|{url:string,ttl:number}
+async function signLessonAsset(supa:Pick<ReturnType<typeof createClient>,'storage'>,lesson:{id:string,course_id:string},path:string,material:boolean,preview:boolean,expiresAt:string|null):Promise<AssetResult>{
+ const storage=supa.storage.from(bucket)
+ const web=!material&&lesson.course_id==='expression-advanced'&&path.startsWith('expression-advanced/'+lesson.id+'/video/')?webVideo(path):null
+ let useWeb=false
+ if(!preview||web){
+  // 한 번의 목록 조회로 원본과 재생용 파일을 모두 확인한다. 원본이 없으면 수강을 시작하지 않는다.
+  const slash=path.lastIndexOf('/'),folder=slash<0?'':path.slice(0,slash),name=path.slice(slash+1)
+  try{
+   const {data:files,error}=await storage.list(folder,{search:web?name.slice(0,-4):name,limit:100})
+   if(!error&&files?.some(f=>f.name===name)){
+    useWeb=!!web&&files.some(f=>f.name===web.slice(slash+1)&&!!f.id&&Number(f.metadata?.size)>0&&f.metadata?.mimetype==='video/mp4')
+   }else if(!preview)return {error:'content_not_ready'}
+  }catch(error){if(!preview)throw error}
+ }
+ for(const target of web&&useWeb?[web,path]:[path]){
+  const ttl=expiresAt?Math.min(90,Math.floor((Date.parse(expiresAt)-Date.now())/1000)):90
+  if(ttl<1)return {error:'access_expired'}
+  try{
+   const {data,error}=await storage.createSignedUrl(target,ttl,material?{download:true}:undefined)
+   if(!error&&data?.signedUrl)return {url:data.signedUrl,ttl}
+  }catch(error){if(target===path)throw error}
+  // 압축본 발급에 실패하면 남은 수강 시간을 다시 계산해 원본을 발급한다.
+ }
+ return {error:'media_unavailable'}
+}
 // 저장 성공과 파일 정리 성공을 구분한다. 실패·중단된 작업은 DB 임대 만료 후 재시도한다.
 async function cleanupVideos(supa:any){
  try{
@@ -14,7 +45,8 @@ async function cleanupVideos(supa:any){
   let pending=false
   for(const job of jobs||[]){
    let success=false
-   try{const r=await supa.storage.from(bucket).remove([job.path]);success=!r.error}catch{ /* 다음 조회에서 재시도 */ }
+   const web=webVideo(job.path)
+   try{const r=await supa.storage.from(bucket).remove(web?[job.path,web]:[job.path]);success=!r.error}catch{ /* 다음 조회에서 재시도 */ }
    const done=await supa.rpc('oc_finish_video_cleanup',{p_path:job.path,p_lease:job.lease,p_success:success})
    if(!success||done.error)pending=true
   }
@@ -208,8 +240,8 @@ Deno.serve(async(req)=>{
    if(b.action==='admin-preview'){
     const path=b.kind==='video'?l.video_path:b.kind==='material'?l.material_path:null
     if(!path)return fail('content_not_ready')
-    const {data,error}=await supa.storage.from(bucket).createSignedUrl(path,90,b.kind==='material'?{download:true}:undefined)
-    return error||!data?fail('media_unavailable'):reply({ok:true,url:data.signedUrl})
+    const asset=await signLessonAsset(supa,l,path,b.kind==='material',true,null)
+    return 'error' in asset?fail(asset.error):reply({ok:true,url:asset.url})
    }
    if(b.action==='admin-lesson'){
     const p=b.values||{}
@@ -283,14 +315,8 @@ Deno.serve(async(req)=>{
   if(b.action==='material'&&!e.started_at)return fail('start_video_first')
   const path=b.action==='play'?l.video_path:l.material_path
   if(!path)return fail('content_not_ready')
-  // URL을 만들어도 실제 파일이 없는 경우를 차단한다. 경로는 DB 값만 사용한다.
-  const slash=path.lastIndexOf('/'),folder=slash<0?'':path.slice(0,slash),name=path.slice(slash+1)
-  const {data:files,error:fe}=await supa.storage.from(bucket).list(folder,{search:name,limit:100})
-  if(fe||!files?.some(f=>f.name===name))return fail('content_not_ready')
-  const ttl=e.expires_at?Math.min(90,Math.floor((Date.parse(e.expires_at)-Date.now())/1000)):90
-  if(ttl<1)return fail('access_expired')
-  const {data:signed,error:se}=await supa.storage.from(bucket).createSignedUrl(path,ttl,b.action==='material'?{download:true}:undefined)
-  if(se||!signed?.signedUrl)return fail('media_unavailable')
+  const asset=await signLessonAsset(supa,l,path,b.action==='material',false,e.expires_at)
+  if('error' in asset)return fail(asset.error)
   let started={startedAt:e.started_at,expiresAt:e.expires_at,serverNow:new Date().toISOString()}
   if(b.action==='play'){
    const {data,error}=await supa.rpc('oc_start',{p_member:user.id,p_enrollment:e.id,p_lesson:l.id})
@@ -302,6 +328,6 @@ Deno.serve(async(req)=>{
    const {data:again,error:ae}=await supa.from('online_enrollments').select('*').eq('id',e.id).single()
    if(ae||again.revoked_at||Date.parse(again.expires_at)<=Date.now())return fail('access_expired')
   }
-  return reply({ok:true,url:signed.signedUrl,urlExpiresAt:new Date(Date.now()+ttl*1000).toISOString(),...started})
+  return reply({ok:true,url:asset.url,urlExpiresAt:new Date(Date.now()+asset.ttl*1000).toISOString(),...started})
  }catch(error){console.error('online-course',error instanceof Error?error.message:'error');return fail('temporarily_unavailable')}
 })
