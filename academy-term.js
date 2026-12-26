@@ -34,7 +34,7 @@
    <details><summary>전체 시간표 <span>수강 만료 ${esc(t.ends)}</span></summary>${agenda(t)}</details>`;
  }
  const messages={student_not_active:'재학생 자격을 확인할 수 없습니다. 명단을 다시 열어 주세요.',book_preview_changed:'로그북이 변경됐습니다. 시간표 미리보기를 다시 눌러 과제를 확인해 주세요.',check_students:'학생과 수강 기간, 기존 결제 여부를 확인해 주세요.',request_conflict:'등록 상태가 바뀌었습니다. 반 명단을 다시 확인하세요.',template_changed:'다른 선생님이 공통 과제를 변경했습니다. 이 반만 적용하려면 공통 저장 체크를 해제하세요.',already_started:'이미 과제가 배정됐습니다. 반 관리에서 확인하세요.',incomplete_weeks:'1~7회차 안내와 형식을 확인하세요.',no_days:'과제를 배정할 수 있는 평일이 남아 있지 않습니다.',common_curriculum:'정규반 공통 과목이 변경되었습니다. 다시 불러와 주세요.',expiry_short:'마지막 수업일까지 포함하는 수강 만료일이 필요합니다. 휴강 시에도 기존 만료일은 유지됩니다.',private_full:'이미 다른 학생과 연결된 1대1 수업입니다.',invalid_timetable:'화~토요일, 12~20시 시작으로 과정과 회차를 확인해 주세요.',class_finished:'마지막 수업이 끝난 반입니다. 첫 수업일과 수업 횟수를 확인해 주세요.',future_class:'첫 수업일을 확인해 주세요.',invalid_skip:'개강 후 2회부터 중 아직 시작하지 않은 수업을 선택해 주세요.',teacher_busy:'같은 시간에 강사 일정이 있습니다. 요일·시각 또는 강사를 바꿔 주세요.',rooms_full:'해당 시간에 두 수업이 이미 편성돼 있습니다.',teacher_away:'담당 강사의 휴무·외근·근무 시간과 겹칩니다.',teacher_required:'모든 주차의 과목과 활성 강사를 지정해 주세요.',calendar_missing:'2027년 말까지 공휴일 검수가 끝났습니다. 이후 수업은 달력 갱신이 필요합니다.',preview_changed:'편성이 바뀌었습니다. 미리보기를 다시 확인해 주세요.',duplicate_code:'이미 등록된 상담번호입니다.',stale_case:'다른 직원이 처리했습니다. 목록을 새로고침해 주세요.',duplicate_sale:'이미 연결된 거래번호입니다. 기존 실적을 확인해 주세요.',already_assigned:'같은 반의 등록 내역이 있습니다.',invalid_sale:'원거래 번호와 결제일, 금액을 확인해 주세요.',refund_invalid:'환불 가능 잔액을 다시 확인해 주세요.',invalid_term:'수업이 종료되었거나 선택할 수 없는 반입니다.',member_unavailable:'회원 상태를 다시 확인해 주세요.',forbidden:'이 작업을 할 수 있는 담당 권한이 필요합니다.'};
- function desk({api,reload,guideAccess}){
+ function desk({api,reload,guideAccess,openWork,openArchive}){
   const box=$('ctBody'),tools=$('ctTools'),notice=$('ctNotice');
   const guide=guideAccess&&window.MONC_GUIDE?.({api,box,esc,status:(...args)=>status(...args)});
   if(guide)tools.querySelector('[data-view="guide"]').hidden=false;
@@ -99,8 +99,8 @@
   }
   function mode(k){
    tab=k;version++;window.StaffNav?.change(k==='guide'?'class':k);
-   document.title=(k==='intake'?'상담 관리':k==='term'?'반별 명단':k==='guide'?'로그북 양식':'수업 피드백')+' — MONC 몬크';
-   document.querySelector('.ac-intro h1').textContent=k==='intake'?'상담 관리':'수업 운영';
+   document.title=(k==='students'?'학생 통합 관리':k==='intake'?'상담 관리':k==='term'?'반별 명단':k==='guide'?'로그북 양식':'수업 피드백')+' — MONC 몬크';
+   document.querySelector('.ac-intro h1').textContent=k==='students'?'학생 통합 관리':k==='intake'?'상담 관리':'수업 운영';
    document.querySelector('.ac-intro p').textContent=k==='term'?'반을 선택해 학생과 과제를 관리하세요.':k==='intake'?'최종 상담부터 반 배정과 결제 확인까지 관리합니다.':'담당 반의 제출물을 확인하고 피드백을 남겨 주세요.';
    for(const b of tools.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===k));
    $('ctPanel').hidden=!tab;$('acTools').hidden=!!tab||($('acPlan').hidden&&$('acRegister').hidden);
@@ -114,6 +114,7 @@
   }
   async function load(){
    const v=++version;
+   if(tab==='students'){await students.load();return;}
    if(tab==='guide'&&guide){await guide.open();return;}
    const result=await apiCall('board',tab==='term'?{show_names:true,direct_books:true,filter:'open'}:{...filters,desk:'consult'});
    if(v!==version)return;
@@ -355,12 +356,13 @@
   }
   tools.hidden=false;
   document.querySelector('.ac-intro h1').textContent='수업 운영';
-  const allowed=k=>['term','intake','',...(guide?['guide']:[])].includes(k);
+  const allowed=k=>['term','intake','students','',...(guide?['guide']:[])].includes(k);
   function urlView(){const k=location.hash.slice(1);return allowed(k)?k:'';}
   async function renderPage(p){
    const same=tab===p.view;
    page=p;selected=p.selected;draft=p.draft||null;
    mode(p.view);
+   if(tab==='students'&&p.restore){await p.restore();return;}
    if(p.nodes){
     state=p.state;
     if(box.firstChild!==p.nodes[0])box.replaceChildren(...p.nodes);
@@ -372,7 +374,7 @@
    }
    if(tab){
     if(tab==='term'&&p.cached&&p.reload){p.cached=false;}
-    if(same&&state&&tab!=='guide'&&tab!=='intake'&&p.cached){paint();return;}
+    if(same&&state&&tab==='term'&&p.cached){paint();return;}
     box.innerHTML=caption('불러오는 중…');await load();
    }else{
     const chosen=p.course||(state?.terms?.some(t=>t.course_id===selected&&t.teach)?selected:null);
@@ -384,6 +386,7 @@
   async function change(view,course){
    if(!allowed(view)||view===tab&&!page.child)return;
    if(page.confirmLeave&&!page.confirmLeave())return;
+   if(tab==='students'&&page.leave&&await page.leave()===false)return;
    if(tab==='guide'&&!guide.leave())return;
    const p=remember(view);p.course=course;
    await renderPage(p);
@@ -484,6 +487,13 @@
   });
   box.onclick=e=>{if(e.target.closest("[data-term]"))act(e);};
   const regular=window.MONC_REGULAR?.({api,box,esc,day,btn,wrap,save,load:finish,status,change});
+  const students=window.MONC_STUDENTS?.({api,box,esc,wrap,openWork,
+   archive:(c,name)=>openArchive(c,name,box),
+   assign:async(t,member)=>{
+    await regular.open('roster',t,member);
+    detail('roster');
+   }
+  });
   const initial=urlView(),entry=location.hash;
   if(startNew||query.has('setup')||appointment){
    const clean=new URL(location.href);

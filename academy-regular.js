@@ -49,12 +49,15 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
    ${actions.length?'<div class="rs-buttons">'+actions.join('')+'</div>':''}</section>
   </div>`;
  }
- async function roster(t){
+ async function roster(t,member){
   const {items,reserved,candidates=[],search_members:searchMembers=true}=await api('term_roster',{course_id:t.course_id});
   const picked=new Map(),blocked=new Set(items.map(x=>x.id));
+  const target=member&&candidates.find(s=>s.id===member);
+  if(member&&(!target||blocked.has(member)||reserved.includes(member)))throw Error('student_not_active');
   const closed=t.lessons.at(-1).day<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
   const enrolled=`<details class="rs-enrolled" ${closed?'open':''}><summary>등록된 학생 ${items.length}명</summary>${items.map(s=>`<div class="rs-person"><b>${esc(s.name)}</b><small>${s.direct?'기존 결제':'수강 등록'} · ${esc(s.ends)}까지</small></div>`).join('')}</details>`;
   box.innerHTML=head(t,closed?'수강생 명단':'학생 추가')+enrolled;
+  if(member)box.querySelector('[data-term=back]').textContent='학생 목록';
   if(closed)return;
   box.insertAdjacentHTML('beforeend',`
    <p class="rs-info">학생과 수강 기간을 선택하면 담당 선생님이 이 반의 승준로그북을 열 수 있습니다. 매출과 점수는 그대로입니다.</p>
@@ -95,7 +98,11 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
    const m=matches[+b.dataset.pickStudent];
    picked.set(m.id,{...m,months:null});input.value='';redraw();filterRoster();
   };
-  filterRoster();
+  if(target){
+   picked.set(member,{...target,months:null});redraw();
+   $('rsSearch').before(batch);$('rsSearch').hidden=true;results.hidden=true;
+   batch.querySelector('[data-drop]').hidden=true;
+  }else filterRoster();
   input.oninput=filterRoster;
   if($('rsAll'))$('rsAll').onchange=()=>{
    input.value='';input.placeholder=$('rsAll').checked?'이름 두 글자 이상 또는 이메일':'이름 또는 휴대폰 끝 4자리';filterRoster();
@@ -161,12 +168,12 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
    $('ctNotice').scrollIntoView({block:'nearest'});
   });
  }
- async function open(k,t){
+ async function open(k,t,member){
   if(k==='feedback'){
    if(!Array.from($('acCourse').options).some(x=>x.value===t.course_id))throw Error('forbidden');
    await change('',t.course_id);return;
   }
-  if(k==='roster')await roster(t);else await tasks(t);
+  if(k==='roster')await roster(t,member);else await tasks(t);
   box.scrollIntoView({block:'start'});
  }
  return {panel,open,connectBooks};

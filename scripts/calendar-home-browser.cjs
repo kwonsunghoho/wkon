@@ -134,8 +134,9 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
       await shot('group-'+k+w);
       const fold=name=>p.locator('#staffPanel [data-fold="'+name+'"]');
       if(k==='classes'){
-       assert.equal(await p.locator('#staffPanel a:visible').count(),3);
-       assert.equal(await p.locator('#staffPanel a').count(),3);
+       assert.equal(await p.locator('#staffPanel a:visible').count(),4);
+       assert.equal(await p.locator('#staffPanel a').count(),4);
+       assert(await p.isVisible('#staffPanel a[href$="#students"]'));
        assert.equal(await p.locator('#staffPanel [data-fold]').count(),0);
       }
       if(k==='office'){

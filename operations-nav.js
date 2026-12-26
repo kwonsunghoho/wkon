@@ -45,6 +45,7 @@ window.StaffNav=(()=>{
    ]],
    ['programs','프로그램',12,[]],
    ['classes','정규 회원관리',1,[
+    ...(d.teacher||d.register?[['학생 통합 관리',school+'students',null,'학생 찾기 수강생 만료 미배정 제출률 로그북']]:[]),
     ...(hasClass(d)?[['반별 명단',school+'term',null,'정규반 단기반 1:1 수업 반 관리']]:[]),
     ...(d.teacher?[['과제 · 피드백','academy-desk.html',null,'정규반 수업'],['학생 화면 ↗','academy.html',null,'내 수업 과제 제출']]:[])
    ]],

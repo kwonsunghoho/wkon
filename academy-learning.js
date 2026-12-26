@@ -6,12 +6,12 @@
  const study=async name=>{try{const {data,error}=await MONC.sb.rpc(name);return error?null:data||[];}catch{return null;}};
  const link=(row,log)=>'study-room.html?'+new URLSearchParams({id:row.room_id,...(log?{tab:'log'}:{task:row.task_id})});
  let selected='',lastId='';
- window.MONC_LEARN=async({api,boot,desk,id,open,esc,date,guarded,labels,valid})=>{
-  const hub=$('learnHub');
+ window.MONC_LEARN=async({api,boot,desk,id,open,esc,date,guarded,labels,valid,record})=>{
+  const hub=record?.host||$('learnHub');
   if(!hub)return;
   hub.hidden=true;hub.classList.remove('lr-regular');
-  if(desk&&boot.usage_admin)usage();
-  if(desk&&!boot.regular_courses.includes(id))return;
+  if(!record&&desk&&boot.usage_admin)usage();
+  if(!record&&desk&&!boot.regular_courses.includes(id))return;
   let pending=false;
   const action=async fn=>{
    if(pending||!valid())return;
@@ -61,6 +61,7 @@
     <div class="lr-links">${n.linked?'<a href="study-room.html?tab=weekly&amp;id='+encodeURIComponent(n.room_id)+'&amp;week='+n.week+'">주차 기록 열기 →</a>':''}
     ${materialLink(n.source_id,'참고한 소재')}${materialLink(n.saved_id,'저장한 소재')}</div></details>`).join('')}</details>`:weekly===null?'<p>몬스터디 기록을 불러오지 못했어요.</p>':'';
    const group=(title,rows)=>`<details class="lr-fold"><summary>${title} · ${rows.length}</summary>${rows.map(r=>`<article><small>${esc(r.course)} ${esc(date(r.at||r.submitted))}</small><h3>${esc(r.title)}</h3><p>${esc(r.body||r.draft||'파일 제출')}</p>${r.body&&r.draft&&r.draft!==r.body?'<p>작성 중 · '+esc(r.draft)+'</p>':''}${(r.feedback||[]).map(s=>'<blockquote>강사 피드백<br>'+esc(s)+'</blockquote>').join('')}</article>`).join('')||'<p>아직 기록이 없습니다.</p>'}</details>`;
+   if(record)record.restore();
    panel(`<div class="lr-head"><h2>${eid?esc(name)+' · ':''}승준 아카이브</h2><button id="lrBack">돌아가기</button></div><div class="flight" id="flightArchive"></div>
     ${(a.books||[]).map(x=>bookButton(x.id,'승준로그북 · '+x.title)).join('')}
     ${mine}${group('수업 답변과 첨삭',a.classwork)}${group('개인 면접 답변',a.answers)}${group('경험 소재',a.stories)}
@@ -70,7 +71,7 @@
    connectBook();
    hub.scrollIntoView({block:'start'});
    window.MONC_FLIGHT?.archive($('flightArchive'),eid);
-   if(desk)window.MONC_DESK_HISTORY?.open('archive',()=>hub.openArchive?.(eid));
+   if(desk)window.MONC_DESK_HISTORY?.open('archive',record?.restore||(()=>hub.openArchive?.(eid)));
    bind('#lrBack',()=>{if(desk&&window.MONC_DESK_HISTORY?.back('archive'))return;if(location.hash==='#archive')history.replaceState(null,'',location.pathname+location.search);return desk?teacher():student();});
    if(!eid)return;
    let parent=null;
@@ -189,6 +190,7 @@
     });
    };
   }
+  if(record)return archive(record.eid,record.name);
   await action(()=>desk?teacher():location.hash==='#archive'?archive():student());
  };
 })();

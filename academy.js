@@ -522,7 +522,12 @@
   async function init(){
     const session=await MONC.requireSession();if(!session||!(await MONC.requireConsent()))return;user=session.user.id;window.WonderSubmission?.start(user);
     if(!await fillBoot())return;
-    if(desk){window.MoncDraft?.identify(user);window.StaffNav?.academy(boot);setupDesk();if(boot.stage3)MONC_TERM.desk({api,guideAccess:boot.usage_admin,reload:async()=>{await fillBoot();await list();}});if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
+    if(desk){window.MoncDraft?.identify(user);window.StaffNav?.academy(boot);setupDesk();if(boot.stage3)MONC_TERM.desk({api,openWork:open,openArchive:async(c,name,box)=>{
+      const host=document.createElement('section');host.className='learn';
+      let opened=false;
+      const restore=()=>{opened=true;box.replaceChildren(host);host.scrollIntoView({block:'start'});};
+      await MONC_LEARN({api,boot,desk,id:c.course,open,esc,date,guarded,labels,valid:()=>!opened||host.isConnected,record:{host,name,eid:c.id,restore}});
+    },guideAccess:boot.usage_admin,reload:async()=>{await fillBoot();await list();}});if(boot.admin){const usage=await api('media_usage');$('acUsage').textContent='수업·챌린지 미디어 '+(usage.bytes/1e9).toFixed(2)+'GB · 삭제 대기 '+usage.expired+'개 · 삭제 실패 '+usage.failed+'개';}}
     else $('acEnrollment').onchange=()=>guarded(async()=>{offset=0;await list();});
     $('acPrevious').onclick=()=>guarded(async()=>{offset=Math.max(0,offset-30);await list();});$('acNext').onclick=()=>guarded(async()=>{offset+=30;await list();});
     if(!desk){
@@ -539,7 +544,7 @@
         }
       }
     }
-    await list();
+    if(!desk||!boot.stage3||location.hash!=='#students')await list();
   }
   guarded(init);
 })();
