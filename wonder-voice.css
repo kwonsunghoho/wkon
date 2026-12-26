@@ -1,0 +1,20 @@
+/* 보신각 관리자 테스트반도 기존 챌린지 플레이어를 사용한다. */
+.ac-main:has(#acEditor:not([hidden]) #wvLesson) :is(.ac-top,.ac-intro,#acMessage:empty){display:none}
+#acEditor:has(#wvLesson) .ac-actions:first-child{margin-top:0}
+#acEditor .ac-card:has(#wvLesson){margin-top:14px;word-break:keep-all;overflow-wrap:anywhere}
+#wvLesson{margin-top:16px;word-break:keep-all;overflow-wrap:anywhere}
+#wvLesson .wv-head,#wvLesson .chapter-caption{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#wvLesson select{width:auto;min-width:112px;min-height:44px;padding:8px 12px;font-weight:700;color:var(--accent-ink)}
+#wvLesson h2{margin:0;font-size:17px}
+#wvLesson h3{margin:12px 0;font-size:16px;line-height:1.5}
+#wvLesson .chapter-screen{background:#0b203b;border-radius:12px;overflow:hidden;width:100%;aspect-ratio:16/9;position:relative;display:grid;place-items:center}
+#wvLesson .chapter-screen :is(iframe,video){position:absolute;inset:0;width:100%;height:100%;max-height:none;margin:0;border:0}
+#wvLesson .chapter-screen button{display:inline-flex;gap:9px;align-items:center;background:white;color:#173760;border:0;border-radius:26px}
+#wvLesson .chapter-triangle{width:0;height:0;border-style:solid;border-width:6px 0 6px 10px;border-color:transparent transparent transparent #173760}
+#wvLesson .chapter-caption{margin-top:10px;color:#294569;font-size:14px;font-variant-numeric:tabular-nums}
+#wvLesson .chapter-full{display:inline-flex;align-items:center;border:none;background:transparent;padding:0;min-height:44px;color:var(--accent-ink);font-size:14px;text-decoration:underline;text-underline-offset:3px}
+#wvLesson [role=status]{font-size:14px;margin:4px 0}
+#wvLesson [role=status]:empty{display:none}
+#wvLesson details{border-top:1px solid var(--border);padding-top:4px}
+#wvLesson summary{font-size:15px}
+#wvLesson details p{margin:0 0 6px;white-space:pre-wrap;font-size:16px}

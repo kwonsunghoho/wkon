@@ -34,6 +34,8 @@ await ctx.addInitScript(()=>{
     report_opens_at:'2027-'+starts[i]+(sat?'T14':'T15')+':00:00+09:00'
   }));
   const tasks=['1분 자기소개','전신 답변','보신각'].map((title,i)=>({id:'task-'+i,course_id:'course',title,status:'upcoming',required:true,due_at:today+'T23:59:00+09:00'}));
+  if(mode==='practice')tasks[2].title='보신각 · 음성 제출';
+  if(mode==='voice')tasks[2].challenge={code:'voice',mission:'published',day:1};
   const app='sample';
   const record={own:mode!=='teacher',practice:mode==='practice',receipt:{class:'1반'},baseline:{},student:'연습생',week_count:6,weeks,tasks,outcomes:[],present:1,mission_start:'2027-01-05',mission_now:now};
   const log={book:{student_name:'연습생',grp:'g',editable:true,program_name:'가상 수업'},schema:{sections:weeks.map(({week})=>({id:'w'+week,label:week+'주차',title:'면접 연습',items:[{id:'plan',type:'fields',title:'수업 연습',labels:['느낀 점','다음 연습','피드백','목표']}]}))},rev:0,classID:'g',user:'test',editable:true,changes:[],online:[],teachers:[],opened:now};
@@ -210,6 +212,16 @@ try{
     await page.waitForTimeout(100);
     assert.equal(await guide.count(),0);
     if(mode==='teacher'||mode==='practice')assert.equal(await page.locator('#week').count(),1);
+  }
+  for(const mode of ['voice','practice']){
+    await go(mode);
+    const target=mode==='voice'?'challenge-mission.html?id=published':'academy.html?course=course&task=task-2';
+    const link=page.locator('.wm-mission-action').filter({hasText:'영상 보기'});
+    assert((await link.getAttribute('href')).startsWith(target));
+    await page.click('[data-mine]');
+    const action=page.locator('dialog[open] .wf-link').filter({hasText:'영상 보기'});
+    assert((await action.getAttribute('href')).startsWith(target));
+    await shot('voice-'+mode+'-375',page.locator('dialog[open]'));
   }
   await go('pending');
   await page.getByText('임시 영상 확인',{exact:true}).waitFor();

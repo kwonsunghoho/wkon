@@ -2,7 +2,7 @@ import { byId, field, h, label, notice, options, player, rpc, run, when, won } f
 import { careServices } from './wonder-services.js';
 import { weekStarts } from './wonder-mission-periods.js?v=20261222-break';
 import { missionLabel } from './wonder-class-training.js?v=20261222-break';
-import { dailyFeed } from './wonder-feed.js?v=20261223-weekly';
+import { dailyFeed, hasVoiceLesson } from './wonder-feed.js?v=20261224-voice';
 import { createWeeklyGuide, weeklyState } from './wonder-weekly-guide.js?v=20261223-saturday';
 import { dayOf } from './wonder-feed-api.js?v=20261215a';
 let app = new URLSearchParams(location.search).get('app');
@@ -128,7 +128,12 @@ async function refresh() {
           options([['present', '출석'], ['absent', '결석'], ['excused', '예외 인정']], w.attendance) + '</select></label>' +
           field('예외 인정 사유', 'reason') + '<button>출석 기록 저장</button></div></form>'
         : '')) + '</details>';
-  const taskRow = (t, submitted = false, primary = false) => '<li><div><strong>' + h(t.title) + '</strong>' +
+  const taskRow = (t, submitted = false, primary = false) => {
+    const voice=hasVoiceLesson(t,d.practice);
+    const name=voice&&d.practice?'보신각 · 영상과 음성 제출':t.title;
+    const action=t.video_pending?'임시 영상 확인':voice?(submitted?'영상·제출본 보기':'영상 보기'):submitted?'제출본 보기':
+      t.fullbody?'영상 올리기':t.intro?'촬영하기':t.challenge?.mission?'챌린지 열기':'미션 열기';
+    return '<li><div><strong>' + h(name) + '</strong>' +
       '<p class="hint">' + (t.required ? '필수' : '선택') + ' · ' + h(when(t.due_at)) + ' 마감</p>' +
       (t.video_pending ? '<p class="hint">임시 제출 · 최종 확정 전</p>' : '') +
       (t.challenge ? '<p class="hint">DAY ' + h(t.challenge.day) + ' · ' +
@@ -138,13 +143,13 @@ async function refresh() {
       (t.reason ? '<p class="hint wm-record-reason">' + h(t.reason) + '</p>' : '') +
       (d.own && (t.status !== 'excused' || t.submitted_at) ? '<a class="wm-btn ' + (primary ? 'primary' : 'quiet') +
         ' wm-mission-action" href="' + h(missionUrl(t)) +
-        '" aria-label="' + h(t.title + (t.video_pending ? ' 임시 영상 확인' : submitted ? ' 제출본 보기' : t.fullbody ? ' 영상 올리기' : t.intro ? ' 촬영하기' : ' 미션 열기')) + '">' +
-        (t.video_pending ? '임시 영상 확인' : submitted ? '제출본 보기' : t.fullbody ? '영상 올리기' : t.intro ? '촬영하기' : t.challenge?.mission ? '챌린지 열기' : '미션 열기') + '</a>' : '') +
+        '" aria-label="' + h(name + ' ' + action) + '">' + action + '</a>' : '') +
       (d.admin && !d.own && t.reopen_version && !r.refund_state
         ? '<button class="wm-mission-action" data-reopen-video="' + h(t.id) + '">영상 확정 해제</button>' : '') +
       (d.admin && !r.refund_state
         ? '<button class="wm-mission-action" data-task="' + h(t.id) + '" data-required="' + t.required + '">' +
           (t.required ? '선택 미션으로 변경' : '필수 미션으로 변경') + '</button>' : '') + '</li>';
+  };
   const needsSubmission = (task) => ['upcoming', 'missing'].includes(task.status);
   function studentMissions(data, historyOpen) {
     const start = Date.parse(data.mission_start);
