@@ -169,6 +169,7 @@ function renderNavigation() {
 async function render() {
   disposeFeed?.();
   disposeFeed=null;
+  if (tab === 'students') host.textContent = '수강생 훈련 기록을 불러오고 있습니다.';
   if(isTeaching(tab) && (feedProgram!==gid || tab==='class-feed')){
     const program=gid,view=tab;
     if(tab==='class-feed') host.textContent='담당 반을 확인하고 있어요.';
@@ -179,7 +180,7 @@ async function render() {
   }
   const valid = [...stages.flatMap(([, views]) => views.map(([key]) => key)), ...teaching.map(([key]) => key), ...Object.keys(viewParents), 'settings', 'quotes'];
   if (!valid.includes(tab) || !canOpenView(tab)) tab = me.admin ? 'roster' : 'review';
-  if (me.admin && !['video-totals', 'class-training', 'class-feed', 'issues'].includes(tab)) {
+  if (me.admin && !['video-totals', 'class-training', 'class-feed', 'issues', 'students'].includes(tab)) {
     const program = gid, view = tab;
     const fresh = ['registration', 'classes'].includes(view) ? await placementDesk(program) : await rpc('desk', { program });
     if (program !== gid || view !== tab) return;
@@ -386,7 +387,25 @@ function reviewSummary(inPerson) {
     '">' + (inPerson ? '대면면접 평가 열기' : '영상 심사 이어서') + '</a></div></section>';
 }
 async function studentsPage() {
-  const items = await rpc('students', { program: gid });
+  const program = gid;
+  const loading = host.firstChild;
+  const current = () => tab === 'students' && gid === program && host.firstChild === loading;
+  let items, info;
+  try {
+    [items, info] = await Promise.all([
+      rpc('students', { program }),
+      me.admin ? rpc('desk', { program }) : null,
+    ]);
+    if (!Array.isArray(items) || (me.admin && !info)) throw Error();
+  } catch {
+    if (!current()) return;
+    host.innerHTML = '<section class="wm-panel"><h2>수강생 훈련 기록</h2>' +
+      '<p role="alert">수강생 명단과 환급 현황을 불러오지 못했습니다.</p>' +
+      '<button class="wm-btn" type="button">다시 시도</button></section>';
+    host.querySelector('button').onclick = run(render);
+    return;
+  }
+  if (!current()) return;
   host.innerHTML =
     '<section class="wm-panel"><div class="wm-line"><h2>수강생 훈련 기록</h2>' +
     (me.admin ? '<a class="wm-btn" data-desk-view="archive" href="' + h(deskUrl('archive')) + '">주간 미션</a>' : '') +
@@ -405,7 +424,7 @@ async function studentsPage() {
     (!items.length ? '<p>등록된 수강생이 없습니다.</p>' : '') +
     (me.admin
       ? '<button id="refundExport">환급 명단 다운로드</button>' +
-        (desk.allcare_available === false
+        (info.allcare_available === false
           ? '<p class="hint">완주 승인을 기록할 수 있습니다. 정규반 올케어 권한 연결은 준비 중입니다.</p>'
           : '<form id="bulkCare" class="wm-row">' +
             field('올케어 시작일', 'start', '', { type: 'date', required: true }) +

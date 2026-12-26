@@ -4,7 +4,20 @@ body.staff-layout.admin-desk{padding-left:0}
 body.staff-layout.authed .shell{display:block}
 body.staff-layout :is(.shell>#tabs,#deskNav)>:is(aside,.phone,.dock),
 body.staff-layout :is(#navbar,.ops-back,.ac-top,.wm-home-nav,#main>.back,#main.ops-main>.ops-heading:not(.ops-subhead)){display:none!important}
-body.staff-layout .shell>#main,body.staff-layout #main:has(>#adminGate){margin-inline:auto}
+/* 제목과 탭도 본문과 같은 폭을 쓴다. 왼쪽 메뉴가 있는 계정은 남은 영역의 가운데가 기준이다. */
+body.authed,body.staff-layout,body.wm-desk{--desk-width:1152px;--desk-wide:1440px}
+body.authed .shell>#main.smain,
+body.staff-layout:not(.cal-active) #main.ops-main:not(.team-mode),
+body.staff-layout #main:has(>#adminGate),
+body.staff-layout .ac-main.ac-desk,
+body.wm-desk>.wm-wrap.wide{
+  box-sizing:border-box;width:100%;max-width:var(--desk-width);margin-inline:auto
+}
+/* 가로 비교가 필요한 표와 보드만 넓힌다. 달력과 주간표는 각 시간표의 폭을 유지한다. */
+body.authed .shell>#main.smain:has(>#panel-members.active){max-width:1680px}
+body.authed .shell>#main.smain:has(>#panel-community.active),
+body.wm-desk>.wm-wrap.wide:has(.wm-roster){max-width:var(--desk-wide)}
+body.staff-layout .ac-main.ac-desk[data-section] :is(#acList,.ac-intro){max-width:none}
 body.staff-layout #main.ops-main:not(:has(#calHome:not([hidden]))){margin-top:24px}
 body.staff-layout .ac-desk{padding-top:18px}
 body.staff-layout .ac-desk .ac-intro{border-top:0;padding-top:0}

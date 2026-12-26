@@ -131,6 +131,35 @@ async function officeOnly(b,w){
  await p.waitForSelector('#panel-today.active');await p.waitForSelector('#group-office[aria-current=page]');
  await p.close();console.log(w,'일정 없는 운영 관리자 통과');
 }
+// 제목과 본문이 서로 다른 폭으로 좌측에 붙거나, 넓은 명단에서 복귀한 뒤 폭이 남지 않아야 한다.
+async function deskWidths(b){
+ const p=await open(b,2533,'admin.html?tab=rounds');
+ try{
+  await p.waitForSelector('body.staff-layout #panel-rounds.active');
+  for(const width of [2533,1280,768,375,320]){
+   await p.setViewportSize({width,height:900});
+   const box=async s=>p.locator(s).first().boundingBox();
+   const check=async s=>{
+    const rect=await box(s);
+    assert(rect && Math.abs(rect.x*2+rect.width-width)<2, width+'px 가운데 정렬 '+s);
+    return rect;
+   };
+   const form=await check('#roundForm'), heading=await box('#opsSections h1:visible');
+   assert.equal(form.x,heading.x);
+   assert.equal(form.x,(await box('#opsSections .tabs:visible')).x);
+   assert.equal((await check('#main')).width,Math.min(1152,width));
+   const dates=await Promise.all(['#rfStart','#rfEnd','#rfProgram'].map(box));
+   assert.equal(new Set(dates.map(r=>r.y)).size,width<600?3:1);
+   assert(dates.every(r=>r.width>=170 && r.x+r.width<=form.x+form.width));
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await p.setViewportSize({width:2533,height:900});
+  await p.click('#staffNav .staff-member');await p.waitForSelector('#panel-members.active');
+  assert.equal((await p.locator('#main').boundingBox()).width,1680);
+  await p.goBack();await p.waitForSelector('#panel-rounds.active');
+  assert.equal((await p.locator('#main').boundingBox()).width,1152);
+ }finally{await p.close()}
+}
 async function run(b,w){
 const p=await open(b,w);p.setDefaultTimeout(5000);
 const ids=()=>p.evaluate(()=>[...visibleIds].sort());
@@ -431,6 +460,7 @@ assert.deepEqual(errors,[]);await p.close();console.log(w,'credits ok')
  const b=await chromium.launch({headless:true,channel:process.argv[3]||undefined});
  try{
   const widths=[375,768,1280,320,1024,1440];
+  await deskWidths(b);
   await Promise.all([375,1280].map(w=>officeOnly(b,w)));
   for(let i=0;i<widths.length;i+=3)await Promise.all(widths.slice(i,i+3).map(w=>run(b,w)));
   await Promise.all([1280,375].map(w=>extended(b,w)));

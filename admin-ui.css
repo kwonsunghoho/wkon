@@ -690,7 +690,7 @@ body.authed #main :is(input, select, textarea, button),
   padding-inline: var(--desk-gutter);
   padding-top: var(--desk-top);
 }
-#main .ops .ops-inner { margin-inline: 0; }
+#main .ops .ops-inner { margin-inline: auto; }
 #main .ops .period button { min-width: 44px; }
 #main .ops .period button:focus-visible { outline-offset:-3px; }
 #main #layout { margin: 20px var(--desk-gutter); }
@@ -708,7 +708,17 @@ body.authed #main :is(input, select, textarea, button),
   padding-inline: var(--desk-gutter);
   padding-top: 20px;
 }
-#main :is(.rounds-wrap,.reviews-wrap,.apps-wrap) { max-width: 984px; }
+#main :is(.rounds-wrap,.reviews-wrap,.apps-wrap) { max-width: none; }
+/* 기수 설정 3개와 날짜 3개를 같은 열에 맞추고, 좁은 화면에선 날짜를 한 줄씩 쓴다. */
+#roundForm { container: round-form / inline-size; grid-template-columns: repeat(6,minmax(0,1fr)); }
+#roundForm > :is(.field,#roundSubmitBtn) { grid-column: span 2; }
+@container round-form (max-width: 589px) {
+  #roundForm > :is(.field,#roundSubmitBtn) { grid-column: 1 / -1; }
+  #roundForm > .field:has(> :is(#rfChallenge,#rfRound)) { grid-column: span 3; }
+}
+@container round-form (max-width: 289px) {
+  #roundForm > .field:has(> :is(#rfChallenge,#rfRound)) { grid-column: 1 / -1; }
+}
 #main .rounds-wrap>h2, #main .lec-heading h2, #main .oca-header h2, #main .ca-work-heading h2 {
   font-size: var(--desk-heading);
   font-weight: 750;
@@ -879,7 +889,7 @@ body.admin-desk { background: var(--desk-base); }
 .admin-desk .ops-main { margin-top: var(--desk-top); padding-inline: var(--desk-gutter); }
 .admin-desk .ops-main .ops-heading { flex-wrap: wrap; gap: 8px; }
 .admin-desk .ac-desk .ac-intro { border-top: 1px solid var(--desk-line); padding-top: 16px; }
-.admin-desk #main:has(>#adminGate) { max-width: 1152px; margin-inline: 0; }
+.admin-desk #main:has(>#adminGate) { max-width: 1152px; margin-inline: auto; }
 .admin-desk #main:has(>#adminGate)>h1 { margin: 6px 0 10px; }
 .admin-desk #main:has(>#adminGate)>.intro { font-size: 15px; line-height: 1.6; margin: 0 0 20px; }
 .admin-desk #talentAdmin .admin-tools { margin: 18px 0; gap: 10px; }

@@ -349,7 +349,7 @@ async function mountDesk(){
  if(desk==='ops'&&(error||!access?.management))return;
  const css=document.createElement('link');
  css.rel='stylesheet';
- css.href='admin-ui.css?v=20261223-align';
+ css.href='admin-ui.css?v=20261226-center';
  await new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject;document.head.append(css)});
  const root=document.createElement('div');
  root.className='ops';

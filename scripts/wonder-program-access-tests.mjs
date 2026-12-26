@@ -1,5 +1,6 @@
 // 격리된 원더몬크 DB에 실제 챌린지 등록·기간 판정 함수를 설치한다.
 import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
 export async function checkProgramAccess({db,json,q,as,ids,yes,deny,pid,app,student,en,start}) {
   const src=name=>readFile('supabase/migrations/'+name+'.sql','utf8');
   await db.exec(`
@@ -52,6 +53,38 @@ export async function checkProgramAccess({db,json,q,as,ids,yes,deny,pid,app,stud
   await db.exec('reset role');
   const {checkShort}=await import('./short-program-tests.mjs');
   await checkShort({db,json,q,as,ids,yes,deny,student,rid,allowed});
+  // 교육·환급 명단과 개별 제출 판정이 기존 결과를 보존하는지 확인한다.
+  const roster=()=>json("select public.wonder_api('students',jsonb_build_object('program',$1::uuid)) j",[pid]);
+  const link=()=>json('select wonder_private.challenge_link($1,$2) j',[task,student]);
+  await db.exec('reset role');
+  const priorLink=await link();
+  await as(ids[0]);
+  const priorStudents=await roster();
+  await db.exec('reset role');
+  await db.exec(await src('20261226054316_wonder_students'));
+  assert.deepEqual(await link(),priorLink);
+  yes(priorLink.mission===mission && priorLink.at,'지정된 기수의 DAY 제출만 인정');
+  await as(ids[0]);
+  assert.deepEqual(await roster(),priorStudents);
+  yes(priorStudents.length===3 && priorStudents.some(s=>s.id===app),'관리자 교육·환급 명단과 조건 유지');
+  await as(student);
+  yes(!(await roster()).length,'수강생에게 교육·환급 명단 비공개');
+  await deny(link,'개별 챌린지 판정 함수 직접 실행 차단');
+  // 실행 시간에 의존하지 않고 실제 권한 검사 횟수를 격리된 트랜잭션에서 센다.
+  await db.exec('reset role');
+  await db.exec(`begin;
+    create temporary sequence candidate_checks;
+    create or replace function challenge_room_data.eligible(p_member uuid,p_round uuid)
+    returns boolean language plpgsql stable set search_path='' as $$
+    begin perform nextval('pg_temp.candidate_checks'); return true; end $$;`);
+  yes((await link()).mission===mission && await json("select currval('pg_temp.candidate_checks')=1 j"),
+    '다른 날짜·기수 권한을 반복 검사하지 않음');
+  await db.exec('rollback');
+  await db.exec('begin');
+  await q('insert into wonder_private.class_teachers(group_id,member_id) values($1,$2)',[group,ids[3]]);
+  await as(ids[3]);
+  assert.deepEqual(await roster(),priorStudents.filter(s=>s.id===app));
+  await db.exec('rollback');
   const shift=async (offset,rest)=>{
     await q(`update wonder_private.programs set policy=jsonb_set(policy,'{training_start}',to_jsonb((now() at time zone 'Asia/Seoul')::date+$2::int)) where id=$1`,[pid,offset]);
     await q(`update wonder_private.groups set break_start=case when $3::boolean then (now() at time zone 'Asia/Seoul')::date+$2::int+28 end where program_id=$1`,[pid,offset,rest]);

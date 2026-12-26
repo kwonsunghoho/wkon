@@ -9,6 +9,7 @@ function stub(){
  const comments=[{id:'c1',name:'이서우',body:'첫 문장에서 웃는 표정이 자연스러워요.',sent:at,clip:'v1',second:0},
   {id:'c2',name:'김하늘',teacher:true,own:true,body:'맞아요. 마지막 인사까지 그 표정을 유지해 봐요.',sent:at,parent:'c1',clip:'v1',second:0}];
  window.sent=[];
+ window.studentRequests=[];
  window.makeVideo=async()=>{
    const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
    const ctx=canvas.getContext('2d'),stream=canvas.captureStream(15),rec=new MediaRecorder(stream,{mimeType:'video/webm'});
@@ -24,6 +25,13 @@ function stub(){
   functions:{invoke:async(action,{body})=>{if(action!=='wonder-feed-media'||body.share!=='v1')throw Error('재생 경로');return {data:testVideo};}},
   rpc:async(name,{p_action:a,p}={})=>{
    if(name==='wonder_api'&&a==='home')return {data:{admin:!!window.testAdmin,desks:[program],programs:[program]}};
+   if(name==='wonder_api'&&a==='desk')return {data:{program,rows:[]}};
+   if(name==='wonder_api'&&a==='students'){
+     const attempt=window.studentRequests.push(p.program);
+     if(attempt===1)return {error:{code:'57014',message:'canceling statement due to statement timeout'}};
+     if(attempt===2)return {data:[{id:'a1',class:'1반',name:'강지안',eligible:false,completed:false}]};
+     return {data:[]};
+   }
    if(name!=='wonder_feed')return {data:[]};
    if(a==='teacher_classes')return {data:groups};
    if(p.program!=='p'||window.revoked)return {error:{code:'42501'}};
@@ -38,6 +46,45 @@ function stub(){
    return {data:structuredClone({day,days:['2027-01-12','2027-01-11'],now:at,class:p.class,tasks:[],posts:p.class==='g1'&&day==='2027-01-12'?[post,{...post,id:'a2',name:'최가온',comments:[],items:[{kind:'text',title:'답변',body:'연습입니다.'},{id:'a',kind:'audio',title:'보이스',bytes:13200}]}]:[]})};
   }
  }};
+}
+async function checkStudents(page,base){
+ const content=page.locator('#content');
+ const alert=content.getByRole('alert');
+ const retry=content.getByRole('button',{name:'다시 시도',exact:true});
+ const links=content.locator('a[href^="wonder-training.html"]');
+ const empty=content.getByText('등록된 수강생이 없습니다.',{exact:true});
+ const students=page.locator('#deskViews [data-tab=students]');
+ for(const width of [375,1280]){
+   await page.setViewportSize({width,height:812});
+   if(width===375){
+     await page.goto(base+'/wonder-desk.html?program=p&tab=class-feed');
+     await content.locator('[data-post=a1]').waitFor();
+     await students.click();
+   }else{
+     await page.goto(base+'/wonder-desk.html?program=p&tab=students');
+   }
+   await alert.waitFor();
+   assert.equal(await empty.count(),0);
+   assert.equal(await links.count(),0);
+   assert.equal(await content.locator('[data-post]').count(),0);
+   assert.deepEqual(await page.evaluate(()=>window.studentRequests),['p']);
+   await retry.click();
+   await content.getByRole('heading',{level:2,name:'수강생 훈련 기록',exact:true}).waitFor();
+   await links.waitFor();
+   assert.equal(await links.getAttribute('href'),'wonder-training.html?app=a1');
+   assert.match(await links.innerText(),/강지안/);
+   assert.equal(await alert.count(),0);
+   assert.equal(await retry.count(),0);
+   assert.equal(await empty.count(),0);
+   await page.locator('#deskViews [data-tab=class-feed]').click();
+   await content.locator('[data-post=a1]').waitFor();
+   await students.click();
+   await empty.waitFor();
+   assert.equal(await links.count(),0);
+   assert.equal(await alert.count(),0);
+   assert.deepEqual(await page.evaluate(()=>window.studentRequests),['p','p','p']);
+ }
+ console.log('교육·환급 · 조회 실패, 다시 시도, 수강생 기록 링크, 빈 명단 검증 통과 (375px, 1280px)');
 }
 (async()=>{
  const browser=await chromium.launch({channel:'msedge',headless:true});
@@ -109,6 +156,7 @@ function stub(){
  await page.evaluate(()=>window.revoked=true);await page.locator('[data-reload]').click();
  await page.getByText(/접근할 수 없습니다/).waitFor();
  assert.equal(await page.locator('[data-post]').count(),0);
+ if(process.env.TEST_ADMIN)await checkStudents(page,base);
  assert.deepEqual(errors,[]);
  console.log('선생님 반 피드 · 반/날짜 전환, 재생, 장면 댓글, 답글, 권한 회수, 화면 크기 검증 통과');
  }catch(e){console.error((await page.locator('body').innerText()).slice(0,500));throw e}

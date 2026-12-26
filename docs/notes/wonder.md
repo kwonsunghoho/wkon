@@ -1,5 +1,11 @@
 # 원더몬크 모집·선발·교육
 
+## 교육·환급 명단
+
+개강 전에도 배정된 수강생을 조회한다. `wonder_private.challenge_link`에서 날짜, 챌린지 종류, DAY, 공개 시점이 일치하는 과제만 먼저 추린 뒤 기존 등록·참가 권한과 제출 여부를 검사한다. `progress`의 환급 판정과 `dispatch`의 관리자·담당 강사 범위는 그대로 유지한다. [적용 내역](implementation-status.md)을 참고한다.
+
+조회에 실패하면 이전 기수의 정보나 빈 명단을 표시하지 않고 다시 시도할 수 있게 한다. `scripts/wonder-program-access-tests.mjs`는 권한과 제출 인정 여부를, `scripts/wonder-teacher-feed-browser.cjs`의 `TEST_ADMIN=1` 경로는 시간 초과, 재시도, 수강생 상세 연결 및 빈 명단을 검사한다.
+
 ## 미션 영상 임시 제출과 최종 확정
 
 - 1분 자기소개·전신 답변·영합각 심화 DAY 9·10은 [두 단계 제출](../../supabase/migrations/20261223124500_wonder_video_confirmation.sql)을 사용한다. 임시 제출은 본인만 열 수 있고 삭제 후 횟수 제한 없이 재촬영·재업로드할 수 있다. 보관 기간은 업로드 후 2개월이다. 임시 제출은 미사용 파일의 하루 정리 대상에서 제외한다.
