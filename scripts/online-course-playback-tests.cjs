@@ -54,6 +54,24 @@ async function run(){
    await p.close();
    console.log(width+'px 단기 수강 재생 및 피드백 제외 통과');
   }
+  // 가로로 돌리거나 목차를 접어도 재생하기 전 버튼이 첫 화면에 들어와야 한다.
+  await p.goto(host+'/classroom-watch.html?scenario=enrolled&reset=1&enrollment=00000000-0000-4000-8000-000000000010');
+  await p.waitForSelector('#oc-start:enabled');
+  await p.locator('.oc-test-banner').evaluateAll(nodes=>nodes.forEach(n=>n.remove()));
+  for(const [width,height] of [[568,320],[667,375],[844,390],[932,430],[1280,720]]){
+   await p.setViewportSize({width,height});
+   const outline=p.locator('#oc-outline');
+   const coverFits=async()=>{
+    const start=await p.locator('#oc-start').boundingBox();
+    const cover=await p.locator('#oc-video-cover').boundingBox();
+    assert(start&&start.y>=cover.y&&start.y+start.height<=cover.y+cover.height+1&&cover.y+cover.height<=height+1,
+      width+'px 재생 전 표지와 버튼');
+   };
+   await coverFits();
+   if(await outline.isVisible()){
+    await outline.click();await coverFits();await outline.click();
+   }
+  }
   const start=async()=>{
    await p.goto(host+'/classroom-watch.html?scenario=enrolled&reset=1&enrollment=00000000-0000-4000-8000-000000000010');
    await p.evaluate(()=>{

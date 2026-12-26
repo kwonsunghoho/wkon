@@ -107,8 +107,18 @@
 @media (orientation:landscape) and (max-height:540px) {
   .watch-page { --watch-path:52px; }
 }
-.watch-shell .oc-video-stage:not(:fullscreen):has(.oc-controls:not([hidden])) {
+.watch-shell .oc-video-stage:not(:fullscreen) {
   max-height:max(200px,calc(100dvh - var(--watch-nav) - var(--watch-path) - 4px));
+}
+.oc-video-stage:not(:fullscreen) .oc-video-cover:not([hidden]) {
+  min-height:0; overflow:auto; justify-content:safe center;
+}
+.oc-video-cover > * { flex-shrink:0; }
+@media (orientation:landscape) and (max-height:540px) {
+  .oc-video-stage:not(:fullscreen) .oc-video-cover:not([hidden]) { padding-block:12px; }
+  .oc-video-cover > span { display:none; }
+  .oc-video-cover h1 { font-size:20px; margin:0 0 6px; }
+  .oc-video-cover p { margin-bottom:10px; font-size:13px; }
 }
 @media(max-height:600px), (max-width:640px) and (max-height:740px) {
   [data-course-page="watch"] .watch-grid .player-wrap { position:relative; top:auto; }
