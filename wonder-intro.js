@@ -6,6 +6,7 @@ window.MONC_INTRO = (() => {
     trash:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
     upload:'M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5',
     camera:'M3 6h12v12H3z M15 10l6-3v10l-6-3',
+    rotate:'M3 10h18a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Zm15 4v3M6 7a7 7 0 0 1 12-2l1 2m0-4v4h-4',
     check:'M4 12l5 5L20 6', arrow:'M5 12h14m-6-6 6 6-6 6',
     back:'M19 12H5m6-6-6 6 6 6', mic:'M9 5a3 3 0 1 1 6 0v6a3 3 0 1 1-6 0zM5 10a7 7 0 0 0 14 0m-7 7v5',
   };
@@ -45,13 +46,14 @@ window.MONC_INTRO = (() => {
         </div>
         <video hidden class="${full?'wi-answer':''}" id="wiReview" playsinline controls></video>
         ${auto && practice ? '<div class="wi-sharing" id="wiSharing"><strong>최종 확정하면 테스트반에만 공유돼요</strong><span>실제 학생에게는 보이지 않아요. 개인 원고는 비공개예요.</span></div>' : auto?'<div class="wi-sharing" id="wiSharing"><strong>최종 확정하면 반 피드에 올라가요</strong><span>같은 반 학생과 담당 선생님만 볼 수 있어요. 개인 원고와 원더로그는 공유되지 않아요.</span></div>':''}
+        ${canShoot?'<p class="wi-orient">'+icon('rotate')+'휴대폰을 가로로 돌려야 5초 점검이 시작돼요.</p>':''}
         ${canShoot && pair?'<button id="wiPractice" class="ac-primary">'+icon('camera')+' 3분 실전 촬영</button>':''}
         <div class="wi-btns"><button class="${pair?'':'ac-primary'}" id="wiOpen">${full?icon('upload')+' 영상 파일 선택':icon('camera')+' 카메라 연결'}</button>
           <button class="ac-primary" id="wiSubmit" hidden>임시 제출 ${icon('arrow')}</button></div>
         <button id="wiCancel" hidden>압축 취소</button>
         <progress aria-label="영상 처리 진행률" id="wiProgress" max="100" value="0" hidden></progress>
         <p id="wiStatus" role="status"></p>
-        <p class="ac-meta" id="wiHelp">${pair?'가로 화면에서 두 문항을 연속으로 촬영해요. 미리 찍은 영상도 제출할 수 있어요.':full?'파일을 선택하면 기기에서 자동으로 압축해요. 미리 본 뒤 제출할 수 있어요.':'가로 화면에서 5초간 녹화해 소리를 확인한 뒤 1분간 촬영해요. 제출 전까지 다시 찍을 수 있어요.'}</p>
+        <p class="ac-meta" id="wiHelp">${pair?'두 문항을 연속으로 촬영해요. 미리 찍은 영상도 제출할 수 있어요.':full?'파일을 선택하면 기기에서 자동으로 압축해요. 미리 본 뒤 제출할 수 있어요.':'점검 영상에서 내 목소리를 확인한 뒤 1분간 촬영해요. 제출 전까지 다시 찍을 수 있어요.'}</p>
       </div>` : stage || version ? `<div class="wi-result">
         ${stage?`<div class="wi-line"><strong>임시 제출</strong><span>나만 보기</span></div>
           <p>${esc(date(stage.saved_at))} 저장</p>`:`<strong>${icon('check')} 최종 확정 완료${version.late?' · 지각':''}</strong>
@@ -90,6 +92,7 @@ window.MONC_INTRO = (() => {
           <div id="wiReference" tabindex="-1" hidden><img id="wiPage" alt="내 발표 자료" hidden><div id="wiText"></div><div id="wiTarget" hidden></div></div>
           <div id="wiResults" hidden></div>
           <div class="wi-livebar"><span id="wiMode"></span><b id="wiTime"></b></div>
+          <div id="wiRotate" hidden role="status">${icon('rotate')}<strong>휴대폰을 가로로 돌려 주세요</strong><span>5초 점검은 가로 화면에서만 시작돼요.</span></div>
           <div id="wiCount" hidden></div>
         </div>
         <div class="wi-controls">
@@ -477,6 +480,7 @@ window.MONC_INTRO = (() => {
     let stream,rec,ticker,deadline,testURL,stage='',generation=0;
     const landscape=()=>live.videoWidth>live.videoHeight && live.videoHeight>0 &&
       (!matchMedia('(pointer:coarse)').matches || matchMedia('(orientation:landscape)').matches);
+    const rotate=$('wiRotate');
     const listen=$('wiListen'),guide=$('wiVoice'),meter=$('wiMeter'),sound=$('wiSound'),bar=$('wiLevel');
     let audio,analyser,samples,peak=0,heard=false,guided=false;
     function stopVoice(){
@@ -524,7 +528,7 @@ window.MONC_INTRO = (() => {
         if(id!==generation)return;
         if(player===test&&stage==='tested'){heard=true;position();}
       }catch{
-        if(id!==generation||player===test&&stage!=='tested'||player===guide&&stage!=='ready')return;
+        if(id!==generation||player===test&&stage!=='tested'||player===guide&&(stage!=='ready'||!guided))return;
         tip.textContent=player===guide?'음성 안내 듣기를 누르거나 화면의 인사말을 읽어 주세요.':'내 목소리 듣기를 눌러 소리를 확인해 주세요.';
       }
     }
@@ -549,7 +553,7 @@ window.MONC_INTRO = (() => {
       clear();quiet();stopDevices();dropTest();material.hide();dialog.classList.remove('wi-answering','wi-gazing');
       clearTrials();exit.hidden=false;next.hidden=gaze.hidden=menu.hidden=target.hidden=resume.hidden=true;
       stop.textContent='촬영 종료';
-      stage='';
+      stage='';rotate.hidden=true;
       if(dialog.open)dialog.close();
     }
     function fail(message){
@@ -562,9 +566,15 @@ window.MONC_INTRO = (() => {
       if(!ok && ['record','check','count','gaze','trial','preview'].includes(stage)){
         fail('가로 화면이 바뀌어 촬영을 중단했어요. 가로로 돌린 뒤 다시 연결해 주세요.');
       }else if(stage==='ready'){
-        check.disabled=!ok;
-        if(ok && !guided){guided=true;playSound();}
-        tip.textContent=ok?'“안녕하세요. 만나서 반갑습니다.”라고 말해 보세요.':'휴대폰을 가로로 돌려 주세요. 화면 회전 잠금도 확인해 주세요.';
+        rotate.hidden=ok;
+        check.disabled=check.hidden=listen.hidden=!ok;
+        if(!ok){
+          if(guided){stopVoice();guided=false;}
+          tip.textContent='화면이 그대로라면 회전 잠금을 풀어 주세요.';
+          return;
+        }
+        tip.textContent='“안녕하세요. 만나서 반갑습니다.”라고 말해 보세요.';
+        if(!guided){guided=true;playSound();}
       }else if(stage==='tested'){
         next.disabled=check.disabled=!ok;
         tip.textContent=!ok?'가로로 돌려 주세요.':audio?.state==='running' && peak<.008?
@@ -580,6 +590,7 @@ window.MONC_INTRO = (() => {
       }
       close();
       const id=generation;
+      if($('wiStatus').classList.contains('ac-error'))status('');
       stage='loading';guided=false;
       mode.textContent='장비 점검';clock.textContent='00:05';
       tip.textContent='카메라와 마이크 사용을 허용해 주세요.';
@@ -599,7 +610,7 @@ window.MONC_INTRO = (() => {
         live.srcObject=s;
         await live.play();
         if(id!==generation)return;
-        stage='ready';check.hidden=listen.hidden=false;listen.textContent='음성 안내 듣기';position();
+        stage='ready';listen.textContent='음성 안내 듣기';position();
       }catch(e){
         if(id===generation)fail(e.name==='NotAllowedError'?'카메라와 마이크 권한을 허용한 뒤 다시 연결해 주세요.':'카메라와 마이크를 연결하지 못했어요. 다른 앱에서 사용 중인지 확인해 주세요.');
       }
@@ -740,6 +751,7 @@ window.MONC_INTRO = (() => {
       else if(stage!=='finishing')close();
     };
     live.onresize=position;
+    matchMedia('(orientation:landscape)').addEventListener('change',position,events);
     window.addEventListener('resize',position,events);
     window.addEventListener('pagehide',close,events);
     document.addEventListener('visibilitychange',()=>{

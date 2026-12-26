@@ -107,6 +107,21 @@ const config=full=>{
   await page.addInitScript(config,full);
   await page.goto(base+'/academy.html?course=co&task=task&due='+(full?'2027-01-12':'2027-01-07'));
   await wait('#wiOpen');
+  const rotationGuide=async trigger=>{
+    await page.setViewportSize({width:375,height:812});
+    await page.locator(trigger).scrollIntoViewIfNeeded();
+    assert(await page.isVisible('.wi-orient'));
+    if(full)await shot('before-rotation');
+    await click(trigger);await wait('#wiRotate');
+    assert.match(await page.innerText('#wiRotate'),/5초 점검은 가로 화면/);
+    assert.match(await page.innerText('#wiTip'),/회전 잠금/);
+    assert(await page.isDisabled('#wiCheck') && await page.isHidden('#wiCheck') && await page.isHidden('#wiListen'));
+    assert(await page.evaluate(()=>document.querySelector('#wiVoice').paused && document.querySelector('#wiCamera').scrollWidth<=innerWidth));
+    await shot('rotate');
+    await page.setViewportSize({width:812,height:375});
+    await wait('#wiCheck:enabled');
+    assert(await page.isHidden('#wiRotate'));
+  };
   if(full==='interview'){
     assert.equal(await page.locator('[data-cue]').count(),2);
     await click('#wiPractice');assert(await page.isHidden('#wiCamera'));
@@ -127,8 +142,7 @@ const config=full=>{
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await shot('pair-'+width);
     }
-    await page.setViewportSize({width:812,height:375});
-    await click('#wiPractice');await wait('#wiCheck');
+    await rotationGuide('#wiPractice');
     await shot('device');
     await wait('#wiNext',28000);
     await click('#wiNext');
@@ -301,12 +315,12 @@ const config=full=>{
     await page.fill('#acBody','저는 경청과 관찰력을 중요하게 생각합니다. 도서관에서 30명의 방문객을 안내했습니다. 글씨가 큰 안내판을 제작했습니다. 먼저 불편을 발견하겠습니다.');
     await click('#wiSummarize');await page.fill('.wi-key','경청과 관찰력');
     await shot('keywords');
+    await page.locator('#wiOpen').evaluate(b=>b.scrollIntoView({block:'center',behavior:'instant'}));
+    await shot('before-rotation');
     await page.evaluate(()=>{window.gum=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('','NotAllowedError')};});
     await click('#wiOpen');await wait('#wiStatus.ac-error');await shot('denied');
     await page.evaluate(()=>navigator.mediaDevices.getUserMedia=window.gum);
-    await click('#wiOpen');await wait('#wiCheck');await shot('rotate');
-    assert(await page.isDisabled('#wiCheck'));
-    await page.setViewportSize({width:812,height:375});
+    await rotationGuide('#wiOpen');
     await click('#wiCheck');await wait('#wiNext');
     assert(await page.evaluate(()=>!calls.includes('prepare')));
     await page.waitForFunction(()=>{const v=document.getElementById('wiTest');return !v.paused && !v.muted && v.currentTime>.2});
