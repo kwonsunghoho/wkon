@@ -247,19 +247,31 @@ async function run(){
    assert(bar&&bar.y+bar.height<=height+1,width+'px 목차 접기 후 조작부');
   }
   await p.locator('#oc-outline').click();
-  if(await p.evaluate(()=>document.fullscreenEnabled)){
+  async function checkFullView(mode){
    await p.locator('#oc-fullscreen').click();
-   await p.waitForSelector('.oc-video-stage:fullscreen #oc-exit');
-   for(const [width,height] of [[375,812],[844,390],[1366,768]]){
+   await p.waitForSelector('.oc-video-stage'+mode+' #oc-exit',{timeout:5000});
+   for(const [width,height] of [[375,812],[844,390],[320,568],[568,320],[1366,768]]){
     await p.setViewportSize({width,height});
     const video=await p.locator('#course-video').boundingBox(),bar=await p.locator('#oc-controls').boundingBox();
-    assert(video.height>0&&video.y+video.height<=bar.y+1&&bar.y+bar.height<=height+1,width+'px 전체 화면');
+    assert(video.height>0&&Math.abs(video.y)<1&&Math.abs(video.width-width)<1&&video.y+video.height<=bar.y+1&&Math.abs(bar.y+bar.height-height)<1,width+'px 전체 화면 '+mode);
+    await p.locator('#oc-exit').click({trial:true,timeout:2500});
    }
    await p.locator('#oc-repeat').click();
-   assert.ok(await p.locator('.oc-video-stage:fullscreen #oc-repeat-panel').isVisible());
+   assert.ok(await p.locator('.oc-video-stage'+mode+' #oc-repeat-panel').isVisible());
+   await p.locator('#oc-repeat').click();
    await p.locator('#oc-exit').click();
-   await p.waitForSelector('.lesson-info #oc-repeat-panel');
+   await p.waitForSelector('.lesson-info #oc-repeat-panel',{state:'attached'});
+   assert.equal(await p.locator('#oc-fullscreen').evaluate(b=>!!b.closest('[inert]')),false);
+   console.log(mode+' 전체 화면 5종과 종료 통과');
   }
+  if(await p.evaluate(()=>document.fullscreenEnabled))await checkFullView(':fullscreen');
+  await p.evaluate(()=>{document.querySelector('.oc-video-stage').requestFullscreen=()=>Promise.reject(new TypeError('denied'));});
+  await checkFullView('.is-window-full');
+  await p.locator('#oc-fullscreen').click();
+  await p.waitForSelector('.is-window-full #oc-exit');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#oc-exit',{state:'hidden'});
+  assert.ok(await p.locator('#oc-fullscreen').evaluate(b=>b===document.activeElement));
   console.log('화면 '+sizes.length+'종 자막·조작부·목차·전체 화면 검사 통과');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}

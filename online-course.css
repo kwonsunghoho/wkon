@@ -72,15 +72,19 @@
 .oc-transport svg { width:26px; height:26px; }
 .oc-video-stage .oc-controls :focus-visible,#oc-exit:focus-visible { outline:2px solid #b6daff; outline-offset:1px; }
 #oc-exit { display:none; }
-.oc-video-stage:fullscreen { width:100%; height:100%; background:#000; padding-bottom:env(safe-area-inset-bottom); }
-.oc-video-stage:fullscreen video,.oc-video-stage:fullscreen .oc-video-cover:not([hidden]) { flex:1; min-height:0; aspect-ratio:auto; }
-.oc-video-stage:fullscreen .oc-video-cover { align-items:center; text-align:center; overflow:auto; }
-.oc-video-stage:fullscreen #oc-exit {
+/* 브라우저 전체 화면이 거부되면 재생을 유지한 채 현재 창을 채운다. */
+html:has(.oc-video-stage.is-window-full),body:has(.oc-video-stage.is-window-full) { overflow:hidden; }
+.watch-page .watch-grid .player-wrap:has(.is-window-full) { z-index:2147483647; }
+.watch-shell .oc-video-stage.is-window-full { position:fixed; inset:0; height:100dvh; }
+.oc-video-stage:is(:fullscreen,.is-window-full) { width:100%; height:100%; background:#000; padding-bottom:env(safe-area-inset-bottom); }
+.oc-video-stage:is(:fullscreen,.is-window-full) video,.oc-video-stage:is(:fullscreen,.is-window-full) .oc-video-cover:not([hidden]) { flex:1; min-height:0; aspect-ratio:auto; }
+.oc-video-stage:is(:fullscreen,.is-window-full) .oc-video-cover { align-items:center; text-align:center; overflow:auto; }
+.oc-video-stage:is(:fullscreen,.is-window-full) #oc-exit {
   display:grid; position:absolute; top:10px; right:max(10px,env(safe-area-inset-right));
   z-index:6; background:#101c2edf;
 }
-.oc-video-stage:fullscreen .oc-controls { padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right)); }
-.oc-video-stage:fullscreen .repeat-panel { flex:none; max-height:35dvh; overflow:auto; border-radius:0; margin:0; }
+.oc-video-stage:is(:fullscreen,.is-window-full) .oc-controls { padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right)); }
+.oc-video-stage:is(:fullscreen,.is-window-full) .repeat-panel { flex:none; max-height:35dvh; overflow:auto; border-radius:0; margin:0; }
 @container (max-width: 559px) {
   .oc-video-cover h1 { margin:6px 0; }
   .oc-video-cover p { margin-bottom:12px; font-size:13px; }
@@ -107,15 +111,15 @@
 @media (orientation:landscape) and (max-height:540px) {
   .watch-page { --watch-path:52px; }
 }
-.watch-shell .oc-video-stage:not(:fullscreen) {
+.watch-shell .oc-video-stage:not(:fullscreen,.is-window-full) {
   max-height:max(200px,calc(100dvh - var(--watch-nav) - var(--watch-path) - 4px));
 }
-.oc-video-stage:not(:fullscreen) .oc-video-cover:not([hidden]) {
+.oc-video-stage:not(:fullscreen,.is-window-full) .oc-video-cover:not([hidden]) {
   min-height:0; overflow:auto; justify-content:safe center;
 }
 .oc-video-cover > * { flex-shrink:0; }
 @media (orientation:landscape) and (max-height:540px) {
-  .oc-video-stage:not(:fullscreen) .oc-video-cover:not([hidden]) { padding-block:12px; }
+  .oc-video-stage:not(:fullscreen,.is-window-full) .oc-video-cover:not([hidden]) { padding-block:12px; }
   .oc-video-cover > span { display:none; }
   .oc-video-cover h1 { font-size:20px; margin:0 0 6px; }
   .oc-video-cover p { margin-bottom:10px; font-size:13px; }
