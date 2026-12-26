@@ -93,6 +93,7 @@ window.MONC_INTRO = (() => {
           <div id="wiResults" hidden></div>
           <div class="wi-livebar"><span id="wiMode"></span><b id="wiTime"></b></div>
           <div id="wiRotate" hidden role="status">${icon('rotate')}<strong>휴대폰을 가로로 돌려 주세요</strong><span>5초 점검은 가로 화면에서만 시작돼요.</span></div>
+          <p id="wiOrientationWarning" hidden>${icon('rotate')}<span>세로로 돌리면 촬영이 중단돼요.</span></p>
           <div id="wiCount" hidden></div>
         </div>
         <div class="wi-controls">
@@ -104,7 +105,7 @@ window.MONC_INTRO = (() => {
           <button id="wiCheck">${icon('mic')} 5초 점검</button>
           <button id="wiNext" hidden>발표 준비</button>
           <button id="wiGaze" hidden>시선 연습</button>
-          <button id="wiStart" class="ac-primary" hidden>촬영 시작</button>
+          <button id="wiStart" class="ac-primary" aria-describedby="wiOrientationWarning" hidden>촬영 시작</button>
           <div id="wiGazeMenu" hidden>
             <label for="wiSpot">시선 연습 · 10초</label>
             <select id="wiSpot"><option>자료 중앙</option><option>자료 상단</option><option>카메라 렌즈 근처</option><option>자료 왼쪽</option><option>자료 오른쪽</option></select>
@@ -123,8 +124,17 @@ window.MONC_INTRO = (() => {
     };
     const protect = e => {if(busy || chosen || $('wiCamera')?.open){e.preventDefault();e.returnValue='';}};
     window.addEventListener('beforeunload',protect,events);
-    const material=canShoot?cues($,events,pair):null;
+    const capture=canShoot?$(pair?'wiPractice':'wiOpen'):null;
+    const captureLabel=capture?.innerHTML;
+    const material=canShoot?cues($,events,pair,updateCapture):null;
     const camera=canShoot ? cameraRoom($,events,accept,status,material) : null;
+    function updateCapture(){
+      if(!capture||events.signal.aborted)return;
+      const label=busy?($('wiCancel').hidden?'영상 저장 중…':'영상 압축 중…'):
+        pending?.submitting?'저장 확인 필요':material.preparing()?'자료 준비 중…':'';
+      capture.disabled=!!label;
+      capture.innerHTML=label||(chosen?'다시 촬영':captureLabel);
+    }
     function reset(){
       camera?.close();
       if(chosen)URL.revokeObjectURL(chosen.url);
@@ -250,16 +260,15 @@ window.MONC_INTRO = (() => {
         $('acSaveStatus').after(b);
       }
     }catch{}
-    if($('wiPractice'))$('wiPractice').onclick=()=>{
-      if(busy||pending?.submitting)return;
+    if(capture)capture.onclick=()=>{
+      if(busy||pending?.submitting||material.preparing())return;
       root.querySelectorAll('video').forEach(v=>v.pause());
+      if(chosen&&!full)status('다시 촬영을 마칠 때까지 '+take+'번째 영상이 유지돼요.');
       if(material.ready())camera.open();
     };
-    $('wiOpen').onclick=()=>{
+    if(full)$('wiOpen').onclick=()=>{
       root.querySelectorAll('video').forEach(v=>v.pause());
-      if(full){$('wiFile').click();return;}
-      if(chosen)status('다시 촬영을 마칠 때까지 '+take+'번째 영상이 유지돼요.');
-      if(material.ready())camera.open();
+      $('wiFile').click();
     };
     if(full)$('wiFile').onchange=e=>{
       const file=e.target.files[0];
@@ -279,6 +288,7 @@ window.MONC_INTRO = (() => {
         $('wiOpen').disabled=$('wiBack').disabled=$('wiSubmit').disabled=true;
         $('wiCancel').onclick=stop;
         $('wiCancel').hidden=progress.hidden=false;
+        updateCapture();
         progress.value=0;
         status('영상을 확인하고 있어요. 화면을 켜 두세요.');
         try{
@@ -298,14 +308,12 @@ window.MONC_INTRO = (() => {
           if(!abort.signal.aborted){
             $('wiCancel').hidden=progress.hidden=true;
             $('wiOpen').disabled=$('wiBack').disabled=$('wiSubmit').disabled=false;
+            updateCapture();
           }
         }
       }
       if(chosen)URL.revokeObjectURL(chosen.url);
-      if(pair){
-        $('wiPractice').classList.remove('ac-primary');
-        $('wiPractice').textContent='다시 촬영';
-      }
+      if(pair)capture.classList.remove('ac-primary');
       take++;
       chosen={file,url:URL.createObjectURL(file)};
       $('wiSubmit').textContent=full?'임시 제출':take+'번째 영상 임시 제출';
@@ -316,7 +324,8 @@ window.MONC_INTRO = (() => {
       $('wiSlate').hidden=true;
       $('wiReview').hidden=$('wiSubmit').hidden=false;
       $('wiOpen').classList.remove('ac-primary');
-      $('wiOpen').textContent=full?'다시 선택':'다시 촬영';
+      if(full)$('wiOpen').textContent='다시 선택';
+      updateCapture();
       $('wiHelp').textContent='임시 제출한 영상은 나만 볼 수 있어요. 최종 확정 전까지 삭제하고 다시 올릴 수 있어요.';
       const amount=file.size<source.size ? size(source.size)+' → '+size(file.size) : size(file.size);
       status(amount+' · 소리와 화면을 확인해 주세요.');
@@ -328,6 +337,7 @@ window.MONC_INTRO = (() => {
       let trace;
       $('wiReview').pause();
       $('wiOpen').disabled=$('wiBack').disabled=$('wiSubmit').disabled=true;
+      updateCapture();
       if(body){
         body.readOnly=true;
         $('wiScriptPanel').inert=true;
@@ -372,6 +382,7 @@ window.MONC_INTRO = (() => {
         if(!abort.signal.aborted){
           $('wiBack').disabled=$('wiSubmit').disabled=false;
           $('wiOpen').disabled=!!pending?.submitting;
+          updateCapture();
           if(body)body.readOnly=$('wiScriptPanel').inert=!!pending?.submitting;
         }
       }
@@ -397,7 +408,7 @@ window.MONC_INTRO = (() => {
       <p>촬영 중에는 왼쪽 위에 내 얼굴이 작게 보여요. 발표자료는 영상에 녹화되지 않아요.</p>
     </div>`;
   }
-  function cues($,events,pair){
+  function cues($,events,pair,updateCapture){
     const summary=MONC_INTERVIEW.setup($,pair,events);
     const controls=$('wiScriptPanel').closest('.wi-cues'),tabs=controls.querySelectorAll('[data-cue]');
     const image=$('wiPreview'),file=$('wiDeck'),pick=$('wiPick'),name=$('wiFilename');
@@ -427,12 +438,14 @@ window.MONC_INTRO = (() => {
       $('wiSlidesPanel').hidden=kind!=='slides';
       $('wiScriptPanel').hidden=kind!=='script';
       show(index);
+      updateCapture();
     };
     pick.onclick=()=>file.click();
     file.onchange=async()=>{
       const f=file.files[0];file.value='';
       if(!f||loading)return;
       loading=pick.disabled=true;
+      updateCapture();
       name.textContent='자료를 준비하고 있어요.';
       release(pages);pages=[];image.hidden=browse.hidden=true;image.removeAttribute('src');
       try{
@@ -443,7 +456,7 @@ window.MONC_INTRO = (() => {
         pages=result;show(0);image.hidden=false;pick.textContent='다른 자료 선택';
         name.textContent=f.name+(/\.pptx$/i.test(f.name)?' · 글꼴이나 배치가 다르면 PDF로 저장해 주세요.':'');
       }catch(e){name.textContent=/[가-힣]/.test(e.message)?e.message:'자료를 열지 못했어요. PDF나 이미지로 다시 선택해 주세요.';}
-      finally{loading=pick.disabled=false;}
+      finally{loading=pick.disabled=false;updateCapture();}
     };
     let down;
     stage.addEventListener('touchstart',e=>{down=e.touches[0]?.clientX;},{passive:true,...events});
@@ -458,6 +471,7 @@ window.MONC_INTRO = (() => {
     events.signal.addEventListener('abort',()=>{release(pages);pages=[];},{once:true});
     return {
       seconds:()=>pair?180:60,restore:summary.restore,
+      preparing:()=>kind==='slides' && loading,
       ready(){
         if(kind==='slides' && !pages.length){if(!loading)pick.click();return false;}
         if(kind==='script')return summary.ready();
@@ -480,7 +494,8 @@ window.MONC_INTRO = (() => {
     let stream,rec,ticker,deadline,testURL,stage='',generation=0;
     const landscape=()=>live.videoWidth>live.videoHeight && live.videoHeight>0 &&
       (!matchMedia('(pointer:coarse)').matches || matchMedia('(orientation:landscape)').matches);
-    const rotate=$('wiRotate');
+    const rotate=$('wiRotate'),rotateCaption=rotate.querySelector('span'),warning=$('wiOrientationWarning');
+    const initialCaption=rotateCaption.textContent;
     const listen=$('wiListen'),guide=$('wiVoice'),meter=$('wiMeter'),sound=$('wiSound'),bar=$('wiLevel');
     let audio,analyser,samples,peak=0,heard=false,guided=false;
     function stopVoice(){
@@ -517,7 +532,7 @@ window.MONC_INTRO = (() => {
       }catch{meter.hidden=true;}
     }
     async function playSound(){
-      if(stage!=='ready'&&stage!=='tested')return;
+      if(!rotate.hidden||stage!=='ready'&&stage!=='tested')return;
       const player=stage==='ready'?guide:test;
       const id=generation;
       try{
@@ -528,7 +543,7 @@ window.MONC_INTRO = (() => {
         if(id!==generation)return;
         if(player===test&&stage==='tested'){heard=true;position();}
       }catch{
-        if(id!==generation||player===test&&stage!=='tested'||player===guide&&(stage!=='ready'||!guided))return;
+        if(id!==generation||!rotate.hidden||player===test&&stage!=='tested'||player===guide&&(stage!=='ready'||!guided))return;
         tip.textContent=player===guide?'음성 안내 듣기를 누르거나 화면의 인사말을 읽어 주세요.':'내 목소리 듣기를 눌러 소리를 확인해 주세요.';
       }
     }
@@ -553,7 +568,7 @@ window.MONC_INTRO = (() => {
       clear();quiet();stopDevices();dropTest();material.hide();dialog.classList.remove('wi-answering','wi-gazing');
       clearTrials();exit.hidden=false;next.hidden=gaze.hidden=menu.hidden=target.hidden=resume.hidden=true;
       stop.textContent='촬영 종료';
-      stage='';rotate.hidden=true;
+      stage='';rotate.hidden=warning.hidden=true;
       if(dialog.open)dialog.close();
     }
     function fail(message){
@@ -565,19 +580,27 @@ window.MONC_INTRO = (() => {
       const ok=landscape();
       if(!ok && ['record','check','count','gaze','trial','preview'].includes(stage)){
         fail('가로 화면이 바뀌어 촬영을 중단했어요. 가로로 돌린 뒤 다시 연결해 주세요.');
-      }else if(stage==='ready'){
-        rotate.hidden=ok;
-        check.disabled=check.hidden=listen.hidden=!ok;
-        if(!ok){
-          if(guided){stopVoice();guided=false;}
-          tip.textContent='화면이 그대로라면 회전 잠금을 풀어 주세요.';
-          return;
-        }
+        return;
+      }
+      if(stage!=='ready'&&stage!=='tested')return;
+      const reviewed=stage==='tested';
+      check.disabled=check.hidden=listen.hidden=!ok;
+      next.hidden=next.disabled=!ok||!reviewed;
+      if(!ok){
+        if(rotate.hidden)rotateCaption.textContent=reviewed?
+          '점검 영상은 그대로 있어요. 가로로 돌리면 이어서 준비할 수 있어요.':initialCaption;
+        rotate.hidden=false;
+        if(reviewed)test.pause();
+        else if(guided){stopVoice();guided=false;}
+        tip.textContent='화면이 그대로라면 회전 잠금을 풀어 주세요.';
+        return;
+      }
+      rotate.hidden=true;
+      if(!reviewed){
         tip.textContent='“안녕하세요. 만나서 반갑습니다.”라고 말해 보세요.';
         if(!guided){guided=true;playSound();}
-      }else if(stage==='tested'){
-        next.disabled=check.disabled=!ok;
-        tip.textContent=!ok?'가로로 돌려 주세요.':audio?.state==='running' && peak<.008?
+      }else{
+        tip.textContent=audio?.state==='running' && peak<.008?
           '목소리가 작거나 들리지 않아요. 마이크를 확인하고 다시 점검해 주세요.':
           heard?'내 목소리를 확인한 뒤 촬영을 시작하세요.':'내 목소리 듣기로 소리를 확인해 주세요.';
       }
@@ -639,7 +662,7 @@ window.MONC_INTRO = (() => {
         r.onerror=()=>{if(id===generation)fail('촬영에 실패했어요. 장비 연결을 확인해 주세요.');};
         r.onstop=()=>{
           if(id!==generation)return;
-          if(!chunks.length||stage!=='finishing'||!valid()||!landscape()){
+          if(!chunks.length||stage!=='finishing'||!valid()||(!trial&&!landscape())){
             fail('촬영이 중단됐어요. 장비를 확인하고 다시 촬영해 주세요.');return;
           }
           const mime=(chunks[0].type||r.mimeType||type||'video/webm').split(';')[0];
@@ -654,7 +677,7 @@ window.MONC_INTRO = (() => {
             heard=false;meter.hidden=true;listen.hidden=false;listen.textContent='내 목소리 듣기';
             live.hidden=true;test.hidden=false;
             test.src=testURL=URL.createObjectURL(file);
-            next.hidden=check.hidden=false;check.textContent='다시 점검';
+            check.textContent='다시 점검';
             position();playSound();
           }else{close();accept(file);}
         };
@@ -697,6 +720,7 @@ window.MONC_INTRO = (() => {
     function practice(){
       if(!valid()||!landscape())return fail('카메라를 확인하고 가로로 다시 연결해 주세요.');
       stage='gaze';results.replaceChildren();results.hidden=true;
+      warning.hidden=true;
       exit.textContent='닫기';mode.textContent='시선 연습';clock.textContent='00:10';
       dialog.classList.add('wi-gazing');
       menu.hidden=exit.hidden=$('wiSpot').hidden=$('wiTry').hidden=back.hidden=false;
@@ -708,6 +732,7 @@ window.MONC_INTRO = (() => {
       if(!valid()||!landscape())return fail('카메라를 확인하고 가로로 다시 연결해 주세요.');
       quiet();dropTest();live.play().catch(()=>{});
       stage='preview';start.hidden=gaze.hidden=exit.hidden=false;
+      warning.hidden=!matchMedia('(pointer:coarse)').matches;
       next.hidden=check.hidden=menu.hidden=target.hidden=results.hidden=true;
       results.replaceChildren();
       dialog.classList.remove('wi-gazing');
@@ -733,7 +758,7 @@ window.MONC_INTRO = (() => {
     guide.onended=()=>{if(stage==='ready')testNow();};
     start.onclick=()=>{
       if(stage!=='preview')return;
-      clearTrials();target.hidden=menu.hidden=start.hidden=gaze.hidden=true;
+      clearTrials();target.hidden=menu.hidden=start.hidden=gaze.hidden=warning.hidden=true;
       stage='count';mode.textContent='촬영 준비';clock.textContent=time(material.seconds());
       exit.textContent='취소';
       run(5,n=>{count.hidden=false;count.textContent=n;},()=>record('record'));

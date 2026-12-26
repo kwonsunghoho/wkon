@@ -107,6 +107,71 @@ const config=full=>{
   await page.addInitScript(config,full);
   await page.goto(base+'/academy.html?course=co&task=task&due='+(full?'2027-01-12':'2027-01-07'));
   await wait('#wiOpen');
+  if(process.env.INTRO_BUSY){
+    // 실제 네트워크나 파일 처리 속도에 영향받지 않도록 변환이 끝나는 시점을 제어한다.
+    const trigger=full?'#wiPractice':'#wiOpen';
+    const label=await page.innerText(trigger);
+    await page.evaluate(()=>{
+      window.processing=signal=>new Promise((resolve,reject)=>{
+        window.complete=ok=>{
+          delete window.complete;
+          if(ok)resolve();else reject(Error('파일을 열지 못했어요.'));
+        };
+        signal?.addEventListener('abort',()=>window.complete(false),{once:true});
+      });
+    });
+    await page.route(base+'/wonder-slides.js*',route=>route.fulfill({contentType:'text/javascript',body:
+      'export async function readSlides(file){await window.processing();return [URL.createObjectURL(file)];}'}));
+    await page.route(base+'/wonder-video-file.js*',route=>route.fulfill({contentType:'text/javascript',body:
+      'export async function prepareMissionVideo(file,report,signal){report(.3,1);await window.processing(signal);return file;}'}));
+    const busy=async (kind,text)=>{
+      await page.waitForFunction(()=>!!window.complete);
+      assert(await page.isDisabled(trigger));
+      assert.equal(await page.innerText(trigger),text);
+      assert(await page.isHidden('#wiCamera'));
+      await page.locator(trigger).evaluate(b=>b.scrollIntoView({block:'center',behavior:'instant'}));
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await shot(kind+'-375');
+    };
+    const finish=async result=>{
+      if(result==='cancel')await click('#wiCancel');
+      else await page.evaluate(ok=>window.complete(ok),result==='success');
+      await wait(trigger+':enabled');
+      assert(await page.isHidden('#wiCamera'));
+    };
+    await click('[data-cue=slides]');
+    for(const result of ['error','success']){
+      await page.setInputFiles('#wiDeck',path.resolve('images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp'));
+      await busy('slides-loading','자료 준비 중…');
+      await click('[data-cue=script]');
+      assert(await page.isEnabled(trigger));
+      assert.equal(await page.innerText(trigger),label);
+      await click('[data-cue=slides]');
+      assert(await page.isDisabled(trigger));
+      assert.equal(await page.innerText(trigger),'자료 준비 중…');
+      await finish(result);
+      assert.equal(await page.innerText(trigger),label);
+      assert(await page.isEnabled('#wiPick'));
+      if(result==='error')assert.match(await page.innerText('#wiFilename'),/열지 못/);
+      else await wait('#wiPreview');
+    }
+    if(full){
+      await click('[data-cue=script]');
+      for(const result of ['cancel','error','success']){
+        await page.setInputFiles('#wiFile',path.resolve('scripts/fixtures/wonder-review-sample.mp4'));
+        await busy('video-compressing','영상 압축 중…');
+        assert(await page.isDisabled('#wiOpen'));
+        await finish(result);
+        assert(await page.isEnabled('#wiOpen'));
+        assert.equal(await page.innerText(trigger),result==='success'?'다시 촬영':label);
+        assert.equal(await page.isVisible('#wiSubmit'),result==='success');
+        if(result==='cancel')assert.match(await page.innerText('#wiStatus'),/취소/);
+        if(result==='error')assert.match(await page.innerText('#wiStatus'),/열지 못/);
+      }
+    }
+    assert(await page.evaluate(()=>!calls.includes('prepare')));
+    assert.deepEqual(errors,[]);console.log(full?'3분 자료 준비·압축 중 촬영 차단과 취소·오류·완료 복귀 통과':'1분 자료 준비 중 연결 차단과 오류·완료 복귀 통과');return;
+  }
   const rotationGuide=async trigger=>{
     await page.setViewportSize({width:375,height:812});
     await page.locator(trigger).scrollIntoViewIfNeeded();
@@ -121,6 +186,28 @@ const config=full=>{
     await page.setViewportSize({width:812,height:375});
     await wait('#wiCheck:enabled');
     assert(await page.isHidden('#wiRotate'));
+  };
+  const rotateAfterCheck=async()=>{
+    const devices=()=>page.evaluate(()=>[document.querySelector('#wiLive').srcObject.id,document.querySelector('#wiTest').src]);
+    const before=await devices();
+    assert.match(before[1],/^blob:/);
+    await page.setViewportSize({width:375,height:812});
+    await wait('#wiRotate');
+    assert(await page.isHidden('#wiNext') && await page.isHidden('#wiCheck'));
+    assert.match(await page.innerText('#wiRotate'),/점검 영상.*가로/);
+    await shot('rotate-after-check-375');
+    await page.setViewportSize({width:812,height:375});
+    await wait('#wiNext:enabled');await wait('#wiCheck:enabled');
+    assert(await page.isHidden('#wiRotate') && await page.isVisible('#wiTest'));
+    assert.deepEqual(await devices(),before);
+    assert(await page.evaluate(()=>document.querySelector('#wiLive').srcObject.active));
+    await click('#wiNext');await wait('#wiOrientationWarning');
+    assert.match(await page.innerText('#wiOrientationWarning'),/세로로 돌리면 촬영이 중단/);
+    assert(await page.locator('#wiOrientationWarning').evaluate(el=>{
+      const box=el.getBoundingClientRect();
+      return box.left>=0 && box.top>=0 && box.right<=innerWidth && box.bottom<=innerHeight;
+    }));
+    await shot('orientation-warning-375');
   };
   if(full==='interview'){
     assert.equal(await page.locator('[data-cue]').count(),2);
@@ -145,7 +232,7 @@ const config=full=>{
     await rotationGuide('#wiPractice');
     await shot('device');
     await wait('#wiNext',28000);
-    await click('#wiNext');
+    await rotateAfterCheck();
     const visible=()=>page.evaluate(()=>{
       const v=document.getElementById('wiLive'),box=v.getBoundingClientRect(),s=getComputedStyle(v);
       const slide=document.querySelector('#wiReference').getBoundingClientRect();
@@ -165,6 +252,7 @@ const config=full=>{
       await click('#wiReturn');await click('#wiReturn');
     }
     await click('#wiStart');await wait('#wiCount');
+    assert(await page.isHidden('#wiOrientationWarning'));
     assert(await visible());
     await wait('#wiStop');assert(await visible());
     await shot('pair-recording');
@@ -339,7 +427,10 @@ const config=full=>{
     });
     console.log('점검 녹음 및 안내 음성',volume);
     assert(volume.every(v=>v.peak>.001&&v.duration>4));
-    await click('#wiNext');await click('#wiStart');await wait('#wiStop');
+    await rotateAfterCheck();
+    await click('#wiStart');await wait('#wiCount');
+    assert(await page.isHidden('#wiOrientationWarning'));
+    await wait('#wiStop');
     await page.waitForTimeout(1500);await shot('recording');
     assert.equal(await page.locator('#wiLive').evaluate(v=>getComputedStyle(v).opacity),'1');
     assert((await page.innerText('#wiText')).includes('경청과 관찰력'));

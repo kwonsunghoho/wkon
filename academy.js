@@ -6,7 +6,7 @@
   const labels={draft:'작성 중',submitted:'피드백 대기',revision_requested:'수정 요청',approved:'완료',image:'사진',text:'글',video:'영상',audio:'음성'};
   const date=s=>s?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(s)):'';
   const msg=(text,error=false,id='acMessage')=>{const el=$(id);if(el){el.textContent=text;el.classList.toggle('ac-error',error);}};
-  let boot,user,offset=0,current=null,dirty=false,blocked=false,timer,saveTail=Promise.resolve(),uploadTicket=null,uploadedId=null,resumeUpload=null,recorder=null,recordStream=null,busyUpload=false,submitRequest=null;
+  let boot,user,offset=0,current=null,dirty=false,blocked=false,timer,saveTail=Promise.resolve(),uploadTicket=null,uploadedId=null,resumeUpload=null,recorder=null,recordStream=null,requestingMic=false,busyUpload=false,submitRequest=null;
   const friendly=e=>e.message==='use_admission'?'정규반 기존 결제자는 반 관리에서 학생 추가를, 신규 결제는 상담·등록을 이용하세요.':e.message==='linked_teacher'?'시간표에 배정된 강사입니다. 수업 담당을 해제할 수 없습니다.':/PGRST202|PGRST205|42P01/.test(e.code||'')?'수업 기능을 준비하고 있어요. 등록이 끝나면 이용할 수 있어요.':
     /video_feed_refresh/.test(e.message)?'반 배정이나 공유 설정이 바뀌었어요. 과제를 다시 열어 공유할 반을 확인해 주세요.':
     /mission_unreleased/.test(e.message)?'아직 공개되지 않은 미션입니다. 해당 주차가 시작되면 열 수 있어요.':
@@ -225,7 +225,7 @@
       import('./wonder-voice.js?v=20261224-voice').then(({practiceVoice})=>{
         if(slot.isConnected && !$('acEditor').hidden){
           voiceLesson=practiceVoice(slot,t.id);
-          if(recorder?.state==='recording'||$('acRecord')?.disabled)voiceLesson.recording(true);
+          if(requestingMic||recorder)voiceLesson.recording(true);
         }
       }).catch(()=>{slot.textContent='영상 재생기를 열지 못했어요. 새로고침해 주세요.';});
     }
@@ -266,14 +266,7 @@
       $('acSubmit').onclick=()=>guarded(submit,'acSaveStatus');
       if($('acFile'))$('acFile').onchange=()=>{const f=$('acFile').files[0];if(f)upload(f);};
       if($('acRecord')){
-        $('acRecord').onclick=()=>guarded(async()=>{
-          if(!voiceTest)return record();
-          const start=$('acRecord');
-          start.disabled=true;
-          voiceLesson?.recording(true);
-          try{await record();}
-          finally{if(recorder?.state!=='recording'){start.disabled=false;voiceLesson?.recording(false);}}
-        },'acUploadStatus');
+        $('acRecord').onclick=()=>guarded(record,'acUploadStatus');
         $('acStopRecord').onclick=()=>stopRecording();
       }
     }
@@ -299,7 +292,17 @@
     }
   }
   async function submit(){
-    if(busyUpload||recorder?.state==='recording')throw new Error('upload_busy');
+    if(requestingMic||recorder||busyUpload){
+      const recording=recorder?.state==='recording';
+      const hint=requestingMic?'마이크 사용을 허용한 뒤 녹음해 주세요.':
+        recording?'먼저 ‘녹음 종료’를 눌러 주세요. 업로드가 끝나면 제출할 수 있어요.':
+        recorder?'녹음 파일을 준비하고 있어요. 업로드가 끝나면 제출해 주세요.':
+        '파일 업로드가 끝나면 제출해 주세요.';
+      msg(hint,false,'acUploadStatus');
+      if(recording)$('acStopRecord').focus({preventScroll:true});
+      $('acUploadStatus').scrollIntoView({block:'center'});
+      return;
+    }
     if(current.task.kind!=='text'&&!uploadedId){window.WonderSubmission?.attempt({source:'daily',work:current.work.id},'submit').fail(null,'incomplete');msg('영상·음성 파일을 먼저 업로드해 주세요.',true,'acSaveStatus');return;}
     $('acSubmit').disabled=true;
     try{
@@ -334,6 +337,7 @@
     async function attempt(){
       const trace=window.WonderSubmission?.attempt(target,'prepare');
       busyUpload=true;$('acFile').disabled=true;$('acRetryUpload').hidden=true;$('acProgress').hidden=false;
+      if($('acRecord'))$('acRecord').disabled=true;
       msg('파일을 업로드하고 있어요.',false,'acUploadStatus');
       try{
         uploadTicket=uploadTicket||await MONC_MEDIA.prepare(current.work.id,file);
@@ -345,18 +349,46 @@
         const result=await MONC_MEDIA.finish(uploadTicket.id);uploadedId=result.id;trace?.done();
         msg(file.name+' · 업로드 완료. 아래 제출 버튼을 눌러 주세요.',false,'acUploadStatus');
       }catch(e){if(trace?.stage==='upload')trace.pct=$('acProgress').value;trace?.fail(e);if(e.resume)resumeUpload=e.resume;msg(e.message||'업로드를 완료하지 못했어요.',true,'acUploadStatus');$('acRetryUpload').hidden=false;$('acRetryUpload').onclick=attempt;}
-      finally{busyUpload=false;$('acFile').disabled=false;}
+      finally{busyUpload=false;$('acFile').disabled=false;if($('acRecord'))$('acRecord').disabled=false;}
     }
     await attempt();
   }
   async function record(){
     if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){msg('이 브라우저에서는 녹음 파일을 선택해 올려 주세요.',true,'acUploadStatus');return;}
-    recordStream=await navigator.mediaDevices.getUserMedia({audio:true});
-    const mime=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(x=>MediaRecorder.isTypeSupported(x));
-    recorder=new MediaRecorder(recordStream,mime?{mimeType:mime}:undefined);const chunks=[];
-    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-    recorder.onstop=()=>{const type=recorder.mimeType;const f=new File(chunks,'과제-녹음.'+(type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm'),{type});recordStream.getTracks().forEach(t=>t.stop());$('acRecord').disabled=false;$('acStopRecord').disabled=true;voiceLesson?.recording(false);upload(f);};
-    recorder.start();$('acRecord').disabled=true;$('acStopRecord').disabled=false;msg('녹음 중이에요. 끝나면 녹음 종료를 눌러 주세요.',false,'acUploadStatus');
+    if(requestingMic||recorder||busyUpload)return;
+    const start=$('acRecord'), stop=$('acStopRecord'), file=$('acFile'), retry=$('acRetryUpload');
+    const active=()=>start.isConnected&&!$('acEditor').hidden;
+    function release(){
+      recordStream?.getTracks().forEach(t=>t.stop());
+      recordStream=recorder=null;
+      start.disabled=file.disabled=retry.disabled=false;
+      stop.disabled=true;
+      if(active())voiceLesson?.recording(false);
+    }
+    requestingMic=start.disabled=file.disabled=retry.disabled=true;
+    voiceLesson?.recording(true);
+    msg('마이크 사용 요청이 뜨면 허용해 주세요.',false,'acUploadStatus');
+    try{
+      recordStream=await navigator.mediaDevices.getUserMedia({audio:true});
+      if(!active()){release();return;}
+      const mime=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(x=>MediaRecorder.isTypeSupported(x));
+      recorder=new MediaRecorder(recordStream,mime?{mimeType:mime}:undefined);
+      const chunks=[];
+      recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+      recorder.onstop=()=>{
+        const type=recorder.mimeType;
+        release();
+        if(active())upload(new File(chunks,'과제-녹음.'+(type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm'),{type}));
+      };
+      recorder.start();stop.disabled=false;
+      msg('녹음 중이에요. 끝나면 녹음 종료를 눌러 주세요.',false,'acUploadStatus');
+    }catch(e){
+      release();
+      if(!active())return;
+      const denied=e.name==='NotAllowedError'||e.name==='SecurityError';
+      msg(denied?'브라우저의 사이트 설정에서 마이크를 허용한 뒤 다시 녹음해 주세요. 음성 파일을 선택해도 돼요.':
+        '녹음을 시작하지 못했어요. 마이크 연결을 확인하거나 음성 파일을 선택해 주세요.',true,'acUploadStatus');
+    }finally{requestingMic=false;}
   }
   function stopRecording(){if(recorder?.state==='recording')recorder.stop();}
   async function formWork(form,fn,target){const buttons=form.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);try{await guarded(fn,target);}finally{buttons.forEach(b=>b.disabled=false);}}
