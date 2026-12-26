@@ -706,37 +706,37 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
   function monthlyPanel(info,active) {
     if(!info?.courses||(!operator&&!info.enabled))return '';
     const month=Number(info.cycle.slice(5,7));
-    const choose=!info.late&&info.courses.some(c=>!c.confirmed);
-    if(active&&!operator&&!info.late&&!choose)return '';
+    const choose=info.courses.some(c=>!c.confirmed);
+    if(info.syncing&&!active)return '<p role="status" class="cm-wrap cm-help">몬스터디 모집 일정을 반영하고 있어요.</p>';
+    if(active&&!operator&&!choose)return '';
     const label=info.enabled?'수강 신청 시작':'자동 모집 꺼짐';
     const rows=info.courses.map(c=>{
       const alt=!c.confirmed;
       const answer=c.options.some(o=>o.mine);
       const action=operator?btn('monthly-hours',alt?'집계 · 시간 확정':'시간 설정',c.kind,true)
-        :alt&&!info.late?btn('monthly-vote',answer?'응답 수정':'가능 시간 선택',c.kind,true):'';
+        :alt?btn('monthly-vote',answer?'응답 수정':'가능 시간 선택',c.kind,true):'';
       return `<li><div><strong>${esc(c.label)}</strong><span>매주 ${esc(c.weekday)}요일 · ${alt?'시간 조율 중':esc(c.chosen)}</span></div>${action}</li>`;
     }).join('');
     return `<details class="cm-month" ${active&&!operator?'':'open'}>
-      <summary><div><strong>${month}월 몬스터디</strong><span>${info.late?'시간 확정 후 신청 가능':esc(seoulDate(info.opens_at))+' '+label}</span></div></summary>
+      <summary><div><strong>${month}월 몬스터디</strong><span>${esc(seoulDate(info.opens_at))+' '+label}</span></div></summary>
       <div class="cm-month-content">
         <p>오프라인 4주 · 반별 선착순 10명</p>
         <ul>${rows}</ul>
-        ${choose?'<p class="cm-month-hint">가능한 시간은 여러 개 고를 수 있어요. 수강 신청은 접수 시작 후 별도로 해 주세요.</p>':''}
+        ${choose?'<p class="cm-month-hint">가능한 시간을 모두 골라 주세요. 시간 선택과 수강 신청은 별개예요.</p>':''}
         <p>첫 수업 24시간 전 마감 · 5명 미만 폐강</p>
-        ${operator&&!info.late?'<div class="cm-month-admin">'+btn('monthly-toggle',info.enabled?'다음 모집 중지':'매달 자동 모집 시작','',info.enabled)+'</div>':''}
+        ${operator?'<div class="cm-month-admin">'+btn('monthly-toggle',info.enabled?'다음 모집 중지':'매달 자동 모집 시작','',info.enabled)+'</div>':''}
       </div>
     </details>`;
   }
   function editHours(c) {
-    const late=monthlyInfo.late;
-    const option=(t,count)=>`<div class="cm-hour-option"><label><input type="radio" name="chosen" value="${esc(t)}" ${c.chosen===t?'checked':''} required> ${esc(t)}</label><span>${count||0}명</span>${late?'':btn('monthly-remove','삭제',t,true,'aria-label="'+esc(t)+' 삭제"')}</div>`;
+    const option=(t,count)=>`<div class="cm-hour-option"><label><input type="radio" name="chosen" value="${esc(t)}" ${c.chosen===t?'checked':''} required> ${esc(t)}</label><span>${count||0}명</span>${btn('monthly-remove','삭제',t,true,'aria-label="'+esc(t)+' 삭제"')}</div>`;
     form(c.label+' · 시간 설정','monthly-hours',`
       <input type="hidden" name="kind" value="${c.kind}">
-      <p class="cm-help">매주 ${c.weekday}요일 · 오프라인 120분<br>후보를 두 개 이상 등록하면 학생이 가능한 시간을 선택할 수 있어요.</p>
-      <fieldset class="cm-hour-list"><legend>실제 모집 시간 선택</legend><div id="cm-hour-options">${c.options.map(o=>option(o.time,o.count)).join('')}</div></fieldset>
-      <div class="cm-hour-new" ${late?'hidden':''}><input type="time" aria-label="새 후보 시간" max="22:00" step="60">${btn('monthly-add','후보 추가','',true)}</div>
-      <label class="cm-check cm-hour-final"><input name="confirm" type="checkbox" ${late?'checked disabled':c.confirmed&&c.options.length>1?'checked':''}>선택한 시간으로 확정하고 응답 마감</label>
-      <p class="cm-help">시간별 인원은 복수 응답입니다. 후보가 하나면 바로 확정됩니다. 두 개 이상일 때 확정하지 않으면 이 반의 접수만 보류됩니다.</p>`,'후보 저장');
+      <p class="cm-help">매주 ${c.weekday}요일 · 오프라인 120분<br>후보가 2개 이상이면 학생이 여러 시간을 고를 수 있어요.</p>
+      <fieldset class="cm-hour-list"><legend>기본 시간 선택</legend><div id="cm-hour-options">${c.options.map(o=>option(o.time,o.count)).join('')}</div></fieldset>
+      <div class="cm-hour-new"><input type="time" aria-label="새 후보 시간" max="22:00" step="60">${btn('monthly-add','후보 추가','',true)}</div>
+      <label class="cm-check cm-hour-final"><input name="confirm" type="checkbox" ${c.confirmed&&c.options.length>1?'checked':''}>선택한 시간으로 확정하고 응답 마감</label>
+      <p class="cm-help">직접 확정하지 않으면 접수 시작 때 최다 득표 시간으로 정해집니다. 동점이면 기본 시간, 그다음은 이른 시간이 우선입니다. 응답이 없으면 기본 시간으로 열립니다.</p>`,'후보 저장');
     const updateLabel=()=>{
       const one=body.querySelectorAll('[name=chosen]').length===1;
       body.querySelector('.cm-hour-final').hidden=one;
@@ -753,13 +753,13 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       if(existing.some(r=>r.value===time)){toast('이미 등록한 시간이에요.');return;}
       if(existing.length>=24){toast('후보는 최대 24개까지 등록할 수 있어요.');return;}
       list.insertAdjacentHTML('beforeend',option(time,0));
-      input.value='';updateLabel();
+      input.value='';body.querySelector('[name=confirm]').checked=false;updateLabel();
     };
     list.onclick=event=>{
       const button=event.target.closest('[data-action="monthly-remove"]');
       if(!button)return;
       event.stopPropagation();
-      if(button.closest('.cm-hour-option').querySelector('input').checked){toast('먼저 다른 모집 시간을 선택해 주세요.');return;}
+      if(button.closest('.cm-hour-option').querySelector('input').checked){toast('먼저 다른 기본 시간을 선택해 주세요.');return;}
       const existing=c.options.find(o=>o.time===button.dataset.id);
       if(existing?.count&&!confirm('저장하면 이 시간에 응답한 '+existing.count+'명의 선택이 사라집니다. 이 후보를 삭제할까요?'))return;
       button.closest('.cm-hour-option').remove();updateLabel();
@@ -777,15 +777,15 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
         '이 계정이 모집자가 됩니다. 매달 마지막 화요일 오후 2시에 세 반을 자동으로 개설합니다. 첫 접수는 '+esc(seoulDate(info.opens_at))+'입니다. 시간은 접수 전까지 바꿀 수 있어요.')+'</p>',pause?'다음 모집 중지':'자동 모집 시작');
     } else if(c&&((action==='monthly-hours'&&operator)||(action==='monthly-vote'&&!operator))) {
       const fresh=await monthlyAPI('status'), course=fresh.courses?.find(row=>row.kind===id);
-      if(!course||fresh.cycle!==info.cycle||fresh.late!==info.late||fresh.enabled!==info.enabled){await render();return;}
+      if(!course||fresh.cycle!==info.cycle||fresh.enabled!==info.enabled){await render();return;}
       if(operator){editHours(course);return;}
-      if(fresh.late||course.confirmed||course.options.length<2){await render();return;}
+      if(course.confirmed||course.options.length<2){await render();return;}
       if(course.access!=='ok'){open(c.label,monstudyNotice({monstudy_access:course.access}));return;}
       form(c.label+' · 매주 '+c.weekday+'요일','monthly-vote',`
         <input type="hidden" name="kind" value="${c.kind}">
         <p class="cm-help">4주 동안 참석할 수 있는 시작 시간을 모두 골라 주세요. 응답을 취소하려면 선택을 모두 해제하고 저장하세요.</p>
         <div class="cm-hour-vote">${course.options.map(o=>`<label><input type="checkbox" name="times" value="${esc(o.time)}" ${o.mine?'checked':''}> ${esc(o.time)}</label>`).join('')}</div>
-        <p class="cm-help">이 응답으로 자리가 예약되지는 않습니다.<br>${esc(seoulDate(info.opens_at))}부터 수강 신청을 받습니다.</p>`,'가능 시간 저장');
+        <p class="cm-help">관리자가 따로 확정하지 않으면 가장 많이 선택한 시간으로 열려요. 수강 신청은 별도로 해 주세요.<br>${esc(seoulDate(info.opens_at))}부터 수강 신청을 받습니다.</p>`,'가능 시간 저장');
     }
   }
   function scheduleMonthlyRefresh(info,turn){
@@ -1302,9 +1302,9 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       if(f.dataset.form.startsWith('monthly-')){
         const op=d.op||f.dataset.form.slice(8);
         const times=op==='hours'?Array.from(f.querySelectorAll('input[name="chosen"]'),r=>r.value):fd.getAll('times');
-        await monthlyAPI(op,{cycle:monthlyInfo.cycle,kind:d.kind,chosen:d.chosen,times,confirm:monthlyInfo.late||fd.has('confirm')});
+        await monthlyAPI(op,{cycle:monthlyInfo.cycle,kind:d.kind,chosen:d.chosen,times,confirm:fd.has('confirm')});
         close();
-        toast(op==='vote'?'응답을 저장했어요. 수강 신청은 별도입니다.':op==='hours'?(monthlyInfo.late||fd.has('confirm')||times.length===1?'모집 시간을 확정했어요.':'후보 시간을 저장했어요.'):op==='enable'?'자동 모집이 예약됐어요.':'다음 모집을 중지했어요.');
+        toast(op==='vote'?'응답을 저장했어요. 수강 신청은 별도입니다.':op==='hours'?(fd.has('confirm')||times.length===1?'모집 시간을 확정했어요.':'후보 시간을 저장했어요.'):op==='enable'?'자동 모집이 예약됐어요.':'다음 모집을 중지했어요.');
         await render();return;
       }
       switch(f.dataset.form) {
