@@ -53,7 +53,7 @@
       --v2-hair-on-dark: color-mix(in srgb, var(--action-on-dark) 30%, transparent);
     }
     /* 데스크톱 열 620px — 780 은 버튼·활자가 왼쪽에 몰려 오른쪽이 비어 보였다(2026-07-31 오너 지적) */
-    .v2-wrap { max-width: 620px; margin: 0 auto; padding: 0 16px; }
+    .v2-wrap { max-width: 752px; margin: 0 auto; padding: 0 16px; }
     .v2-num { font-variant-numeric: tabular-nums; }
 
     /* ── 상단 신원 줄 (로그아웃은 맨 아래 '내 정보' 접이로 내렸다) ── */
@@ -171,7 +171,7 @@
     .v2-pay-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
     .v2-pay-t { font-size: 14px; font-weight: 700; color: var(--text); min-width: 0;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .v2-pay-d { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 12px;
+    .v2-pay-d { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 5px; font-size: 12px;
       color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
     /* Before / After 음성 */
@@ -295,7 +295,16 @@
 
     /* ── 크레딧 지갑 (2026-08-02 "재구매도 만들어줘라") ──
        충전 창구가 도구 안(AI킬러·첨삭)에만 있어 마이페이지에 지갑 개념이 없던 것 보완. */
-    .v2-w-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .v2-w-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .v2-w-top > div { flex: 1 1 156px; min-width: 0; overflow-wrap: anywhere; }
+    .v2-w-unit { white-space: nowrap; }
+    .v2-wrap .v2-pay-top .v2-pay-t { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+    .v2-wrap .v2-fold > summary .v2-fold-ar { margin-inline-end: 4px; }
+    .v2-wrap .v2-fold-c { min-width: 0; max-width: 55%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
+    .v2-wrap .v2-shortcuts > .v2-outline { min-width: 0; }
+    @media (min-width: 481px) {
+      .v2-wrap .v2-shortcuts:has(> a:not([hidden]) + a:not([hidden])) > .v2-outline { max-width: none; }
+    }
     .v2-w-bal { margin: 6px 0 3px; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; color: var(--text); line-height: 1; }
     .v2-w-unit { font-size: 14px; font-weight: 700; color: var(--text-muted); margin-left: 5px; letter-spacing: 0; }
     .v2-w-free { margin: 0; font-size: 12px; color: var(--text-muted); line-height: 1.55; word-break: keep-all; }

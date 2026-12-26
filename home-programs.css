@@ -559,8 +559,11 @@ img { display: block; max-width: 100%; }
 .footer-brand a { display: inline-flex; align-items: center; min-height: 36px; }
 .footer-logo img { width: 74px; height: auto; filter: grayscale(1) invert(1) brightness(1.16); }
 .footer-copy { color: var(--footer-muted); font-size: 12px; line-height: 1.65; }
-.footer-copy p { display: flex; flex-wrap: wrap; column-gap: 10px; }
-.footer-copy a { text-underline-offset: 3px; }
+.footer-copy p { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+.footer-copy a { display: inline-flex; align-items: center; min-height: 32px; max-width: 100%; overflow-wrap: anywhere; text-underline-offset: 3px; }
+@media (max-width: 880px) {
+  .footer-copy a, .footer-brand a { min-height: 44px; }
+}
 .footer-copy .footer-copyright { margin-top: 9px; }
 .footer-social { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px; }
 .footer-social a { display: grid; justify-items: center; gap: 4px; min-width: 64px; min-height: 54px; color: var(--footer-muted); font-size: 12px; font-weight: 600; }

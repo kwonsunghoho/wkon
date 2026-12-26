@@ -194,7 +194,12 @@ async function run(){
   await start();
   await p.locator('#oc-play').click();
   await p.waitForFunction(()=>document.querySelector('video').paused);
-  for(const [width,height] of [[320,640],[375,812],[430,932],[640,820],[641,850],[768,1024],[844,390],[901,740],[1280,720],[1440,960]]){
+  // 검증용 배너는 실제 강의실에 없다. 메뉴가 차지하는 높이까지 포함해 화면 하단을 검사한다.
+  await p.locator('.oc-test-banner').evaluateAll(nodes=>nodes.forEach(n=>n.remove()));
+  const sizes=[[320,568],[375,812],[430,932],[480,320],[568,320],[640,360],[640,820],
+   [641,850],[667,375],[768,1024],[812,375],[844,390],[881,400],[901,740],[932,430],
+   [1024,600],[1280,720],[1440,960],[1920,1080],[2533,1040]];
+  for(const [width,height] of sizes){
    await p.setViewportSize({width,height});
    await p.evaluate(()=>{window.scrollTo(0,0);return document.fonts.ready});
    const problems=await p.evaluate(()=>{
@@ -203,7 +208,7 @@ async function run(){
     if(document.documentElement.scrollWidth>innerWidth)errors.push('문서 너비');
     if(box('#course-video').bottom>box('#oc-controls').top+1)errors.push('자막 겹침');
     if(getComputedStyle(document.querySelector('#course-video')).objectFit!=='contain')errors.push('영상 잘림');
-    if(innerHeight<540&&box('.player-wrap').height>innerHeight-57)errors.push('가로 화면 높이');
+    if(box('#course-video').height<100||box('#oc-controls').bottom>innerHeight+1)errors.push('영상·조작부 높이');
     const buttons=[...document.querySelectorAll('.oc-controls button,.oc-controls input,.oc-controls select,.oc-time')];
     for(const [i,el] of buttons.entries()){
      const b=el.getBoundingClientRect();
@@ -217,16 +222,27 @@ async function run(){
   }
   await p.locator('#oc-outline').click();
   assert.equal(await p.locator('#lesson-panel').isVisible(),false);
+  for(const [width,height] of [[844,390],[1280,720],[1440,960]]){
+   await p.setViewportSize({width,height});
+   await p.evaluate(()=>window.scrollTo(0,0));
+   const bar=await p.locator('#oc-controls').boundingBox();
+   assert(bar&&bar.y+bar.height<=height+1,width+'px 목차 접기 후 조작부');
+  }
   await p.locator('#oc-outline').click();
   if(await p.evaluate(()=>document.fullscreenEnabled)){
    await p.locator('#oc-fullscreen').click();
    await p.waitForSelector('.oc-video-stage:fullscreen #oc-exit');
+   for(const [width,height] of [[375,812],[844,390],[1366,768]]){
+    await p.setViewportSize({width,height});
+    const video=await p.locator('#course-video').boundingBox(),bar=await p.locator('#oc-controls').boundingBox();
+    assert(video.height>0&&video.y+video.height<=bar.y+1&&bar.y+bar.height<=height+1,width+'px 전체 화면');
+   }
    await p.locator('#oc-repeat').click();
    assert.ok(await p.locator('.oc-video-stage:fullscreen #oc-repeat-panel').isVisible());
    await p.locator('#oc-exit').click();
    await p.waitForSelector('.lesson-info #oc-repeat-panel');
   }
-  console.log('화면 10종 자막·조작부·목차 검사 통과');
+  console.log('화면 '+sizes.length+'종 자막·조작부·목차·전체 화면 검사 통과');
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 }

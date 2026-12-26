@@ -99,12 +99,16 @@
   [data-course-page="watch"] .watch-grid .player-wrap { width:calc(100% + 40px); margin:0 -20px; border-radius:0; }
   [data-course-page="watch"] .wide-view-button { display:flex; padding-inline:10px; }
 }
-/* 가로 모드에서는 고정 메뉴 아래에 영상과 버튼을 한 번에 볼 수 있게 한다. */
-@media (orientation:landscape) and (max-height:600px) {
-  .oc-video-stage:not(:fullscreen) video { max-height:calc(100dvh - 128px); }
-  @container (max-width:559px) {
-    .oc-video-stage:not(:fullscreen) video { max-height:calc(100dvh - 172px); }
-  }
+/* 목차를 접거나 가로로 돌려도 메뉴와 조작부를 뺀 높이 안에 영상 전체를 보여 준다.
+   한 줄·두 줄 조작부의 실제 높이는 flex로 확보하고, 전체 화면은 전용 배치를 유지한다. */
+.watch-page { --watch-nav:57px; --watch-path:68px; }
+@media (min-width:881px) { .watch-page { --watch-nav:67px; } }
+@media (max-width:640px) { .watch-page { --watch-path:60px; } }
+@media (orientation:landscape) and (max-height:540px) {
+  .watch-page { --watch-path:52px; }
+}
+.watch-shell .oc-video-stage:not(:fullscreen):has(.oc-controls:not([hidden])) {
+  max-height:max(200px,calc(100dvh - var(--watch-nav) - var(--watch-path) - 4px));
 }
 @media(max-height:600px), (max-width:640px) and (max-height:740px) {
   [data-course-page="watch"] .watch-grid .player-wrap { position:relative; top:auto; }
@@ -114,7 +118,7 @@
 }
 
 /* 목차와 메모는 강의실 본문 글꼴과 회원 화면의 색·간격을 공유한다. */
-.watch-page .watch-path { min-height:68px; font-size:14px; gap:12px; }
+.watch-page .watch-path { min-height:var(--watch-path); font-size:14px; gap:12px; }
 .watch-page .watch-context { gap:8px; min-width:0; }
 .watch-path > a { flex:none; }
 .watch-page .watch-context b { border:0; padding:0; margin-right:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -163,7 +167,7 @@
   .watch-page .oc-chapters button { font-size:13px; padding-inline:7px; }
 }
 @media(max-width:640px) {
-  .watch-page .watch-path { min-height:60px; font-size:13px; gap:8px; }
+  .watch-page .watch-path { font-size:13px; gap:8px; }
   .watch-page .watch-context b { margin:0; }
   .watch-page .watch-grid .lesson-panel { border:0; border-top:1px solid var(--page-line); border-radius:0; box-shadow:none; }
   .watch-page .lesson-panel .list-course { padding-inline:0; }
