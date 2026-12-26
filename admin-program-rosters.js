@@ -2,7 +2,7 @@
 'use strict';
 window.MoncProgramRosters = {init({
   admin,rememberAdminView,esc,fmtDate,appPaid,appFree,appIsUnpaid,appChOnly,appMatchesLecture,appScheduleEntries,
-  label,rounds,lecture,applications,online
+  label,rounds,lecture,applications,online,appLectureKey,loadedRows
 }) {
   if (!admin?.id || admin.role !== 'admin') return;
   const dialog = document.createElement('dialog');
@@ -15,19 +15,75 @@ window.MoncProgramRosters = {init({
   if(history.state?.programRoster){
     const state={...history.state};delete state.programRoster;history.replaceState(state,'');
   }
-  const states = ['전체','완료','대기','취소·환불'];
-  function status(a, unconfirmed) {
-    const s = a.payment_status;
-    if (a.refunded || s==='refunded') return [3,'환불'];
-    if (['cancelled','canceled','failed'].includes(s)) return [3,s==='failed'?'결제 실패':'취소'];
+  const states = ['전체','결제 완료','미결제','취소·환불','무료·포함'];
+  // 결제 상태는 기수 확정 여부와 독립적이다. 이전 계좌이체는 paid와 refunded에 기록됐다.
+  function status(a) {
+    const s=a.payment_status;
+    if (a.refunded || s==='refunded') return [3,'환불 완료'];
     if (s==='partial_refunded') return [3,'부분 환불'];
-    if (s==='refund_required') return [3,'취소 확인 중'];
-    if (unconfirmed && (appPaid(a)||appFree(a))) return [2,'기수 미확정'];
-    if (a.wonder_included) return [1,'원더몬크 포함'];
-    if (appFree(a)) return [1,'무료'];
-    if (appPaid(a)) return [1,'결제 완료'];
+    if (s==='refund_required'||a._onlineOrder?.refunds?.some(f=>f.state==='pending')) return [3,'환불 확인 중'];
+    if (['cancelled','canceled','failed'].includes(s)) return [3,s==='failed'?'결제 실패':'취소'];
+    if (a.wonder_included) return [4,'원더몬크 포함'];
+    if (appFree(a)) return [4,'무료'];
+    if (appPaid(a)) return [1,a.payment_id?'결제 완료':'입금 완료'];
     return [2,!a._onlineOrder && !a.payment_id && appIsUnpaid(a)?'미입금':'결제 대기'];
   }
+  const won=n=>Number(n).toLocaleString('ko-KR')+'원';
+  function payment(a,group,l) {
+    if (group===4) return {amount:'0원',method:'별도 결제 없음'};
+    const method=({kakaopay:'카카오페이',tosspay:'토스페이',test:'테스트 결제'})[a.pay_method || a._onlineOrder?.pay_method]
+      || (a._onlineOrder?'온라인 결제':a.payment_id?'간편결제':'계좌이체');
+    const paid=Number(a.paid_amount),refund=Number(a.refunded_amount);
+    const bundled=a.challenges?.length>1 || a.slot_ids?.length>1;
+    const prefix=bundled?'묶음 주문 ':l?.price_kind==='deposit'?'예약금 ':'';
+    const amount=paid>0?paid:a.total_price;
+    const price=amount!=null && Number.isFinite(Number(amount))?won(amount):'금액 미기록';
+    const orderOnly=!(paid>0) && group!==1;
+    const note=refund>0?won(refund)+' 환불'+(paid>refund?' · 잔액 '+won(paid-refund):''):'';
+    return {method,amount:prefix+(orderOnly&&!prefix?'신청액 ':'')+price,note};
+  }
+  function roundOf(a,c) {
+    const choice=a.challenge_starts?.[c.challenge];
+    return String(choice?.selected?.round || c.round || choice?.booked || '');
+  }
+  // 목록에서도 동일한 신청 건수를 바로 확인한다. 한 주문 안의 같은 기수·특강은 한 번만 센다.
+  this.summarize=()=>{
+    if (!sessionValid) return;
+    const buttons=document.querySelectorAll('#roundList .pr-open,#lectureList .pr-open');
+    if (!buttons.length) return;
+    const rows=loadedRows(),totals=new Map();
+    for (const a of rows||[]) {
+      const keys=new Set();
+      if (a.lecture_id) keys.add('l:'+a.lecture_id);
+      if (Array.isArray(a.challenges)) for (const c of a.challenges) {
+        if (c?.type==='lecture'||c?.lecture_id) keys.add('l:'+appLectureKey(a,c));
+      }
+      if (!a.lecture_id) for (const c of appChOnly(a)) {
+        keys.add(c.challenge+':');
+        keys.add(c.challenge+':'+roundOf(a,c));
+      }
+      const [group]=status(a);
+      for (const key of keys) {
+        if (!totals.has(key)) totals.set(key,states.map(()=>0));
+        const counts=totals.get(key);
+        counts[0]++;counts[group]++;
+      }
+    }
+    for (const button of buttons) {
+      const title=button.closest('.round-item')?.querySelector('.ri-main');
+      if (!title) continue;
+      const {lecture,code,round}=button.dataset;
+      const counts=totals.get(lecture?'l:'+lecture:code+':'+(round||''));
+      let line=title.parentElement.querySelector('.pr-summary');
+      if (!rows) {line?.remove();continue;}
+      if (!line) {line=document.createElement('div');line.className='pr-summary';title.after(line);}
+      const labels=['신청 '+(counts?.[0]||0)+'건'];
+      for (const i of [1,2,4,3]) if (counts?.[i]) labels.push(states[i]+' '+counts[i]);
+      line.replaceChildren(...labels.map(text=>{
+        const item=document.createElement('span');item.textContent=text;return item;
+      }));
+    }
+  };
   function build(target, rows) {
     const {program, code, course} = target;
     const l = target.lecture && lecture(target.lecture);
@@ -52,7 +108,7 @@ window.MoncProgramRosters = {init({
         for (const c of appChOnly(a)) {
           if (c.challenge!==code) continue;
           const choice=a.challenge_starts?.[code];
-          const round=String(choice?.selected?.round || c.round || choice?.booked || '');
+          const round=roundOf(a,c);
           pending=!!(choice&&!choice.selected?.round)||!round;
           parts.set(round||'unknown',round?round+'기':'기수 미기록');
         }
@@ -62,8 +118,8 @@ window.MoncProgramRosters = {init({
         for (const e of appScheduleEntries(a,l.id,schedule)) parts.set(e.key,e.schedule);
       } else if (a._onlineOrder?.course_id!==course) continue;
       for (const [id,text] of parts) options.set(id,text);
-      const [group,badge]=status(a,pending);
-      list.push({name:a.name||'이름 미등록',phone:a.phone||'',date:a.created_at,parts,group,badge});
+      const [group,badge]=status(a);
+      list.push({name:a.name||'이름 미등록',phone:a.phone||'',date:a.created_at,parts,group,badge,pending,...payment(a,group,l)});
     }
     list.sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0));
     const choices=[...options];
@@ -93,9 +149,9 @@ window.MoncProgramRosters = {init({
       const part=select?.value;
       const scoped=list.filter(r=>(!part||r.parts.has(part))&&(!q||r.name.toLowerCase().includes(q)||
         (digits&&r.phone.replace(/\D/g,'').includes(digits))));
-      const counts=[scoped.length,0,0,0];
+      const counts=states.map((_,i)=>i?0:scoped.length);
       for (const r of scoped) counts[r.group]++;
-      tabs.innerHTML=states.map((t,i)=>'<button type="button" data-group="'+i+'" aria-pressed="'+(i===tab)+'">'+t+' <b>'+counts[i]+'</b></button>').join('');
+      tabs.innerHTML=[0,1,2,4,3].map(i=>'<button type="button" data-group="'+i+'" aria-pressed="'+(i===tab)+'">'+states[i]+' <b>'+counts[i]+'</b></button>').join('');
       const visible=scoped.filter(r=>!tab||r.group===tab);
       const info=find('.pr-info');
       info.textContent=(data.truncated?'일부 신청만 불러왔습니다. ':'')+(missing?'회차 정보 확인 필요 · ':'')+
@@ -103,11 +159,12 @@ window.MoncProgramRosters = {init({
       info.classList.toggle('pr-warning',!!(data.truncated||missing));
       if (!more) {limit=40;results.scrollTop=0;}
       results.innerHTML=visible.length?'<ul>'+visible.slice(0,limit).map(r=>{
-        const details=target.code&&part?'':[...r.parts.values()].join(' / ');
+        const details=[r.pending?'기수 미확정':'',...(target.code&&part?[]:r.parts.values()),r.note].filter(Boolean);
         const phone=String(r.phone).replace(/^(01\d)(\d{3,4})(\d{4})$/,'$1-$2-$3');
         return '<li><strong>'+esc(r.name)+'</strong><span class="pr-phone">'+esc(phone||'번호 미등록')+'</span>'+
           '<time>'+esc(fmtDate(r.date))+' 신청</time><span class="pr-badge pr-g'+r.group+'">'+esc(r.badge)+'</span>'+
-          (details?'<small>'+esc(details)+'</small>':'')+'</li>';
+          '<span class="pr-method">'+esc(r.method)+'</span><b class="pr-amount">'+esc(r.amount)+'</b>'+
+          (details.length?'<small>'+details.map(d=>'<span>'+esc(d)+'</span>').join('')+'</small>':'')+'</li>';
       }).join('')+'</ul>'+(visible.length>limit?'<button class="pr-more">더 보기</button>':''):
         '<p class="pr-empty">'+(data.truncated?'불러온 범위에 해당하는 신청이 없습니다.':q||tab?'조건에 맞는 신청이 없습니다.':'아직 신청 내역이 없습니다.')+'</p>';
       if (find('.pr-more')) find('.pr-more').onclick=()=>{limit+=40;draw(true);};
@@ -180,6 +237,7 @@ window.MoncProgramRosters = {init({
   MONC.sb.auth?.onAuthStateChange?.((event,session)=>{
     if(event==='SIGNED_OUT'||(session?.user && session.user.id!==sessionId)){
       sessionValid=false;source=null;hide();
+      document.querySelectorAll('.pr-summary').forEach(line=>line.remove());
     }
   });
 }};

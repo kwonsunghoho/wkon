@@ -1184,7 +1184,7 @@
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
-  <link rel="stylesheet" href="admin-program-rosters.css?v=1">
+  <link rel="stylesheet" href="admin-program-rosters.css?v=2">
   <link rel="stylesheet" href="admin-ui.css?v=20261226-center">
   <link rel="stylesheet" href="admin-members.css?v=20261224-2">
   <link rel="stylesheet" href="admin-short.css?v=20261224-2">
@@ -2709,7 +2709,7 @@
   <link rel="stylesheet" href="online-course-refunds.css?v=20261103-applicants">
   <script src="online-course-refunds.js?v=20261103-applicants"></script>
 <script src="lesson-video.js?v=20261226-auto"></script>
-<script src="admin-program-rosters.js?v=1"></script>
+<script src="admin-program-rosters.js?v=2"></script>
 <script src="online-course-admin.js?v=roster1"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261226-auto"></script>
@@ -4949,6 +4949,7 @@
         (past.length ? `<details class="rl-past"${wasOpen ? ' open' : ''}>
            <summary>지난 기수 <span class="rl-n">${past.length}개 · 모집 마감</span></summary>
            <div class="round-list">${past.map(r => row(r, true)).join('')}</div></details>` : '');
+      window.MoncProgramRosters?.summarize?.();
       listEl.querySelectorAll('.ri-edit').forEach(b => b.addEventListener('click', () => {
         const r = data.find(x => String(x.id) === b.dataset.id);
         if (r) enterRoundEdit(r);
@@ -5432,6 +5433,7 @@
       const active = groupHtml('recruiting', '모집 중 · 모집 예정') + groupHtml('scheduled', '진행 대기 · 일정 확인');
       listEl.innerHTML = (active || '<p class="lec-empty">현재 모집하거나 진행을 기다리는 특강이 없습니다.</p>') +
         groupHtml('ended', '종료된 특강', true) + groupHtml('hidden', '비공개 특강', true);
+      window.MoncProgramRosters?.summarize?.();
       listEl.querySelectorAll('.ri-edit').forEach(b => b.addEventListener('click', () => {
         const l = data.find(x => String(x.id) === b.dataset.id);
         if (l) enterLectureEdit(l, b);
@@ -5650,6 +5652,7 @@
       const { data, error, truncated } = appsRes;
       _appsTruncated = truncated;
       _loadErr['신청'] = !!error;
+      if (error) window.MoncProgramRosters?.summarize?.();
       if (error) {
         body.innerHTML = '<div class="empty">불러오기 실패: ' + esc(error.message) + '</div>';
         if (roster.started) renderMemberList();
@@ -6371,6 +6374,7 @@
     }
 
     function renderApps() {
+      window.MoncProgramRosters?.summarize?.();
       // '자료' 탭이면 결제 목록을 그린다 — 입금 체크는 설 자리가 없어 숨긴다(죽은 필터 금지)
       const isLab = _appKind === 'lab';
       const hasOnline = _appKind === 'all' || _appKind === 'online';
@@ -10114,6 +10118,7 @@
       myProfile = admin;
       window.MoncProgramRosters?.init({
         admin, rememberAdminView, esc, fmtDate, appPaid, appFree, appIsUnpaid, appChOnly, appMatchesLecture, appScheduleEntries,
+        appLectureKey, loadedRows: () => _appsLoaded && !_appsTruncated && !_loadErr['신청'] ? _apps : null,
         label: code => CH_LABEL[code] || code, rounds: () => _roundsData,
         lecture: id => rosterLectures.get(id),
         async applications(force) {

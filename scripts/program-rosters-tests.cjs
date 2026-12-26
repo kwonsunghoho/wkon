@@ -10,18 +10,22 @@ function seedPrograms(d) {
  }));
  d.lecture_slots=[14,17].map((h,i)=>({id:'s'+i,slot_date:day(9),start_time:h+':00',end_time:(h+2)+':00',capacity:9,lecture_id:'l0'}));
  const names=['김서연','이하은','정민서','박소윤','최유진','한지우','윤지안','백수빈'];
- const app=(i,details)=>({id:'row-'+i,name:names[i%8],phone:'0100000'+(9210+i),payment_status:'paid',created_at:new Date(Date.now()-[9,54,146,435,1437,2463,3405,82000][i%8]*60000).toISOString(),...details});
+ const app=(i,details)=>({id:'row-'+i,name:names[i%8],phone:'0100000'+(9210+i),total_price:40000,payment_id:'pay'+i,paid_amount:40000,pay_method:'kakaopay',payment_status:'paid',created_at:new Date(Date.now()-[9,54,146,435,1437,2463,3405,82000][i%8]*60000).toISOString(),...details});
  d.applications=names.map((_,i)=>app(i,{
    challenges:[{challenge:'voice',round:i===6?11:'12'},{challenge:'expression',round:i===6?7:6}],
    payment_status:['paid','free','paid','pending','paid','refunded','paid','paid'][i],
+   ...(i===2?{payment_status:'pending',paid:true}:{}),
+   ...([1,2,3].includes(i)?{paid_amount:0,payment_id:null,pay_method:null}:{}),
+   refunded_amount:i===5?40000:0,
    challenge_starts:i===4?{voice:{booked:12}}:undefined
  }));
  d.applications.push(...names.slice(0,6).map((_,i)=>app(i+8,{
   lecture_id:'l0',challenges:[{type:'lecture',lecture_id:'l0',name:'영상 면접 실전 특강',slot_id:i===3?'s1':'s0'}],
   slot_ids:i===0?['s0','s1']:undefined,slot_id:i===3?'s1':'s0',
-  payment_status:['paid','free','pending','paid','cancelled','partial_refunded'][i]
- })),app(14,{lecture_id:'l2',challenges:[]}));
- window.__onlineOrders=[{payment_id:'order-1',course_id:'expression-advanced',memberName:'김서연',memberPhone:'01000009210',state:'paid',created_at:new Date().toISOString(),title:'예시 강의'},
+  payment_status:['paid','free','pending','paid','cancelled','partial_refunded'][i],
+  paid_amount:[80000,0,0,40000,0,40000][i],refunded_amount:i===5?12000:0
+ })),app(14,{lecture_id:'l2',challenges:[],paid:true,payment_id:null,pay_method:null,payment_status:'pending',refunded:true,paid_amount:0}));
+ window.__onlineOrders=[{payment_id:'order-1',amount:120000,course_id:'expression-advanced',memberName:'김서연',memberPhone:'01000009210',state:'paid',created_at:new Date().toISOString(),title:'예시 강의'},
   {payment_id:'order-2',course_id:'other',memberName:'다른 과정 회원',state:'paid'}];
 }
 async function check(b,w,open,tag){
@@ -41,9 +45,16 @@ async function check(b,w,open,tag){
   const first=p.locator('#roundList [data-code=voice][data-round="12"]');
   await first.waitFor();await first.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
   await shot('rounds','#roundList');
+  assert.deepEqual(await first.evaluate(e=>Array.from(e.closest('.round-item').querySelectorAll('.pr-summary span'),s=>s.textContent)),['신청 7건','결제 완료 4','미결제 1','무료·포함 1','취소·환불 1']);
   const y=await p.evaluate(()=>window.scrollY);await first.click();await wait(7);await shot('challenge');
   assert(!await dlg.getByText('윤지안').count());
-  await dlg.locator('[data-group="2"]').click();await wait(2);
+  const byName=name=>rows.filter({hasText:name});
+  assert.match(await byName('최유진').innerText(),/결제 완료[\s\S]*기수 미확정/);
+  assert.match(await byName('김서연').innerText(),/카카오페이[\s\S]*묶음 주문 40,000원/);
+  assert.match(await byName('정민서').innerText(),/입금 완료[\s\S]*계좌이체/);
+  await dlg.locator('[data-group="4"]').click();await wait(1);assert.equal(await rows.locator('.pr-amount').innerText(),'0원');
+  await dlg.locator('[data-group="3"]').click();await wait(1);assert.match(await rows.innerText(),/환불 완료/);
+  await dlg.locator('[data-group="2"]').click();await wait(1);assert.match(await rows.innerText(),/미입금/);
   await dlg.locator('[data-group="0"]').click();await wait(7);
   await dlg.locator('input').fill('010-0000-9217');await wait(1);assert.match(await rows.innerText(),/백수빈/);
   await dlg.locator('input').fill('');await dlg.locator('select').selectOption('11');await wait(1);assert.match(await rows.innerText(),/윤지안/);
@@ -57,13 +68,14 @@ async function check(b,w,open,tag){
   const lecture=p.locator('[data-lecture=l0].pr-open');await lecture.waitFor();
   await lecture.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await shot('lectures','#lectureList');
   await lecture.click();await wait(6);await shot('lecture');
+  assert.match(await byName('한지우').innerText(),/부분 환불[\s\S]*12,000원 환불 · 잔액 28,000원/);
   await dlg.locator('select').selectOption({index:2});await wait(2);
   assert.match(await rows.first().innerText(),/김서연/);
   await p.keyboard.press('Escape');await p.waitForFunction(()=>!history.state?.programRoster);
   await p.click('#lec-group-ended summary');await p.click('[data-lecture=l2].pr-open');await wait(1);
-  assert.match(await rows.innerText(),/윤지안/);await close();assert(await p.locator('#lec-group-ended').evaluate(e=>e.open));
+  assert.match(await rows.innerText(),/윤지안/);assert.match(await rows.innerText(),/환불 완료/);await close();assert(await p.locator('#lec-group-ended').evaluate(e=>e.open));
   await p.evaluate(()=>activateTab('onlinecourses'));await p.click('.pr-open[data-program=online]');await wait(1);
-  assert.match(await rows.innerText(),/김서연/);await shot('online');await close();
+  assert.match(await rows.innerText(),/김서연/);assert.match(await rows.innerText(),/120,000원/);await shot('online');await close();
   await p.evaluate(()=>activateTab('lectures'));
   await lecture.click();await wait(6);
   await p.evaluate(()=>{window.oldFrom=MONC.sb.from;MONC.sb.from=k=>{if(k==='applications')throw Error('offline');return window.oldFrom(k)}});
