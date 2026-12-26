@@ -39,6 +39,7 @@
   const guide=guideAccess&&window.MONC_GUIDE?.({api,box,esc,status:(...args)=>status(...args)});
   if(guide)tools.querySelector('[data-view="guide"]').hidden=false;
   const query=new URLSearchParams(location.search);
+  let appointment=query.get('appointment');
   let startNew=query.get('new')==='1',requested=query.get('course');
   let state,tab='',selected=requested||'',draft=null,filters={offset:0,query:'',filter:'open'},version=0,busy=false,retry;
   // 방문 기록에는 화면 번호만 둔다. 입력값과 학생 정보는 이 탭의 메모리에만 남긴다.
@@ -117,6 +118,19 @@
    if(v!==version)return;
    state=result;
    state.teachers??=[];
+   if(tab==='intake'&&appointment&&consult&&state.consult_ready){
+    const target=appointment;appointment=null;
+    cases();
+    const found=await apiCall('board',{desk:'consult',filter:'scheduled',appointment:target});
+    const x=found.cases.find(c=>c.id===target);
+    if(!x){status('이미 처리했거나 담당자가 바뀐 예약입니다.');return;}
+    state=found;
+    const leave=await consult.editor(state,x);
+    const entry=detail('record');
+    entry.confirmLeave=entry.leave=leave;
+    box.scrollIntoView({block:'start'});
+    return;
+   }
    if(tab==='term'&&startNew){startNew=false;if(state.plan){schedule();create();detail('new');return;}}
    if(tab==='term'&&requested){const found=state.terms.find(t=>t.course_id===requested);requested=null;
     if(state.simple&&regular&&found?.track==='regular'&&found.teach&&!found.tasks&&!found.book_linked&&query.get('setup')==='tasks'){schedule();await regular.open('tasks',found);detail('tasks');return;}
@@ -470,8 +484,9 @@
   box.onclick=e=>{if(e.target.closest("[data-term]"))act(e);};
   const regular=window.MONC_REGULAR?.({api,box,esc,day,btn,wrap,save,load:finish,status,change});
   const initial=urlView(),entry=location.hash;
-  if(startNew||query.has('setup')){
+  if(startNew||query.has('setup')||appointment){
    const clean=new URL(location.href);
+   clean.searchParams.delete('appointment');
    clean.searchParams.delete('new');clean.searchParams.delete('setup');clean.searchParams.delete('date');
    history.replaceState(null,'',clean);
   }

@@ -36,7 +36,7 @@ async function main(){
    const url=new URL(r.request().url()),file=url.pathname.slice(1);
    if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
    if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${people[role]}"}};window.MONC={requireAdmin:async()=>({name:'이가람',role:'admin'}),requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'이가람',role:'admin'}),sb:{rpc:window.localCall,auth:{onAuthStateChange(){}}}};`});
-   if(!/^(?:[\w-]+\.(?:css|js)|academy-desk\.html|(?:fonts|images)\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+   if(!/^(?:[\w-]+\.(?:css|js)|(?:academy-desk|operations)\.html|(?:fonts|images)\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
    await r.fulfill({path:path.resolve(file)});
   });
   const show=sel=>p.waitForSelector(sel),click=sel=>p.click(sel);
@@ -58,6 +58,24 @@ async function main(){
    });
    assert.deepEqual(problems,[],key+w+JSON.stringify(problems));
   };
+  for(const width of [375,1280]){
+   await p.setViewportSize({width,height:width===375?812:900});
+   await p.goto(base+'operations.html#calendar');await show('#calHome .panel .entry');
+   const own='#calHome .entry:has-text("이서현 상담")';
+   await show(own);
+   assert.doesNotMatch(await p.innerText('#calHome'),/차예린|0100000|퇴근 후/);
+   await click('#calHome .entry:has-text("상담 예약")');await show('#opsDialog[open]');
+   assert.match(await p.innerText('#opsDialog'),/읽기 전용/);
+   await click('#opsClose');
+   await click('#calHome [data-cal=self]');await show(own);
+   assert.equal(await p.locator('#calHome .entry:has-text("상담 예약")').count(),0);
+   assert.match(await p.innerText(own),/16:00/);
+   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   if(out)await p.screenshot({path:path.join(out,'calendar'+width+'.png')});
+   await click(own);await show('.cs-log');
+   assert.equal(await p.inputValue('[name=name]'),'이서현');
+   await click('[data-term=back]');await show('#ctSearch');
+  }
   await p.goto(base+'academy-desk.html#intake');await show('.cs-person');await show('#staffNav');
   const sizes=async key=>{for(const width of [375,768,1280,320,1440,960]){await p.setViewportSize({width,height:width<=400?812:900});await shot(key,width)}await p.setViewportSize({width:375,height:812})};
   await sizes('list');

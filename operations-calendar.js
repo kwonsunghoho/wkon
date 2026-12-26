@@ -15,11 +15,11 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
   return list.filter(w=>w.assignee_id===S.me&&w.type==='task'&&w.due_date&&!w.archived_at&&w.status!=='done')
    .sort((a,b)=>dueTime(a).localeCompare(dueTime(b))||a.title.localeCompare(b.title,'ko')||a.id.localeCompare(b.id));
  }
- function syncDeadlines(list){
+ function syncDeadlines(list,eventsChanged=false){
   const signature=rows=>JSON.stringify(myDeadlines(rows).map(w=>[w.id,w.due_date,w.due_time,w.title]));
   const changed=signature(list)!==signature(S.items);
   S.items=list;
-  if(!changed)return;
+  if(!changed&&!eventsChanged)return;
   const focus=host.contains(document.activeElement)?document.activeElement.dataset:null;
   paint();
   if(focus){

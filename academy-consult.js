@@ -112,6 +112,7 @@ window.MONC_CONSULT=({box,btn,esc,choices,wrap,save,apiCall,today,channels,roles
      ${showSchedule?`<details class="cs-schedule">
       <summary>${r.next?'예약 변경':'상담 예약 · 다시 연락'}</summary>
       <label>날짜와 시간<input type="datetime-local" name="next" value="${esc(r.next)}"></label>
+      <small>저장하면 담당자 달력에 자동으로 표시됩니다.</small>
       <div class="cs-assignee"><label>담당자<select name="assigned">${choices(team.map(t=>[t.id,t.name+(t.id===s.self?' (나)':'')]),assignee)}</select></label>
       <button type="button" data-reset>예약 지우기</button></div>
      </details>`:''}

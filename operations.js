@@ -17,7 +17,12 @@
  function empty(t){return `<p class="ops-empty">${E(t)}</p>`;}
  function card(w){const late=isLate(w);return `<li><button class="ops-card" data-work="${w.id}">${badge(w)}${late?'<span class="ops-tag late">지연</span>':''}
 <strong>${E(w.title)}</strong><span class="ops-meta"><span>${E(name(w.assignee_id))}</span><span>${E(w.due_date?dueText(w)+' 마감':'직원 공지')}</span>${w.archived_at?'<span>보관됨</span>':''}</span></button></li>`;}
- const editable=e=>S.management===true||(e?.staff_ids?.length===1&&e.staff_ids[0]===S.me);
+ const editable=e=>!e?.appointment&&(S.management===true||(e?.staff_ids?.length===1&&e.staff_ids[0]===S.me));
+ async function scheduleList(start,end){
+  const r=await api('schedule_list',{start,end,archived:S.archived,appointments:true});
+  // 화면 안에서만 사용하는 식별자다. 일괄 수정·보관·인계 대상에 포함하지 않는다.
+  return r.items.concat((r.appointments||[]).map((x,i)=>({...x,id:'consult-'+i})));
+ }
  function eventCard(e,check=false){
   if(e.interview)return `<li class="ops-card"><span class="ops-tag">면접${e.mine?' · 담당':''}</span><strong>${E(e.name)} · ${E(e.airline.toUpperCase())} · ${E(e.stage)}</strong><span class="ops-meta">${E([e.clock||'시간 미정',e.place,e.team].filter(Boolean).join(' · '))}</span></li>`;
   return `<li>${check&&editable(e)?`<label class="ops-checkrow"><input type="checkbox" data-pick="${e.id}" ${S.selected.has(e.id)?'checked':''}>일괄 변경에 선택</label>`:''}<button class="ops-card" data-event="${e.id}"><span class="ops-tag">${E(e.category)}</span><strong>${E(e.title)}</strong><span class="ops-meta"><span>${E(e.start_time?.slice(0,5)||'시간 미정')}${e.end_time?'–'+E(e.end_time.slice(0,5)):''}</span><span>${E((e.staff_ids||[]).map(name).concat(e.legacy_staff||[]).filter(Boolean).join(' · ')||'담당 미지정')}</span>${e.archived_at?'<span>보관됨</span>':''}</span></button></li>`;}
@@ -44,7 +49,8 @@
     const month=S.salesMonth||U.today().slice(0,7);
     jobs.push(api('work_sales_month',{day:month+'-01'}).then(x=>S.sales=x),getInbox());
    }else{
-   if(S.schedule&&window.MoncHub&&['today','schedule','calendar'].includes(S.tab))jobs.push(MoncHub.calendar(S,()=>{}));if(S.schedule)jobs.push(api('schedule_team',{start,end}).then(r=>S.team=r));if(S.schedule)jobs.push(api('schedule_list',{start,end,archived:S.archived}).then(r=>{S.events=r.items;}));
+   if(S.schedule&&window.MoncHub&&['today','schedule','calendar'].includes(S.tab))jobs.push(MoncHub.calendar(S,()=>{}));
+   if(S.schedule)jobs.push(api('schedule_team',{start,end}).then(r=>S.team=r),scheduleList(start,end).then(events=>{S.events=events;}));
    if(S.work){jobs.push(getInbox(),...center.load());jobs.push(workList().then(r=>{S.items=r.items;}));}
    }
    await Promise.all(jobs);if(S.again)return;S.selected.clear();render();message('');
@@ -264,6 +270,13 @@
   }catch(e){$('#opsDialogMessage').textContent=errorText(e);}};
  }
  async function eventDetail(e){
+  if(e?.appointment){
+   if(e.target){
+    history.replaceState({...history.state,calendarDate:S.date},'');
+    location.href='academy-desk.html?appointment='+encodeURIComponent(e.target)+'#intake';
+   }else show('상담 예약',`<p>${E(dateLabel(e.date))} · ${E(e.start_time)}</p><p>담당 · ${E(name(e.staff_ids[0]))}</p><span class="ops-caption">공유 일정 · 읽기 전용</span>`);
+   return;
+  }
   const log=await api('schedule_log',{id:e.id});
   let linked=false,canTeach=false;
   if(e.category==='수업'&&e.series_id&&(S.teacher||S.plan_class||S.register)){
@@ -358,11 +371,14 @@
   getInbox().catch(()=>{S.alerts=[];updateBell();});
   if(S.tab!=='calendar'||syncingTasks||$('#calHome').hidden)return;
   syncingTasks=true;
-  const previous=S.items;
+  const previous=S.items,previousEvents=S.events,[start,end]=monthBounds();
   try{
-   const {items}=await workList();
-   if(previous===S.items&&S.tab==='calendar'&&!S.loading&&!dialog.open&&!document.hidden&&!$('#calHome').hidden)
-    calendar.syncDeadlines(items);
+   const [{items},events]=await Promise.all([workList(),scheduleList(U.shift(start,-7),U.shift(end,7)).catch(()=>previousEvents)]);
+   if(previous===S.items&&previousEvents===S.events&&S.tab==='calendar'&&!S.loading&&!dialog.open&&!document.hidden&&!$('#calHome').hidden){
+    const changed=JSON.stringify(events)!==JSON.stringify(previousEvents);
+    if(changed)S.events=events;
+    calendar.syncDeadlines(items,changed);
+   }
   }catch{/* 다음 갱신까지 마지막으로 확인한 목록을 유지한다. */}
   finally{syncingTasks=false;}
  },60000);

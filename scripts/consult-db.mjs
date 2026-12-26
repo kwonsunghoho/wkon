@@ -11,6 +11,7 @@ export async function consultations(){
  await f.db.exec('create table if not exists public.site_config(key text primary key, value jsonb)');
  await load('20261222143100_monc_staff_profiles');
  await load('20261222143200_monc_owner_staff_only');
+ await load('20261224073322_monc_calendar_access');
  await load('20261226055444_monc_consult_notes');
  const save=(i,p)=>f.post(i,'consult_save',{channel:'kakao',...p});
  const list=(i,p)=>f.post(i,'board',{desk:'consult',filter:'open',...p});

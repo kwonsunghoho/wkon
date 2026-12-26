@@ -82,6 +82,7 @@ begin
   info:=jsonb_strip_nulls(info||jsonb_build_object(field_name,nullif(trim(p->>field_name),'')));
  end loop;
  if moment is not null then
+  if not exists(select 1 from monc_access.active_staff s where s.id=owner_id and s.schedule) then raise exception 'consult_owner';end if;
   if moment !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$' then raise exception 'consult_time';end if;
   appointment:=moment::timestamp;
   if to_char(appointment,'YYYY-MM-DD"T"HH24:MI')<>moment then raise exception 'consult_time';end if;
@@ -148,10 +149,37 @@ begin
       else jsonb_build_object('contact',cc.display_name) end) || jsonb_build_object$new$);
  f:=replace(f,'and (q='''' or strpos(a.code,q)>0)',$new$and (q='' or strpos(a.code,q)>0 or strpos(upper(cc.display_name),q)>0)
     and (p->>'filter' is distinct from 'scheduled' or
-      (consult and cc.next_at is not null and a.counselor is null and not a.closed and a.sale_id is null))$new$);
+      (consult and cc.next_at is not null and a.counselor is null and not a.closed and a.sale_id is null))
+    and (p->>'appointment' is null or (consult and cc.assigned_to=actor and a.id::text=p->>'appointment'))$new$);
  f:=replace(f,'order by a.created_at desc limit 51','order by due nulls last,touched desc,a.id limit 51');
  f:=replace(f,'x.payload order by x.created_at desc','x.payload order by x.due nulls last,x.touched desc,x.id');
  execute f;
 end $patch$;
+
+-- 예약의 원본은 상담 한 건뿐이다. 공유 달력은 시간과 담당자만 읽고 담당자 본인만 상담을 연다.
+create function academy_private.consult_calendar(first_day date,last_day date) returns jsonb
+language sql stable set search_path='' as $$
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'date',cc.next_at::date,'start_time',to_char(cc.next_at,'HH24:MI'),'staff_ids',array[cc.assigned_to],
+   'category','상담','appointment',true,
+   'title',case when me.id=cc.assigned_to and monc_access.allowed('consult')
+      then cc.display_name||' 상담' else '상담 예약' end,
+   'target',case when me.id=cc.assigned_to and monc_access.allowed('consult') then a.id end
+  ) order by cc.next_at,cc.assigned_to,a.id),'[]'::jsonb)
+ from academy_private.consult_contacts cc
+ join academy_private.admissions a on a.id=cc.admission_id
+ join monc_access.active_staff me on me.member_id=auth.uid() and me.schedule
+ where cc.next_at>=first_day and cc.next_at<last_day+1 and not a.closed and a.counselor is null and a.sale_id is null
+$$;
+revoke all on function academy_private.consult_calendar(date,date) from public,anon,authenticated,service_role;
+do $calendar$
+declare f text:=replace(pg_get_functiondef('operations_private.dispatch(text,jsonb)'::regprocedure),chr(13),'');
+ anchor text:=$s$return jsonb_build_object('items',(select coalesce(jsonb_agg(to_jsonb(t) order by t.date,t.start_time,t.id),'[]') from operations_private.schedule t$s$;
+begin
+ if strpos(f,anchor)=0 or strpos(f,'elsif a=''schedule_list'' then')=0 then raise exception '일정 목록 기준 확인';end if;
+ execute replace(f,anchor,$s$return jsonb_build_object('appointments',case when p->'appointments'='true'::jsonb
+   then academy_private.consult_calendar((p->>'start')::date,(p->>'end')::date) else '[]'::jsonb end,
+   'items',(select coalesce(jsonb_agg(to_jsonb(t) order by t.date,t.start_time,t.id),'[]') from operations_private.schedule t$s$);
+end $calendar$;
 commit;
 notify pgrst,'reload schema';
