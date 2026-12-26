@@ -1,0 +1,111 @@
+/* 상담·등록 전용. 학원 운영의 공통 메뉴·버튼·입력 규격을 이어 쓴다. */
+.ac-desk[data-section=intake]:has(.cs) .ac-intro{display:none}
+#ctBody:has(.cs){scroll-margin-top:110px}
+.cs{--muted:#52657b;--rule:#dfe6ee;--brand:#1b3a6b;color:#182d46}
+.cs .ct-head{margin-bottom:18px}
+.cs .ct-head h2{margin:0;font-size:22px;line-height:1.4}
+.cs .ct-head button{flex-shrink:0}
+.cs-controls,.cs-tabs,.cs-step{display:flex;align-items:center;gap:8px}
+.cs-controls{justify-content:space-between;margin-bottom:12px;gap:16px}
+.cs-tabs{background:#eff3f8;padding:4px;border-radius:12px;gap:4px;flex-shrink:0}
+.cs-tabs button,.cs #ctSearch button,.cs button.cs-person,.cs-form [data-term=close]{background:none;border:none;box-shadow:none}
+.cs-tabs button{min-height:38px;min-width:66px;color:var(--muted);padding:8px 14px}
+.cs-tabs button[aria-pressed=true]{background:white;color:var(--brand);box-shadow:0 1px 4px #253e6526;font-weight:800}
+.cs #ctSearch{grid-template-columns:minmax(0,1fr) 44px;gap:0;margin:0;max-width:345px;flex:1;border:1px solid #95a5ba;border-radius:10px}
+.cs #ctSearch input{border:0;min-height:44px;font-size:16px;padding:8px 0 8px 14px;background:transparent}
+.cs #ctSearch button{display:grid;place-items:center;padding:0;color:var(--brand)}
+.cs-rows{list-style:none;margin:0;padding:0}
+.cs-row{display:grid;grid-template-columns:116px minmax(0,1fr) auto;align-items:center;border-top:1px solid var(--rule);padding:16px 0;gap:12px}
+.cs-rows .cs-badge{background:#f0f3f6;color:#445970;font-weight:700;padding:6px 9px;border-radius:8px;font-size:13px}
+.cs-rows .reserved{background:#e8f1ff;color:#1a5396;font-variant-numeric:tabular-nums}
+.cs-rows .late{background:#fff1e5;color:#93460d}
+.cs-rows .settled{background:#e5f6f0;color:#11644d}
+.cs .cs-person{padding:0;min-width:0;color:inherit;text-align:left;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;line-height:1.55;font-weight:400;overflow-wrap:anywhere}
+.cs-name{font-size:17px;letter-spacing:-.02em;font-weight:800}
+button.cs-person .cs-name:after{content:'›';color:#697f9a;margin-left:7px}
+button.cs-person:hover .cs-name{text-decoration:underline;text-underline-offset:3px}
+.cs-desc,.cs-preview{color:var(--muted);font-size:14px}
+.cs-preview,.cs-preview~.cs-desc{flex-basis:100%}
+.cs-preview{font-size:15px;color:#31485f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cs-step{justify-content:flex-end;flex-wrap:wrap}
+.cs-step button{padding:10px 14px;color:var(--brand);border-color:#a7b7cc}
+.cs-direct{display:inline-block;margin-top:10px;padding:12px 0;font-weight:700;font-size:14px}
+.cs-empty{padding:40px 0;text-align:center;color:var(--muted)}
+.cs .cs-meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin:-12px 0 12px}
+.cs-call{padding:6px 0;font-weight:700;text-underline-offset:3px}
+.cs-contact{font-size:14px;border-top:1px solid var(--rule)}
+.cs-contact summary{min-height:44px;color:#445970}
+.cs-contact small{display:block;margin:12px 0 0;color:var(--muted);font-size:13px}
+.cs-contact .cs-choice{margin-top:14px}
+.cs-reminder{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px 7px 14px;border-radius:10px;background:#edf4ff;color:#1a467a;font-size:15px}
+.cs-reminder button{padding:6px 10px;flex-shrink:0;min-height:38px}
+.cs-grid{display:grid;gap:32px;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.cs-grid.cs-new{display:block}
+#ctBody:has(.cs-new){max-width:736px;margin-inline:auto}
+#ctForm.cs-form{display:grid;align-content:start;gap:18px;max-width:660px}
+.cs .cs-form label,.cs .cs-form legend{font-size:14px;color:#233d58;font-weight:700;margin:0;min-width:0}
+.cs-form em{font-style:normal;color:#205398;font-size:12px}
+.cs-pair,.cs-assignee{display:grid;align-items:end;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cs-assignee{grid-template-columns:minmax(0,1fr) auto;margin:12px 0 8px}
+.cs-assignee button{padding-inline:12px;min-height:48px}
+.cs .cs-form textarea{margin:7px 0 0;min-height:80px;line-height:1.5;display:block}
+.cs-form input,.cs-form select,.cs-form textarea{border-color:#91a3b8;max-width:100%}
+.cs-form input[type=datetime-local]{appearance:none;min-width:0;text-align:left}
+.cs-form input[type=datetime-local]::-webkit-date-and-time-value{text-align:left}
+.cs-choice{margin:0;padding:0;border:none;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cs-choice legend{padding:0 0 7px}
+.cs-choice label{position:relative;cursor:pointer}
+#ctForm .cs-choice input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;min-height:0}
+.cs-choice span{display:grid;place-items:center;min-height:44px;border:1px solid #a8b8ca;border-radius:8px;color:var(--muted)}
+.cs-choice input:checked+span{background:#edf4ff;color:var(--brand);border-color:var(--brand);font-weight:800}
+.cs-choice input:focus-visible+span{outline:3px solid var(--brand);outline-offset:3px}
+.cs-schedule{border-block:1px solid var(--rule);padding:2px 0;font-size:15px}
+.cs-extra{font-size:15px;border-bottom:1px solid var(--rule)}
+.cs-schedule+.cs-extra{margin-top:-18px}
+.cs-extra .cs-pair{margin:2px 0 16px}
+.cs-extra .cs-pair label:last-child{grid-column:1/-1}
+.cs-schedule summary{min-height:46px}
+.cs summary::-webkit-details-marker{display:none}
+#ctForm label.cs-likely{display:flex;justify-content:space-between;align-items:center}
+#ctForm .cs-likely select{margin:0;width:46%;max-width:200px;min-height:44px;font-size:16px}
+.cs-form #ctSubmit{min-height:48px;font-size:16px}
+.cs-form [data-term=close]{color:#834338;margin-top:-10px}
+.cs-log{border-left:1px solid var(--rule);padding-left:28px;min-width:0}
+.cs-log h3{font-size:16px;margin:0 0 14px}
+.cs-log article{padding:14px 0;border-top:1px solid var(--rule);font-size:14px}
+.cs-log article:first-of-type{border:0;padding-top:0}
+.cs-log time,.cs-log article span{font-size:13px;color:var(--muted);margin-left:6px}
+.cs-log article span{display:block;margin:6px 0 0}
+.cs-log p{margin:6px 0 0;white-space:pre-wrap;line-height:1.6;font-size:15px}
+.cs>.cs-log{border-left:0;padding-left:0}
+@media(max-width:850px){
+ .cs-grid{grid-template-columns:1fr;gap:20px}
+ .cs-log{padding:20px 0 0;border-top:1px solid var(--rule);border-left:0}
+ .cs-row{grid-template-columns:104px minmax(0,1fr) auto}
+ .cs-step{max-width:110px}
+}
+@media(max-width:650px){
+ .cs .ct-head{margin-bottom:14px}
+ .cs .ct-head h2{font-size:20px}
+ .cs-controls{display:grid;grid-template-columns:1fr;gap:10px}
+ .cs-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+ .cs-tabs button{padding:8px;min-width:0}
+ .cs #ctSearch{max-width:none}
+ .cs-row{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:12px 0}
+ .cs .cs-person{grid-column:1/-1;grid-row:2;gap:3px 8px}
+ .cs-desc{font-size:13px}
+ .cs .cs-step{max-width:none;gap:8px}
+ .cs-step button{min-height:36px;font-size:13px;padding:5px 10px}
+ .cs .cs-badge{padding:5px 8px}
+ #ctForm.cs-form{gap:12px}
+ .cs-schedule+.cs-extra{margin-top:-12px}
+ .cs-pair{grid-template-columns:1fr;gap:14px}
+ .cs-choice{gap:6px}
+ .cs-choice span{font-size:13px}
+ .cs-name{font-size:17px}
+ .cs-preview{font-size:14px}
+}
+@media(max-width:360px){
+ .cs-step{grid-column:1/-1;grid-row:3}
+ .cs-choice{grid-template-columns:1fr 1fr}
+}

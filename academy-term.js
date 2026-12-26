@@ -84,6 +84,7 @@
   const channels={naver:'네이버',kakao:'카카오톡',visit:'방문',etc:'기타'};
   const roles={card:'카드',transfer:'계좌이체',consult:'상담',refund:'환불'};
   const status=(text,error=false)=>{notice.className=error?'ac-notice ac-error':'ac-notice';notice.textContent=text;};
+  Object.assign(messages,{consult_unchanged:'새 메모를 적거나 정보를 바꾼 후 저장해 주세요.',consult_phone:'연락처는 숫자 8~15자리로 입력해 주세요.',consult_time:'예약 날짜와 시간을 확인해 주세요.',consult_owner:'담당자의 상담 권한이 변경되었습니다. 목록을 다시 열어 주세요.',consult_invalid:'이름과 상담 내용을 확인해 주세요.'});
   function wrap(fn){
    return async e=>{
     if(e?.type==='submit')e.preventDefault();
@@ -112,7 +113,7 @@
   async function load(){
    const v=++version;
    if(tab==='guide'&&guide){await guide.open();return;}
-   const result=await apiCall('board',tab==='term'?{...filters,show_names:true,direct_books:true}:filters);
+   const result=await apiCall('board',tab==='term'?{show_names:true,direct_books:true,filter:'open'}:{...filters,desk:'consult'});
    if(v!==version)return;
    state=result;
    state.teachers??=[];
@@ -129,9 +130,18 @@
    if(a==='create'&&!draft?.skip)$('ctPlan')?.draft?.drop();
    if(a==='inquiry'||a==='final')$('ctForm')?.draft?.drop();
    if(a==='create'){selected=res.course_id;if(res.practice?.count)ok='반을 개설하고 매일 과제 '+res.practice.count+'건을 자동 배정했습니다.';await reload();mode('term');}
-   if(a==='inquiry'){filters={offset:0,query:'',filter:'open'};}
+   if(a==='inquiry'||(a==='consult_save'&&!p.id)){filters={offset:0,query:'',filter:'open'};}
    if(a==='paid')filters={offset:0,query:p.code,filter:'all'};
-   await finish();status(ok);notice.scrollIntoView({block:'nearest'});
+   if(a==='consult_save'){
+    // 기록은 이미 저장됐다. 목록 갱신 실패를 재접수로 이어지지 않게 한다.
+    box.replaceChildren();
+    try{await finish();}
+    catch{
+     box.innerHTML=btn('목록 다시 열기','refresh');
+     status('상담은 저장됐습니다. 목록만 다시 열어 주세요.',true);return;
+    }
+   }else await finish();
+   status(ok);notice.scrollIntoView({block:'nearest'});
   }
   const shortDay=d=>Number(d.slice(5,7))+'월 '+Number(d.slice(8,10))+'일';
   function picker(t){
@@ -249,6 +259,9 @@
    target.scrollIntoView({block:'start'});
   }
   function cases(){
+   if(state.consult_ready&&consult){
+    return consult.list(state,filters,async f=>{filters=f;await load();});
+   }
    const link=state.simple&&(state.manage_roster??state.register)?'<p class="rs-info">이미 결제한 정규반 학생은 <a href="#term">반별 명단 → 학생 추가</a>에서 바로 등록하세요.</p>':'';
    const row=x=>{
     const step=x.closed?'종료':x.refunded?'전액 환불':x.partial?'부분 환불':x.paid?'등록 완료':x.registered?roles[x.method]+' 확인':x.final?'반 배정':'상담 중';
@@ -311,9 +324,12 @@
    }
    if(k==='refund'||k==='paid')body+=`<label>${k==='paid'?'결제':'이번 환불'} 금액 · 원<input name="amount" required type="number" min="1" max="${x.balance||1000000000}"></label>`;
    if(k==='close'){body=caption('등록하지 않은 상담을 종료합니다. 전체 내역에 기록이 남습니다.');cta='상담 종료';done='상담을 종료했습니다.';}
-   box.innerHTML=start+`<form id="ctForm">${x?caption([x.code,x.course,x.final?courseLabel(x):'',x.final?'최종 상담 '+x.final:''].filter(Boolean).join(' · ')):''}${body}
+   box.innerHTML=start+`<form id="ctForm">${x?caption([x.contact,x.code,x.course,x.final?courseLabel(x):'',x.final?'최종 상담 '+x.final:''].filter(Boolean).join(' · ')):''}${body}
     <div class="ac-actions"><button class="ac-primary" id="ctSubmit">${cta}</button></div></form>`;
-   if(k==='assign')$('ctFind').oninput=()=>{$('ctMember').innerHTML='<option value="">다시 검색해 주세요</option>';};
+   if(k==='assign'){
+    $('ctFind').value=x.contact||'';
+    $('ctFind').oninput=()=>{$('ctMember').innerHTML='<option value="">다시 검색해 주세요</option>';};
+   }
    if(k==='inquiry'||k==='final')window.MoncDraft?.bind($('ctForm'),k+(x?':'+x.id+':'+x.revision:''));
    $('ctForm').onsubmit=wrap(async e=>{
     const data=Object.fromEntries(new FormData(e.target));
@@ -341,7 +357,7 @@
    }
    if(tab){
     if(tab==='term'&&p.cached&&p.reload){p.cached=false;}
-    if(same&&state&&tab!=='guide'&&p.cached){paint();return;}
+    if(same&&state&&tab!=='guide'&&tab!=='intake'&&p.cached){paint();return;}
     box.innerHTML=caption('불러오는 중…');await load();
    }else{
     const chosen=p.course||(state?.terms?.some(t=>t.course_id===selected&&t.teach)?selected:null);
@@ -352,6 +368,7 @@
   }
   async function change(view,course){
    if(!allowed(view)||view===tab&&!page.child)return;
+   if(page.confirmLeave&&!page.confirmLeave())return;
    if(tab==='guide'&&!guide.leave())return;
    const p=remember(view);p.course=course;
    await renderPage(p);
@@ -400,6 +417,13 @@
    book(reopen){page.reopenBook=reopen;},
    back(key){if(page.child!==key)return false;back();return true;}
   };
+  const consult=window.MONC_CONSULT?.({box,btn,esc,choices,wrap,save,apiCall,today,channels,roles,courseLabel});
+  async function lookup(){
+   const query=$('ctFind').value.trim();if(query.length<2){status('두 글자 이상 입력해 주세요.',true);return;}
+   const {items}=await api('members',{query});
+   if($('ctFind').value.trim()!==query)return;
+   $('ctMember').innerHTML=choices([['',items.length?'이름과 이메일을 확인해 주세요':'일치하는 회원이 없습니다'],...items.map(m=>[m.id,m.name+' · '+m.email])]);
+  }
   const act=wrap(async e=>{
    const b=e.target.closest('[data-term]');if(!b)return;
    const {term:k,id}=b.dataset;
@@ -416,6 +440,7 @@
     if(k!=='feedback')detail(k);
    }
    else if(k==='back')back();
+   else if(k==='refresh')await load();
    else if(k==='pause'){
     const t=selectedTerm();
     box.innerHTML='<header class="ct-head"><h2>휴강 일정 변경</h2>'+btn('취소','back')+'</header>'+caption(t.title+' · 휴강할 수업을 선택하세요. 개강일은 유지됩니다.')+
@@ -426,12 +451,21 @@
    else if(k==='skip'){const t=selectedTerm();await preview({course_id:t.course_id,revision:t.revision,skip:$('ctPause').value});}
    else if(k==='confirm'&&draft)await save('create',draft,draft.skip?'휴강을 반영했습니다.':'수업과 팀 일정을 등록했습니다.');
    else if(k==='next'||k==='prev'){filters.offset+=k==='next'?50:-50;await load();}
-   else if(k==='lookup'){
-    const query=$('ctFind').value.trim();if(query.length<2){status('두 글자 이상 입력해 주세요.',true);return;}
-    const {items}=await api('members',{query});
-    if($('ctFind').value.trim()!==query)return;
-    $('ctMember').innerHTML=choices([['',items.length?'이름과 이메일을 확인해 주세요':'일치하는 회원이 없습니다'],...items.map(m=>[m.id,m.name+' · '+m.email])]);
-   }else{form(k,state.cases.find(x=>x.id===id));detail(k);}
+   else if(k==='lookup')await lookup();
+   else if(consult&&state.consult_ready&&(k==='inquiry'||k==='record')){
+    const x=state.cases.find(c=>c.id===id);
+    if(k==='record'&&!x)throw Error('stale_case');
+    const leave=await consult.editor(state,x);
+    const entry=detail(k);
+    entry.confirmLeave=entry.leave=leave;
+    box.querySelector('h2').focus({preventScroll:true});
+    box.scrollIntoView({block:'start'});
+   }else{
+    if(k==='close'&&page.confirmLeave&&!page.confirmLeave())return;
+    const x=state.cases.find(c=>c.id===id);
+    form(k,x);detail(k);
+    if(k==='assign'&&$('ctFind')&&x.contact?.trim().length>=2)await lookup();
+   }
   });
   box.onclick=e=>{if(e.target.closest("[data-term]"))act(e);};
   const regular=window.MONC_REGULAR?.({api,box,esc,day,btn,wrap,save,load:finish,status,change});
