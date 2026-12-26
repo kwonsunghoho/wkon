@@ -686,3 +686,51 @@ form[data-monstudy] .ca-category[hidden]{display:none}
 .cm-study-choice>svg{width:16px;height:16px;color:#607795}
 .cm-choice-back{display:block;background:none;border:0;color:#244978;padding:0;min-height:44px;margin:-10px 0 8px;font-size:14px;font-weight:600;cursor:pointer}
 @media(max-width:380px){.cm-study-choice{gap:10px;padding:17px 12px}}
+
+
+/* 몬스터디 다음 기수와 신청 일정 */
+.cm-month {margin:0 0 22px; border:1px solid #d6e0ef; border-radius:16px; background:#fff; color:#182f51; overflow:hidden}
+.cm-month summary {display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;padding:18px 22px;cursor:pointer}
+.cm-month summary::-webkit-details-marker{display:none}
+.cm-month summary::after{content:"";width:8px;height:8px;transform:rotate(45deg);border:solid #1b3a6b;border-width:0 2px 2px 0;margin:0 4px 5px}
+.cm-month[open] summary::after{transform:rotate(225deg);margin:6px 4px 0}
+.cm-month summary>div{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.cm-month summary strong{font-size:20px;letter-spacing:-.04em}
+.cm-month summary span{font-size:14px;color:#244e88;font-weight:650;line-height:1.5}
+.cm-month-content{padding:0 22px 18px}
+.cm-month-content>p,.cm-month-dates small{font-size:13px;color:#53657b;line-height:1.6;word-break:keep-all;margin:0}
+.cm-month-content>p.cm-month-hint{margin-bottom:6px;color:#234f8a}
+.cm-month ul{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0;padding:0;border-block:1px solid #e6ebf2}
+.cm-month li{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:16px 0}
+.cm-month li strong,.cm-month li span{display:block;line-height:1.6}
+.cm-month li strong{font-size:16px}
+.cm-month li span{font-size:14px;color:#516581}
+.cm-month-admin{display:flex;margin-top:14px}
+.cm-month .cm-btn-ghost,.cm-hour-option .cm-btn-ghost{padding:8px 12px;min-height:44px;font-size:14px}
+.cm-month-dates{display:grid;gap:5px;border-top:1px solid #e3e9f2;padding:14px 0 8px;margin:14px 0 0;font-size:14px;line-height:1.5;color:#465d79}
+.cm-month-dates span{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;column-gap:8px}
+.cm-month-dates b{font-weight:650;color:#1b3a6b}
+.cm-hour-list{margin:18px 0 0;padding:0;border:0;min-width:0}
+.cm-hour-list legend{font-size:15px;font-weight:700;color:#1b3a6b;padding:0;margin-bottom:8px}
+.cm-hour-option,.cm-hour-new,.cm-hour-vote label,.cm-hour-option label{display:flex;align-items:center;gap:10px;min-height:48px}
+.cm-hour-option{border-top:1px solid #e6ebf2;padding:6px 0}
+.cm-hour-option label,.cm-hour-vote label{flex:1;cursor:pointer;font-size:16px;font-weight:650}
+.cm-hour-option span{font-size:14px;color:#405a7e}
+.cm-hour-new,.cm-hour-vote{margin:12px 0 18px}
+.cm-hour-new[hidden],.cm-hour-final[hidden]{display:none!important}
+.cm-hour-final{padding:14px 0;border-top:1px solid #dbe3f0}
+.cm-hour-new input{min-width:0;flex:1;padding:10px;background:white;border:1px solid #cad6e5;border-radius:10px;font:inherit;min-height:46px}
+.cm-hour-vote{display:grid;gap:8px}
+.cm-hour-vote label{padding:10px 16px;border:1px solid #dbe3f0;border-radius:12px}
+.cm-hour-vote label:has(:checked){background:#eff5ff;border-color:#1b3a6b;color:#1b3a6b}
+.cm-hour-vote input,.cm-hour-option input{accent-color:#1b3a6b;width:20px;height:20px}
+@media(max-width:760px){
+  .cm-month summary{padding:16px}
+  .cm-month summary>div{flex-direction:column;align-items:flex-start;gap:4px}
+  .cm-month-content{padding:0 16px 16px}
+  .cm-month ul{display:block;margin:12px 0}
+  .cm-month li{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;padding:12px 0}
+  .cm-month li+li{border-top:1px solid #e6ebf2}
+  .cm-month li strong{font-size:15px}
+  .cm-month .cm-btn-ghost{padding:8px 10px;font-size:13px}
+}
