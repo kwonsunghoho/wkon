@@ -2,6 +2,24 @@
 const cohort = {challenge:'voice',round:13};
 const courseId='expression-advanced';
 
+// 일반 챌린지와 같은 구간 요청을 사용한다. 등록이 막혀도 기존 재생은 유지한다.
+async function prepareRanges(){
+  try{
+    const sw=navigator.serviceWorker;
+    if(!sw || sw.controller || !location.pathname.endsWith('/academy.html'))return;
+    await new Promise(resolve=>{
+      const finish=()=>{
+        clearTimeout(timer);
+        sw.removeEventListener('controllerchange',finish);
+        resolve();
+      };
+      const timer=setTimeout(finish,2000);
+      sw.addEventListener('controllerchange',finish);
+      sw.register('challenge-mission-sw.js',{scope:'academy.html'}).catch(finish);
+    });
+  }catch{ /* 비공개 모드 등에서 구간 요청을 지원하지 않을 수 있다. */ }
+}
+
 function advancedDays(data){
   // 원더몬크 심화 과제와 같은 구간이다. 9일차와 10일차는 하나의 모의촬영 챕터를 공유한다.
   if(!data?.ok || data.course?.id!==courseId)throw Error('missing course');
@@ -56,6 +74,7 @@ async function previewURL(kind,item){
 export function practiceLesson(host, taskId, kind) {
   const name={voice:'보신각',expression:'영합각',advanced:'영합각 심화'}[kind];
   if(!name)throw Error('unknown lesson');
+  const ranges=kind==='advanced'?null:prepareRanges();
   const key='wonder-'+kind+'-day:'+taskId;
   let day=1, dead=false, chapter, recording=false;
   try { day=Number(sessionStorage.getItem(key))||1; } catch {}
@@ -110,7 +129,7 @@ export function practiceLesson(host, taskId, kind) {
     const full=btn.hasAttribute('data-chapter-full')?btn.dataset.mode!=='full':btn.dataset.chapterPlay==='full';
     await ChallengeChapter.play(btn.closest('.chapter-player'),current,{
       full,resume:btn.dataset.resume?Number(btn.dataset.resume):undefined,
-      loadURL:()=>previewURL(kind,current)
+      loadURL:async()=>{const [url]=await Promise.all([previewURL(kind,current),ranges]);return url;}
     });
     if(!dead && current.day===day)fullLabel(current);
   };

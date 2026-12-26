@@ -5,6 +5,15 @@ const origin='https://lessons.test',out=process.env.INTRO_OUT;
 function session(){
   const mode=new URLSearchParams(location.search).get('task');
   const admin=!mode.startsWith('student'),advanced=mode.includes('advanced'),saved=mode==='advanced-saved';
+  window.rangeScopes=[];
+  // 외부 서비스 워커 없이 최초 활성화와 등록 차단을 각각 재현한다.
+  const sw=new EventTarget();
+  sw.register=async (script,{scope})=>{
+    rangeScopes.push([script,scope]);
+    if(mode==='expression-partial')throw Error('등록 차단');
+    setTimeout(()=>{sw.controller={};sw.dispatchEvent(new Event('controllerchange'));},100);
+  };
+  Object.defineProperty(navigator,'serviceWorker',{value:sw});
   const task={id:mode,course_id:'course',due_at:'2027-01-08T14:59:59Z',
     title:advanced?'3분 실전 영상면접':'영합각 · 글 제출',kind:advanced?'video':'text',
     prompt:advanced?'두 문항에 3분 안에 답해 보세요.':'연습할 답변을 작성해 보세요.',fullbody:advanced};
@@ -146,6 +155,7 @@ function session(){
     assert.equal(await page.inputValue('#acSource'),'내 답변입니다.');
     await play.click();await playing(4);assert.equal(await page.evaluate(()=>submits),1);
     await go('expression-partial');await expectDays(false);
+    assert.deepEqual(await page.evaluate(()=>rangeScopes),[['challenge-mission-sw.js','academy.html']]);
     await select.selectOption('4');await page.fill('#acBody','작성 중인 글입니다.');
     await page.evaluate(()=>{window.complete=true;window.dispatchEvent(new Event('focus'));});
     await select.locator('option[value="10"]').waitFor({state:'attached'});
@@ -156,6 +166,7 @@ function session(){
     await select.selectOption('6');await play.click();await playing(1);
     assert.deepEqual(await page.evaluate(()=>plays.map(p=>p.week_no)),[2]);
     await go('expression-complete');await expectDays(false,10);
+    assert.deepEqual(await page.evaluate(()=>rangeScopes),[['challenge-mission-sw.js','academy.html']]);
     for(let day=5;day<=10;day++){
       await select.selectOption(String(day));await play.click();await playing((day-1)%5+1);
     }
@@ -164,6 +175,7 @@ function session(){
     await panel.getByText('다시 시도',{exact:true}).click();await expectDays(false);
 
     await go('advanced');await expectDays(true);
+    assert.deepEqual(await page.evaluate(()=>rangeScopes),[]);
     assert.deepEqual(await page.evaluate(()=>[catalog,plays]),[['online-course'],[]]);
     await preview('advanced');
     await select.selectOption('5');await play.click();await playing(5);
@@ -196,6 +208,7 @@ function session(){
       if(mode==='student-linked')assert.equal(await page.locator('a[href="challenge-mission.html?id=linked-day-3"]').count(),1);
       if(mode==='student-advanced')assert.match(await page.locator('.wa-lesson a').getAttribute('href'),/enrollment=en&lesson=regular&at=40/);
       assert.deepEqual(await page.evaluate(()=>[catalog,plays]),[[],[]]);
+      assert.deepEqual(await page.evaluate(()=>rangeScopes),[]);
     }
     assert.deepEqual(errors,[]);
     console.log('영합각 1~5일·완성 후 6~10일 자동 추가·글 유지와 제출·재생 복구, 심화 1~10일·상하편·촬영 시 정지·제출 후 복습, 학생 권한 분리 통과');

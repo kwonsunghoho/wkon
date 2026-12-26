@@ -198,7 +198,7 @@
     const slot=$('wvLesson');
     if(!slot||!kind)return;
     slot.textContent='영상을 불러오고 있어요.';
-    import('./wonder-voice.js?v=20261226-lessons').then(({practiceLesson})=>{
+    import('./wonder-voice.js?v=20261226-ranges').then(({practiceLesson})=>{
       if(!slot.isConnected||$('acEditor').hidden)return;
       testLesson=practiceLesson(slot,id,kind);
       if(requestingMic||recorder)testLesson.recording(true);
