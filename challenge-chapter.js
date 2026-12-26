@@ -86,7 +86,8 @@ window.ChallengeChapter = (() => {
     listen('loadedmetadata',()=>{
       if (turn!==ticket) return;
       if (Number.isFinite(video.duration)) {
-        if (!full && (start >= video.duration || (!c.preview && end > video.duration+.5))) {
+        // 챕터는 정수 초로 저장한다. 마지막 소수 초를 올린 경우만 실제 끝에서 자른다.
+        if (!full && (start >= video.duration || (!c.preview && end > Math.ceil(video.duration)))) {
           again('설정한 챕터 시간이 영상 길이를 벗어났어요. 운영자에게 알려 주세요.','다시 시도'); return;
         }
         end = Math.min(end,video.duration);

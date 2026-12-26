@@ -14,6 +14,10 @@ function session(){
     setTimeout(()=>{sw.controller={};sw.dispatchEvent(new Event('controllerchange'));},100);
   };
   Object.defineProperty(navigator,'serviceWorker',{value:sw});
+  // 공통 자료의 정수 종료 초가 영상보다 0.9초 길 때와 한 초 이상 잘못된 경우를 구분한다.
+  if(mode==='expression-end'||mode==='expression-outside'){
+    Object.defineProperty(HTMLVideoElement.prototype,'duration',{get:()=>mode==='expression-end'?7.1:7});
+  }
   const task={id:mode,course_id:'course',due_at:'2027-01-08T14:59:59Z',
     title:advanced?'3분 실전 영상면접':'영합각 · 글 제출',kind:advanced?'video':'text',
     prompt:advanced?'두 문항에 3분 안에 답해 보세요.':'연습할 답변을 작성해 보세요.',fullbody:advanced};
@@ -68,6 +72,8 @@ function session(){
           (b.week_no===1||window.complete&&b.week_no===2);
       if(!admin||!valid)throw Error('강의 재생 범위');
       if(window.failPlay){window.failPlay=false;return {error:true};}
+      if(mode==='expression-complete')return {data:{ok:true,url:location.origin+'/sample.mp4?test='+plays.length,
+        urlExpiresAt:new Date(Date.now()+600000).toISOString()}};
       return {data:{ok:true,url:location.origin+'/sample.mp4'}};
     }}
   }};
@@ -169,8 +175,19 @@ function session(){
     assert.deepEqual(await page.evaluate(()=>rangeScopes),[['challenge-mission-sw.js','academy.html']]);
     for(let day=5;day<=10;day++){
       await select.selectOption(String(day));await play.click();await playing((day-1)%5+1);
+      assert.equal(await panel.locator('video').evaluate(v=>new URL(v.src).searchParams.get('test')),day===5?'1':'2');
     }
     assert.deepEqual(await page.evaluate(()=>plays.map(p=>p.week_no)),[1,2,2,2,2,2]);
+    await select.selectOption('8');await page.evaluate(()=>{window.failPlay=true;});await play.click();
+    await panel.getByText('다시 시도',{exact:true}).waitFor();
+    assert.equal(await panel.locator('video').count(),0);
+    await go('expression-end');await expectDays(false);
+    await select.selectOption('5');await play.click();await playing(5);
+    await panel.getByText('챕터 다시 보기',{exact:true}).waitFor();
+    await go('expression-outside');await expectDays(false);
+    await select.selectOption('5');await play.click();
+    await panel.getByText(/설정한 챕터 시간이 영상 길이를 벗어났어요/).waitFor();
+    assert.equal(await panel.locator('video').count(),0);
     await go('expression-error');assert(await page.isEnabled('#acSubmit'));
     await panel.getByText('다시 시도',{exact:true}).click();await expectDays(false);
 

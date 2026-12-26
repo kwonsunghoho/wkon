@@ -62,12 +62,19 @@ async function readDays(kind){
   });
 }
 
-async function previewURL(kind,item){
+async function previewURL(kind,item,weekly,retry){
   const body=kind==='advanced'?{action:'admin-preview',courseId,lessonId:item.lessonId,kind:'video'}:
     kind==='expression'?{action:'curriculum-preview',challenge:'expression',week_no:item.week}:
     {action:'admin-preview',...cohort,week_no:item.week};
   const {data,error}=await MONC.sb.functions.invoke(kind==='advanced'?'online-course':'challenge-week-video',{body});
   if(error||!data?.ok||!data.url)throw Error('video unavailable');
+  if(kind==='advanced')return data.url;
+  // 일차를 바꿀 때도 권한을 매번 확인한다. 같은 원본에 한해 유효한 주소를 유지해
+  // 서버가 매번 큰 파일 전체를 다시 준비하지 않도록 한다. 재연결은 새 주소를 쓴다.
+  const source=new URL(data.url), previous=weekly.get(item.week);
+  const file=source.origin+source.pathname;
+  if(!retry && previous?.file===file && previous.expires>Date.now()+120000)return previous.url;
+  weekly.set(item.week,{file,url:data.url,expires:Date.parse(data.urlExpiresAt)});
   return data.url;
 }
 
@@ -75,6 +82,7 @@ export function practiceLesson(host, taskId, kind) {
   const name={voice:'보신각',expression:'영합각',advanced:'영합각 심화'}[kind];
   if(!name)throw Error('unknown lesson');
   const ranges=kind==='advanced'?null:prepareRanges();
+  const weekly=new Map();
   const key='wonder-'+kind+'-day:'+taskId;
   let day=1, dead=false, chapter, recording=false;
   try { day=Number(sessionStorage.getItem(key))||1; } catch {}
@@ -127,9 +135,14 @@ export function practiceLesson(host, taskId, kind) {
       if(!host.contains(el))el.pause();
     });
     const full=btn.hasAttribute('data-chapter-full')?btn.dataset.mode!=='full':btn.dataset.chapterPlay==='full';
+    let retry=btn.dataset.resume!==undefined;
     await ChallengeChapter.play(btn.closest('.chapter-player'),current,{
       full,resume:btn.dataset.resume?Number(btn.dataset.resume):undefined,
-      loadURL:async()=>{const [url]=await Promise.all([previewURL(kind,current),ranges]);return url;}
+      loadURL:async()=>{
+        const [url]=await Promise.all([previewURL(kind,current,weekly,retry),ranges]);
+        retry=true;
+        return url;
+      }
     });
     if(!dead && current.day===day)fullLabel(current);
   };
@@ -159,7 +172,7 @@ export function practiceLesson(host, taskId, kind) {
     note.textContent='영상을 불러오고 있어요.';
     try{
       const [,result]=await Promise.all([
-        import('./challenge-chapter.js?v=20261128-preview54'),
+        import('./challenge-chapter.js?v=20261226-end'),
         readDays(kind)
       ]);
       if(dead)return;
@@ -184,6 +197,6 @@ export function practiceLesson(host, taskId, kind) {
   return {
     recording(value){recording=value;show();},
     stop(){if(body.querySelector('video,iframe,button[data-chapter-play]:disabled'))show();},
-    dispose(){dead=true;stopRefresh();select.onchange=body.onclick=null;window.ChallengeChapter?.close();}
+    dispose(){dead=true;weekly.clear();stopRefresh();select.onchange=body.onclick=null;window.ChallengeChapter?.close();}
   };
 }
