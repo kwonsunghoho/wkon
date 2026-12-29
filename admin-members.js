@@ -168,11 +168,12 @@ const roster = (() => {
     const label=active?'재학생 해제':record?.status==='pending'?'재학생 승인':'재학생 등록';
     return {phone,record,active,label};
   }
-  function accessButton(m) {
+  function accessButton(m,inline=false) {
     const state=accessState(m);
     if (!state) return '';
     if (state.blocked) return '<span class="mr-ineligible">'+state.blocked+'</span>';
-    const until=state.active?'<time>'+esc(state.record.valid_until)+'까지</time>':'';
+    const until=!state.active ? '' : studentTable&&inline ? periodInfo(m)
+      : '<time>'+esc(state.record.valid_until)+'까지</time>';
     return until+'<button type="button" class="mr-access-btn'+(state.active?' is-active':'')+'" data-access="'+esc(m.id)+'" aria-label="'+esc(m.name||'회원')+' '+state.label+'">'+state.label+'</button>';
   }
   function sixMonths() {
@@ -194,7 +195,7 @@ const roster = (() => {
     $('mrAccessUntil').min=today();
     $('mrAccessUntil').value=sixMonths();
     $('mrAccessText').textContent=active
-      ? '기존 종료일('+record.valid_until+')을 지우고 지금 재학생 혜택을 종료합니다. 회원 계정과 반 배정, 신청·결제 기록은 그대로 남습니다.'
+      ? '기존 혜택 만료일('+record.valid_until+')을 지우고 지금 재학생 혜택을 종료합니다. 회원 계정과 반 배정, 신청·결제 기록은 그대로 남습니다.'
       : '선택한 날짜까지 재학생 혜택을 적용합니다. 정규반 배정은 별도입니다.';
     $('mrAccessSave').textContent=active?'해제하기':record?.status==='pending'?'승인하기':'등록하기';
     $('mrAccessSave').classList.toggle('end',active);
@@ -256,6 +257,137 @@ const roster = (() => {
     }
   };
 
+  // 수강 종료일은 혜택 기한과 분리한다. 연결이 없는 학생에게 임의의 수강 기간을 만들지 않는다.
+  let periods=null, periodError=false, periodFilter='all', studentTable=false, otherSort='seen', studentSort='expiry';
+  const periodLabels={ended:'수강 종료',unknown:'확인 필요',active:'수강 중',upcoming:'개강 전'};
+  const expiryBar=$('mrExpiryBar'), sort=$('mrSort'), bulkEnd=$('mrEndSelected');
+  async function loadPeriods() {
+    periods=null;
+    periodError=false;
+    try {
+      const {data,error}=await sb().rpc('admin_student_expiry',{p_action:'list'});
+      if(error||!data||typeof data!=='object'||Array.isArray(data))throw Error();
+      periods=data;
+    } catch {periodError=true;}
+  }
+  function period(m) {
+    const row=periods?.[m.id],state=accessState(m);
+    return state?.active && row && row.phone===state.phone && row.until===state.record.valid_until &&
+      periodLabels[row.state] ? row : null;
+  }
+  function periodInfo(m) {
+    const row=period(m);
+    if(!row)return '<span class="mr-ineligible">'+(periods?'계정 확인':periodError?'조회 실패':'조회 중')+'</span>';
+    return '<span class="mr-period '+row.state+'"><b>'+periodLabels[row.state]+'</b>'+
+      (row.end?'<time>수강 '+esc(row.end)+'</time>':'<span>수강 종료일 미등록</span>')+
+      '<time>혜택 '+esc(row.until)+'</time></span>';
+  }
+  function periodList(list,on) {
+    if(studentTable!==on) {
+      selected.clear();
+      if(on){
+        otherSort=sort.value;
+        sort.add(new Option('수강 종료순','expiry'),0);
+        sort.value=studentSort;
+      }else{
+        studentSort=sort.value;
+        sort.querySelector('[value=expiry]').remove();
+        sort.value=otherSort;
+        periodFilter='all';
+      }
+      studentTable=on;
+    }
+    root.classList.toggle('mr-expiry',on);
+    expiryBar.hidden=!on;
+    if(!on)return list;
+    if(!periods||api.studentError)periodFilter='all';
+    const buckets={all:list,ended:[],known:[],unknown:[]};
+    for(const m of list){
+      const state=period(m)?.state;
+      buckets[state==='ended'?'ended':state==='active'||state==='upcoming'?'known':'unknown'].push(m);
+    }
+    for(const btn of expiryBar.querySelectorAll('[data-period]')){
+      const key=btn.dataset.period;
+      btn.disabled=key!=='all'&&(!periods||api.studentError);
+      btn.setAttribute('aria-pressed',String(key===periodFilter));
+      btn.querySelector('b').textContent=btn.disabled?'–':num(buckets[key].length);
+    }
+    const result=buckets[periodFilter];
+    if(sort.value==='expiry')result.sort((a,b)=>{
+      const x=period(a),y=period(b);
+      return (x?.end||'9999-12-31').localeCompare(y?.end||'9999-12-31') ||
+        (x?.until||'').localeCompare(y?.until||'') || (a.name||'').localeCompare(b.name||'','ko');
+    });
+    return result;
+  }
+  expiryBar.onclick=e=>{
+    const key=e.target.closest('[data-period]')?.dataset.period;
+    if(key){periodFilter=key;selected.clear();mReset();}
+  };
+  function chosenPeriods(){
+    const rows=members.filter(m=>selected.has(m.id)).map(m=>({m,row:period(m)}));
+    return rows.length===selected.size && rows.every(x=>x.row)?rows:[];
+  }
+  function syncEnd(){
+    bulkEnd.hidden=!studentTable||!selected.size;
+    if(bulkEnd.hidden)return;
+    bulkEnd.disabled=$('selAll').disabled||!chosenPeriods().length;
+    bulkEnd.textContent=num(selected.size)+'명 재학생 해제';
+  }
+  const endDialog=$('mrEndDialog'),saveEnd=$('mrEndSave'),cancelEnd=$('mrEndCancel');
+  let pendingEnd=null, ending=false;
+  bulkEnd.onclick=()=>{
+    const items=chosenPeriods();
+    if(!studentTable||!items.length||ending||bulkEnd.disabled)return;
+    items.sort((a,b)=>visibleIds.indexOf(a.m.id)-visibleIds.indexOf(b.m.id));
+    pendingEnd={admin:myProfile.id,expected:Object.fromEntries(items.map(({m,row})=>[m.id,row]))};
+    $('mrEndTitle').textContent=num(items.length)+'명 재학생 해제';
+    $('mrEndList').innerHTML=items.map(({m,row})=>'<li><div><b>'+esc(m.name||'이름 없음')+
+      '</b> · '+esc(row.phone.slice(-4))+'</div><span>'+periodLabels[row.state]+(row.end?' · '+esc(row.end):'')+'</span></li>').join('');
+    const unconfirmed=items.filter(x=>x.row.state!=='ended').length;
+    $('mrEndWarning').hidden=!unconfirmed;
+    $('mrEndWarningText').textContent='수강 종료가 확인되지 않은 '+num(unconfirmed)+'명도 해제합니다.';
+    $('mrEndAck').checked=false;
+    $('mrEndAck').required=!!unconfirmed;
+    $('mrEndError').textContent='';
+    saveEnd.disabled=!!unconfirmed;
+    saveEnd.textContent=num(items.length)+'명 해제하기';
+    endDialog.showModal();
+    $('mrEndList').scrollTop=0;
+  };
+  $('mrEndAck').onchange=()=>{saveEnd.disabled=ending||!pendingEnd||!$('mrEndAck').checked;};
+  endDialog.oncancel=e=>{if(ending)e.preventDefault();};
+  cancelEnd.onclick=()=>endDialog.close();
+  $('mrEndForm').onsubmit=async event=>{
+    event.preventDefault();
+    if(ending||!pendingEnd||saveEnd.disabled)return;
+    ending=true;
+    const {admin,expected}=pendingEnd,n=Object.keys(expected).length;
+    saveEnd.disabled=cancelEnd.disabled=$('mrEndAck').disabled=true;
+    pendingEnd=null;
+    let success=false;
+    try{
+      const session=await MONC.getSession();
+      if(!admin||session?.user?.id!==admin||!endDialog.open)throw Error();
+      const {data,error}=await sb().rpc('admin_student_expiry',{p_action:'revoke',p_expected:expected});
+      if(error||data?.changed!==n){
+        $('mrEndError').textContent=error?.message==='selection_changed'
+          ?'수강 정보나 혜택 기한이 변경되어 아무도 해제하지 않았습니다. 명단에서 다시 선택해 주세요.'
+          :'해제 결과를 확인하지 못했습니다. 최신 명단과 권한을 확인해 주세요.';
+      }else{
+        success=true;
+        endDialog.close();
+      }
+    }catch{$('mrEndError').textContent='처리 결과를 확인하지 못했습니다. 최신 명단을 확인해 주세요.';}
+    finally{
+      selected.clear();
+      try{await loadStudents();}catch{api.studentError=true;}
+      ending=false;
+      cancelEnd.disabled=$('mrEndAck').disabled=false;
+      if(success)toast(num(n)+'명 재학생 해제 완료'+(api.studentError?' · 새로고침 필요':''));
+    }
+  };
+
   function index(credits) {
     const day = today();
     const active = new Set((_students || []).filter(s => s.status === 'approved' && s.valid_until >= day).map(s => s.phone_norm));
@@ -299,6 +431,7 @@ const roster = (() => {
   }
 
   function clear() {
+    periodFilter='all';
     shortPrograms.clear();
     filter.value = '';
     api.scope = 'all';
@@ -486,6 +619,7 @@ const roster = (() => {
     if (scope === 'students') list = list.filter(m => students.has(m.id));
     if (scope === 'paid') list = list.filter(m => receipts.has(m.id));
     if (_loadErr['회원']) list = [];
+    list=periodList(list,scope==='students'&&!board);
     if ($('mrSort').value === 'name') list.sort((a,b) => (a.name || '힣').localeCompare(b.name || '힣','ko'));
     if ($('mrSort').value === 'seen') list.sort((a,b) => seenOf.get(b.id) - seenOf.get(a.id));
     visibleIds = list.map(m => m.id);
@@ -495,7 +629,9 @@ const roster = (() => {
     $('selAll').disabled = locked;
     $('mrResult').textContent = (incomplete ? '확인된 ' : '') + num(list.length) + '명';
     const hint = [];
-    if (scope === 'students') hint.push('종료일이 지나면 재학생 권한이 자동으로 해제됩니다.');
+    if (studentTable) hint.push(periodError?'수강 종료일 조회 실패 · 새로고침해 주세요.':!periods?'수강 종료일을 확인하고 있습니다.':
+      periodFilter==='unknown'?'수강 종료일이 없는 회원입니다. 해제 전 실제 수강 여부를 확인하세요.':
+      '수강 종료일이 지나도 재학생 혜택은 만료일까지 유지됩니다.');
     if (scope === 'paid') hint.push('신청·온라인 강의·답변 프로그램·자료·크레딧 결제 기준입니다. 환불 포함, 무료·무상 지급 제외.');
     if (filter.value==='wonder') hint.push('원더몬크 확정 명단입니다. 별도 재학생 승인이 있는 회원에게만 재학생 표시가 붙습니다.');
     if (board) hint.push('미입금 → 기수 미확정 → 미제출 순으로 한 번씩 표시합니다. 미제출은 진행 중인 기수에 답변과 파일이 모두 없는 경우입니다.');
@@ -534,7 +670,7 @@ const roster = (() => {
           + '<span class="mr-time">'+when+'</span>';
       return '<li class="mitem" data-id="'+id+'"><input type="checkbox" class="mchk" data-id="'+id+'" aria-label="'+name+' 선택" '+(selected.has(m.id)?'checked':'')+'>'
         + '<button class="minfo '+(board?'':'mr-grid')+'" data-id="'+id+'" aria-haspopup="dialog">'+body+'</button>'
-        + (quick?'<span class="mr-access">'+accessButton(m)+'</span>':'')+'</li>';
+        + (quick?'<span class="mr-access">'+accessButton(m,true)+'</span>':'')+'</li>';
     }
     const host = $('mlist'), more = $('mMore');
     more.hidden = true;
@@ -642,5 +778,5 @@ const roster = (() => {
     board=focus==='board';mReset();
     if(focus==='programs')$('spManage').click();
   }
-  return Object.assign(api, {snapshot,restore,jump,today, phoneQuery, load, reloadProgress:async()=>{try{await loadProgress();}catch{progress=null;}}, indexFiles, submissionTotal, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
+  return Object.assign(api, {snapshot,restore,jump,today, loadPeriods,syncEnd,phoneQuery, load, reloadProgress:async()=>{try{await loadProgress();}catch{progress=null;}}, indexFiles, submissionTotal, clear, open, close, render, position, refreshDetail, resetPages:() => {limits = [];}});
 })();

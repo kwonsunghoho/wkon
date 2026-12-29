@@ -81,6 +81,20 @@ const prog={id:'w1',slug:'wonder-1',name:'원더몬크 1기',policy:{course:'won
 if(k==='admin_challenge_progress')data={
  rounds:[['voice',11],['voice',10],['expression',4],['culture',5],['voice',12],['voice',13]].map(([challenge,round])=>({challenge,round,start:round>=12?'2099-01-01':'2020-01-01',end:round===10?'2021-01-01':'2099-02-01',opened:true})),
  answers:[{member_id:'x3',challenge:'expression',round:4,n:1}],blocked:[],partial:[],passes:[{member_id:'x0',start:'2027-01-05',end:'2027-02-22'}]};
+if(k==='admin_student_expiry'){
+ const spec=window.__periods||{};
+ const entries={};
+ for(const m of d.members){
+  const s=d.academy_students.find(r=>r.phone_norm===m.phone);
+  if(m.archived_at||!m.verified_at||!s?.valid_until||s.status!=='approved')continue;
+  entries[m.id]={phone:m.phone,until:s.valid_until,linked:s.member_id,created:s.created_at,end:null,state:'unknown',...spec[m.id]};
+ }
+ if(b.p_action==='list')return {data:entries,error:null};
+ const ids=Object.keys(b.p_expected);
+ if(ids.some(id=>JSON.stringify(entries[id])!==JSON.stringify(b.p_expected[id])))return {error:{message:'selection_changed'}};
+ for(const id of ids)d.academy_students.find(s=>s.phone_norm===entries[id].phone).valid_until=null;
+ return {data:{changed:ids.length},error:null};
+}
 if(k==='admin_student_completions' && window.__accessTest && b.p_action==='list') {
  data={can_write:true,entries:{[d.members[0].phone]:{id:'x0',state:'manual',revision:1}}};
 }

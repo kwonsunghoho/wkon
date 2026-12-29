@@ -364,3 +364,62 @@ html:has(#mrAccessDialog[open]){overflow:hidden}
 #mrAccessForm #mrAccessSave.end{background:#b23540}
 #mrAccessForm #mrAccessError{color:#b23540}
 #mrAccessForm button:disabled{opacity:.55}
+
+/* 재학생 표에서는 등록된 수강 기간과 재학생 혜택을 함께 표시한다. */
+#layout #mrExpiryBar{display:flex;gap:6px;align-items:center;margin:14px 0 4px}
+#mrExpiryBar button,#mrEndSelected,#mrEndForm button{font:inherit;font-size:14px;font-weight:650;border:0;border-radius:9px;min-height:42px;cursor:pointer;padding:8px 14px;color:#475c78;background:#e8eef7;box-shadow:none}
+#mrExpiryBar button b{margin-left:4px;font-variant-numeric:tabular-nums}
+#mrExpiryBar [aria-pressed=true]{background:#204476;color:white}
+#mrExpiryBar button:disabled,#mrEndSelected:disabled,#mrEndForm button:disabled{opacity:.48;cursor:default}
+#layout.mr-expiry .mitem>.mr-access{flex-basis:239px;justify-content:space-between;gap:5px}
+#layout.mr-expiry #mrColumns{padding-right:284px}
+#layout.mr-expiry #mrColumns::after{content:"수강 종료일 · 혜택 만료일";width:239px;text-align:left}
+#layout .mr-period{display:grid;gap:2px;text-align:left;font-weight:500;font-size:12px;color:#556981;line-height:1.4}
+#layout .mr-period time:first-of-type{font-size:13px;color:#1a385c;font-weight:640}
+#layout .mr-period.unknown time{font-weight:500;color:#556981;font-size:12px}
+.mr-period b{color:#236753;font-size:13px}
+.mr-period.ended b{color:#ad3840}
+.mr-period.unknown b{color:#885411}
+.mr-period.upcoming b{color:#305f9a}
+#layout.mr-expiry #mBulkWrap{top:76px;background:#e5eefc;border:1px solid #c8d9f0;padding:6px 10px}
+#layout.mr-expiry #mBulkWrap .bulk-bar{background:transparent;padding:0}
+#layout.mr-expiry #selCount{font-size:14px}
+#mrEndSelected,#mrEndForm #mrEndSave{background:#ae3541;color:white}
+html:has(#mrEndDialog[open]){overflow:hidden}
+#mrEndDialog{position:fixed;inset:0;margin:auto;padding:22px;width:min(430px,calc(100% - 28px));max-width:none;max-height:92dvh;border:none;border-radius:18px;color:#132e4d;text-align:left;word-break:keep-all;background:white}
+#mrEndDialog::backdrop{background:#10274366}
+#mrEndForm{display:grid;gap:14px;font-size:14px;line-height:1.5}
+#mrEndForm h2{font-size:20px;margin:0;letter-spacing:-.03em}
+#mrEndForm p{font:inherit;color:#4c617a;margin:0}
+#mrEndList{list-style:none;max-height:34dvh;overflow:auto;padding:0;margin:0;border-block:1px solid #d7e2ee}
+#mrEndList li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:12px 2px;overflow-wrap:anywhere;font-size:13px}
+#mrEndList li+li{border-top:1px solid #e5ecf4}
+#mrEndList li span{color:#50627e}
+#mrEndWarning{display:flex;gap:9px;align-items:center;background:#fff4df;color:#804711;padding:12px;border-radius:9px;font-weight:600}
+#mrEndAck{flex:none;width:20px;height:20px;accent-color:#183c70;margin:0}
+#mrEndForm>div{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+#mrEndForm button{min-height:46px}
+#mrEndForm #mrEndError{color:#ae3541}
+#mrEndError:empty,#layout #mrExpiryBar[hidden],#mrEndWarning[hidden],#mrEndSelected[hidden]{display:none!important}
+@container members (max-width:1080px){
+ #layout.mr-expiry .mr-grid{grid-template-columns:1fr 1.5fr .9fr 1fr 1.2fr 1fr}
+ #layout.mr-expiry .mr-grid>:is(:nth-child(6),:nth-child(7),:nth-child(8)){display:none}
+}
+@container members (max-width:820px){
+ #layout.mr-expiry .mitem>.mr-access{flex-basis:129px;justify-content:center}
+ #layout.mr-expiry #mrColumns{padding-right:174px}
+ #layout.mr-expiry #mrColumns::after{width:129px;text-align:center;content:"종료일 · 만료일"}
+}
+@container members (max-width:700px){
+ #layout #mrExpiryBar{display:grid;grid-template-columns:.85fr 1.1fr 1fr 1.1fr;gap:4px}
+ #mrExpiryBar button{font-size:13px;padding:6px 1px;line-height:1.5;min-height:44px}
+ #mrExpiryBar button b{display:block;margin:0}
+ #layout.mr-expiry button.mr-grid{grid-template-columns:minmax(0,1fr) auto}
+ #layout.mr-expiry #mrSort{width:99px}
+ #layout.mr-expiry #mBulkWrap{top:59px}
+ #layout.mr-expiry #mBulkWrap .bulk-bar{display:grid;grid-template-columns:1fr auto auto}
+ #layout.mr-expiry #bulkCohort{min-width:0;width:100%}
+ #layout.mr-expiry #selCount{margin:0}
+ #layout.mr-expiry #mrEndSelected{grid-column:2/-1;padding:8px}
+ #layout.mr-expiry .mitem>.mr-access{border-top:1px solid #e6edf5;padding-top:8px;justify-content:space-between}
+}

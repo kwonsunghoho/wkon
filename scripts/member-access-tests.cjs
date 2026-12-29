@@ -2,6 +2,7 @@ const assert=require('node:assert/strict');
 module.exports=async function test(b,w,open,tag) {
  const p=await open(b,w,'admin.html?tab=members&focus=enrolled',true,d=>{
   window.__accessTest=d;
+  window.__periods={x0:{end:'2026-12-18',state:'ended'},x3:{end:'2027-02-22',state:'active'}};
   for(const row of d.academy_students)Object.assign(row,{member_id:null,memo:'이전 메모'});
   d.members[8].phone=d.members[7].phone;
   const end=new Date();end.setUTCDate(end.getUTCDate()+75);
@@ -55,7 +56,7 @@ module.exports=async function test(b,w,open,tag) {
   assert(await p.inputValue('#mrAccessUntil'));await shot('grant');
   await p.fill('#mrAccessUntil','2000-01-01');await p.click('#mrAccessSave');
   assert(await p.isVisible('#mrAccessDialog'));
-  await p.fill('#mrAccessUntil','2099-03-02');await save();
+  await p.fill('#mrAccessUntil',await p.evaluate(()=>window.firstEnd));await save();
   await p.waitForSelector(row(0)+'.is-active');
   assert.equal(await p.innerText('#mrStudents'),'2');
   await p.click('[data-fold=stuFold]');
@@ -73,6 +74,47 @@ module.exports=async function test(b,w,open,tag) {
   }
   assert.equal(await p.innerText('#mrStudents'),'5');
   assert.equal(await other(),before);
+  await p.evaluate(()=>{
+   window.__periods.x2={end:'2026-12-11',state:'ended'};
+   window.__periods.x5={end:'2027-06-12',state:'upcoming'};
+   return loadStudents();
+  });
+  await p.click('#layout [data-scope=students]');
+  const order=()=>p.evaluate(()=>[...visibleIds]);
+  assert.deepEqual(await order(),['x2','x0','x3','x5','x1']);
+  await p.selectOption('#mrSort','name');await p.selectOption('#mrSort','expiry');
+  if(w===375)await p.setViewportSize({width:w,height:812});
+  await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  await shot('expiry');
+  await p.click('[data-period=unknown]');assert.deepEqual(await order(),['x1']);
+  await p.click('[data-period=known]');assert.deepEqual(await order(),['x3','x5']);
+  await p.click('[data-period=all]');
+  await p.check('.mchk[data-id=x1]');await p.check('.mchk[data-id=x3]');
+  await p.click('#mrEndSelected');assert(await p.isDisabled('#mrEndSave'));
+  await shot('warning');
+  await p.check('#mrEndAck');assert(await p.isEnabled('#mrEndSave'));await p.click('#mrEndCancel');
+  await p.click('[data-period=ended]');assert.deepEqual(await order(),['x2','x0']);
+  assert.equal(await p.locator('.mchk:checked').count(),0);
+  await p.check('#selAll');
+  if(w<701)await p.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+  else await p.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  assert(await p.locator('#mrEndSelected').evaluate(el=>{
+   const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+10,r.top+10)===el;
+  }));
+  await shot('selected');
+  await p.click('#mrEndSelected');
+  assert.equal(await p.locator('#mrEndList li').count(),2);
+  assert(await p.isHidden('#mrEndWarning'));await shot('confirm');
+  await p.evaluate(()=>__periods.x2.end='2026-12-10');
+  await p.click('#mrEndSave');await p.waitForSelector('#mrEndError:not(:empty)');
+  assert(await p.isDisabled('#mrEndSave'));
+  await p.click('#mrEndCancel');assert.equal(await p.innerText('#mrStudents'),'5');
+  await p.check('#selAll');await p.click('#mrEndSelected');await p.click('#mrEndSave');
+  await p.waitForSelector('#mrEndDialog',{state:'hidden'});
+  await p.waitForFunction(()=>document.querySelector('#mrStudents').textContent==='3');
+  await p.click('[data-period=all]');assert.deepEqual(await order(),['x3','x5','x1']);
+  assert.equal(await other(),before);
+  await p.click('#layout [data-scope=all]');
   await p.click(row(3));
   await p.evaluate(()=>__accessTest.academy_students[3].valid_until='2099-02-02');
   await p.click('#mrAccessSave');await p.waitForSelector('#mrAccessError:not(:empty)');
