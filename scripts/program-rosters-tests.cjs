@@ -28,6 +28,11 @@ function seedPrograms(d) {
  })),app(14,{lecture_id:'l2',challenges:[],paid:true,payment_id:null,pay_method:null,payment_status:'pending',refunded:true,paid_amount:0}));
  // 명단의 복사본을 서버 상태와 분리해 다른 직원의 선처리와 거절 응답을 재현한다.
  window.__bankRows=d.applications;
+ d.applications.forEach((a,i)=>{a.member_id='x'+(i%8)});
+ d.applications[9].member_id='x0';
+ d.applications[11].member_id='x4';
+ d.applications[11].phone=d.members[4].phone;
+ d.applications[12].member_id='x6';
  window.__bankChanges=[];
  window.__bankTest=(patch,rows)=>{
    window.__bankChanges.push([patch,rows.map(a=>a.id)]);
@@ -68,9 +73,10 @@ async function check(b,w,open,tag){
   assert.match(await p.evaluate(()=>window.lastPrompt),/묶음 주문의 모든 프로그램/);
   assert.deepEqual(await p.evaluate(()=>window.__bankChanges),[]);
   await p.evaluate(()=>{window.bankOK=true});
-  await dlg.locator('[data-group="4"]').click();await wait(1);assert.equal(await rows.locator('.pr-amount').innerText(),'0원');
+  await dlg.locator('[data-group="4"]').click();await wait(1);assert.equal(await rows.locator('.pr-amount').count(),0);assert.equal(await rows.locator('.pr-student').innerText(),'승인 대기');
   await dlg.locator('[data-group="3"]').click();await wait(1);assert.match(await rows.innerText(),/환불 완료/);
   await dlg.locator('[data-group="2"]').click();await wait(1);assert.match(await rows.innerText(),/미입금/);
+  assert.equal(await rows.locator('.pr-student').innerText(),'재학생');
   await shot('transfer');
   await transfer('박소윤','입금 확인').click();
   await info.getByText(/입금 확인 완료/).waitFor();
@@ -79,6 +85,7 @@ async function check(b,w,open,tag){
   assert.match(await first.evaluate(e=>e.closest('.round-item').innerText),/결제 완료 5/);
   await dlg.locator('[data-group="1"]').click();await wait(5);
   await dlg.locator('input').fill('박소윤');await wait(1);
+  assert.equal(await rows.locator('.pr-student').innerText(),'재학생');
   await shot('paid');
   await transfer('박소윤','입금 확인 취소').click();
   await info.getByText(/입금 확인 취소 완료/).waitFor();
@@ -99,6 +106,8 @@ async function check(b,w,open,tag){
   const lecture=p.locator('[data-lecture=l0].pr-open');await lecture.waitFor();
   await lecture.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await shot('lectures','#lectureList');
   await lecture.click();await wait(6);await shot('lecture');
+  assert.deepEqual(await rows.locator('.pr-student').allInnerTexts(),['재학생','재학생','기간 만료','번호 일치','미등록','미등록']);
+  assert.match(await info.innerText(),/재학생 2건/);
   assert.equal(await dlg.locator('.pr-transfer').count(),1);
   await dlg.locator('input').fill('정민서');await wait(1);
   await transfer('정민서','입금 확인').click();
@@ -115,7 +124,8 @@ async function check(b,w,open,tag){
   assert.deepEqual(await p.evaluate(()=>window.__bankChanges.at(-1)),[{paid:true},[]]);
   await p.evaluate(()=>Object.assign(window.__bankRows.find(x=>x.id==='row-10'),{refunded:false,total_price:0}));
   await dlg.locator('.pr-sync').click();await wait(1);
-  assert.match(await rows.innerText(),/0원 접수/);
+  await shot('check-price');
+  assert.match(await rows.innerText(),/금액 확인/);assert.doesNotMatch(await rows.innerText(),/무료|미입금/);
   assert.equal(await dlg.locator('.pr-transfer').count(),0);
   await p.evaluate(()=>Object.assign(window.__bankRows.find(x=>x.id==='row-10'),{total_price:40000,pay_method:'tosspay'}));
   await dlg.locator('.pr-sync').click();await wait(1);
@@ -133,6 +143,10 @@ async function check(b,w,open,tag){
   assert.match(await rows.innerText(),/김서연/);assert.match(await rows.innerText(),/120,000원/);await shot('online');assert.equal(await dlg.locator('.pr-transfer').count(),0);await close();
   await p.evaluate(()=>activateTab('lectures'));
   await lecture.click();await wait(6);
+  await p.evaluate(()=>{window.oldFrom=MONC.sb.from;MONC.sb.from=k=>{if(k==='academy_students')throw Error('offline');return window.oldFrom(k)}});
+  await dlg.locator('.pr-sync').click();await wait(6);
+  assert.equal(await dlg.getByText('조회 불가',{exact:true}).count(),6);
+  await p.evaluate(()=>MONC.sb.from=window.oldFrom);
   await p.evaluate(()=>{window.oldFrom=MONC.sb.from;MONC.sb.from=k=>{if(k==='applications')throw Error('offline');return window.oldFrom(k)}});
   await dlg.locator('.pr-sync').click();await dlg.getByRole('alert').waitFor();
   assert.equal(await rows.count(),0);

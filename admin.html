@@ -1184,7 +1184,7 @@
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
-  <link rel="stylesheet" href="admin-program-rosters.css?v=3">
+  <link rel="stylesheet" href="admin-program-rosters.css?v=4">
   <link rel="stylesheet" href="admin-ui.css?v=20261226-center">
   <link rel="stylesheet" href="admin-members.css?v=20261224-2">
   <link rel="stylesheet" href="admin-short.css?v=20261224-2">
@@ -2709,7 +2709,7 @@
   <link rel="stylesheet" href="online-course-refunds.css?v=20261103-applicants">
   <script src="online-course-refunds.js?v=20261103-applicants"></script>
 <script src="lesson-video.js?v=20261226-auto"></script>
-<script src="admin-program-rosters.js?v=3"></script>
+<script src="admin-program-rosters.js?v=4"></script>
 <script src="online-course-admin.js?v=roster1"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261226-auto"></script>
@@ -10118,6 +10118,30 @@
       myProfile = admin;
       window.MoncProgramRosters?.init({
         admin, rememberAdminView, esc, fmtDate, appPaid, appFree, appIsUnpaid, appChOnly, appMatchesLecture, appScheduleEntries,
+        async enrollment(force) {
+          // 회원목록과 같은 본인인증 기준을 사용한다. 재학생 승인 탭을 미리 열 필요가 없다.
+          const [students,accounts]=await Promise.all([
+            fetchAll(()=>sb().from('academy_students').select('phone_norm,status,valid_until').order('phone_norm')),
+            force || !members.length || _membersTruncated || _loadErr['회원']
+              ? fetchAll(()=>sb().from('members').select('id,phone,verified_at,archived_at').order('id'))
+              : {data:members}
+          ]);
+          if (students.error || students.truncated || accounts.error || accounts.truncated) return null;
+          const records=new Map(students.data.map(s=>[s.phone_norm,s]));
+          const byId=new Map(accounts.data.map(m=>[m.id,m]));
+          const day=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+          const active=s=>s?.status==='approved' && s.valid_until>=day;
+          return a=>{
+            const m=byId.get(a.member_id), linked=records.get(stuNorm(m?.phone));
+            const form=records.get(stuNorm(a.phone));
+            if (!m?.archived_at && m?.verified_at && active(linked)) return '재학생';
+            if (active(form) || active(linked)) return '번호 일치';
+            const entry=linked || form;
+            if (entry?.status==='pending') return '승인 대기';
+            if (entry?.status==='approved' && entry.valid_until && entry.valid_until<day) return '기간 만료';
+            return '미등록';
+          };
+        },
         transferSaved(updated) {
           const row = _apps.find(a => a.id === updated.id);
           if (row) Object.assign(row, updated);

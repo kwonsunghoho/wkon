@@ -2,7 +2,7 @@
 'use strict';
 window.MoncProgramRosters = {init({
   admin,rememberAdminView,esc,fmtDate,appPaid,appFree,appIsUnpaid,appChOnly,appMatchesLecture,appScheduleEntries,
-  label,rounds,lecture,applications,online,appLectureKey,loadedRows,transferSaved
+  label,rounds,lecture,applications,online,appLectureKey,loadedRows,transferSaved,enrollment
 }) {
   if (!admin?.id || admin.role !== 'admin') return;
   const dialog = document.createElement('dialog');
@@ -25,14 +25,19 @@ window.MoncProgramRosters = {init({
     if (['cancelled','canceled','failed'].includes(s)) return [3,s==='failed'?'결제 실패':'취소'];
     if (a.wonder_included) return [4,'원더몬크 포함'];
     if (appFree(a)) return [4,'무료'];
-    if (a.lecture_id && s==='pending' && !a.payment_id && !a.pay_method && !a.paid && a.total_price===0 && !lecture(a.lecture_id)?.price_label) return [4,'0원 접수'];
+    if (a.lecture_id && s==='pending' && !a.payment_id && !a.pay_method && !a.paid && a.total_price===0) {
+      const l=lecture(a.lecture_id);
+      return l?.price===0 && !l.price_label ? [4,'무료 특강'] : [2,'금액 확인'];
+    }
     if (a.pay_method && !a.payment_id && s==='pending') return [appPaid(a)?1:2,appPaid(a)?'결제 완료':'결제 대기'];
     if (appPaid(a)) return [1,a.payment_id?'결제 완료':'입금 완료'];
     return [2,!a._onlineOrder && !a.payment_id && appIsUnpaid(a)?'미입금':'결제 대기'];
   }
   const won=n=>Number(n).toLocaleString('ko-KR')+'원';
   function payment(a,group,l) {
-    if (group===4) return {amount:'0원',method:'별도 결제 없음'};
+    if (group===4) return {};
+    if (group===2 && a.lecture_id && a.total_price===0 && !a.payment_id && !a.pay_method)
+      return {method:'신청액 미확정'};
     const method=({kakaopay:'카카오페이',tosspay:'토스페이',test:'테스트 결제'})[a.pay_method || a._onlineOrder?.pay_method]
       || (a._onlineOrder?'온라인 결제':a.payment_id?'간편결제':'계좌이체');
     const paid=Number(a.paid_amount),refund=Number(a.refunded_amount);
@@ -96,7 +101,7 @@ window.MoncProgramRosters = {init({
     if (!sessionValid) return;
     if (current()) {
       const rows=loadedRows();
-      if (!warning && rows) render(target,{rows},{...view,message});
+      if (!warning && rows) render(target,{rows,enrolled:view.enrolled},{...view,message});
       else await load(target,{...view,message,warning});
     } else if (warning) await applications(true).catch(()=>{});
   }
@@ -142,7 +147,7 @@ window.MoncProgramRosters = {init({
       }));
     }
   };
-  function build(target, rows) {
+  function build(target, rows, enrolled) {
     const {program, code, course} = target;
     const l = target.lecture && lecture(target.lecture);
     const options = new Map(), list=[];
@@ -177,7 +182,7 @@ window.MoncProgramRosters = {init({
       } else if (a._onlineOrder?.course_id!==course) continue;
       for (const [id,text] of parts) options.set(id,text);
       const [group,badge]=status(a);
-      list.push({name:a.name||'이름 미등록',phone:a.phone||'',date:a.created_at,parts,group,badge,pending,transfer:transfer(a)?a:null,...payment(a,group,l)});
+      list.push({student:enrolled?.(a)||'조회 불가',name:a.name||'이름 미등록',phone:a.phone||'',date:a.created_at,parts,group,badge,pending,transfer:transfer(a)?a:null,...payment(a,group,l)});
     }
     list.sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0));
     const choices=[...options];
@@ -186,7 +191,7 @@ window.MoncProgramRosters = {init({
     return {list,choices,missing:schedule?.warning};
   }
   function render(target, data, old) {
-    const {list,choices,missing}=build(target,data.rows);
+    const {list,choices,missing}=build(target,data.rows,data.enrolled);
     const initial=old?.part??target.round??'';
     const selectLabel=target.code?'기수':'회차';
     const area=find('.pr-body');
@@ -213,15 +218,17 @@ window.MoncProgramRosters = {init({
       const visible=scoped.filter(r=>!tab||r.group===tab);
       const info=find('.pr-info');
       info.textContent=(data.truncated?'일부 신청만 불러왔습니다. ':'')+(missing?'회차 정보 확인 필요 · ':'')+
-        '신청 '+visible.length+'건 · 최신순';
-      info.classList.toggle('pr-warning',!!(data.truncated||missing));
+        '신청 '+visible.length+'건 · '+(data.enrolled?'재학생 '+visible.filter(r=>r.student==='재학생').length+'건':'재학생 조회 실패 · 새로고침');
+      info.classList.toggle('pr-warning',!!(data.truncated||missing||!data.enrolled));
       if (!more) {limit=40;results.scrollTop=0;}
       results.innerHTML=visible.length?'<ul>'+visible.slice(0,limit).map((r,i)=>{
-        const details=[r.pending?'기수 미확정':'',...(target.code&&part?[]:r.parts.values()),r.note].filter(Boolean);
+        const details=[r.student==='번호 일치'?'재학생 명단과 번호 일치 · 본인 확인 필요':'',r.pending?'기수 미확정':'',...(target.code&&part?[]:r.parts.values()),r.note].filter(Boolean);
         const phone=String(r.phone).replace(/^(01\d)(\d{3,4})(\d{4})$/,'$1-$2-$3');
-        return '<li><strong>'+esc(r.name)+'</strong><span class="pr-phone">'+esc(phone||'번호 미등록')+'</span>'+
+        const kind=r.student==='재학생'?' active':r.student==='미등록'?'':' check';
+        return '<li><strong>'+esc(r.name)+'<span class="pr-student'+kind+'">'+esc(r.student)+'</span></strong><span class="pr-phone">'+esc(phone||'번호 미등록')+'</span>'+
           '<time>'+esc(fmtDate(r.date))+' 신청</time><span class="pr-badge pr-g'+r.group+'">'+esc(r.badge)+'</span>'+
-          '<span class="pr-method">'+esc(r.method)+'</span><b class="pr-amount">'+esc(r.amount)+'</b>'+
+          (r.method?'<span class="pr-method">'+esc(r.method)+'</span>':'')+
+          (r.amount?'<b class="pr-amount">'+esc(r.amount)+'</b>':'')+
           (details.length?'<small>'+details.map(d=>'<span>'+esc(d)+'</span>').join('')+'</small>':'')+
           (r.transfer?'<button type="button" class="pr-transfer'+(r.transfer.paid?' pr-undo':'')+'" data-row="'+i+'">'+transferLabel(r.transfer.paid)+'</button>':'')+'</li>';
       }).join('')+'</ul>'+(visible.length>limit?'<button class="pr-more">더 보기</button>':''):
@@ -229,7 +236,7 @@ window.MoncProgramRosters = {init({
       results.onclick=e=>{
         const button=e.target.closest('.pr-transfer');
         if (button) changeTransfer(visible[Number(button.dataset.row)],button,target,
-          {tab,part:select?.value,query:search.value,scroll:results.scrollTop,limit,height:results.offsetHeight});
+          {enrolled:data.enrolled,tab,part:select?.value,query:search.value,scroll:results.scrollTop,limit,height:results.offsetHeight});
       };
       if (find('.pr-more')) find('.pr-more').onclick=()=>{limit+=40;draw(true);};
     }
@@ -260,9 +267,12 @@ window.MoncProgramRosters = {init({
     try {
       if (!sessionValid || (await MONC.getSession())?.user?.id!==sessionId) throw Error('session');
       if (id!==ticket) return;
-      const data=await (target.program==='online'?online:applications)(!!old);
+      const [data,enrolled]=await Promise.all([
+        (target.program==='online'?online:applications)(!!old),
+        enrollment(!!old).catch(()=>null)
+      ]);
       if (id!==ticket || !dialog.open || !sessionValid) return;
-      render(target,data,old);
+      render(target,{...data,enrolled},old);
     } catch {
       if (id!==ticket) return;
       body.innerHTML='<p role="alert" class="pr-empty">'+esc(old?.message||'')+' 신청 명단을 불러오지 못했습니다.</p>';
