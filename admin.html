@@ -31,6 +31,8 @@
   <link rel="stylesheet" href="nav.css?v=home-logo-3">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    /* 초기화로 사라진 대화상자 기본 정렬을 복원한다. 모바일 하단 시트 등은 각 창의 위치 규칙을 따른다. */
+    dialog { margin: auto; }
     /* 폼 컨트롤은 본문 글꼴을 물려받는다 — 브라우저 기본은 시스템 글꼴이라, 개별 규칙에
        font-family:inherit 를 빠뜨린 17곳에서 SUIT 와 시스템 글꼴이 한 화면에 섞였다(2026-08-02 5차). */
     button, input, select, textarea { font-family: inherit; }
@@ -2705,7 +2707,8 @@
   <dialog id="caDialog" class="ca-root" aria-labelledby="caDialogTitle"><header class="ca-dialog-head"><h2 id="caDialogTitle"></h2><button type="button" class="op-btn secondary" data-ca="close">닫기</button></header><div id="caDialogBody"></div></dialog>
   <div id="caToast" role="status" hidden></div>
   <script src="community-study-delete.js?v=20261128-delete"></script>
-  <script src="community-admin.js?v=20261217-guide"></script>
+  <script src="dialog-dismiss.js?v=1"></script>
+  <script src="community-admin.js?v=20261229-dismiss"></script>
   <link rel="stylesheet" href="online-course-refunds.css?v=20261103-applicants">
   <script src="online-course-refunds.js?v=20261103-applicants"></script>
 <script src="lesson-video.js?v=20261226-auto"></script>
@@ -7039,7 +7042,6 @@
       const dlg = document.getElementById('rvFullDlg');
       const close = () => { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); };
       document.getElementById('rvFullClose').addEventListener('click', close);
-      dlg.addEventListener('click', e => { if (e.target === dlg) close(); });   // 창 바깥(뒤 막)을 누르면 닫힌다
     })();
     wireCopyLinks(document.getElementById('rvLinkBox'));   // 수업 후기 링크 [복사] — 제출·후기 링크 판과 같은 복사 함수
 

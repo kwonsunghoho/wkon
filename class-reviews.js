@@ -154,11 +154,6 @@ list.addEventListener('click', event => {
 });
 closeButton.addEventListener('click',dismiss);
 reader.addEventListener('cancel', event => {event.preventDefault(); dismiss();});
-reader.addEventListener('click',event => {
-  if (event.target !== reader) return;
-  const rect = reader.getBoundingClientRect();
-  if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dismiss();
-});
 window.addEventListener('popstate',syncLocation);
 window.addEventListener('hashchange',syncLocation);
 load();

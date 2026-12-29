@@ -48,6 +48,7 @@
   <script src="scroll-keep.js?v=20261221-speed"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    dialog { margin: auto; }
     html { scroll-behavior: smooth; }
     body { font-family: 'SUIT Variable', SUIT,'Apple SD Gothic Neo',-apple-system,sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; -webkit-font-smoothing: antialiased; }
     .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
@@ -172,6 +173,7 @@
     }
   </script>
   <link rel="stylesheet" href="member-ui.css?v=20261223-3">
+  <script src="dialog-dismiss.js?v=1" defer></script>
 </head>
 <body>
 
@@ -257,7 +259,7 @@
     if (document.documentElement.classList.contains("class-review-page")) {
       document.getElementById("otherReviews").replaceWith(document.getElementById("classReviewTemplate").content.cloneNode(true));
       document.title = "몬크 후기 · MONC";
-      import("./class-reviews.js?v=20261221-audit-1").catch(() => {
+      import("./class-reviews.js?v=20261229-dismiss").catch(() => {
         document.getElementById("classLoadMessage").textContent = "후기를 불러오지 못했습니다.";
         const retry = document.getElementById("classLoadRetry"); retry.hidden = false; retry.onclick = () => location.reload();
       });
