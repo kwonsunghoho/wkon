@@ -52,7 +52,7 @@ MONC.sb.from=k=>{
        if(err){resolve({data:null,error:err});return;}
      }
      if(remove)d[k]=d[k].filter(r=>!rows.includes(r));if(patch)rows.forEach(r=>Object.assign(r,patch));
-     resolve({data:k==='applications'&&window.__bankTest?structuredClone(rows):rows,error:null,count:rows.length});
+     resolve({data:(k==='applications'&&window.__bankTest)||window.__accessTest?structuredClone(rows):rows,error:null,count:rows.length});
    };
    return ()=>q;
  }});
@@ -573,6 +573,11 @@ assert.deepEqual(errors,[]);await p.close();console.log(w,'credits ok')
  if(tag)fs.mkdirSync(tag,{recursive:true});
  const b=await chromium.launch({headless:true,channel:process.argv[3]||undefined});
  try{
+  if(process.env.MONC_ACCESS_ONLY){
+   const test=require('./member-access-tests.cjs');
+   for(const w of [375,1280,768,320])await test(b,w,open,tag);
+   assert.deepEqual(errors,[]);return;
+  }
   if(process.env.MONC_ROSTERS_ONLY){
    const test=require('./program-rosters-tests.cjs');
    for(const w of [375,1280,768,320])await test(b,w,open,tag);

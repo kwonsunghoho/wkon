@@ -330,3 +330,37 @@ html:has(#mrDrawer[open],#mrSegment[open]){overflow:hidden}
  #stuBody .sc-actions .btn{padding-inline:14px}
  #stuCompletionFilter{max-width:116px}
 }
+
+/* 상세를 열지 않고 재학생 자격을 관리한다. */
+#layout .mr-access{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;vertical-align:middle}
+#layout .mr-access:empty{display:none}
+#layout .mitem>.mr-access{flex:0 0 106px;padding:8px 0}
+#layout .mr-access time,#layout .mr-ineligible{color:#506482;font-size:12px;font-weight:550;white-space:nowrap}
+#layout .mr-access-btn{color:#1557a6;font-size:13px;font-weight:680;background:#eef5ff;box-shadow:none;border:1px solid #cadcf5;min-height:40px;padding:6px 12px;border-radius:9px;line-height:1.35;white-space:nowrap;cursor:pointer}
+#layout .mr-access-btn.is-active{color:#384d67;background:white;border-color:#ccd7e6}
+#layout .mr-access-btn:hover{border-color:#4479bb;background:#f3f7ff}
+@container members (min-width:701px){
+ #layout.mr-quick #mrColumns{position:relative;padding-right:151px}
+ #layout.mr-quick #mrColumns::after{content:"재학생 권한";position:absolute;right:12px;width:106px;text-align:center;top:50%;transform:translateY(-50%)}
+}
+@container members (max-width:700px){
+ #layout.mr-quick #mlist:not(.mr-board) .mitem{display:grid;grid-template-columns:18px minmax(0,1fr);row-gap:0}
+ #layout.mr-quick .mitem>.mr-access{grid-column:2;justify-content:space-between;padding:0 0 10px}
+ #layout.mr-quick .mitem .mr-access-btn{margin-left:auto;min-height:44px}
+}
+html:has(#mrAccessDialog[open]){overflow:hidden}
+#mrAccessDialog{position:fixed;inset:0;margin:auto;width:min(390px,calc(100% - 28px));max-width:none;max-height:90dvh;padding:22px;color:#132e4d;background:white;border:none;border-radius:18px;box-shadow:0 20px 65px #102e4c33;text-align:left}
+#mrAccessDialog::backdrop{background:#10274366}
+#mrAccessForm{display:grid;gap:14px}
+#mrAccessForm h2{font-size:20px;letter-spacing:-.035em;margin:0}
+#mrAccessWho{font-size:15px;color:#234974;overflow-wrap:anywhere}
+#mrAccessDate{display:grid;gap:6px;font-weight:650;color:#294863;font-size:14px}
+#mrAccessDate[hidden],#mrAccessError:empty{display:none}
+#mrAccessUntil{font:inherit;min-width:0;width:100%;min-height:46px;padding:10px;border-radius:9px;border:1px solid #c6d4e6;color:#132e4d;background:white}
+#mrAccessForm p{font-size:14px;line-height:1.6;margin:0;word-break:keep-all;color:#4c617a}
+#mrAccessForm>div{display:grid;grid-template-columns:1fr 1.5fr;gap:10px;margin-top:6px}
+#mrAccessForm button{border:none;background:#edf2f8;color:#244468;border-radius:10px;padding:10px;font-weight:680;font-size:15px;min-height:46px;cursor:pointer}
+#mrAccessForm #mrAccessSave{background:#185fb8;color:white}
+#mrAccessForm #mrAccessSave.end{background:#b23540}
+#mrAccessForm #mrAccessError{color:#b23540}
+#mrAccessForm button:disabled{opacity:.55}

@@ -1188,7 +1188,7 @@
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
   <link rel="stylesheet" href="admin-program-rosters.css?v=5">
   <link rel="stylesheet" href="admin-ui.css?v=20261226-center">
-  <link rel="stylesheet" href="admin-members.css?v=20261229-completion">
+  <link rel="stylesheet" href="admin-members.css?v=quick-access1">
   <link rel="stylesheet" href="admin-short.css?v=20261224-2">
   <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync">
   <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
@@ -1481,6 +1481,16 @@
           <button class="btn btn-ghost" type="button" id="mrSegmentCancel">취소</button>
           <button class="btn btn-action" value="apply" id="mrSegmentApply">저장</button>
         </div>
+      </form>
+    </dialog>
+    <dialog id="mrAccessDialog" aria-labelledby="mrAccessTitle" aria-describedby="mrAccessText">
+      <form id="mrAccessForm">
+        <h2 id="mrAccessTitle">재학생 등록</h2>
+        <strong id="mrAccessWho"></strong>
+        <label id="mrAccessDate">재학생 종료일<input type="date" id="mrAccessUntil" required></label>
+        <p id="mrAccessText"></p>
+        <p id="mrAccessError" role="alert"></p>
+        <div><button type="button" id="mrAccessCancel" autofocus>취소</button><button type="submit" id="mrAccessSave">등록하기</button></div>
       </form>
     </dialog>
     <dialog class="main" id="mrDrawer" aria-label="회원 상세">
@@ -2732,7 +2742,7 @@
   <script src="challenge-mission-admin.js?v=20261226-auto"></script>
   <script src="admin-ui.js?v=20261226-menugroups"></script>
   <script src="admin-short.js?v=20261224-2"></script>
-  <script src="admin-members.js?v=20261224-groups"></script>
+  <script src="admin-members.js?v=quick-access1"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
   <script src="refund-details.js?v=1"></script>
@@ -3570,7 +3580,7 @@
             <div class="mh-nm">
               <b>${esc(m.name || '(이름 없음)')}</b>
               ${myTier ? `<span class="tier ${myTier.cls}">${myTier.label}</span>` : ''}
-              <span id="mrFacts"></span>
+              <span id="mrFacts"></span><span class="mr-access" id="mrDetailAccess"></span>
               ${m.is_owner ? '<span class="madm">오너</span>' : (m.role === 'admin' ? '<span class="madm">관리자</span>' : '')}
               ${isArchived(m) ? '<span class="mb mb-arc">보관됨</span>' : ''}
             </div>
@@ -4040,9 +4050,9 @@
             }
             const expired = !s.valid_until || String(s.valid_until) < today;
             // ⚠️ '무료 가능'은 세 가지가 다 맞을 때만이다 — 하나라도 빠지면 학생 화면은 유료다
-            const state = s.status !== 'approved' ? '미승인' : expired ? '기간 지남' : !m ? '미가입' : !m.verified_at ? '미인증' : '무료 가능';
+            const state = s.status !== 'approved' ? '미승인' : !s.valid_until ? '권한 해제' : expired ? '기간 지남' : !m ? '미가입' : !m.verified_at ? '미인증' : '무료 가능';
             return '<div class="stu-row">' + head
-              + '<div class="stu-sub">~' + esc(String(s.valid_until || '')) + ' · '
+              + '<div class="stu-sub">' + (s.valid_until ? '~' + esc(String(s.valid_until)) + ' · ' : '')
               + '<span class="stu-st' + (state === '무료 가능' ? ' ok' : '') + '">' + state + '</span></div>'
               + '<div class="sc-actions">' + (expired ? '' : completion.controls(s))
               + '<button class="btn btn-ghost btn-sm" type="button" data-stu-del="' + esc(s.phone_norm) + '">빼기</button></div>'

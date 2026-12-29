@@ -156,15 +156,118 @@ const roster = (() => {
     renderMemberList();
   }
 
+  // 재학생 자격은 관리자 역할·개별 수업 등록과 독립적이다. 승인과 만료 모두 기존 명부를 쓴다.
+  const accessDialog=$('mrAccessDialog');
+  let accessRows=new Map(), verifiedOwners=new Map(), editing=null, savingAccess=false;
+  function accessState(m) {
+    if (!m || isArchived(m) || !_students || api.studentError || _membersTruncated || _loadErr['회원'] || myProfile?.role!=='admin') return null;
+    const phone=stuNorm(m.phone), record=accessRows.get(phone);
+    if (!m.verified_at || !phone) return {blocked:'인증 필요'};
+    if (verifiedOwners.get(phone)!==m.id || (record?.member_id && record.member_id!==m.id)) return {blocked:'계정 확인'};
+    const active=record?.status==='approved' && !!record.valid_until && record.valid_until>=today();
+    const label=active?'재학생 해제':record?.status==='pending'?'재학생 승인':'재학생 등록';
+    return {phone,record,active,label};
+  }
+  function accessButton(m) {
+    const state=accessState(m);
+    if (!state) return '';
+    if (state.blocked) return '<span class="mr-ineligible">'+state.blocked+'</span>';
+    const until=state.active?'<time>'+esc(state.record.valid_until)+'까지</time>':'';
+    return until+'<button type="button" class="mr-access-btn'+(state.active?' is-active':'')+'" data-access="'+esc(m.id)+'" aria-label="'+esc(m.name||'회원')+' '+state.label+'">'+state.label+'</button>';
+  }
+  function sixMonths() {
+    const d=new Date(today()+'T00:00:00Z'),day=d.getUTCDate();
+    d.setUTCMonth(d.getUTCMonth()+7,0);
+    d.setUTCDate(Math.min(day,d.getUTCDate()));
+    return d.toISOString().slice(0,10);
+  }
+  function openAccess(id) {
+    if (savingAccess || accessDialog.open) return;
+    const member=members.find(m=>m.id===id), state=accessState(member);
+    if (!state || state.blocked) return;
+    const {phone,active,record,label}=state;
+    editing={id,phone,active,name:member.name||null,record:record?{...record}:null,admin:myProfile.id};
+    $('mrAccessTitle').textContent=label;
+    $('mrAccessWho').textContent=(member.name||'이름 없음')+' · '+(stuFmt(phone)||phone);
+    $('mrAccessDate').hidden=active;
+    $('mrAccessUntil').disabled=active;
+    $('mrAccessUntil').min=today();
+    $('mrAccessUntil').value=sixMonths();
+    $('mrAccessText').textContent=active
+      ? '기존 종료일('+record.valid_until+')을 지우고 지금 재학생 혜택을 종료합니다. 회원 계정과 반 배정, 신청·결제 기록은 그대로 남습니다.'
+      : '선택한 날짜까지 재학생 혜택을 적용합니다. 정규반 배정은 별도입니다.';
+    $('mrAccessSave').textContent=active?'해제하기':record?.status==='pending'?'승인하기':'등록하기';
+    $('mrAccessSave').classList.toggle('end',active);
+    $('mrAccessError').textContent='';
+    accessDialog.showModal();
+  }
+  $('mrAccessCancel').onclick=()=>accessDialog.close();
+  accessDialog.oncancel=e=>{if(savingAccess)e.preventDefault()};
+  $('mrAccessForm').onsubmit=async e=>{
+    e.preventDefault();
+    if (!editing || savingAccess) return;
+    const {phone,id,active,name,record,admin}=editing,until=$('mrAccessUntil').value;
+    const errorBox=$('mrAccessError');
+    if (!active && (!until || until<today())) {errorBox.textContent='오늘 이후의 종료일을 선택해 주세요.';return;}
+    savingAccess=true;
+    $('mrAccessSave').disabled=$('mrAccessCancel').disabled=true;
+    $('mrAccessUntil').disabled=true;
+    errorBox.textContent='';
+    let saved=false;
+    try {
+      const session=await MONC.getSession();
+      if (!session?.user?.id || session.user.id!==admin) {errorBox.textContent='로그인이 변경됐습니다. 새로고침해 주세요.';return;}
+      const check=await sb().from('members').select('id,phone,verified_at,archived_at').eq('id',id);
+      const member=check.data?.[0];
+      if (check.error || !member?.verified_at || member.archived_at || stuNorm(member.phone)!==phone) {
+        errorBox.textContent='본인인증 정보를 다시 확인해 주세요.';return;
+      }
+      if (!accessDialog.open) return;
+      const studentsTable=sb().from('academy_students');
+      let query;
+      if (record) {
+        // 종료일이 없으면 기존 my_student_status와 동일하게 자격이 만료된다. 신청자·메모는 남긴다.
+        const patch=active?{valid_until:null}:{status:'approved',valid_until:until,member_id:id};
+        query=studentsTable.update(patch).eq('phone_norm',phone).eq('status',record.status);
+        for (const column of ['valid_until','member_id','created_at']) {
+          query=record[column]==null?query.is(column,null):query.eq(column,record[column]);
+        }
+      } else {
+        query=studentsTable.insert({phone_norm:phone,name,member_id:id,status:'approved',valid_until:until,created_by:admin});
+      }
+      const {data,error}=await query.select('phone_norm,status,valid_until');
+      if (error || data?.length!==1 || data[0].phone_norm!==phone || data[0].valid_until!==(active?null:until)) {
+        errorBox.textContent=error?.code==='42501'?'재학생 관리 권한을 확인해 주세요.':'변경을 확인하지 못했습니다. 명단을 다시 불러온 뒤 확인해 주세요.';
+        await loadStudents();
+        return;
+      }
+      saved=true;
+      accessDialog.close();
+      _students=null;
+      await loadStudents();
+      toast(api.studentError?'저장 완료 · 명단 새로고침 필요':active?'재학생 권한을 해제했습니다.':'재학생 등록 완료 · '+until+'까지');
+    } catch {
+      if (saved) toast('저장 완료 · 명단을 새로고침해 주세요.');
+      else errorBox.textContent='저장 결과를 확인하지 못했습니다. 새로고침 후 다시 확인해 주세요.';
+    } finally {
+      savingAccess=false;
+      $('mrAccessSave').disabled=$('mrAccessCancel').disabled=false;
+      $('mrAccessUntil').disabled=active;
+    }
+  };
+
   function index(credits) {
     const day = today();
     const active = new Set((_students || []).filter(s => s.status === 'approved' && s.valid_until >= day).map(s => s.phone_norm));
     students = new Set();
+    accessRows=new Map((_students||[]).map(s=>[s.phone_norm,s]));
+    verifiedOwners=new Map();
     const owners = new Map();
     free.clear(); paid.clear(); courses.clear(); debts.clear();
     for (const m of members) {
       const phone = stuNorm(m.phone);
       if (!phone) continue;
+      if (m.verified_at && !isArchived(m)) verifiedOwners.set(phone,verifiedOwners.has(phone)?null:m.id);
       if (m.verified_at && active.has(phone)) students.add(m.id);
       // 과거 비회원 신청은 번호가 한 계정에만 일치할 때 연결한다.
       owners.set(phone, owners.has(phone) ? null : m.id);
@@ -289,6 +392,7 @@ const roster = (() => {
     $('mrPrev').disabled = i <= 0;
     $('mrNext').disabled = i < 0 || i === order.length - 1;
     drawHistory();
+    if ($('mrDetailAccess')) $('mrDetailAccess').innerHTML=accessButton(members.find(m=>m.id===currentId));
     if ($('mrFacts')) {
       const facts = [];
       if (students.has(currentId)) facts.push('재학생');
@@ -342,6 +446,8 @@ const roster = (() => {
   function render({list, arcN, wantArc, appIdx, credIdx, tierOf, flagOf, seenOf}) {
     index(credIdx);
     const scope = wantArc ? 'archive' : api.scope;
+    const quick=!board && ['all','students'].includes(scope);
+    $('layout').classList.toggle('mr-quick',quick);
     const active = members.filter(m => !isArchived(m));
     shortPrograms.render(scope==='short',active);
     showFilters();
@@ -389,7 +495,7 @@ const roster = (() => {
     $('selAll').disabled = locked;
     $('mrResult').textContent = (incomplete ? '확인된 ' : '') + num(list.length) + '명';
     const hint = [];
-    if (scope === 'students') hint.push('본인인증을 마치고 재학생 승인이 유효한 회원입니다.');
+    if (scope === 'students') hint.push('종료일이 지나면 재학생 권한이 자동으로 해제됩니다.');
     if (scope === 'paid') hint.push('신청·온라인 강의·답변 프로그램·자료·크레딧 결제 기준입니다. 환불 포함, 무료·무상 지급 제외.');
     if (filter.value==='wonder') hint.push('원더몬크 확정 명단입니다. 별도 재학생 승인이 있는 회원에게만 재학생 표시가 붙습니다.');
     if (board) hint.push('미입금 → 기수 미확정 → 미제출 순으로 한 번씩 표시합니다. 미제출은 진행 중인 기수에 답변과 파일이 모두 없는 경우입니다.');
@@ -427,7 +533,8 @@ const roster = (() => {
           + '<span class="mr-stat"><span class="mr-sr">크레딧 </span>'+(api.creditsLoaded ? num(_credBal.get(m.id)||0) : '–')+'</span>'
           + '<span class="mr-time">'+when+'</span>';
       return '<li class="mitem" data-id="'+id+'"><input type="checkbox" class="mchk" data-id="'+id+'" aria-label="'+name+' 선택" '+(selected.has(m.id)?'checked':'')+'>'
-        + '<button class="minfo '+(board?'':'mr-grid')+'" data-id="'+id+'" aria-haspopup="dialog">'+body+'</button></li>';
+        + '<button class="minfo '+(board?'':'mr-grid')+'" data-id="'+id+'" aria-haspopup="dialog">'+body+'</button>'
+        + (quick?'<span class="mr-access">'+accessButton(m)+'</span>':'')+'</li>';
     }
     const host = $('mlist'), more = $('mMore');
     more.hidden = true;
@@ -507,6 +614,7 @@ const roster = (() => {
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.access) {openAccess(b.dataset.access);return;}
     if (b.matches('.minfo')) selectMember(b.dataset.id);
     if (b.id === 'mMoreBtn') { _mShown += M_PAGE; renderMemberList(); }
     if (b.dataset.more != null) {
