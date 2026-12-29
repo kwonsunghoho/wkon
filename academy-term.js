@@ -218,6 +218,7 @@
     $('ctEnd').hidden=regular;
     $('ctLength').textContent='화~토요일 주 1회 · '+minutes(k)+'분 수업입니다. 공휴일을 건너뛰고 대체공휴일은 수업합니다.';
     $('ctRule').innerHTML=caption(regular?'8주 정규반을 개설하면 승준로그북이 자동으로 연결됩니다.':
+      ['one3','one6'].includes(k)?counts[k]+'회 수업 · 기초발성 훈련이 자동 배정됩니다. 마지막 수업일까지 포함해 만료일을 지정하세요.':
       (fixed?counts[k]+'회 수업 · ':'')+'마지막 수업일까지 포함해 만료일을 지정하세요. 정규반 자동 과제와 무료 자료, 등록 점수는 적용되지 않습니다.');
     const subjects=regular&&state.regular_subjects?.length===8?state.regular_subjects:null;
     $('ctSlots').classList.toggle('ct-fixed',!!subjects);
@@ -266,7 +267,7 @@
    const target=skip?box:$('ctPreview');
    target.innerHTML=`<header class="ct-head"><h2>${skip?'휴강 후 시간표':'편성 확인'}</h2>${skip?btn('취소','back'):''}</header>${progress}
     <strong>${esc(plan.title)} · ${period(plan)}${plan.valid_until?' · 만료 '+esc(plan.valid_until):''}</strong>${agenda(plan)}
-    ${auto?`<p class="rs-info" id="ctPractice">${esc(plan.track==='regular'&&!skip?'평일 기초발성 훈련을 자동 배정합니다. '+(auto.count?summary:auto.revision?'승준로그북도 함께 연결됩니다.':''):summary)}</p>`:''}
+    ${!skip&&['one3','one6'].includes(plan.track)?'<p class="rs-info">첫 수업 다음 날부터 마지막 수업 전날까지 평일 기초발성 훈련을 자동 배정합니다.</p>':auto?`<p class="rs-info" id="ctPractice">${esc(plan.track==='regular'&&!skip?'평일 기초발성 훈련을 자동 배정합니다. '+(auto.count?summary:auto.revision?'승준로그북도 함께 연결됩니다.':''):summary)}</p>`:''}
     ${caption(skip?'휴강일 이후 일정과 연결된 매일 과제를 함께 미룹니다. 수강 만료일과 기존 수동 과제는 유지됩니다.':'확정하면 '+(plan.sessions||8)+'회가 팀 일정에 표시되고 주차별 강사가 이 반의 담당자로 연결됩니다.')}
     ${btn(skip?'휴강 확정':(plan.sessions||8)+'회 편성 확정','confirm','',true)}`;
    const step=page.child==='preview'?page:detail(skip?'skip':'preview');

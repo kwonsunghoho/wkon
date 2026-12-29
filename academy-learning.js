@@ -136,7 +136,7 @@
    if(!valid())return;
    const own=d.queue.filter(q=>q.mine);
    const readers=d.term.track==='regular'?(d.book_students||d.students):[];
-   panel(`${window.MONC_TRAINING?.teacher(d)||''}${gate(readers,true)}${d.term.track&&d.term.track!=='regular'?'<p>이 과정은 필요한 과제만 직접 등록합니다.</p>':`<div class="lr-day" ${d.training_count&&d.book_linked&&!d.count&&!d.queue.length?'hidden':''}><div class="lr-head"><h2>${d.training_count?'과제 피드백':'매일 과제'}</h2><span>${d.training_count?'대기 '+d.queue.length+'건':d.count?(d.book_linked?'자동 배정 ':'총 ')+d.count+'건':d.book_linked?'제출 과제 없음':'배정 전'}</span></div>
+   panel(`${window.MONC_TRAINING?.teacher(d)||''}${gate(readers,true)}${d.term.track&&d.term.track!=='regular'&&!d.training_count?'<p>이 과정은 필요한 과제만 직접 등록합니다.</p>':`<div class="lr-day" ${d.training_count&&(d.book_linked||d.term.track!=='regular')&&!d.count&&!d.queue.length?'hidden':''}><div class="lr-head"><h2>${d.training_count?'과제 피드백':'매일 과제'}</h2><span>${d.training_count?'대기 '+d.queue.length+'건':d.count?(d.book_linked?'자동 배정 ':'총 ')+d.count+'건':d.book_linked?'제출 과제 없음':'배정 전'}</span></div>
     ${d.count||d.training_count&&d.queue.length?`<p>내 과목 피드백 대기 <b>${own.length}건</b> · 담당 반 전체 ${d.queue.length}건</p>
     ${own.slice(0,4).map(q=>`<button class="lr-item" data-task-id="${q.task}" data-enr="${q.id}">${esc(q.name)} · ${esc(q.subject)}<strong>${when(q.day)} ${q.late?'지각':''} ›</strong></button>`).join('')}`:
     d.book_linked?'<p>이 반은 로그북에만 과제를 표시합니다.</p>':d.simple&&window.MONC_REGULAR?`<a class="rs-open" href="academy-desk.html?course=${encodeURIComponent(id)}&amp;setup=tasks#term">과제 직접 설정 →</a>`:

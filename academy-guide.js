@@ -144,7 +144,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
   const r=await api('book_guide');
   plates=r.plates||[];voiceImages=r.voiceImages||[];revision=r.revision;units=r.units||window.MONC_BOOK_DEFAULT();baseline=JSON.stringify(units);
   box.innerHTML=`<div id="gdRoot"><div class="gd-toolbar"><div class="gd-row"><h2>승준로그북 관리</h2><button type="button" id="gdPreview">미리보기</button></div>
-    <p>기초발성 훈련은 정규반에 자동 배정됩니다. 여기에서 ‘매일 제출’을 선택하면 새 반에 해당 주차 과제가 추가됩니다.</p>
+    <p>기초발성 훈련은 정규반과 1:1 수업에 자동 배정됩니다. 여기에서 ‘매일 제출’을 선택하면 새 반에 해당 주차 과제가 추가됩니다.</p>
     <div class="gd-row"><span role="status" id="gdInfo"></span><button class="ac-primary" id="gdSave" type="button">다음 정규반에 적용</button></div></div>
     <div id="gdBody"><nav aria-label="편집할 주차">${units.map((w,i)=>`<button type="button" data-week="${i}" aria-label="${title(i)}"><b>${title(i)}</b><span></span></button>`).join('')}</nav>
     <div id="gdEdit"></div></div></div>`;

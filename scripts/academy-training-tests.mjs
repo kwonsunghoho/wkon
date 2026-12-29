@@ -70,4 +70,27 @@ try{
  assert.equal((await open(other.task)).writable,false);
  await assert.rejects(change('resume',(await get('voice')).version),/forbidden/);
  console.log('다른 훈련·다른 반 분리, 당일 제출 후 졸업 기록, 8회차 종료 통과');
+ await db.exec("update academy_private.training_types set enabled=false where code='reply'");
+ for(const [track,n,time] of [['one3',3,'12:00'],['one6',6,'15:00'],['short',3,'18:00']]){
+  await at('2027-07-03 13:00');
+  const p={...f.term,title:'시험 '+track,track,starts:'2027-07-06',time,valid_until:'2027-09-30',slots:f.term.slots.slice(0,n)};
+  const one=await f.create(p);
+  const id=await f.enroll(student,'김하늘',one.course_id,p.starts,p.valid_until);
+  await at('2027-07-07 14:00');
+  const check=async()=> (await ac(student,'learn_home')).courses.find(c=>c.id===id).training;
+  if(track==='short'){assert.equal((await check()).length,0);continue}
+  const today=(await check())[0];
+  assert.ok(today.task);
+  const teacher=await ac(0,'learn_class',{course_id:one.course_id});
+  assert.equal(teacher.students.find(s=>s.id===id).training[0].task,today.task);
+  const days=(await db.query("select count(*)::int as cnt, bool_and(due_at<academy_private.final_class(course_id) and extract(isodow from day)<=5) as valid from academy_private.practice where enrollment_id=$1",[id])).rows[0];
+  assert.equal(days.cnt,5*(n-1)-1);assert.ok(days.valid);
+  await f.upload(student,id,today.task);
+  assert.ok((await check())[0].sent_today);
+  await ac(0,'training_change',{course_id:one.course_id,enrollment:id,training:'voice',decision:'graduate',version:today.version});
+  await at('2027-07-08 14:00');
+  assert.equal((await check())[0].task,null);
+  console.log(track,'학생·강사 자동 배정·평일·녹음 제출·졸업 통과');
+ }
+ console.log('단기반 제외 통과');
 }finally{await db.close();}

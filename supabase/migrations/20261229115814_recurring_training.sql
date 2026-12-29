@@ -1,4 +1,4 @@
--- 정규반 반복 훈련. 기존 과제·녹음·버전·피드백을 그대로 사용한다.
+-- 정규반·1:1 반복 훈련. 기존 과제·녹음·버전·피드백을 그대로 사용한다.
 begin;
 create table academy_private.training_types(
  code text primary key check(length(code) between 1 and 40), title text not null,
@@ -27,7 +27,7 @@ alter table academy_private.training_types enable row level security;
 alter table academy_private.training_graduations enable row level security;
 revoke all on academy_private.training_types,academy_private.training_graduations from public,anon,authenticated,service_role;
 
--- 1회 수업 다음 날부터 8회 수업 전날까지 월~금. 다음 수업이 연기되면 휴강 주는 비운다.
+-- 1회 수업 다음 날부터 과정별 마지막 수업 전날까지 월~금. 다음 수업이 연기되면 휴강 주는 비운다.
 create function academy_private.seed_training(cid uuid) returns void language plpgsql set search_path='' as $$
 declare spec record; tid uuid;
 begin
@@ -38,7 +38,7 @@ begin
   join operations_private.schedule s on s.id=l.event_id and s.archived_at is null
   left join operations_private.staff st on st.id=t.planner
   cross join academy_private.training_types x cross join generate_series(0,6) g(n)
-  where t.course_id=cid and t.track='regular' and x.enabled and l.seq between 1 and 7
+  where t.course_id=cid and t.track in ('regular','one3','one6') and x.enabled and x.owner_seq<=t.sessions and l.seq between 1 and t.sessions-1
    and (l.seq>1 or g.n>0) and extract(isodow from s.date+g.n)<=5
    and s.date+g.n>=(now() at time zone 'Asia/Seoul')::date
    and not exists(select from academy_private.daily_tasks d where d.course_id=cid and d.seq=l.seq and d.delta=g.n and d.training=x.code)
@@ -51,11 +51,11 @@ begin
 end $$;
 create function academy_private.seed_new_training() returns trigger language plpgsql set search_path='' as $$
 begin
- if new.seq=8 then perform academy_private.seed_training(new.course_id); end if;
+ if exists(select 1 from academy_private.terms tr where tr.course_id=new.course_id and tr.track in ('regular','one3','one6') and tr.sessions=new.seq) then perform academy_private.seed_training(new.course_id); end if;
  return new;
 end $$;
 create trigger regular_training after insert on academy_private.lessons for each row execute function academy_private.seed_new_training();
-select academy_private.seed_training(course_id) from academy_private.terms where track='regular' and academy_private.final_class(course_id)>now();
+select academy_private.seed_training(course_id) from academy_private.terms where track in ('regular','one3','one6') and academy_private.final_class(course_id)>now();
 
 -- 졸업일에 이미 제출한 파일은 보존한다. 재개한 경우에도 쉬었던 날은 집계하지 않는다.
 create function academy_private.training_due(eid uuid,tid uuid) returns boolean language sql stable set search_path='' as $$

@@ -45,7 +45,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
     await p.goto(base+(i===4?'academy.html':'academy-desk.html'));
     await p.waitForSelector(i===4?'.vt-card':'.vt-board');
    };
-   const shot=async(name,focus)=>{
+   const shot=async(name,focus,width=p.viewportSize().width)=>{
     await p.evaluate(async focus=>{await document.fonts.ready;
       if(focus)window.scrollTo({top:Math.max(0,document.querySelector(focus).getBoundingClientRect().top+scrollY-(focus==='#acEditor'?(innerWidth<700?62:76):(innerWidth<700?264:191))),behavior:'instant'});
       else if(!document.querySelector('dialog[open]'))window.scrollTo({top:0,behavior:'instant'});
@@ -81,6 +81,28 @@ const {chromium}=require('playwright'),fs=require('node:fs'),path=require('node:
      await go(4);await p.click('.vt-cta');await p.setInputFiles('#acFile',{name:'발성.m4a',mimeType:'audio/mp4',buffer:Buffer.alloc(500)});
      await p.waitForSelector('text=업로드 완료',{state:'visible'});await p.click('#acSubmit');
      await p.waitForSelector('#acPlay');assert.ok((await f.training()).sent_today);
+    }
+    if(width===320){
+     for(const [track,n,time] of [['one3',3,'12:00'],['one6',6,'18:00']]){
+      await at('2027-05-24 15:00');
+      const plan={...f.term,title:'1:1 보이스 · '+n+'회',track,starts:'2027-05-25',time,valid_until:'2027-08-30',slots:f.term.slots.slice(0,n)};
+      const one=await f.create(plan);
+      const sid=await f.enroll(student,'김하늘',one.course_id,plan.starts,plan.valid_until);
+      await at('2027-06-01 15:00');
+      for(const w of [375,1280]){
+       await p.setViewportSize({width:w,height:w===375?812:900});
+       await go(4);
+       const cta='.vt-cta[data-enr="'+sid+'"]';
+       await p.click('.lr-tabs [data-course="'+sid+'"]',{timeout:5000});
+       await p.waitForSelector(cta,{timeout:5000});await shot(track+'-student');
+       await p.click(cta);await p.waitForSelector('.vt-recorder',{timeout:5000});
+       await go(0);await p.selectOption('#acCourse',one.course_id);
+       const btn='[data-trainee="'+sid+'"]';
+       await p.waitForSelector(btn,{timeout:5000});await shot(track+'-teacher','.vt-board');
+       await p.click(btn);await p.waitForSelector('.vt-dialog');await p.keyboard.press('Escape');
+       console.log(w,track,'학생·강사·졸업 창 통과');
+      }
+     }
     }
     assert.deepEqual(errors,[]);
     console.log(width,'학생·녹음·강사·졸업·복귀 통과');
