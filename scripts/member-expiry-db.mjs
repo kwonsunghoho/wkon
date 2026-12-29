@@ -32,6 +32,7 @@ try {
  create function academy_private.current_students() returns date language sql as $$select current_date$$;
  create function public.oc_course_access(uuid,text,boolean) returns date language sql as $$select current_date$$;`);
  await db.exec(await readFile('supabase/migrations/20261229093500_unify_student_end.sql','utf8'));
+ await db.exec(await readFile('supabase/migrations/20261229103000_manual_student_terms.sql','utf8'));
  const day=async offset=>(await db.query("select (current_date+$1::int)::text d",[offset])).rows[0].d;
  const writeDate=async(rows,end,action='set_end')=>(await db.query("select public.admin_student_expiry($1,$2::jsonb) as r",[action,JSON.stringify({rows,end})])).rows[0].r;
  await assert.rejects(writeDate({},'2026-12-18'),/forbidden/);
@@ -43,7 +44,16 @@ try {
  for(const i of [1,2,3,6,7])assert.equal(initial[id(i)].end,initial[id(i)].until);
  assert.equal(initial[id(2)].until,await day(0));
  assert.equal(initial[id(7)].until,await day(60));
+ const writeTerm=async(rows,start,months,end)=>(await db.query("select public.admin_student_expiry('set_term',$1::jsonb) as r",[JSON.stringify({rows,start,months,end})])).rows[0].r;
  const missing={[id(4)]:initial[id(4)],[id(8)]:initial[id(8)]};
+ assert.deepEqual(await writeTerm(missing,'2026-12-11',6,'2027-06-10'),{changed:2});
+ const group=await rpc();
+ for(const i of [4,8]){
+   assert.equal(group[id(i)].until,'2027-06-10');
+   assert.equal(group[id(i)].months,6);
+   await writeDate({[id(i)]:group[id(i)]},null,'clear_end');
+ }
+ assert.deepEqual(await rpc(),initial);
  await assert.rejects(writeDate(missing,null),/invalid_date/);
  await assert.rejects(writeDate({...missing,[id(2)]:initial[id(2)]},'2026-01-02'),/date_protected/);
  assert.deepEqual(await writeDate(missing,'2001-02-03'),{changed:2});
@@ -68,6 +78,20 @@ try {
  await assert.rejects(writeDate({[id(4)]:linked},'2027-04-01'),/date_protected/);
  assert.equal(linked.until,linked.end);
  console.log('직접 입력·일괄 입력·수정·초기화·수강 연동 통과');
+ const single=async n=>({[id(n)]:(await rpc())[id(n)]});
+ await assert.rejects(writeTerm(await single(8),'2026-12-11',3,'2027-03-10'),/invalid_term/);
+ await assert.rejects(writeTerm(await single(8),'2026-12-11',6,'2027-06-11'),/invalid_term/);
+ await assert.rejects(writeTerm(await single(4),'2026-12-11',6,'2027-06-10'),/date_protected/);
+ for (const [start,months,end] of [['2026-12-11',6,'2027-06-10'],['2026-12-11',12,'2027-12-10'],['2024-02-29',12,'2025-02-27'],['2026-08-31',6,'2027-02-27']]){
+   await writeTerm(await single(8),start,months,end);
+   const r=(await rpc())[id(8)];
+   assert.deepEqual([r.start,r.months,r.end,r.until],[start,months,end,end]);
+ }
+ await writeDate(await single(8),'2027-07-11');
+ assert.equal((await rpc())[id(8)].months,null);
+ await writeDate(await single(8),null,'clear_end');
+ assert.equal((await rpc())[id(8)].until,initial[id(8)].until);
+ console.log('개강일·6개월·1년·월말·윤년·계산 대조·직접 입력 전환 통과');
  const pair={[id(2)]:initial[id(2)],[id(3)]:initial[id(3)]};
  await assert.rejects(rpc({}),/invalid_selection/);
  await assert.rejects(rpc({...pair,[id(2)]:initial[id(3)]}),/selection_changed/);

@@ -432,9 +432,22 @@ html:has(:is(#mrEndDialog,#mrDateDialog)[open]){overflow:hidden}
 #layout .mr-period:has(.mr-edit-date){gap:4px}
 #layout #mrDateSelected[hidden],#mrDateReset[hidden],#mrDatePreview:empty{display:none!important}
 #mrDateForm #mrDateSave:disabled{opacity:.48;cursor:default}
-#mrDateLabel{display:grid;gap:7px;color:#1f4164;font-size:14px;font-weight:650}
-#mrDateValue{font:inherit;font-size:16px;min-height:48px;min-width:0;background:white;color:#132e4d;border:1px solid #b9cbe0;border-radius:9px;padding:9px;width:100%;box-sizing:border-box}
-#mrDateValue:disabled{background:#eef2f6;color:#758597}
+#mrDateForm #mrDateList{max-height:min(21dvh,170px)}
+#mrTerm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:0;margin:0;min-width:0;gap:4px;padding:4px;background:#eef3f9;border-radius:12px}
+#mrTerm legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#mrTerm label{position:relative;min-width:0;margin:0;cursor:pointer}
+#mrTerm input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:inherit;margin:0}
+#mrTerm span{display:grid;place-items:center;min-height:44px;font-size:14px;font-weight:650;border-radius:9px;color:#485f7a}
+#mrTerm input:checked+span{background:white;box-shadow:0 1px 4px #14345629;color:#123f78;font-weight:760}
+#mrTerm input:focus-visible+span{outline:2px solid #245ba3}
+#mrTerm:disabled{opacity:.55}
+#mrDateForm :is(#mrStartLabel,#mrDateLabel)[hidden]{display:none}
+#mrDatePreview strong{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:14px}
+#mrDatePreview strong time{font-size:18px;font-variant-numeric:tabular-nums}
+#mrDatePreview small{display:block;font-size:13px;font-weight:550;margin-top:3px}
+#mrStartLabel,#mrDateLabel{display:grid;gap:7px;color:#1f4164;font-size:14px;font-weight:650}
+#mrStartValue,#mrDateValue{font:inherit;font-size:16px;min-height:48px;min-width:0;background:white;color:#132e4d;border:1px solid #b9cbe0;border-radius:9px;padding:9px;width:100%;box-sizing:border-box}
+#mrStartValue:disabled,#mrDateValue:disabled{background:#eef2f6;color:#758597}
 #mrDateReset{display:flex;gap:8px;align-items:center;min-height:36px;font-size:13px;cursor:pointer}
 #mrDateClear{margin:0;width:18px;height:18px;accent-color:#193f76;flex-shrink:0}
 #mrDateForm #mrDatePreview{font-size:14px;color:#174e89;background:#edf5ff;border-radius:9px;padding:10px 12px;font-weight:630}

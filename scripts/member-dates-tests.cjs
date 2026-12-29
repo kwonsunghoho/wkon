@@ -37,11 +37,19 @@ module.exports=async function test(b,w,open,tag){
   if(w<=768)await top();
   await shot('missing');
   await click(row(0));
+  const choose=months=>click('#mrTerm input[value="'+months+'"]');
+  assert.equal(await p.inputValue('#mrStartValue'),'');
+  assert(await p.isChecked('#mrTerm input[value="6"]'));
+  await p.fill('#mrStartValue','2026-08-31');
+  assert.equal(await p.innerText('#mrDatePreview time'),'2027-02-27');
+  await choose(12);await p.fill('#mrStartValue','2024-02-29');
+  assert.equal(await p.innerText('#mrDatePreview time'),'2025-02-27');
+  await choose(0);
   assert.equal(await p.inputValue('#mrDateValue'),'');
   assert(await p.isDisabled('#mrDateSave'));
   await p.fill('#mrDateValue','2026-12-15');await shot('input');
   await click('#mrDateCancel');assert.equal(await dates(),before);
-  await click(row(0));await p.fill('#mrDateValue','2026-12-15');await save();
+  await click(row(0));await choose(0);await p.fill('#mrDateValue','2026-12-15');await save();
   assert(!(await ids()).includes('x0'));
   assert.equal(await p.innerText('#mrStudents'),'4');
   await select('ended');assert((await ids()).includes('x0'));
@@ -56,9 +64,26 @@ module.exports=async function test(b,w,open,tag){
   if(w<=768)await top();
   await shot('multi');await click('#mrDateSelected');
   assert.equal(await p.locator('#mrDateList li').count(),2);
+  await p.fill('#mrStartValue','2026-12-11');
+  assert.equal(await p.innerText('#mrDatePreview time'),'2027-06-10');await click('#mrDateTitle');await shot('half');
+  await choose(12);
+  assert.equal(await p.innerText('#mrDatePreview time'),'2027-12-10');await shot('year');
+  await p.fill('#mrStartValue','2098-12-11');await save();
+  await select('known');
+  for(const i of [0,3]){
+   await click(row(i));
+   assert.equal(await p.inputValue('#mrStartValue'),'2098-12-11');
+   assert(await p.isChecked('#mrTerm input[value="12"]'));
+   assert.equal(await p.innerText('#mrDatePreview time'),'2099-12-10');
+   assert(await p.isDisabled('#mrDateSave'));
+   await p.check('#mrDateClear');await save();
+  }
+  await select('unknown');
+  for(const i of [0,3])await p.check('.mchk[data-id=x'+i+']');
+  await click('#mrDateSelected');await choose(0);
   await p.fill('#mrDateValue','2026-12-18');await shot('multi-input');await save();
   assert.deepEqual((await ids()).sort(),['x5','x6']);
-  await click(row(5));await p.fill('#mrDateValue','2026-11-11');
+  await click(row(5));await p.fill('#mrStartValue','2026-11-11');
   await p.evaluate(()=>__periods.x5={end:'2027-04-16',state:'active'});
   await click('#mrDateSave');await p.waitForSelector('#mrDateError:not(:empty)');
   await click('#mrDateCancel');await select('all');

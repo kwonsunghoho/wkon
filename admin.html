@@ -1188,7 +1188,7 @@
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
   <link rel="stylesheet" href="admin-program-rosters.css?v=5">
   <link rel="stylesheet" href="admin-ui.css?v=20261226-center">
-  <link rel="stylesheet" href="admin-members.css?v=unified-end1">
+  <link rel="stylesheet" href="admin-members.css?v=term1">
   <link rel="stylesheet" href="admin-short.css?v=20261224-2">
   <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync">
   <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
@@ -1427,7 +1427,7 @@
           <button class="btn btn-ghost btn-sm" id="bulkArchive" disabled>보관</button>
           <button class="btn btn-ghost btn-sm" id="bulkUnarchive" disabled hidden>보관 해제</button>
           <span class="bulk-count" id="selCount"></span>
-          <button type="button" id="mrDateSelected" hidden>종료일 입력</button>
+          <button type="button" id="mrDateSelected" hidden>기간 입력</button>
           <button type="button" id="mrEndSelected" hidden disabled>재학생 해제</button>
         </div>
       </div>
@@ -1493,9 +1493,16 @@
     </dialog>
     <dialog id="mrDateDialog" aria-labelledby="mrDateTitle" aria-describedby="mrDateNote">
       <form id="mrDateForm">
-        <h2 id="mrDateTitle">수강 종료일 입력</h2>
-        <ul id="mrDateList" aria-label="수강 종료일 입력 대상"></ul>
-        <label id="mrDateLabel">수강 종료일<input id="mrDateValue" type="date" required min="0001-01-01" max="9999-12-31" autofocus></label>
+        <h2 id="mrDateTitle">수강 기간 입력</h2>
+        <ul id="mrDateList" aria-label="수강 기간 입력 대상"></ul>
+        <fieldset id="mrTerm">
+          <legend>수강 기간</legend>
+          <label><input type="radio" name="mrMonths" value="6" checked><span>6개월</span></label>
+          <label><input type="radio" name="mrMonths" value="12"><span>1년</span></label>
+          <label><input type="radio" name="mrMonths" value="0"><span>직접 입력</span></label>
+        </fieldset>
+        <label id="mrStartLabel">개강일<input id="mrStartValue" type="date" min="0001-01-01" max="9998-12-31" required></label>
+        <label id="mrDateLabel" hidden>수강 종료일<input id="mrDateValue" type="date" required min="0001-01-01" max="9999-12-31" disabled></label>
         <label id="mrDateReset" hidden><input type="checkbox" id="mrDateClear">입력한 날짜를 지우고 원래 임시 기한으로 복원</label>
         <p id="mrDatePreview" aria-live="polite"></p>
         <p id="mrDateNote">수강 종료일까지 재학생 혜택이 적용됩니다.</p>
@@ -2772,7 +2779,7 @@
   <script src="challenge-mission-admin.js?v=20261226-auto"></script>
   <script src="admin-ui.js?v=20261226-menugroups"></script>
   <script src="admin-short.js?v=20261224-2"></script>
-  <script src="admin-members.js?v=unified-end1"></script>
+  <script src="admin-members.js?v=term1"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
   <script src="refund-details.js?v=1"></script>
