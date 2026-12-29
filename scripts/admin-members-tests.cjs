@@ -40,15 +40,19 @@ MONC.sb.from=k=>{
  if(!d[k])return old(k);
  let rows=d[k],patch,remove;
  const q=new Proxy({}, {get(_,key){
-   if(key==='eq')return (col,v)=>{rows=rows.filter(r=>r[col]===v);return q};
+   if(key==='eq'||key==='is')return (col,v)=>{rows=rows.filter(r=>r[col]===v);return q};
    if(key==='in')return (col,vs)=>{rows=rows.filter(r=>vs.includes(r[col]));return q};
    if(key==='insert')return row=>{rows=[{id:'new-'+k,...row,created_at:date}];d[k].push(...rows);return q};
    if(key==='delete')return ()=>{remove=true;return q};
    if(key==='upsert')return list=>{d[k].push(...list);return q};
    if(key==='update')return obj=>{patch=obj;return q};
    if(key==='then')return resolve=>{
+     if(patch&&k==='applications'&&window.__bankTest) {
+       const err=window.__bankTest(patch,rows);
+       if(err){resolve({data:null,error:err});return;}
+     }
      if(remove)d[k]=d[k].filter(r=>!rows.includes(r));if(patch)rows.forEach(r=>Object.assign(r,patch));
-     resolve({data:rows,error:null,count:rows.length});
+     resolve({data:k==='applications'&&window.__bankTest?structuredClone(rows):rows,error:null,count:rows.length});
    };
    return ()=>q;
  }});

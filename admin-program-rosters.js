@@ -1,8 +1,8 @@
-// 운영의 신청 기록을 읽기 전용으로 표시한다. 검색과 기수·회차 선택은 신청·결제 필터와 분리한다.
+// 운영과 같은 신청 기록에서 계좌이체 입금 여부만 수정한다. 검색과 기수·회차 선택은 신청·결제 필터와 분리한다.
 'use strict';
 window.MoncProgramRosters = {init({
   admin,rememberAdminView,esc,fmtDate,appPaid,appFree,appIsUnpaid,appChOnly,appMatchesLecture,appScheduleEntries,
-  label,rounds,lecture,applications,online,appLectureKey,loadedRows
+  label,rounds,lecture,applications,online,appLectureKey,loadedRows,transferSaved
 }) {
   if (!admin?.id || admin.role !== 'admin') return;
   const dialog = document.createElement('dialog');
@@ -25,6 +25,8 @@ window.MoncProgramRosters = {init({
     if (['cancelled','canceled','failed'].includes(s)) return [3,s==='failed'?'결제 실패':'취소'];
     if (a.wonder_included) return [4,'원더몬크 포함'];
     if (appFree(a)) return [4,'무료'];
+    if (a.lecture_id && s==='pending' && !a.payment_id && !a.pay_method && !a.paid && a.total_price===0 && !lecture(a.lecture_id)?.price_label) return [4,'0원 접수'];
+    if (a.pay_method && !a.payment_id && s==='pending') return [appPaid(a)?1:2,appPaid(a)?'결제 완료':'결제 대기'];
     if (appPaid(a)) return [1,a.payment_id?'결제 완료':'입금 완료'];
     return [2,!a._onlineOrder && !a.payment_id && appIsUnpaid(a)?'미입금':'결제 대기'];
   }
@@ -41,6 +43,62 @@ window.MoncProgramRosters = {init({
     const orderOnly=!(paid>0) && group!==1;
     const note=refund>0?won(refund)+' 환불'+(paid>refund?' · 잔액 '+won(paid-refund):''):'';
     return {method,amount:prefix+(orderOnly&&!prefix?'신청액 ':'')+price,note};
+  }
+  // PG·무료·환불·0원 접수는 입금 확인 대상이 아니다. 오래 열린 명단에서는 기존 상태까지 대조한다.
+  function transfer(a) {
+    return a.id && !a._onlineOrder && a.payment_id===null && a.pay_method===null &&
+      a.payment_status==='pending' && typeof a.paid==='boolean' && a.refunded===false &&
+      a.refunded_amount===0 && a.paid_amount===null && a.wonder_included===false && a.total_price>0;
+  }
+  function transferLabel(paid) {return paid?'입금 확인 취소':'입금 확인';}
+  let saving=false;
+  async function changeTransfer(row,button,target,view) {
+    const a=row.transfer;
+    if (saving || !sessionValid || !transfer(a)) return;
+    const {paid,total_price}=a;
+    const scope=a.challenges?.length>1||a.slot_ids?.length>1?'\n묶음 주문의 모든 프로그램과 회차에 적용됩니다.':'';
+    const prompt=a.paid?'입금 확인을 취소하고 미입금으로 되돌릴까요?\n실제 환불이나 신청 취소는 진행되지 않습니다.':'계좌에 입금된 금액을 확인하셨나요?';
+    if (!confirm([find('h3').textContent,row.name+' · '+row.phone.slice(-4)+' · '+row.amount+scope,prompt].join('\n'))) return;
+    const id=ticket;
+    saving=true;
+    button.textContent='저장 중…';
+    const current=()=>sessionValid && id===ticket && dialog.open;
+    const controls=[...dialog.querySelectorAll('.pr-transfer,.pr-sync,input,select,.pr-tabs button,.pr-more')];
+    controls.forEach(el=>el.disabled=true);
+    let message='저장 여부를 확인할 수 없습니다. 최신 상태를 확인해 주세요.',warning=true;
+    try {
+      if ((await MONC.getSession())?.user?.id!==sessionId || !current()) {
+        if (current()) close();
+        return;
+      }
+      const next=!paid;
+      // 동일 주문을 다른 관리자가 먼저 처리했거나 환불·무료로 바꿨다면 덮어쓰지 않는다.
+      const {data,error}=await MONC.sb.from('applications').update({paid:next})
+        .eq('id',a.id).eq('paid',paid).eq('payment_status','pending').eq('total_price',total_price)
+        .is('payment_id',null).is('pay_method',null).is('paid_amount',null)
+        .eq('refunded',false).eq('refunded_amount',0).eq('wonder_included',false)
+        .select('*');
+      if (error) {
+        message=error.code==='MC001'?'정원이 마감되어 입금 확인을 저장하지 못했습니다.':
+          error.code==='42501'?'저장 권한을 확인해 주세요.':'입금 상태를 저장하지 못했습니다.';
+      } else if (data?.length===1 && data[0].id===a.id && data[0].paid===next) {
+        message=row.name+' · '+(next?'입금 확인 완료':'입금 확인 취소 완료');
+        warning=false;
+        if (sessionValid) transferSaved(data[0]);
+      } else message='기록이 변경됐거나 권한이 없어 저장하지 않았습니다.';
+    } catch {
+      // 응답이 끊긴 경우 재전송하지 않고 서버에서 읽어 온 결과를 보여 준다.
+      warning=true;
+    } finally {
+      controls.forEach(el=>el.disabled=false);
+      saving=false;
+    }
+    if (!sessionValid) return;
+    if (current()) {
+      const rows=loadedRows();
+      if (!warning && rows) render(target,{rows},{...view,message});
+      else await load(target,{...view,message,warning});
+    } else if (warning) await applications(true).catch(()=>{});
   }
   function roundOf(a,c) {
     const choice=a.challenge_starts?.[c.challenge];
@@ -119,7 +177,7 @@ window.MoncProgramRosters = {init({
       } else if (a._onlineOrder?.course_id!==course) continue;
       for (const [id,text] of parts) options.set(id,text);
       const [group,badge]=status(a);
-      list.push({name:a.name||'이름 미등록',phone:a.phone||'',date:a.created_at,parts,group,badge,pending,...payment(a,group,l)});
+      list.push({name:a.name||'이름 미등록',phone:a.phone||'',date:a.created_at,parts,group,badge,pending,transfer:transfer(a)?a:null,...payment(a,group,l)});
     }
     list.sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0));
     const choices=[...options];
@@ -142,7 +200,7 @@ window.MoncProgramRosters = {init({
     if (select && initial && !choices.some(([id])=>id===initial)) select.add(new Option('기존 '+selectLabel,initial));
     if (select) select.value=initial;
     search.value=old?.query||'';
-    let tab=old?.tab||0,limit=40;
+    let tab=old?.tab||0,limit=old?.limit||40;
     function draw(more=false) {
       const q=search.value.trim().toLowerCase();
       const digits=/^[+\d()\s-]+$/.test(q)?q.replace(/\D/g,''):'';
@@ -158,26 +216,39 @@ window.MoncProgramRosters = {init({
         '신청 '+visible.length+'건 · 최신순';
       info.classList.toggle('pr-warning',!!(data.truncated||missing));
       if (!more) {limit=40;results.scrollTop=0;}
-      results.innerHTML=visible.length?'<ul>'+visible.slice(0,limit).map(r=>{
+      results.innerHTML=visible.length?'<ul>'+visible.slice(0,limit).map((r,i)=>{
         const details=[r.pending?'기수 미확정':'',...(target.code&&part?[]:r.parts.values()),r.note].filter(Boolean);
         const phone=String(r.phone).replace(/^(01\d)(\d{3,4})(\d{4})$/,'$1-$2-$3');
         return '<li><strong>'+esc(r.name)+'</strong><span class="pr-phone">'+esc(phone||'번호 미등록')+'</span>'+
           '<time>'+esc(fmtDate(r.date))+' 신청</time><span class="pr-badge pr-g'+r.group+'">'+esc(r.badge)+'</span>'+
           '<span class="pr-method">'+esc(r.method)+'</span><b class="pr-amount">'+esc(r.amount)+'</b>'+
-          (details.length?'<small>'+details.map(d=>'<span>'+esc(d)+'</span>').join('')+'</small>':'')+'</li>';
+          (details.length?'<small>'+details.map(d=>'<span>'+esc(d)+'</span>').join('')+'</small>':'')+
+          (r.transfer?'<button type="button" class="pr-transfer'+(r.transfer.paid?' pr-undo':'')+'" data-row="'+i+'">'+transferLabel(r.transfer.paid)+'</button>':'')+'</li>';
       }).join('')+'</ul>'+(visible.length>limit?'<button class="pr-more">더 보기</button>':''):
         '<p class="pr-empty">'+(data.truncated?'불러온 범위에 해당하는 신청이 없습니다.':q||tab?'조건에 맞는 신청이 없습니다.':'아직 신청 내역이 없습니다.')+'</p>';
+      results.onclick=e=>{
+        const button=e.target.closest('.pr-transfer');
+        if (button) changeTransfer(visible[Number(button.dataset.row)],button,target,
+          {tab,part:select?.value,query:search.value,scroll:results.scrollTop,limit,height:results.offsetHeight});
+      };
       if (find('.pr-more')) find('.pr-more').onclick=()=>{limit+=40;draw(true);};
     }
     search.oninput=()=>draw();
     if (select) select.onchange=()=>draw();
     tabs.onclick=e=>{
       const b=e.target.closest('[data-group]');if(!b)return;
-      tab=Number(b.dataset.group);draw();tabs.children[tab].focus({preventScroll:true});
+      tab=Number(b.dataset.group);draw();tabs.querySelector('[aria-pressed=true]').focus({preventScroll:true});
     };
     find('.pr-sync').textContent='새로고침';
     find('.pr-sync').onclick=()=>load(target,{tab,part:select?.value,query:search.value});
-    draw();
+    draw(!!old?.limit);
+    if (old?.height) results.style.height=old.height+'px';
+    if (old?.scroll) results.scrollTop=old.scroll;
+    if (old?.message) {
+      const info=find('.pr-info');
+      info.textContent=old.message+' · '+info.textContent;
+      if (old.warning) info.classList.add('pr-warning');
+    }
     // 검색으로 결과가 줄어도 입력창이 움직이지 않게 한다.
     if (results.offsetHeight>250) results.style.height=results.offsetHeight+'px';
   }
@@ -194,7 +265,7 @@ window.MoncProgramRosters = {init({
       render(target,data,old);
     } catch {
       if (id!==ticket) return;
-      body.innerHTML='<p role="alert" class="pr-empty">신청 명단을 불러오지 못했습니다.</p>';
+      body.innerHTML='<p role="alert" class="pr-empty">'+esc(old?.message||'')+' 신청 명단을 불러오지 못했습니다.</p>';
       refresh.textContent='다시 시도';
       refresh.onclick=()=>load(target,old||{});
     } finally {if(id===ticket) refresh.disabled=false;}
@@ -225,7 +296,7 @@ window.MoncProgramRosters = {init({
   dialog.oncancel=e=>{e.preventDefault();close();};
   document.addEventListener('click',e=>{
     const button=e.target.closest('.tab-panel.active .pr-open');
-    if (!button || !sessionValid || button.disabled || dialog.open) return;
+    if (!button || !sessionValid || button.disabled || dialog.open || saving) return;
     rememberAdminView();
     show(button);
     if(dialog.open) history.pushState({...history.state,programRoster:true},'');
