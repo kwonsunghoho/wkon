@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 // 동일한 실제 PostgreSQL RPC를 사용하고 브라우저의 운영 Supabase와 AI 연결을 가로챈다.
-export async function verifyWonderSojaeBrowser({ api, ai, as, enterPractice, student, peer, first, admin, app, peerApp, program, classA, training, card30 }) {
+export async function verifyWonderSojaeBrowser({ api, ai, as, student, peer, first, admin, app, peerApp, program, classA, training, card30 }) {
   const runtime = createRequire(path.join(process.env.ACADEMY_RUNTIME_MODULES, 'package.json'));
   const { chromium } = runtime(process.env.WONDER_PLAYWRIGHT || 'playwright');
   const browser = await chromium.launch({ executablePath: process.env.WONDER_CHROME, args: ['--disable-background-networking'] });
@@ -35,7 +35,7 @@ export async function verifyWonderSojaeBrowser({ api, ai, as, enterPractice, stu
     });
     await page.exposeFunction('fixtureRpc', (action, input) => serial(async () => {
       if (action === 'save' && failSave) return { error: { code: '500', message: '네트워크 오류' } };
-      try { await as(actor); return { data: action === 'enter-practice' ? await enterPractice() : await api(action, input) }; }
+      try { await as(actor); return { data: await api(action, input) }; }
       catch (error) { return { error: { code: error.code, message: error.message } }; }
     }));
     await page.exposeFunction('fixtureAi', (input) => serial(async () => {
@@ -61,7 +61,7 @@ export async function verifyWonderSojaeBrowser({ api, ai, as, enterPractice, stu
         sb: {
           auth: { getSession: async () => ({ data: { session } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
           rpc: async (name, input) => {
-            if (name === 'wonder_admin_practice') return window.fixtureRpc('enter-practice');
+            if (name === 'wonder_admin_practice') throw Error('소재 발굴에서 미션에 입장하면 안 됩니다.');
             if (name === 'wonder_sojae') return window.fixtureRpc(input.p_action, input.p);
             if (name === 'ap_program_view' && fixture) return { data: { ok: true, program: fixture.program, enrolled: true,
               days: [{ day_no: 1, unlocked: true, has_question: true, question: fixture.question, session: answerSession }] } };
@@ -209,7 +209,7 @@ export async function verifyWonderSojaeBrowser({ api, ai, as, enterPractice, stu
     await manager.goto(url());
     await manager.locator('#swQuestions .sw-row').last().waitFor();
     assert.equal(await manager.locator('#swQuestions .sw-row').count(), 30);
-    await waitText(manager,'#swContent','관리자 테스트반');
+    await waitText(manager,'#swContent','관리자 테스트 · 내 계정');
     for (const width of [1280,768,375]) {
       await manager.setViewportSize({width,height:812});
       await fit(manager,width);
@@ -231,7 +231,7 @@ export async function verifyWonderSojaeBrowser({ api, ai, as, enterPractice, stu
     assert.equal(new URL(manager.url()).searchParams.get('view'), 'staff');
     await fit(manager, 375);
     await manager.getByRole('link',{name:'학생으로 테스트'}).click();
-    await waitText(manager,'#swContent','관리자 테스트반');
+    await waitText(manager,'#swContent','관리자 테스트 · 내 계정');
     await manager.getByRole('link',{name:'내 소재'}).click();
     await waitText(manager,'#swContent','관리자의 비공개 테스트 원문');
     await closed.goto(url({view:'practice'}));

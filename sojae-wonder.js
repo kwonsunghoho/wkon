@@ -387,7 +387,7 @@ function renderWorkspace() {
   editor = null;
   footer.hidden = true;
   footer.replaceChildren();
-  const hint = app === boot.practice && !staff() ? '<p class="sw-tag">관리자 테스트반 · 내 계정에만 저장돼요.</p>' : '';
+  const hint = app === boot.practice && !staff() ? '<p class="sw-tag">관리자 테스트 · 내 계정에만 저장돼요.</p>' : '';
   host.innerHTML = `<div class="sw-stack">${hint}${links()}${q ? openEditor(q) : route.tab === 'analysis' ? analysisMarkup()
     : staff() && route.tab === 'records' ? staffRecords() : staff() || route.tab === 'archive' ? archive() : rows()}</div>`;
   if (el('swRaw')) el('swRaw').value = editor.raw;
@@ -472,15 +472,15 @@ async function renderRoute() {
     } else {
       const own = boot.mine.find((entry) => entry.id === route.app);
       let requested = staff() ? route.app : route.app ? own?.id : boot.mine.length === 1 ? boot.mine[0].id : null;
-      if (mode() === 'practice' && !boot.admin) throw Error('관리자만 테스트반을 이용할 수 있어요.');
+      if (mode() === 'practice' && !boot.admin) throw Error('관리자만 소재 발굴을 테스트할 수 있어요.');
       const defaultPractice = !mode() && !route.app && !boot.mine.length;
       if (boot.admin && (mode() === 'practice' || defaultPractice)) {
         // 주소에 있는 타인의 ID로 테스트를 시작하지 않고 서버가 확인한 본인 기록만 사용한다.
         if (!boot.practice) {
-          const result = await MONC.sb.rpc('wonder_admin_practice');
+          const result = await rpc('practice');
           if (load !== activeLoad) return;
-          if (result.error || !result.data) throw Error('관리자 테스트반을 열지 못했어요. 다시 시도해 주세요.');
-          boot.practice = result.data;
+          if (!result?.app) throw Error('소재 발굴을 열지 못했어요. 다시 시도해 주세요.');
+          boot.practice = result.app;
         }
         requested = !route.app || route.app === boot.practice ? boot.practice : null;
       }
