@@ -102,7 +102,7 @@
     ${today.map(t=>item(t,t.submitted_at?labels[t.state]:t.deadline+' · '+labels[t.kind])).join('')||'<p>오늘 마감인 과제가 없어요.</p>'}
     ${!selected?(rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,false))}"><span><small>스터디 · ${esc(r.room_title)}</small>${esc(r.task_title)}</span><strong>참여 ›</strong></a>`).join('')??'<p>스터디를 불러오지 못했어요.</p>'):''}</div>
     ${shown.map(c=>`<section class="lr-slab"><div class="lr-head"><h3>${esc(c.title)}</h3><span>${c.starts>h.today?'개강 전':'만료까지 '+Math.round((Date.parse(c.ends)-Date.parse(h.today))/86400000)+'일'}</span></div>
-     <p>${c.next?`다음 수업 · ${when(c.next.day)} ${esc(c.time.slice(0,5))} · ${esc(c.next.subject)}<br>${c.next.seq}회차 / ${c.sessions||8}회 · ${esc(c.next.teacher)} 선생님`:(c.sessions||8)+'회 수업 종료 · 기록 열람 가능'}</p>
+     <p>${c.next?`다음 수업 · ${when(c.next.day)} ${esc(c.time.slice(0,5))} · ${esc(c.next.subject)}<br>${c.next.seq}회차 / ${c.sessions||8}회 · ${c.next.teacher==='미배정'?'담당 미정':esc(c.next.teacher)+' 선생님'}`:(c.sessions||8)+'회 수업 종료 · 기록 열람 가능'}</p>
      ${c.track&&c.track!=='regular'?`<p>수강 만료일 · ${esc(c.ends)}</p>`:`${progress(c.progress)}
      <details><summary>회차별 제출 현황</summary>${Array.from({length:7},(_,i)=>{const rows=c.tasks.filter(t=>t.seq===i+1);return rows.length?`<div class="lr-head"><b>${i+1}회</b><span>정상 ${rows.filter(t=>t.submitted_at&&!t.late).length} · 지각 ${rows.filter(t=>t.late).length} · 미제출 ${rows.filter(t=>!t.submitted_at&&t.day<h.today).length}</span></div>`:'';}).join('')||'<p>배정된 연습이 없어요.</p>'}<small>정상 제출률은 마감이 지난 자동 과제로 계산해요.</small></details>`}</section>`).join('')}
      ${feedback.length?'<h3>최근 피드백</h3>'+feedback.map(t=>item(t,(Date.parse(h.today)-Date.parse(t.published_at)<604800000?'NEW · ':'')+when(t.day))).join(''):''}`:''}
@@ -141,7 +141,7 @@
     ${own.slice(0,4).map(q=>`<button class="lr-item" data-task-id="${q.task}" data-enr="${q.id}">${esc(q.name)} · ${esc(q.subject)}<strong>${when(q.day)} ${q.late?'지각':''} ›</strong></button>`).join('')}`:
     d.book_linked?'<p>이 반은 로그북에만 과제를 표시합니다.</p>':d.simple&&window.MONC_REGULAR?`<a class="rs-open" href="academy-desk.html?course=${encodeURIComponent(id)}&amp;setup=tasks#term">과제 직접 설정 →</a>`:
     `<details><summary>1~7회차 자동 과제 설정</summary><form id="lrStart"><p>수업 다음 날부터 다음 수업 전날까지 평일마다 같은 과제를 냅니다. 휴강 주와 지난 날짜는 제외하고 8회 수업 종료 시 제출을 닫습니다.</p>
-    ${d.term.lessons.slice(0,7).map(l=>`<div class="lr-week"><label for="kind${l.seq}">${l.seq}회 · ${esc(l.subject)}<small>${esc(l.teacher)} 선생님</small></label>
+    ${d.term.lessons.slice(0,7).map(l=>`<div class="lr-week"><label for="kind${l.seq}">${l.seq}회 · ${esc(l.subject)}<small>${l.teacher==='미배정'?'담당 미정':esc(l.teacher)+' 선생님'}</small></label>
      <select id="kind${l.seq}"><option value="text">글</option><option value="audio">음성</option><option value="video">영상</option></select>
      <textarea id="prompt${l.seq}" required maxlength="12000" aria-label="${l.seq}회 과제 안내" placeholder="매일 연습할 내용을 적어 주세요."></textarea></div>`).join('')}
      <button class="ac-primary">이 반에 과제 배정</button></form></details>`}</div>`}

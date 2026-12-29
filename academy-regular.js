@@ -22,7 +22,8 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
   const closed=t.lessons.at(-1).day<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
   const rows=t.roster||t.roster_names?.map(name=>({name})),n=t.enrolled??rows?.length;
   const hasBooks=rows?.some(s=>canOpen(t,s));
-  const students=t.track==='regular'&&reg?action(closed?'명단 보기':'＋ 학생 추가','roster'):'';
+  const individual=['one3','one6'].includes(t.track);
+  const students=(individual||t.track==='regular')&&reg?action(closed||individual&&n?'명단 보기':'＋ 학생 추가','roster'):'';
   const list=rows?.length?'<ul aria-label="수강생 명단">'+rows.map((s,i)=>{
    const number=duplicateNumber(rows,s),label=esc(s.name)+(number?' '+number:'');
    if(!canOpen(t,s))return '<li><span>'+label+'</span></li>';
@@ -58,9 +59,11 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
   const enrolled=`<details class="rs-enrolled" ${closed?'open':''}><summary>등록된 학생 ${items.length}명</summary>${items.map(s=>`<div class="rs-person"><b>${esc(s.name)}</b><small>${s.direct?'기존 결제':'수강 등록'} · ${esc(s.ends)}까지</small></div>`).join('')}</details>`;
   box.innerHTML=head(t,closed?'수강생 명단':'학생 추가')+enrolled;
   if(member)box.querySelector('[data-term=back]').textContent='학생 목록';
-  if(closed)return;
+  const individual=['one3','one6'].includes(t.track);
+  if(closed||individual&&items.length){box.querySelector('details').open=true;box.querySelector('h2').textContent='수강생 명단';return;}
+  if(individual&&reserved.length){box.insertAdjacentHTML('beforeend','<p class="rs-info">이미 연결된 상담이 있습니다. 상담 관리에서 결제를 확인해 주세요.</p>');return;}
   box.insertAdjacentHTML('beforeend',`
-   <p class="rs-info">학생과 수강 기간을 선택하면 담당 선생님이 이 반의 승준로그북을 열 수 있습니다. 매출과 점수는 그대로입니다.</p>
+   <p class="rs-info">${individual?'학생 1명을 선택하세요. '+esc(t.valid_until)+'까지 수강하며 기초발성 훈련이 자동 연결됩니다.':'학생과 수강 기간을 선택하면 담당 선생님이 이 반의 승준로그북을 열 수 있습니다.'} 매출과 점수는 그대로입니다.</p>
    <form id="rsSearch"><label for="rsQuery">재학생 명단 · ${candidates.length}명</label><div class="ct-find">
     <input id="rsQuery" type="search" autocomplete="off" placeholder="이름 또는 휴대폰 끝 4자리"><button>검색</button></div>
     ${searchMembers?'<label class="rs-check rs-all"><input id="rsAll" type="checkbox">전체 회원에서 찾기 · 이름 또는 이메일</label>':''}</form>
@@ -89,15 +92,17 @@ window.MONC_REGULAR=({api,box,esc,day,btn,wrap,save,load,status,change})=>{
    $('rsCount').textContent='추가할 학생 '+picked.size+'명';
    $('rsAdd').textContent=picked.size+'명 등록';
    $('rsList').innerHTML=Array.from(picked.values(),(m,i)=>`<div class="rs-person">${label(m)}
-    <select data-period="${i}" aria-label="${esc(m.name)} 수강 기간" required><option value="">기간 선택</option><option value="6" ${m.months===6?'selected':''}>6개월</option><option value="12" ${m.months===12?'selected':''}>1년</option></select>
+    ${individual?'<small>'+esc(t.valid_until)+'까지</small>':`<select data-period="${i}" aria-label="${esc(m.name)} 수강 기간" required><option value="">기간 선택</option><option value="6" ${m.months===6?'selected':''}>6개월</option><option value="12" ${m.months===12?'selected':''}>1년</option></select>`}
     <button type="button" data-drop="${i}">제외</button></div>`).join('');
+   if(individual){$('rsSearch').hidden=results.hidden=!!picked.size;if(picked.size)batch.scrollIntoView({block:'nearest'});}
    showResults();
   }
   results.onclick=e=>{
-   const b=e.target.closest('[data-pick-student]');if(!b)return;
+   const b=e.target.closest('[data-pick-student]');if(!b||individual&&picked.size)return;
    const m=matches[+b.dataset.pickStudent];
    picked.set(m.id,{...m,months:null});input.value='';redraw();filterRoster();
   };
+  if(individual)$('rsSearch').before(batch);
   if(target){
    picked.set(member,{...target,months:null});redraw();
    $('rsSearch').before(batch);$('rsSearch').hidden=true;results.hidden=true;

@@ -197,3 +197,12 @@
 #acListTools #acRemoveClass{color:#ad3838;border:1px solid #e5c9c9;background:#fff}
 #acRemovedList div{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:8px 0}
 #acRemovedList button{flex:none}
+.ct-manage{gap:16px;flex-wrap:wrap}
+.ct-manage [data-term=fill]{color:#163668;font-weight:700}
+#ctOptional{margin:12px 0 18px}
+#ctOptional summary{cursor:pointer}
+#ctRecent{margin:0 0 14px}
+#ctFill .ct-slots span{font-weight:600;overflow-wrap:anywhere}
+#ctFill .ct-slots>div{min-height:42px}
+#ctOptional .ct-slots input,#ctOptional .ct-slots select,#ctFill input,#ctFill select{min-width:0}
+#ctOptional .ct-slots.ct-fixed>div{grid-template-columns:46px minmax(0,1fr) minmax(0,1fr)}
