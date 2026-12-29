@@ -17,6 +17,11 @@ module.exports=async function test(b,w,open,tag) {
  try {
   p.setDefaultTimeout(5500);
   await p.waitForSelector(row(0));
+  assert.equal(await p.innerText('#group-classes'),'수업 관리');
+  assert.equal(await p.innerText('#group-members'),'회원 관리');
+  await p.click('#group-classes');
+  await p.waitForSelector('#staffPanel a[href$="academy-desk.html#students"]');
+  await p.keyboard.press('Escape');
   await p.click('#layout [data-scope=students]');
   await p.waitForSelector(row(0));
   assert.equal(await p.innerText('#mrStudents'),'2');
@@ -53,6 +58,13 @@ module.exports=async function test(b,w,open,tag) {
   await p.fill('#mrAccessUntil','2099-03-02');await save();
   await p.waitForSelector(row(0)+'.is-active');
   assert.equal(await p.innerText('#mrStudents'),'2');
+  await p.click('[data-fold=stuFold]');
+  await p.selectOption('#stuCompletionFilter','complete');
+  await p.waitForSelector('#stuList .sc-done');
+  assert.equal(await p.locator('#stuList .stu-row').count(),1);
+  assert(!await p.evaluate(()=>calls.some(([key,action])=>key==='admin_student_completions' && action!=='list')));
+  await p.selectOption('#stuCompletionFilter','all');
+  await p.click('[data-fold=stuFold]');
   assert.equal(await p.innerText(row(1)),'재학생 승인');
   await p.click('#mlist .minfo[data-id=x1]');await p.click('#mrDetailAccess button');
   await save();await p.waitForSelector('#mrDetailAccess .is-active');await p.click('#mrClose');

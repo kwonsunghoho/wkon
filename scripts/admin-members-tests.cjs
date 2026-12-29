@@ -81,6 +81,9 @@ const prog={id:'w1',slug:'wonder-1',name:'원더몬크 1기',policy:{course:'won
 if(k==='admin_challenge_progress')data={
  rounds:[['voice',11],['voice',10],['expression',4],['culture',5],['voice',12],['voice',13]].map(([challenge,round])=>({challenge,round,start:round>=12?'2099-01-01':'2020-01-01',end:round===10?'2021-01-01':'2099-02-01',opened:true})),
  answers:[{member_id:'x3',challenge:'expression',round:4,n:1}],blocked:[],partial:[],passes:[{member_id:'x0',start:'2027-01-05',end:'2027-02-22'}]};
+if(k==='admin_student_completions' && window.__accessTest && b.p_action==='list') {
+ data={can_write:true,entries:{[d.members[0].phone]:{id:'x0',state:'manual',revision:1}}};
+}
 if(k==='is_admin')data=true;
 if(k==='short_programs'){
  if(b.p_action==='save'){
@@ -187,7 +190,7 @@ async function favorites(b,w){
 async function officeOnly(b,w){
  const p=await open(b,w,'admin.html?tab=today',false);
  await p.waitForSelector('body.authed #group-office[aria-current=page]');
- assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['업무','프로그램','정규 회원관리','회원목록','운영','사이트']);
+ assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['업무','프로그램','수업 관리','회원 관리','운영','사이트']);
  await p.click('#group-office');
  assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['운영 홈','매출 관리','인재 채용']);
  if(tag)await p.screenshot({path:tag+'/'+w+'-office-only.png'});
@@ -281,7 +284,7 @@ const view=v=>p.click('[data-view='+v+']');
 const scope=s=>p.click('[data-scope='+s+']');
 await p.waitForSelector('body.authed #staffNav .staff-member');
 assert.equal(await p.locator('#tabs aside:visible,#tabs .dock:visible,#tabs .phone:visible').count(),0);
-assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정·업무','프로그램','정규 회원관리','회원목록','운영','사이트']);
+assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정·업무','프로그램','수업 관리','회원 관리','운영','사이트']);
 const menu=()=>p.click('#staffNav [data-cal=all]');
 if(w===375||w===1280){
  assert.equal(await p.locator('[data-section=rounds] [data-tab=questions]').count(),0);
