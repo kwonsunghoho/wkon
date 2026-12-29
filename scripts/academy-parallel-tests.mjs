@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {bookFixture} from './academy-log-db.mjs';
+const {db,at,term,post,staff}=await bookFixture();
+try{
+ await db.exec(await readFile('supabase/migrations/20261229095702_allow_parallel_classes.sql','utf8'));
+ await at('2027-01-14 17:00');
+ const plan=(title,i,time='15:00')=>({...term,starts:'2026-12-30',time,title,slots:term.slots.map(s=>({...s,staff:staff[i]}))});
+ const preview=p=>post(0,'preview',p);
+ const save=(p,r)=>post(0,'create',{...p,preview:r.lessons,...(r.practice?{book_revision:r.practice.revision}:{})});
+ const first=plan('첫 반',0), second=plan('두 번째 반',1), third=plan('세 번째 반',2), same=plan('겹치는 수업',0,'16:00');
+ const r=await preview(first);
+ await save(first,r);
+ const a=await preview(second);
+ assert(!JSON.stringify(a.lessons).includes('겹침'));
+ await save(second,a);
+ const b=await preview(third);
+ assert.match(b.lessons[0].teacher,/강의실 확인/);
+ await save(third,b);
+ const c=await preview(same);
+ assert.match(c.lessons[0].teacher,/강사 일정 겹침/);
+ assert.match(c.lessons[0].teacher,/강의실 확인/);
+ const result=await save(same,c);
+ const later=await preview(plan('연속 수업',0,'18:00'));
+ assert.doesNotMatch(later.lessons[0].teacher,/겹침|강의실 확인/);
+ const q=await db.query("select count(*)::int n, count(*) filter(where title like '%겹침%' or title like '%강의실 확인%')::int dirty from operations_private.schedule where series_id=$1",[result.course_id]);
+ assert.deepEqual(q.rows[0],{n:8,dirty:0});
+ const isolated=plan('한 회만 겹치는 반',1,'18:00');
+ await db.query("insert into operations_private.schedule(series_id,date,category,title,start_time,end_time,staff_ids) values(gen_random_uuid(),$1,'수업','다른 일정','18:00','20:00',array[$2::uuid])",[r.lessons[0].day,staff[1]]);
+ const check=await preview(isolated);
+ assert.match(check.lessons[0].teacher,/강사 일정 겹침/);
+ assert.equal(check.lessons.filter(row=>row.teacher?.includes('일정 겹침')).length,1);
+ await db.query("insert into operations_private.shared_days(owner_id,day,kind) values($1,'2027-10-12','off')",[staff[0]]);
+ await assert.rejects(preview({...first,starts:'2027-10-12'}),/teacher_away/);
+ console.log('개강한 정규반·동시 3개 반·강사 중복 경고 및 저장·연속 수업·8개 일정 확인');
+}finally{await db.close();}
