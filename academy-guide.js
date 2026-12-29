@@ -98,7 +98,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
  async function publish(){
   if(saving||!dirty()||!validate())return;
   const daily=units.flatMap((w,i)=>w.kind?[i]:[]);
-  const summary=daily.length?daily.join('·')+'주차 과제가 반 개설과 동시에 배정됩니다.':'매일 제출할 과제가 없습니다.';
+  const summary=daily.length?daily.join('·')+'주차 과제가 반 개설과 동시에 배정됩니다.':'로그북에서 별도로 배정할 제출 과제가 없습니다.';
   if(!confirm('앞으로 개설할 정규반에 이 양식을 적용할까요?\n'+summary+'\n기존 반과 학생 기록은 그대로 유지됩니다.'))return;
   saving=true;$('gdBody').inert=true;$('gdSave').disabled=true;info('저장 중');
   try{
@@ -144,7 +144,7 @@ window.MONC_GUIDE=({api,box,esc,status})=>{
   const r=await api('book_guide');
   plates=r.plates||[];voiceImages=r.voiceImages||[];revision=r.revision;units=r.units||window.MONC_BOOK_DEFAULT();baseline=JSON.stringify(units);
   box.innerHTML=`<div id="gdRoot"><div class="gd-toolbar"><div class="gd-row"><h2>승준로그북 관리</h2><button type="button" id="gdPreview">미리보기</button></div>
-    <p>‘매일 제출’로 정한 과제는 새 반을 만들 때 자동 배정됩니다. 기존 반은 그대로 유지됩니다.</p>
+    <p>기초발성 훈련은 정규반에 자동 배정됩니다. 여기에서 ‘매일 제출’을 선택하면 새 반에 해당 주차 과제가 추가됩니다.</p>
     <div class="gd-row"><span role="status" id="gdInfo"></span><button class="ac-primary" id="gdSave" type="button">다음 정규반에 적용</button></div></div>
     <div id="gdBody"><nav aria-label="편집할 주차">${units.map((w,i)=>`<button type="button" data-week="${i}" aria-label="${title(i)}"><b>${title(i)}</b><span></span></button>`).join('')}</nav>
     <div id="gdEdit"></div></div></div>`;

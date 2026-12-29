@@ -92,11 +92,13 @@
     const shown=h.courses.filter(c=>!selected||selected===c.id);
     hub.classList.toggle('lr-regular',shown.some(c=>c.id===id));
     const tasks=shown.flatMap(c=>c.tasks.map(t=>({...t,eid:c.id,course:c.title})));
-    const today=tasks.filter(t=>t.day===h.today);
+    const train=window.MONC_TRAINING;
+    const voiceToday=new Set(train?shown.flatMap(c=>(c.training||[]).map(x=>x.task).filter(Boolean)):[]);
+    const today=tasks.filter(t=>t.day===h.today&&!voiceToday.has(t.task_id));
     const feedback=tasks.filter(t=>t.published_at).sort((a,b)=>b.published_at.localeCompare(a.published_at)).slice(0,3);
     const item=(t,meta)=>`<button class="lr-item" data-task-id="${t.task_id}" data-enr="${t.eid}"><span><small>${esc(t.course)}</small>${esc(t.title)}</span><strong>${esc(meta)} ›</strong></button>`;
-    panel(`${gate(studentBooks(shown))}${legacy}${h.courses.length?`<div class="lr-tabs"><button data-course="" aria-pressed="${!selected}">전체</button>${h.courses.map(c=>`<button data-course="${c.id}" aria-pressed="${selected===c.id}">${esc(c.title)}</button>`).join('')}</div>
-    <div class="lr-day"><div class="lr-head"><h2>오늘 할 일</h2><span>${when(h.today)} · 한국 시간</span></div>
+    panel(`${train?.student(shown)||''}${gate(studentBooks(shown))}${legacy}${h.courses.length?`<div class="lr-tabs"><button data-course="" aria-pressed="${!selected}">전체</button>${h.courses.map(c=>`<button data-course="${c.id}" aria-pressed="${selected===c.id}">${esc(c.title)}</button>`).join('')}</div>
+    <div class="lr-day" ${voiceToday.size&&!today.length&&(selected||!rooms?.length)?'hidden':''}><div class="lr-head"><h2>${voiceToday.size?'다른 할 일':'오늘 할 일'}</h2><span>${when(h.today)} · 한국 시간</span></div>
     ${today.map(t=>item(t,t.submitted_at?labels[t.state]:t.deadline+' · '+labels[t.kind])).join('')||'<p>오늘 마감인 과제가 없어요.</p>'}
     ${!selected?(rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,false))}"><span><small>스터디 · ${esc(r.room_title)}</small>${esc(r.task_title)}</span><strong>참여 ›</strong></a>`).join('')??'<p>스터디를 불러오지 못했어요.</p>'):''}</div>
     ${shown.map(c=>`<section class="lr-slab"><div class="lr-head"><h3>${esc(c.title)}</h3><span>${c.starts>h.today?'개강 전':'만료까지 '+Math.round((Date.parse(c.ends)-Date.parse(h.today))/86400000)+'일'}</span></div>
@@ -134,8 +136,8 @@
    if(!valid())return;
    const own=d.queue.filter(q=>q.mine);
    const readers=d.term.track==='regular'?(d.book_students||d.students):[];
-   panel(`${gate(readers,true)}${d.term.track&&d.term.track!=='regular'?'<p>이 과정은 필요한 과제만 직접 등록합니다.</p>':`<div class="lr-day"><div class="lr-head"><h2>매일 과제</h2><span>${d.count?(d.book_linked?'자동 배정 ':'총 ')+d.count+'건':d.book_linked?'제출 과제 없음':'배정 전'}</span></div>
-    ${d.count?`<p>내 과목 피드백 대기 <b>${own.length}건</b> · 담당 반 전체 ${d.queue.length}건</p>
+   panel(`${window.MONC_TRAINING?.teacher(d)||''}${gate(readers,true)}${d.term.track&&d.term.track!=='regular'?'<p>이 과정은 필요한 과제만 직접 등록합니다.</p>':`<div class="lr-day" ${d.training_count&&d.book_linked&&!d.count&&!d.queue.length?'hidden':''}><div class="lr-head"><h2>${d.training_count?'과제 피드백':'매일 과제'}</h2><span>${d.training_count?'대기 '+d.queue.length+'건':d.count?(d.book_linked?'자동 배정 ':'총 ')+d.count+'건':d.book_linked?'제출 과제 없음':'배정 전'}</span></div>
+    ${d.count||d.training_count&&d.queue.length?`<p>내 과목 피드백 대기 <b>${own.length}건</b> · 담당 반 전체 ${d.queue.length}건</p>
     ${own.slice(0,4).map(q=>`<button class="lr-item" data-task-id="${q.task}" data-enr="${q.id}">${esc(q.name)} · ${esc(q.subject)}<strong>${when(q.day)} ${q.late?'지각':''} ›</strong></button>`).join('')}`:
     d.book_linked?'<p>이 반은 로그북에만 과제를 표시합니다.</p>':d.simple&&window.MONC_REGULAR?`<a class="rs-open" href="academy-desk.html?course=${encodeURIComponent(id)}&amp;setup=tasks#term">과제 직접 설정 →</a>`:
     `<details><summary>1~7회차 자동 과제 설정</summary><form id="lrStart"><p>수업 다음 날부터 다음 수업 전날까지 평일마다 같은 과제를 냅니다. 휴강 주와 지난 날짜는 제외하고 8회 수업 종료 시 제출을 닫습니다.</p>
@@ -150,6 +152,7 @@
     ${d.missing.map(contact).join('')||'<p>연락할 학생이 없습니다.</p>'}</section></div><h3>피드백 목록</h3>`);
    if(location.hash==='#follow')$('follow').scrollIntoView({block:'start'});
    connectBook(readers);
+   window.MONC_TRAINING?.bind(hub,d,id,api,teacher,valid);
    hub.openArchive=eid=>{
     const s=d.students.find(row=>row.id===eid);
     if(s&&valid())return archive(s.id,s.name);

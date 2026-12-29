@@ -1,0 +1,87 @@
+.learn .vt-card,.learn .vt-board{margin:0 0 22px;overflow:hidden;border-radius:18px;box-shadow:0 6px 16px #1327430c;line-height:1.5;word-break:keep-all}
+.learn .vt-card{background:linear-gradient(125deg,#182334 48%,#243952);color:#fff;padding:24px;position:relative}
+.vt-above,.vt-main,.vt-foot,.vt-board header,.vt-numbers,.vt-person,.vt-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.vt-above{font-size:13px;color:#dae3ee;font-weight:600}
+.vt-above b{color:#ffdf66;white-space:nowrap;font-weight:700}
+.vt-main{margin:23px 0}
+.ac-main .vt-main h2,.ac-main .vt-board h2{color:#fff;margin:0;font-size:24px;font-weight:750;letter-spacing:-.04em;line-height:1.3}
+.vt-main h2 svg{vertical-align:-2px;color:#ffdf66;margin-right:6px}
+.ac-main .vt-main p,.ac-main .vt-board header p{font-size:14px;color:#ccd6e6;margin:5px 0 0}
+.vt-wave{width:min(34%,164px);flex:none;color:#ffdd61}
+.learn button.vt-cta,.learn button.vt-link,.learn button.vt-change{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;letter-spacing:-.02em;font-size:14px;font-weight:700;line-height:1.3;border:0;box-shadow:none;border-radius:10px;cursor:pointer}
+.learn button.vt-cta{background:#ffdc52;color:#172438;width:100%;min-height:50px;font-size:16px}
+.learn button.vt-cta:hover{background:#ffe679}
+.learn button.vt-link{background:transparent;padding:0 4px;color:#174e8d}
+.vt-link svg{width:14px;flex-shrink:0}
+.vt-foot{margin:10px 0 -12px;color:#c6d1e2;font-size:13px}
+.learn .vt-foot button.vt-link{color:white}
+.vt-card blockquote{background:#ffffff0d;color:#fff8de;border-left:3px solid #ffdc52;margin:0;padding:10px 14px;font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}
+.learn .vt-board{border:1px solid #d9e1eb;background:white;color:#182638}
+.vt-board header{padding:21px 24px;background:#192638}
+.vt-board header .vt-wave{width:105px}
+.vt-numbers{padding:16px 20px;gap:0;background:#f3f6fa;text-align:center;color:#4a5c71;font-size:14px}
+.vt-numbers span{width:33.33%}
+.vt-numbers b{margin-left:6px;color:#1a2e47;font-size:18px;font-variant-numeric:tabular-nums}
+.vt-numbers span+span{border-left:1px solid #d6deea}
+.vt-board ul{list-style:none;padding:0;margin:0}
+.vt-board li{padding:13px 24px;margin:0;display:grid;align-items:center;grid-template-columns:minmax(136px,1fr) minmax(165px,1fr) 108px 94px;gap:14px;border-bottom:1px solid #e4eaf1}
+.vt-person{justify-content:flex-start;flex-wrap:wrap;gap:7px;font-size:16px;overflow-wrap:anywhere}
+.vt-tag{font-weight:650;font-size:12px;color:#526379;padding:4px 8px;border-radius:6px;background:#eef2f6}
+.vt-tag.is-sent{color:#146857;background:#e3f6ef}
+.vt-tag.is-done{color:#825313;background:#fff2c6}
+.vt-detail,.vt-empty,.learn .vt-board .vt-help{margin:0;color:#53677f;font-size:14px}
+.vt-detail span{margin:0 2px}
+.vt-empty{font-size:13px;text-align:center}
+.learn button.vt-change{background:#f2f5fa;color:#183e6b;border:1px solid #d6e0ed;padding:8px 12px}
+.learn .vt-board .vt-help{padding:12px 22px;font-size:13px}
+.vt-dialog{max-width:440px;width:calc(100% - 30px);padding:24px;border:0;border-radius:18px;background:white;color:#142740;box-sizing:border-box;word-break:keep-all}
+.vt-dialog::backdrop{background:#10213880}
+.vt-dialog h2{font-size:22px;margin:8px 0}
+.vt-dialog p,.vt-dialog small,.vt-dialog label span{font-size:14px;color:#51657e;line-height:1.6;margin:0}
+.vt-dialog label{display:block;font-size:14px;font-weight:700;margin-top:20px}
+.vt-dialog textarea{display:block;resize:vertical;width:100%;box-sizing:border-box;padding:12px;border:1px solid #c9d5e4;border-radius:10px;margin-top:8px;font:inherit;font-size:16px;line-height:1.6;font-weight:400}
+.vt-dialog footer{margin-top:18px}
+.vt-dialog footer button{min-height:46px;font:inherit;font-size:15px;font-weight:700;border:0;border-radius:10px;flex:1;cursor:pointer;background:#eff3f8;color:#304665}
+.vt-dialog footer button:last-child{background:#17283e;color:white;flex:1.5}
+.vt-dialog button:disabled{opacity:.6}
+.vt-dialog [role=alert]{color:#a43237}
+#acEditor .vt-recorder .ac-actions{margin:0 0 18px;display:flex;gap:8px}
+#acEditor .vt-recorder button{flex:1}
+#acEditor .vt-recorder #acRecord{background:#ffdc52;border-color:#ffdc52;color:#142740}
+#acEditor .vt-recorder+details{margin-top:15px;font-size:14px}
+@media(max-width:760px){
+ .learn .vt-card,.vt-board header{padding:18px}
+ .ac-main .vt-main h2,.ac-main .vt-board h2{font-size:21px}
+ .vt-main{gap:4px;margin:20px 0}
+ .vt-main .vt-wave{width:29%}
+ .vt-awarded .vt-wave{display:none}
+ .vt-board header .vt-wave{width:78px}
+ .vt-numbers{padding:12px 4px;font-size:13px}
+ .vt-numbers b{display:block;margin:2px 0 0}
+ .vt-board li{padding:13px 16px;grid-template-columns:1fr auto;gap:0 6px}
+ .vt-detail{font-size:13px;margin:4px 0}
+ .vt-board li .vt-person,.vt-board li .vt-detail{grid-column:1}
+ .vt-board li :is(button.vt-link,.vt-empty){grid-column:1;text-align:left;justify-self:start;padding:0}
+ .vt-board li button.vt-change{grid-column:2;grid-row:1/4}
+ .learn .vt-board .vt-help{padding:12px 16px;font-size:12px}
+ .vt-dialog{padding:20px}
+}
+
+.ac-main:has(#acEditor:not([hidden]) .vt-recorder)>.ac-intro{display:none}
+#acEditor:has(.vt-recorder)>.ac-card{box-shadow:none;background:transparent;border:0;padding:0;margin:14px 0}
+#acEditor:has(.vt-recorder)>.ac-card h1{font-size:23px;margin:4px 0}
+#acEditor:has(.vt-recorder)>.ac-card :is(p,.ac-prompt){font-size:14px;line-height:1.5;margin:4px 0;word-break:keep-all}
+#acEditor:has(.vt-recorder) .ac-card:has(.vt-recorder){padding:16px;margin-top:14px}
+#acEditor .vt-recorder{padding:0;background:transparent;margin:12px 0}
+#acEditor .vt-recorder .ac-meta{margin:9px 0;word-break:keep-all}
+#acEditor .vt-recorder :is(.ac-notice:empty,progress[hidden]){display:none}
+#acEditor .vt-recorder audio{width:100%;height:42px;margin:8px 0}
+#acEditor .vt-recorder+details summary{min-height:34px;cursor:pointer}
+#acEditor .vt-recorder~.ac-actions{margin-top:8px}
+#acEditor .vt-recorder~.ac-actions>*{flex:1}
+#acEditor .vt-recorder~.ac-actions #acSubmit{flex:1.6}
+#acEditor .vt-recorder~#acSaveStatus:not(.ac-error){margin:0;font-size:13px}
+#acEditor .vt-recorder #acStopRecord:enabled{color:#a32935;border-color:#dc9ca2;background:#fff2f3}
+#acEditor .vt-recorder #acRecord:disabled{background:#eceff3;border-color:#d9dfe8}
+#acEditor .vt-recorder #acFile{font-size:14px;min-width:0;width:100%}
+#acEditor .vt-recorder audio[hidden]{display:none}
