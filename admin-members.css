@@ -367,10 +367,10 @@ html:has(#mrAccessDialog[open]){overflow:hidden}
 
 /* 재학생 표에서는 등록된 수강 기간과 재학생 혜택을 함께 표시한다. */
 #layout #mrExpiryBar{display:flex;gap:6px;align-items:center;margin:14px 0 4px}
-#mrExpiryBar button,#mrEndSelected,#mrEndForm button{font:inherit;font-size:14px;font-weight:650;border:0;border-radius:9px;min-height:42px;cursor:pointer;padding:8px 14px;color:#475c78;background:#e8eef7;box-shadow:none}
+#mrExpiryBar button,:is(#mrEndSelected,#mrDateSelected),:is(#mrEndForm,#mrDateForm) button{font:inherit;font-size:14px;font-weight:650;border:0;border-radius:9px;min-height:42px;cursor:pointer;padding:8px 14px;color:#475c78;background:#e8eef7;box-shadow:none}
 #mrExpiryBar button b{margin-left:4px;font-variant-numeric:tabular-nums}
 #mrExpiryBar [aria-pressed=true]{background:#204476;color:white}
-#mrExpiryBar button:disabled,#mrEndSelected:disabled,#mrEndForm button:disabled{opacity:.48;cursor:default}
+#mrExpiryBar button:disabled,:is(#mrEndSelected,#mrDateSelected):disabled,:is(#mrEndForm,#mrDateForm) button:disabled{opacity:.48;cursor:default}
 #layout.mr-expiry .mitem>.mr-access{flex-basis:239px;justify-content:space-between;gap:5px}
 #layout.mr-expiry #mrColumns{padding-right:284px}
 #layout.mr-expiry #mrColumns::after{content:"수강 종료일 · 혜택 만료일";width:239px;text-align:left}
@@ -384,23 +384,23 @@ html:has(#mrAccessDialog[open]){overflow:hidden}
 #layout.mr-expiry #mBulkWrap{top:76px;background:#e5eefc;border:1px solid #c8d9f0;padding:6px 10px}
 #layout.mr-expiry #mBulkWrap .bulk-bar{background:transparent;padding:0}
 #layout.mr-expiry #selCount{font-size:14px}
-#mrEndSelected,#mrEndForm #mrEndSave{background:#ae3541;color:white}
-html:has(#mrEndDialog[open]){overflow:hidden}
-#mrEndDialog{position:fixed;inset:0;margin:auto;padding:22px;width:min(430px,calc(100% - 28px));max-width:none;max-height:92dvh;border:none;border-radius:18px;color:#132e4d;text-align:left;word-break:keep-all;background:white}
-#mrEndDialog::backdrop{background:#10274366}
-#mrEndForm{display:grid;gap:14px;font-size:14px;line-height:1.5}
-#mrEndForm h2{font-size:20px;margin:0;letter-spacing:-.03em}
-#mrEndForm p{font:inherit;color:#4c617a;margin:0}
-#mrEndList{list-style:none;max-height:34dvh;overflow:auto;padding:0;margin:0;border-block:1px solid #d7e2ee}
-#mrEndList li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:12px 2px;overflow-wrap:anywhere;font-size:13px}
-#mrEndList li+li{border-top:1px solid #e5ecf4}
-#mrEndList li span{color:#50627e}
+:is(#mrEndSelected,#mrDateSelected),:is(#mrEndForm,#mrDateForm) #mrEndSave{background:#ae3541;color:white}
+html:has(:is(#mrEndDialog,#mrDateDialog)[open]){overflow:hidden}
+:is(#mrEndDialog,#mrDateDialog){position:fixed;inset:0;margin:auto;padding:22px;width:min(430px,calc(100% - 28px));max-width:none;max-height:92dvh;border:none;border-radius:18px;color:#132e4d;text-align:left;word-break:keep-all;background:white}
+:is(#mrEndDialog,#mrDateDialog)::backdrop{background:#10274366}
+:is(#mrEndForm,#mrDateForm){display:grid;gap:14px;font-size:14px;line-height:1.5}
+:is(#mrEndForm,#mrDateForm) h2{font-size:20px;margin:0;letter-spacing:-.03em}
+:is(#mrEndForm,#mrDateForm) p{font:inherit;color:#4c617a;margin:0}
+:is(#mrEndList,#mrDateList){list-style:none;max-height:34dvh;overflow:auto;padding:0;margin:0;border-block:1px solid #d7e2ee}
+:is(#mrEndList,#mrDateList) li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:12px 2px;overflow-wrap:anywhere;font-size:13px}
+:is(#mrEndList,#mrDateList) li+li{border-top:1px solid #e5ecf4}
+:is(#mrEndList,#mrDateList) li span{color:#50627e}
 #mrEndWarning{display:flex;gap:9px;align-items:center;background:#fff4df;color:#804711;padding:12px;border-radius:9px;font-weight:600}
 #mrEndAck{flex:none;width:20px;height:20px;accent-color:#183c70;margin:0}
-#mrEndForm>div{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
-#mrEndForm button{min-height:46px}
-#mrEndForm #mrEndError{color:#ae3541}
-#mrEndError:empty,#layout #mrExpiryBar[hidden],#mrEndWarning[hidden],#mrEndSelected[hidden]{display:none!important}
+:is(#mrEndForm,#mrDateForm)>div{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+:is(#mrEndForm,#mrDateForm) button{min-height:46px}
+:is(#mrEndForm,#mrDateForm) :is(#mrEndError,#mrDateError){color:#ae3541}
+:is(#mrEndError,#mrDateError):empty,#layout #mrExpiryBar[hidden],#mrEndWarning[hidden],:is(#mrEndSelected,#mrDateSelected)[hidden]{display:none!important}
 @container members (max-width:1080px){
  #layout.mr-expiry .mr-grid{grid-template-columns:1fr 1.5fr .9fr 1fr 1.2fr 1fr}
  #layout.mr-expiry .mr-grid>:is(:nth-child(6),:nth-child(7),:nth-child(8)){display:none}
@@ -422,4 +422,27 @@ html:has(#mrEndDialog[open]){overflow:hidden}
  #layout.mr-expiry #selCount{margin:0}
  #layout.mr-expiry #mrEndSelected{grid-column:2/-1;padding:8px}
  #layout.mr-expiry .mitem>.mr-access{border-top:1px solid #e6edf5;padding-top:8px;justify-content:space-between}
+}
+
+#layout .mr-edit-date,#layout #mrDateSelected,#mrDateForm #mrDateSave{cursor:pointer;border:none;border-radius:9px;background:#194b85;color:white;min-height:42px;font-size:14px;font-weight:670;padding:8px 12px}
+#layout .mr-edit-date{font-size:13px;background:#edf5ff;color:#1559a5;border:1px solid #bdd5f4;padding:5px 7px;min-height:36px;white-space:nowrap;letter-spacing:-.03em}
+#layout .mr-edit-date:hover{background:#deecff;border-color:#377ec1}
+#layout .mr-edit-date span{font-size:12px;margin-left:3px}
+#layout .mr-period:has(.mr-edit-date) time{font-weight:500;color:#556981;font-size:12px}
+#layout .mr-period:has(.mr-edit-date){gap:4px}
+#layout #mrDateSelected[hidden],#mrDateReset[hidden],#mrDatePreview:empty{display:none!important}
+#mrDateForm #mrDateSave:disabled{opacity:.48;cursor:default}
+#mrDateLabel{display:grid;gap:7px;color:#1f4164;font-size:14px;font-weight:650}
+#mrDateValue{font:inherit;font-size:16px;min-height:48px;min-width:0;background:white;color:#132e4d;border:1px solid #b9cbe0;border-radius:9px;padding:9px;width:100%;box-sizing:border-box}
+#mrDateValue:disabled{background:#eef2f6;color:#758597}
+#mrDateReset{display:flex;gap:8px;align-items:center;min-height:36px;font-size:13px;cursor:pointer}
+#mrDateClear{margin:0;width:18px;height:18px;accent-color:#193f76;flex-shrink:0}
+#mrDateForm #mrDatePreview{font-size:14px;color:#174e89;background:#edf5ff;border-radius:9px;padding:10px 12px;font-weight:630}
+#mrDateForm #mrDateNote{font-size:13px}
+@container members (max-width:700px){
+ #layout .mr-edit-date{min-height:44px}
+ #layout.mr-expiry #mBulkWrap .bulk-bar:has(#mrDateSelected:not([hidden])){grid-template-columns:1fr auto auto;gap:5px}
+ #layout.mr-expiry #mBulkWrap #mrDateSelected:not([hidden])+#mrEndSelected{grid-column:auto}
+ #layout.mr-expiry #mBulkWrap:has(#mrDateSelected:not([hidden])) :is(#mrEndSelected,#mrDateSelected){padding:7px 6px;font-size:13px;min-height:44px;white-space:nowrap}
+ #layout.mr-expiry #mBulkWrap:has(#mrDateSelected:not([hidden])) #selCount{font-size:12px}
 }

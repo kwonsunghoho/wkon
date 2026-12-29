@@ -87,9 +87,16 @@ if(k==='admin_student_expiry'){
  for(const m of d.members){
   const s=d.academy_students.find(r=>r.phone_norm===m.phone);
   if(m.archived_at||!m.verified_at||!s?.valid_until||s.status!=='approved')continue;
-  entries[m.id]={phone:m.phone,until:s.valid_until,linked:s.member_id,created:s.created_at,end:null,state:'unknown',...spec[m.id]};
+  entries[m.id]={phone:m.phone,until:s.valid_until,linked:s.member_id,created:s.created_at,end:null,state:'unknown',courses:spec[m.id]?.courses??(spec[m.id]?.end?1:0),manual_at:null,...spec[m.id]};
  }
  if(b.p_action==='list')return {data:entries,error:null};
+ if(['set_end','clear_end'].includes(b.p_action)){
+  const {rows,end}=b.p_expected, ids=Object.keys(rows);
+  if(ids.some(id=>JSON.stringify(entries[id])!==JSON.stringify(rows[id])))return {error:{message:'selection_changed'}};
+  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+  for(const id of ids)spec[id]={courses:0,end,state:!end?'unknown':end<today?'ended':'known',manual_at:end?new Date().toISOString():null};
+  return {data:{changed:ids.length},error:null};
+ }
  const ids=Object.keys(b.p_expected);
  if(ids.some(id=>JSON.stringify(entries[id])!==JSON.stringify(b.p_expected[id])))return {error:{message:'selection_changed'}};
  for(const id of ids)d.academy_students.find(s=>s.phone_norm===entries[id].phone).valid_until=null;
@@ -591,7 +598,7 @@ assert.deepEqual(errors,[]);await p.close();console.log(w,'credits ok')
  const b=await chromium.launch({headless:true,channel:process.argv[3]||undefined});
  try{
   if(process.env.MONC_ACCESS_ONLY){
-   const test=require('./member-access-tests.cjs');
+   const test=process.env.MONC_DATES_ONLY?require('./member-dates-tests.cjs'):require('./member-access-tests.cjs');
    for(const w of [375,1280,768,320])await test(b,w,open,tag);
    assert.deepEqual(errors,[]);return;
   }

@@ -259,7 +259,7 @@ const roster = (() => {
 
   // 수강 종료일은 혜택 기한과 분리한다. 연결이 없는 학생에게 임의의 수강 기간을 만들지 않는다.
   let periods=null, periodError=false, periodFilter='all', studentTable=false, otherSort='seen', studentSort='expiry';
-  const periodLabels={ended:'수강 종료',unknown:'확인 필요',active:'수강 중',upcoming:'개강 전'};
+  const periodLabels={ended:'수강 종료',unknown:'확인 필요',known:'종료 전',active:'수강 중',upcoming:'개강 전'};
   const expiryBar=$('mrExpiryBar'), sort=$('mrSort'), bulkEnd=$('mrEndSelected');
   async function loadPeriods() {
     periods=null;
@@ -278,9 +278,12 @@ const roster = (() => {
   function periodInfo(m) {
     const row=period(m);
     if(!row)return '<span class="mr-ineligible">'+(periods?'계정 확인':periodError?'조회 실패':'조회 중')+'</span>';
-    return '<span class="mr-period '+row.state+'"><b>'+periodLabels[row.state]+'</b>'+
-      (row.end?'<time>수강 '+esc(row.end)+'</time>':'<span>수강 종료일 미등록</span>')+
-      '<time>혜택 '+esc(row.until)+'</time></span>';
+    const editable=canEnter(row);
+    const day=editable?'<button type="button" class="mr-edit-date" data-edit-date="'+esc(m.id)+'" aria-label="'+esc(m.name||'회원')+' 수강 종료일 '+(row.end?'수정':'입력')+'">'+
+      (row.end?esc(row.end)+' <span>수정</span>':'+ 종료일 입력')+'</button>':
+      row.end?'<time>수강 '+esc(row.end)+'</time>':'<span>수업에서 확인</span>';
+    return '<span class="mr-period '+row.state+'"><b>'+periodLabels[row.state]+(row.manual_at?' · 직접 입력':'')+'</b>'+
+      day+'<time>혜택 '+esc(row.until)+'</time></span>';
   }
   function periodList(list,on) {
     if(studentTable!==on) {
@@ -304,7 +307,7 @@ const roster = (() => {
     const buckets={all:list,ended:[],known:[],unknown:[]};
     for(const m of list){
       const state=period(m)?.state;
-      buckets[state==='ended'?'ended':state==='active'||state==='upcoming'?'known':'unknown'].push(m);
+      buckets[state==='ended'?'ended':state==='known'||state==='active'||state==='upcoming'?'known':'unknown'].push(m);
     }
     for(const btn of expiryBar.querySelectorAll('[data-period]')){
       const key=btn.dataset.period;
@@ -328,10 +331,80 @@ const roster = (() => {
     const rows=members.filter(m=>selected.has(m.id)).map(m=>({m,row:period(m)}));
     return rows.length===selected.size && rows.every(x=>x.row)?rows:[];
   }
+  const dateButton=$('mrDateSelected'),dateDialog=$('mrDateDialog'),dateField=$('mrDateValue');
+  const dateClear=$('mrDateClear'),dateSave=$('mrDateSave'),dateCancel=$('mrDateCancel');
+  let editingDates=null,savingDates=false;
+  function canEnter(row){
+    return row?.courses===0 && (!row.end||!!row.manual_at);
+  }
+  function datePreview(){
+    const clear=dateClear.checked, value=dateField.value;
+    dateField.disabled=clear;
+    const valid=value&&dateField.validity.valid;
+    const state=clear?'확인 필요':value<today()?'수강 종료':'종료 전';
+    $('mrDatePreview').textContent=clear||valid?'저장 후 ‘'+state+'’ 목록에 표시됩니다.':'';
+    dateSave.textContent=clear?'날짜 지우기':(editingDates?.size>1?num(editingDates.size)+'명 ':'')+'저장';
+    dateSave.disabled=savingDates||!editingDates||(!clear&&(!valid||value===editingDates.before));
+  }
+  dateClear.onchange=dateField.oninput=datePreview;
+  function openDates(items){
+    if(!items.length||!studentTable||savingDates||dateDialog.open||
+      items.some(({row})=>!canEnter(row)||(items.length>1&&row.end)))return;
+    const before=items.length===1?items[0].row.end:null;
+    const rows=Object.fromEntries(items.map(({m,row})=>[m.id,row]));
+    editingDates={rows,admin:myProfile.id,size:items.length,before};
+    $('mrDateTitle').textContent=(items.length>1?num(items.length)+'명 ':'')+'수강 종료일 '+(before?'수정':'입력');
+    $('mrDateList').innerHTML=items.map(({m,row})=>'<li><b>'+esc(m.name||'이름 없음')+' · '+esc(row.phone.slice(-4))+'</b><span>혜택 만료 '+esc(row.until)+'</span></li>').join('');
+    $('mrDateReset').hidden=!before;
+    $('mrDateError').textContent='';
+    $('mrDateNote').textContent=(items.length>1?'선택한 회원에게 같은 날짜를 적용합니다. ':'')+'재학생 혜택 만료일은 그대로 유지됩니다.';
+    dateClear.checked=false;
+    dateField.value=before||'';
+    datePreview();
+    dateDialog.showModal();
+    $('mrDateList').scrollTop=0;
+  }
+  dateButton.onclick=()=>openDates(chosenPeriods().sort((a,b)=>visibleIds.indexOf(a.m.id)-visibleIds.indexOf(b.m.id)));
+  dateCancel.onclick=()=>dateDialog.close();
+  dateDialog.oncancel=e=>{if(savingDates)e.preventDefault();};
+  $('mrDateForm').onsubmit=async e=>{
+    e.preventDefault();
+    if(!editingDates||savingDates||dateSave.disabled)return;
+    const {rows,admin,size}=editingDates, clear=dateClear.checked, end=clear?null:dateField.value;
+    if(!clear&&(!end||!dateField.validity.valid))return;
+    editingDates=null;
+    savingDates=dateCancel.disabled=dateSave.disabled=dateField.disabled=dateClear.disabled=true;
+    let saved=false;
+    try{
+      const session=await MONC.getSession();
+      if(!admin||session?.user?.id!==admin||!dateDialog.open)throw Error();
+      const {data,error}=await sb().rpc('admin_student_expiry',{
+        p_action:clear?'clear_end':'set_end',p_expected:{rows,end}
+      });
+      if(error||data?.changed!==size){
+        $('mrDateError').textContent=['selection_changed','date_protected'].includes(error?.message)
+          ?'수강 정보가 변경되어 저장하지 않았습니다. 명단에서 다시 선택해 주세요.'
+          :'저장을 확인하지 못했습니다. 최신 명단과 권한을 확인해 주세요.';
+      }else{
+        saved=true;
+        dateDialog.close();
+      }
+    }catch{$('mrDateError').textContent='처리 결과를 확인하지 못했습니다. 명단을 다시 확인해 주세요.';}
+    finally{
+      selected.clear();
+      try{await loadStudents();}catch{api.studentError=true;}
+      savingDates=dateCancel.disabled=dateClear.disabled=false;
+      if(saved)toast(num(size)+'명 수강 종료일 '+(clear?'초기화':'저장')+
+        (api.studentError||periodError?' · 새로고침 필요':' · '+(clear?'확인 필요':end<today()?'수강 종료':'종료 전')));
+    }
+  }
   function syncEnd(){
     bulkEnd.hidden=!studentTable||!selected.size;
+    const items=bulkEnd.hidden?[]:chosenPeriods();
+    dateButton.hidden=!items.length||!items.every(({row})=>canEnter(row)&&!row.end);
+    dateButton.disabled=$('selAll').disabled||dateButton.hidden;
     if(bulkEnd.hidden)return;
-    bulkEnd.disabled=$('selAll').disabled||!chosenPeriods().length;
+    bulkEnd.disabled=$('selAll').disabled||!items.length;
     bulkEnd.textContent=num(selected.size)+'명 재학생 해제';
   }
   const endDialog=$('mrEndDialog'),saveEnd=$('mrEndSave'),cancelEnd=$('mrEndCancel');
@@ -630,7 +703,7 @@ const roster = (() => {
     $('mrResult').textContent = (incomplete ? '확인된 ' : '') + num(list.length) + '명';
     const hint = [];
     if (studentTable) hint.push(periodError?'수강 종료일 조회 실패 · 새로고침해 주세요.':!periods?'수강 종료일을 확인하고 있습니다.':
-      periodFilter==='unknown'?'수강 종료일이 없는 회원입니다. 해제 전 실제 수강 여부를 확인하세요.':
+      periodFilter==='unknown'?'종료일이 같은 회원은 여러 명을 선택해 한 번에 입력할 수 있습니다.':
       '수강 종료일이 지나도 재학생 혜택은 만료일까지 유지됩니다.');
     if (scope === 'paid') hint.push('신청·온라인 강의·답변 프로그램·자료·크레딧 결제 기준입니다. 환불 포함, 무료·무상 지급 제외.');
     if (filter.value==='wonder') hint.push('원더몬크 확정 명단입니다. 별도 재학생 승인이 있는 회원에게만 재학생 표시가 붙습니다.');
@@ -750,6 +823,11 @@ const roster = (() => {
   root.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if(b.dataset.editDate){
+      const m=members.find(m=>m.id===b.dataset.editDate);
+      if(m)openDates([{m,row:period(m)}]);
+      return;
+    }
     if (b.dataset.access) {openAccess(b.dataset.access);return;}
     if (b.matches('.minfo')) selectMember(b.dataset.id);
     if (b.id === 'mMoreBtn') { _mShown += M_PAGE; renderMemberList(); }
