@@ -94,7 +94,11 @@ if(k==='admin_student_expiry'){
   const {rows,end}=b.p_expected, ids=Object.keys(rows);
   if(ids.some(id=>JSON.stringify(entries[id])!==JSON.stringify(rows[id])))return {error:{message:'selection_changed'}};
   const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
-  for(const id of ids)spec[id]={courses:0,end,state:!end?'unknown':end<today?'ended':'known',manual_at:end?new Date().toISOString():null};
+  for(const id of ids){
+   const old=entries[id];
+   d.academy_students.find(s=>s.phone_norm===old.phone).valid_until=end||old.restore;
+   spec[id]={courses:0,end,state:!end?'unknown':end<today?'ended':'known',manual_at:end?new Date().toISOString():null,restore:end?(old.restore||old.until):null};
+  }
   return {data:{changed:ids.length},error:null};
  }
  const ids=Object.keys(b.p_expected);

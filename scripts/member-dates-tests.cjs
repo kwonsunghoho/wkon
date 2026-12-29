@@ -43,12 +43,15 @@ module.exports=async function test(b,w,open,tag){
   await click('#mrDateCancel');assert.equal(await dates(),before);
   await click(row(0));await p.fill('#mrDateValue','2026-12-15');await save();
   assert(!(await ids()).includes('x0'));
+  assert.equal(await p.innerText('#mrStudents'),'4');
   await select('ended');assert((await ids()).includes('x0'));
   await click(row(0));assert.equal(await p.inputValue('#mrDateValue'),'2026-12-15');
   await p.fill('#mrDateValue','2099-12-01');await save();
   await select('known');assert((await ids()).includes('x0'));
+  assert.equal(await p.innerText('#mrStudents'),'5');
   await click(row(0));await p.check('#mrDateClear');await save();
   await select('unknown');assert.equal((await ids()).length,4);
+  assert.equal(await dates(),before);
   for(const i of [0,3])await p.check('.mchk[data-id=x'+i+']');
   if(w<=768)await top();
   await shot('multi');await click('#mrDateSelected');
@@ -60,8 +63,10 @@ module.exports=async function test(b,w,open,tag){
   await click('#mrDateSave');await p.waitForSelector('#mrDateError:not(:empty)');
   await click('#mrDateCancel');await select('all');
   assert.equal(await p.locator(row(5)).count(),0);
-  assert.equal(await dates(),before);
-  assert.equal(await p.innerText('#mrStudents'),'5');
-  console.log('수강 종료일 단건·복수·수정·초기화·충돌·혜택 유지',w);
+  const expected=JSON.parse(before);
+  for(const i of [0,3])expected[0].find(s=>s.phone_norm===expected[1][i].phone).valid_until='2026-12-18';
+  assert.deepEqual(JSON.parse(await dates()),expected);
+  assert.equal(await p.innerText('#mrStudents'),'3');
+  console.log('수강 종료일 단건·복수·수정·초기화·충돌·혜택 동기화',w);
  }finally{await p.close()}
 };

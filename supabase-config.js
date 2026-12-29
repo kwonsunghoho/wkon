@@ -382,7 +382,7 @@
   // ⚠️ 판정 규칙을 페이지에 복사하지 말 것 — apply·lecture·연구실이 이 한 곳을 부른다.
   let _studentPromise = null;
   async function studentStatus() {
-    if (_studentPromise) return _studentPromise;   // 세션 동안 한 번만 묻는다
+    if (_studentPromise) return _studentPromise;   // 동시에 들어온 조회만 공유한다. 자정 이후나 관리자가 날짜를 수정한 뒤에는 다시 확인한다.
     _studentPromise = (async () => {
       const off = { student: false, until: null };
       try {
@@ -396,7 +396,9 @@
                  status: data.status || null, verified: data.verified === true };
       } catch (e) { return off; }
     })();
-    return _studentPromise;
+    const pending = _studentPromise;
+    try { return await pending; }
+    finally { if (_studentPromise === pending) _studentPromise = null; }
   }
   // 재학생 자가 신청(2026-09-16 오너 "따로 신청하면 내가 등업") — 마이페이지와 재학생 전용 가입·인증에서 부른다.
   // 서버가 인증 여부를 다시 보고 '승인 대기' 줄을 만든다. 승인은 admin 몫.

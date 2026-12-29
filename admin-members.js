@@ -156,7 +156,7 @@ const roster = (() => {
     renderMemberList();
   }
 
-  // 재학생 자격은 관리자 역할·개별 수업 등록과 독립적이다. 승인과 만료 모두 기존 명부를 쓴다.
+  // 재학생 명부는 마지막 수강일까지 유효하다. 관리자 역할과 조기 해제는 별도다.
   const accessDialog=$('mrAccessDialog');
   let accessRows=new Map(), verifiedOwners=new Map(), editing=null, savingAccess=false;
   function accessState(m) {
@@ -172,6 +172,7 @@ const roster = (() => {
     const state=accessState(m);
     if (!state) return '';
     if (state.blocked) return '<span class="mr-ineligible">'+state.blocked+'</span>';
+    if(studentTable&&inline&&!state.active&&period(m)?.state==='ended')return periodInfo(m);
     const until=!state.active ? '' : studentTable&&inline ? periodInfo(m)
       : '<time>'+esc(state.record.valid_until)+'까지</time>';
     return until+'<button type="button" class="mr-access-btn'+(state.active?' is-active':'')+'" data-access="'+esc(m.id)+'" aria-label="'+esc(m.name||'회원')+' '+state.label+'">'+state.label+'</button>';
@@ -195,8 +196,8 @@ const roster = (() => {
     $('mrAccessUntil').min=today();
     $('mrAccessUntil').value=sixMonths();
     $('mrAccessText').textContent=active
-      ? '기존 혜택 만료일('+record.valid_until+')을 지우고 지금 재학생 혜택을 종료합니다. 회원 계정과 반 배정, 신청·결제 기록은 그대로 남습니다.'
-      : '선택한 날짜까지 재학생 혜택을 적용합니다. 정규반 배정은 별도입니다.';
+      ? '수강 종료일('+record.valid_until+')을 지우고 지금 재학생 혜택을 종료합니다. 회원 계정과 반 배정, 신청·결제 기록은 그대로 남습니다.'
+      : '수강 종료일까지 혜택이 적용됩니다. 연결된 과정이 있으면 마지막 수강일을 우선합니다.';
     $('mrAccessSave').textContent=active?'해제하기':record?.status==='pending'?'승인하기':'등록하기';
     $('mrAccessSave').classList.toggle('end',active);
     $('mrAccessError').textContent='';
@@ -237,7 +238,7 @@ const roster = (() => {
         query=studentsTable.insert({phone_norm:phone,name,member_id:id,status:'approved',valid_until:until,created_by:admin});
       }
       const {data,error}=await query.select('phone_norm,status,valid_until');
-      if (error || data?.length!==1 || data[0].phone_norm!==phone || data[0].valid_until!==(active?null:until)) {
+      if (error || data?.length!==1 || data[0].phone_norm!==phone || (active?data[0].valid_until!==null:!data[0].valid_until||data[0].status!=='approved')) {
         errorBox.textContent=error?.code==='42501'?'재학생 관리 권한을 확인해 주세요.':'변경을 확인하지 못했습니다. 명단을 다시 불러온 뒤 확인해 주세요.';
         await loadStudents();
         return;
@@ -246,7 +247,7 @@ const roster = (() => {
       accessDialog.close();
       _students=null;
       await loadStudents();
-      toast(api.studentError?'저장 완료 · 명단 새로고침 필요':active?'재학생 권한을 해제했습니다.':'재학생 등록 완료 · '+until+'까지');
+      toast(api.studentError?'저장 완료 · 명단 새로고침 필요':active?'재학생 권한을 해제했습니다.':data[0].valid_until<today()?'연결된 수강 기간이 이미 종료됐습니다.':'재학생 등록 완료 · '+data[0].valid_until+'까지');
     } catch {
       if (saved) toast('저장 완료 · 명단을 새로고침해 주세요.');
       else errorBox.textContent='저장 결과를 확인하지 못했습니다. 새로고침 후 다시 확인해 주세요.';
@@ -257,7 +258,7 @@ const roster = (() => {
     }
   };
 
-  // 수강 종료일은 혜택 기한과 분리한다. 연결이 없는 학생에게 임의의 수강 기간을 만들지 않는다.
+  // 실제 수강 종료일을 우선한다. 전환 당시 수강일이 없는 회원만 입력 전까지 임시 기한을 유지한다.
   let periods=null, periodError=false, periodFilter='all', studentTable=false, otherSort='seen', studentSort='expiry';
   const periodLabels={ended:'수강 종료',unknown:'확인 필요',known:'종료 전',active:'수강 중',upcoming:'개강 전'};
   const expiryBar=$('mrExpiryBar'), sort=$('mrSort'), bulkEnd=$('mrEndSelected');
@@ -272,8 +273,9 @@ const roster = (() => {
   }
   function period(m) {
     const row=periods?.[m.id],state=accessState(m);
-    return state?.active && row && row.phone===state.phone && row.until===state.record.valid_until &&
-      periodLabels[row.state] ? row : null;
+    if(!state?.record||state.record.status!=='approved'||!row||row.phone!==state.phone||row.until!==state.record.valid_until)return null;
+    if(!state.active&&row.state!=='ended')return null;
+    return periodLabels[row.state]?row:null;
   }
   function periodInfo(m) {
     const row=period(m);
@@ -283,7 +285,7 @@ const roster = (() => {
       (row.end?esc(row.end)+' <span>수정</span>':'+ 종료일 입력')+'</button>':
       row.end?'<time>수강 '+esc(row.end)+'</time>':'<span>수업에서 확인</span>';
     return '<span class="mr-period '+row.state+'"><b>'+periodLabels[row.state]+(row.manual_at?' · 직접 입력':'')+'</b>'+
-      day+'<time>혜택 '+esc(row.until)+'</time></span>';
+      day+(!row.end?'<time>임시 기한 '+esc(row.until)+'</time>':'')+'</span>';
   }
   function periodList(list,on) {
     if(studentTable!==on) {
@@ -304,7 +306,7 @@ const roster = (() => {
     expiryBar.hidden=!on;
     if(!on)return list;
     if(!periods||api.studentError)periodFilter='all';
-    const buckets={all:list,ended:[],known:[],unknown:[]};
+    const buckets={all:list.filter(m=>students.has(m.id)),ended:[],known:[],unknown:[]};
     for(const m of list){
       const state=period(m)?.state;
       buckets[state==='ended'?'ended':state==='known'||state==='active'||state==='upcoming'?'known':'unknown'].push(m);
@@ -335,14 +337,18 @@ const roster = (() => {
   const dateClear=$('mrDateClear'),dateSave=$('mrDateSave'),dateCancel=$('mrDateCancel');
   let editingDates=null,savingDates=false;
   function canEnter(row){
-    return row?.courses===0 && (!row.end||!!row.manual_at);
+    return row?.courses===0;
   }
   function datePreview(){
     const clear=dateClear.checked, value=dateField.value;
     dateField.disabled=clear;
     const valid=value&&dateField.validity.valid;
-    const state=clear?'확인 필요':value<today()?'수강 종료':'종료 전';
-    $('mrDatePreview').textContent=clear||valid?'저장 후 ‘'+state+'’ 목록에 표시됩니다.':'';
+    const restore=editingDates?.restore;
+    const past=value<today();
+    $('mrDatePreview').textContent=clear&&restore?'원래 임시 기한('+restore+')으로 되돌립니다.':
+      !valid?'':past?'이미 지난 날짜입니다. 저장 즉시 재학생 혜택이 종료됩니다.':
+      value+'까지 혜택이 적용되고 다음 날 0시에 자동 종료됩니다.';
+    $('mrDatePreview').classList.toggle('past',!!(valid&&!clear&&past));
     dateSave.textContent=clear?'날짜 지우기':(editingDates?.size>1?num(editingDates.size)+'명 ':'')+'저장';
     dateSave.disabled=savingDates||!editingDates||(!clear&&(!valid||value===editingDates.before));
   }
@@ -352,12 +358,13 @@ const roster = (() => {
       items.some(({row})=>!canEnter(row)||(items.length>1&&row.end)))return;
     const before=items.length===1?items[0].row.end:null;
     const rows=Object.fromEntries(items.map(({m,row})=>[m.id,row]));
-    editingDates={rows,admin:myProfile.id,size:items.length,before};
+    const restore=items.length===1?items[0].row.restore:null;
+    editingDates={rows,admin:myProfile.id,size:items.length,before,restore};
     $('mrDateTitle').textContent=(items.length>1?num(items.length)+'명 ':'')+'수강 종료일 '+(before?'수정':'입력');
-    $('mrDateList').innerHTML=items.map(({m,row})=>'<li><b>'+esc(m.name||'이름 없음')+' · '+esc(row.phone.slice(-4))+'</b><span>혜택 만료 '+esc(row.until)+'</span></li>').join('');
-    $('mrDateReset').hidden=!before;
+    $('mrDateList').innerHTML=items.map(({m,row})=>'<li><b>'+esc(m.name||'이름 없음')+' · '+esc(row.phone.slice(-4))+'</b><span>'+(row.end?'수강 종료일 ':'임시 기한 ')+esc(row.until)+'</span></li>').join('');
+    $('mrDateReset').hidden=!before||!restore;
     $('mrDateError').textContent='';
-    $('mrDateNote').textContent=(items.length>1?'선택한 회원에게 같은 날짜를 적용합니다. ':'')+'재학생 혜택 만료일은 그대로 유지됩니다.';
+    $('mrDateNote').textContent=(items.length>1?'선택한 회원에게 같은 날짜를 적용합니다. ':'')+'한국 시간 기준입니다. 수료·결제 기록은 유지됩니다.';
     dateClear.checked=false;
     dateField.value=before||'';
     datePreview();
@@ -395,11 +402,11 @@ const roster = (() => {
       try{await loadStudents();}catch{api.studentError=true;}
       savingDates=dateCancel.disabled=dateClear.disabled=false;
       if(saved)toast(num(size)+'명 수강 종료일 '+(clear?'초기화':'저장')+
-        (api.studentError||periodError?' · 새로고침 필요':' · '+(clear?'확인 필요':end<today()?'수강 종료':'종료 전')));
+        (api.studentError||periodError?' · 새로고침 필요':' · '+(clear?'임시 기한 복원':end<today()?'혜택 종료':end+'까지 적용')));
     }
   }
   function syncEnd(){
-    bulkEnd.hidden=!studentTable||!selected.size;
+    bulkEnd.hidden=!studentTable||!selected.size||periodFilter==='ended'&&!chosenPeriods().some(({m})=>students.has(m.id));
     const items=bulkEnd.hidden?[]:chosenPeriods();
     dateButton.hidden=!items.length||!items.every(({row})=>canEnter(row)&&!row.end);
     dateButton.disabled=$('selAll').disabled||dateButton.hidden;
@@ -689,7 +696,7 @@ const roster = (() => {
     all('[data-scope]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === scope));
     all('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (board ? 'board' : 'table')));
     if (scope === 'short') list = list.filter(m=>shortPrograms.filtered(m.id).length);
-    if (scope === 'students') list = list.filter(m => students.has(m.id));
+    if (scope === 'students') list = list.filter(m => students.has(m.id)||(!board&&period(m)?.state==='ended'));
     if (scope === 'paid') list = list.filter(m => receipts.has(m.id));
     if (_loadErr['회원']) list = [];
     list=periodList(list,scope==='students'&&!board);
@@ -704,7 +711,8 @@ const roster = (() => {
     const hint = [];
     if (studentTable) hint.push(periodError?'수강 종료일 조회 실패 · 새로고침해 주세요.':!periods?'수강 종료일을 확인하고 있습니다.':
       periodFilter==='unknown'?'종료일이 같은 회원은 여러 명을 선택해 한 번에 입력할 수 있습니다.':
-      '수강 종료일이 지나도 재학생 혜택은 만료일까지 유지됩니다.');
+      periodFilter==='ended'?'재학생 혜택이 종료된 명단입니다. 직접 입력한 날짜는 여기서 수정할 수 있습니다.':
+      '수강 종료일까지 재학생 혜택이 적용되고 다음 날 0시에 자동 종료됩니다.');
     if (scope === 'paid') hint.push('신청·온라인 강의·답변 프로그램·자료·크레딧 결제 기준입니다. 환불 포함, 무료·무상 지급 제외.');
     if (filter.value==='wonder') hint.push('원더몬크 확정 명단입니다. 별도 재학생 승인이 있는 회원에게만 재학생 표시가 붙습니다.');
     if (board) hint.push('미입금 → 기수 미확정 → 미제출 순으로 한 번씩 표시합니다. 미제출은 진행 중인 기수에 답변과 파일이 모두 없는 경우입니다.');
