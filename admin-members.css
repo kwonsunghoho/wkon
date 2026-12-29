@@ -304,3 +304,29 @@ html:has(#mrDrawer[open],#mrSegment[open]){overflow:hidden}
  #layout #mrDrawer>header{padding:8px 10px;gap:6px}
  #mrDrawer #detail{padding:10px}
 }
+
+/* 재학생 승인과 수료 확인은 별도 상태로 표시한다. */
+#stuBody .sc-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:8px}
+#stuBody .sc-tools #stuSearch{min-width:0;width:100%;margin:0}
+#stuCompletionFilter{min-height:44px;padding:0 10px;border:1px solid #cfdbea;border-radius:8px;background:white;color:#254466;font:inherit;font-size:14px}
+#stuBody .sc-actions{grid-column:2;grid-row:1/span 2;display:flex;align-items:center;gap:8px}
+#stuBody .sc-change,#stuCompletionRetry{font:inherit;font-size:13px;font-weight:700;min-height:44px;padding:7px 12px;color:#21599a;background:#f1f6fd;border:1px solid #c9dbf2;border-radius:9px;cursor:pointer}
+#stuBody .sc-done,#stuBody .sc-pass{color:#17634c;background:#edf8f3;border-color:#c7e3d5}
+#stuBody .sc-note,#stuBody .sc-pass{font-size:13px;font-weight:650;padding:5px 9px;border-radius:7px}
+#stuBody .sc-note{color:#556981}
+#stuCompletionDialog{width:min(400px,calc(100% - 32px));max-height:90dvh;padding:24px;border:0;border-radius:16px;background:white;color:#183558;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+#stuCompletionDialog::backdrop{background:rgba(20,32,52,.46)}
+#stuCompletionDialog h2{font-size:19px;line-height:1.4}
+#stuCompletionDialog strong{display:block;margin:14px 0 8px;font-size:15px}
+#stuCompletionDialog p,#stuCompletionDialog [role=alert]{font-size:14px;color:#53657d}
+#stuCompletionDialog [role=alert]:not(:empty){margin-top:12px;color:#a32a2a}
+#stuCompletionDialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
+#stuCompletionDialog button{min-height:44px;background:#eef3f9;color:#23456c;border:0;border-radius:9px;padding:0 14px;cursor:pointer;font-size:14px;font-weight:700}
+#stuCompletionDialog [data-save]{color:white;background:#1b3a6b}
+#stuCompletionDialog button:disabled{opacity:.6;cursor:wait}
+@media(max-width:650px){
+ #stuBody .stu-row:not(.pend){grid-template-columns:minmax(0,1fr);padding-block:14px}
+ #stuBody .sc-actions{grid-column:1;grid-row:3;margin-top:6px;justify-content:space-between}
+ #stuBody .sc-actions .btn{padding-inline:14px}
+ #stuCompletionFilter{max-width:116px}
+}

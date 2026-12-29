@@ -1188,7 +1188,7 @@
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
   <link rel="stylesheet" href="admin-program-rosters.css?v=5">
   <link rel="stylesheet" href="admin-ui.css?v=20261226-center">
-  <link rel="stylesheet" href="admin-members.css?v=20261224-2">
+  <link rel="stylesheet" href="admin-members.css?v=20261229-completion">
   <link rel="stylesheet" href="admin-short.css?v=20261224-2">
   <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync">
   <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
@@ -1342,7 +1342,15 @@
           </div>
           <div id="stuBody" hidden>
             <section aria-label="재학생 승인과 명단">
-              <input class="search" id="stuSearch" placeholder="이름·번호 검색" aria-label="재학생 명단 검색">
+              <div class="sc-tools">
+                <input class="search" id="stuSearch" placeholder="이름·번호 검색" aria-label="재학생 명단 검색">
+                <select id="stuCompletionFilter" aria-label="8주 수료 상태">
+                  <option value="all">전체 명단</option>
+                  <option value="missing">수료 미등록</option>
+                  <option value="complete">8주 수료</option>
+                </select>
+              </div>
+              <button id="stuCompletionRetry" type="button" hidden>수료 기록을 불러오지 못했습니다. 다시 시도</button>
               <div id="stuList"></div>
               <button class="btn btn-ghost btn-sm" id="stuMore" type="button" hidden></button>
             </section>
@@ -2707,7 +2715,13 @@
   <dialog id="caDialog" class="ca-root" aria-labelledby="caDialogTitle"><header class="ca-dialog-head"><h2 id="caDialogTitle"></h2><button type="button" class="op-btn secondary" data-ca="close">닫기</button></header><div id="caDialogBody"></div></dialog>
   <div id="caToast" role="status" hidden></div>
   <script src="community-study-delete.js?v=20261128-delete"></script>
+  <dialog id="stuCompletionDialog" aria-labelledby="stuCompletionTitle">
+    <h2 id="stuCompletionTitle"></h2>
+    <strong></strong><p></p><div role="alert"></div>
+    <footer><button type="button" data-cancel autofocus>돌아가기</button><button type="button" data-save>수료 등록</button></footer>
+  </dialog>
   <script src="dialog-dismiss.js?v=1"></script>
+  <script src="admin-completion.js?v=1"></script>
   <script src="community-admin.js?v=20261229-dismiss"></script>
   <link rel="stylesheet" href="online-course-refunds.css?v=20261103-applicants">
   <script src="online-course-refunds.js?v=20261103-applicants"></script>
@@ -3942,13 +3956,24 @@
        ⚠️ 무료가 안 되는 이유가 보여야 문의를 바로 답한다 → 줄마다 가입·인증 여부를 적는다.
        ⚠️ 표가 없으면(PGRST205) 이 묶음만 안내로 바뀐다 — 회원 관리 나머지는 그대로 돈다. */
     let _students = null, _stuLoading = false;
+    const completion = studentCompletions({client:sb, notify:toast, redraw(reset) {
+      if (reset) stuLimit = 10;
+      const dates = new Map([...document.querySelectorAll('[data-stu-until]')].map(el => [el.dataset.stuUntil, el.value]));
+      renderStudents();
+      document.querySelectorAll('[data-stu-until]').forEach(el => {
+        if (dates.has(el.dataset.stuUntil)) el.value = dates.get(el.dataset.stuUntil);
+      });
+    }});
     const stuNorm = s => String(s || '').replace(/\D/g, '');
     const stuFmt = d => (window.MONC_PHONE ? MONC_PHONE.format(d) : d);
 
     async function loadStudents() {
       if (_stuLoading) return;
       _stuLoading = true;
-      const { data, error, truncated } = await fetchAll(() => sb().from('academy_students').select('*').order('created_at', { ascending: false }).order('phone_norm'));
+      const [{ data, error, truncated }] = await Promise.all([
+        fetchAll(() => sb().from('academy_students').select('*').order('created_at', { ascending: false }).order('phone_norm')),
+        completion.load()
+      ]);
       roster.studentError = !!error || truncated;
       _stuLoading = false;
       if (error) {
@@ -3975,6 +4000,7 @@
       const digits = roster.phoneQuery(q);
       const today = roster.today();
       const list = _students.filter(s => {
+        if (!completion.matches(s)) return false;
         if (!q) return true;
         return (digits && String(s.phone_norm || '').includes(digits)) || String(s.name || '').toLowerCase().includes(q);
       });
@@ -4018,10 +4044,11 @@
             return '<div class="stu-row">' + head
               + '<div class="stu-sub">~' + esc(String(s.valid_until || '')) + ' · '
               + '<span class="stu-st' + (state === '무료 가능' ? ' ok' : '') + '">' + state + '</span></div>'
-              + '<button class="btn btn-ghost btn-sm" type="button" data-stu-del="' + esc(s.phone_norm) + '">빼기</button>'
+              + '<div class="sc-actions">' + (expired ? '' : completion.controls(s))
+              + '<button class="btn btn-ghost btn-sm" type="button" data-stu-del="' + esc(s.phone_norm) + '">빼기</button></div>'
               + '</div>';
           }).join('')
-        : '<p class="dist-note">' + (q ? '검색 결과가 없어요.' : '아직 등록된 재학생이 없어요.') + '</p>';
+        : '<p class="dist-note">' + (_students.length ? '조건에 맞는 재학생이 없습니다.' : '아직 등록된 재학생이 없어요.') + '</p>';
     }
 
     /* 승인 — 대기 줄을 approved 로 바꾸고 종료일을 적는다(학생 화면은 다음 방문부터 0원) */
