@@ -51,14 +51,14 @@
    const [a,rooms,weekly]=await Promise.all([api('learn_archive',eid?{enrollment:eid}:{}),eid?[]:study('my_study_feedback'),
     eid?[]:Promise.resolve(MONC.sb.rpc('monstudy_weekly',{p_room:null,p_action:'archive',p_data:{}})).then(r=>r.error?null:r.data).catch(()=>null)]);
    if(!valid())return;
-   const types={self:'자기이해 답변반',mock:'실전모의면접반',past:'기출문제풀이반'};
+   const types={deck:'만능답변 10개 설계반',self:'자기이해 답변반',mock:'실전모의면접반',past:'기출문제풀이반'};
    const from=new URLSearchParams(location.search);
-   const selectedWeek=weekly?.find(n=>n.room_id===from.get('room')&&n.week===Number(from.get('week')))||weekly?.[0];
+   const selectedWeek=weekly?.find(n=>n.room_id===from.get('room')&&n.week===Number(from.get('week'))&&(!from.get('slot')||n.slot===Number(from.get('slot'))))||weekly?.[0];
    const materialLink=(id,title)=>id?'<a href="answers.html?material='+encodeURIComponent(id)+'#materials">'+title+' ↗</a>':'';
    const mine=weekly?.length?`<details class="lr-fold" open><summary>몬스터디 · ${weekly.length}개 기록</summary>${weekly.map(n=>`<details name="weekly-records" class="lr-weekly-record" ${n===selectedWeek?'open':''}>
-    <summary>${types[n.kind]} · ${n.week}주차<small>${esc(date(n.updated_at))} · 나만 보기</small></summary>
-    <p style="white-space:pre-wrap">${esc(n.content)}</p>${n.reflection?'<blockquote>다음에 바꿀 점<br>'+esc(n.reflection)+'</blockquote>':''}
-    <div class="lr-links">${n.linked?'<a href="study-room.html?tab=weekly&amp;id='+encodeURIComponent(n.room_id)+'&amp;week='+n.week+'">주차 기록 열기 →</a>':''}
+    <summary>${types[n.kind]} · ${n.week}주차${n.kind==='deck'?'<br>'+ (n.slot?String(n.slot).padStart(2,'0')+' ':'')+esc(n.topic):''}<small>${esc(date(n.updated_at))} · 나만 보기</small></summary>
+    <p style="white-space:pre-wrap">${esc(n.content)}</p>${n.reflection?'<blockquote style="white-space:pre-wrap">'+(n.kind==='deck'?'선생님 피드백':'다음에 바꿀 점')+'<br>'+esc(n.reflection)+'</blockquote>':''}
+    <div class="lr-links">${n.linked?'<a href="study-room.html?tab=weekly&amp;id='+encodeURIComponent(n.room_id)+'&amp;week='+n.week+(n.slot?'&amp;slot='+Number(n.slot):'')+'">주차 기록 열기 →</a>':''}
     ${materialLink(n.source_id,'참고한 소재')}${materialLink(n.saved_id,'저장한 소재')}</div></details>`).join('')}</details>`:weekly===null?'<p>몬스터디 기록을 불러오지 못했어요.</p>':'';
    const group=(title,rows)=>`<details class="lr-fold"><summary>${title} · ${rows.length}</summary>${rows.map(r=>`<article><small>${esc(r.course)} ${esc(date(r.at||r.submitted))}</small><h3>${esc(r.title)}</h3><p>${esc(r.body||r.draft||'파일 제출')}</p>${r.body&&r.draft&&r.draft!==r.body?'<p>작성 중 · '+esc(r.draft)+'</p>':''}${(r.feedback||[]).map(s=>'<blockquote>강사 피드백<br>'+esc(s)+'</blockquote>').join('')}</article>`).join('')||'<p>아직 기록이 없습니다.</p>'}</details>`;
    if(record)record.restore();

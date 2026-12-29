@@ -604,6 +604,17 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     return s.status==='open'&&s.members<s.capacity&&(!s.monthly||s.monthly.accepting);
   }
   const monstudyPrograms={
+    deck:{
+      name:'만능답변 10개 설계반',
+      description:'내 경험을 카드 10장으로 정리하고 대본 없이 기출 질문에 답해요.',
+      weeks:[
+        ['강점·약점·이력으로 카드 3장 만들기','A4 마인드맵에서 파란 펜으로 행동 장면을 찾고 조장을 정해요. 후보 경험으로 40초씩 말한 뒤 선생님 피드백을 받아 01~03번 카드를 확정해요.'],
+        ['지원동기·직무 이해·서비스 3장','초록 펜으로 승무원이 되고 싶은 이유와 회사 선택 이유를 나눠요. 고객의 불편을 해결한 장면까지 04~06번에 담아요.'],
+        ['협업·성취·회복·가치관 4장','주황 펜으로 갈등을 풀었던 첫마디와 회복 습관, 선택의 기준을 표시하고 07~10번 카드를 완성해요.'],
+        ['카드를 덮고 랜덤 모의면접','완성한 카드와 마인드맵을 덮고 항공사 기출과 꼬리질문에 답해요. 일상·상황 대처·토론·시사까지 연습하고 내 아카이브에서 복습해요.']
+      ],
+      prep:'첫날은 워크북, A4 마인드맵(20분), 경험단어 카드 3장과 기출 쪽지 3개를 준비하세요. 2~3주차는 수업 이틀 전 밤 10시까지 카드 앞면 사진을, 전날 밤 10시까지 40초 녹음을 제출해요.'
+    },
     self:{
       name:'자기이해 답변반',
       description:'내 성격과 경험에서 승무원에게 필요한 역량을 찾아 면접 답변으로 다듬어요.',
@@ -652,14 +663,14 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
   function programPickerHTML(){
     return `<button type="button" class="cm-choice-back" data-action="study-create">‹ 유형 다시 선택</button>
       <div class="cm-course-heading"><h3>4주 커리큘럼</h3><span>주 1회 · 120분</span></div>
-      <div class="cm-monstudy-picker">${Object.entries(monstudyPrograms).map(([key,course])=>
+      <div class="cm-monstudy-picker">${Object.entries(monstudyPrograms).filter(([key])=>key!=='self').map(([key,course])=>
         `<details name="monstudy-course"><summary><strong>${esc(course.name)}</strong><small>${monstudyRequirement(key)}</small></summary>
           ${curriculumHTML(key,'picker')}
           ${btn('monstudy-program','일정·장소 설정하기',key)}
         </details>`).join('')}</div>`;
   }
   function monstudyRequirement(kind) {
-    return kind==='mock'?'재학생 인증 및 8주 정규수업 수료 기록 필수':'재학생 인증 필수';
+    return ['deck','mock'].includes(kind)?'재학생 인증 및 8주 정규수업 수료 기록 필수':'재학생 인증 필수';
   }
   function monstudyBlocked(s) {
     return s.monstudy_kind&&(!session||s.monstudy_access!=='ok');
@@ -715,7 +726,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       const answer=c.options.some(o=>o.mine);
       const action=operator?btn('monthly-hours',alt?'집계 · 시간 확정':'시간 설정',c.kind,true)
         :alt?btn('monthly-vote',answer?'응답 수정':'가능 시간 선택',c.kind,true):'';
-      return `<li><div><strong>${esc(c.label)}</strong><span>매주 ${esc(c.weekday)}요일 · ${alt?'시간 조율 중':esc(c.chosen)}</span></div>${action}</li>`;
+      return `<li><div><strong>${esc(c.label)}</strong><span>${(c.kind==='mock'||c.label==='만능답변 10개 설계반')?'8주 수료 · ':''}매주 ${esc(c.weekday)}요일 · ${alt?'시간 조율 중':esc(c.chosen)}</span></div>${action}</li>`;
     }).join('');
     return `<details class="cm-month" ${active&&!operator?'':'open'}>
       <summary><div><strong>${month}월 몬스터디</strong><span>${esc(seoulDate(info.opens_at))+' '+label}</span></div></summary>
@@ -894,7 +905,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
             <div class="cm-course-heading"><h3>4주 커리큘럼</h3><span>주 1회 · 120분</span></div>
             <p class="cm-detail-copy">${esc(s.description.replace(/^4주 · 매주 1회 · 120분\r?\n/,''))}</p>
             ${curriculumHTML(s.monstudy_kind,'detail')}
-            <p class="cm-monstudy-rule">${monstudyRequirement(s.monstudy_kind)}</p>
+            <p class="cm-monstudy-rule">${s.monstudy_kind==='deck'&&st.joined&&!st.owner?'현재 신청은 유지됩니다. 취소 후 다시 신청하려면 재학생 인증과 정규수업 8주 수료 기록이 필요해요.':monstudyRequirement(s.monstudy_kind)}</p>
             ${restrictions.length?`<p class="cm-monstudy-rule">${esc(restrictions.join(' · '))}</p>`:''}
           </section>`:`<section class="cm-detail-block"><h3>스터디 소개</h3><p class="cm-detail-copy">${esc(s.description)}</p></section>`}
           ${!s.monstudy_kind&&((s.recruitment_conditions||[]).length||restrictions.length)?`<section class="cm-detail-block"><h3>모집 조건</h3>

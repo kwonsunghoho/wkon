@@ -341,10 +341,10 @@
     if(!room)return;
     if(tab==='weekly'&&!canPractice())tab='feed';
     const t=task(),parent=t&&parentTask(t),ongoing=room.status!=='ended',canPost=room.role!=='observer'&&ongoing;
-    const roleLabel = room.role==='observer' ? '관리자' : room.role==='owner' ? '조장' : '팀원';
+    const roleLabel = room.role==='observer' ? '관리자' : room.role==='owner' ? (monstudyKind==='deck'?'담당 선생님':'조장') : '팀원';
     const createTask=tab==='task'&&canPost?`<div class="actions">${button('add','과제 올리기')}</div>`:'';
     root.innerHTML=`<header${tab==='board'||tab==='feed'?' class="room-board-header"':''}><div class="wrap">${back}<h1>${esc(room.title)}</h1>
-      <p class="muted">${roleLabel} · ${room.members.length}명 참여 · ${esc(room.schedule)}</p>
+      <p class="muted">${roleLabel} · ${monstudyKind==='deck'?'학생 '+Math.max(0,room.members.length-1):room.members.length}명 참여 · ${esc(room.schedule)}</p>
       <nav class="tabs${canPractice()?' weekly-tabs':''}" aria-label="스터디 메뉴">${Object.entries(canPractice()?weeklyTabs:tabs).filter(([k])=>k!=='log'||room.role!=='observer').map(([k,v])=>button('tab',v,`data-tab="${k}" ${tab===k?'aria-current="page"':''}`)).join('')}</nav></div></header>
       ${tab==='weekly'?'':tab==='feed'?`<section class="wrap board" aria-label="전체 글" id="study-feed"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}<div id="feed-content"></div></section>`:
       tab==='board'?'<section class="wrap board" aria-label="팀 게시판" id="study-board"></section>':`<div class="wrap content${tab==='log'?' feedback-content':''}"><section class="sheet"><div role="alert" id="error">${esc(error)}</div>${message?notice(message):''}
@@ -355,7 +355,7 @@
       ${tab!=='log'?`<aside><h3>모임 안내</h3><p>${esc(t?.notice||'등록된 공지가 없습니다.')}</p>${t?`<hr><h3>팀 제출 현황</h3><p>${t.answers.filter(a=>room.members.some(m=>m.id===a.member)).length} / ${room.members.length}명</p>
       ${room.role==='owner'&&ongoing?`<ul class="roster">${room.members.map(m=>`<li><span>${esc(m.name)}</span><b>${t.answers.some(a=>a.member===m.id)?'제출':'미제출'}</b></li>`).join('')}</ul>`:''}`:''}</aside>`:''}</div>`}`;
     if(tab==='weekly'){
-      weeklyPanel ||= window.createMonstudy(roomId);
+      weeklyPanel ||= monstudyKind==='deck'?window.createAnswerDeck(roomId):window.createMonstudy(roomId);
       weeklyPanel.show();
     }else weeklyPanel?.hide();
     if(tab==='board')board.mount(document.getElementById('study-board'),room,boardPostId,!!feedSource);

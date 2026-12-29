@@ -1,0 +1,69 @@
+/* 주차별 카드와 수업 운영 */
+#weeklyPanel.deck-panel {
+ --dk-ink:#1b3a6b;
+ --dk-line:#dce5ef;
+ & #weekly {max-width:936px}
+ & .dk-top {color:var(--dk-ink);font-size:14px;min-height:28px}
+ & .dk-top a {padding:6px 0}
+ & .dk-intro,& .dk-box,& .dk-staff {
+  padding:22px 24px;background:#fff;border:1px solid var(--dk-line);border-radius:16px;
+  box-shadow:0 3px 12px #18304b05;min-width:0;
+ }
+ & .dk-intro {background:linear-gradient(112deg,#f1f6ff,#fff 80%);border-left:4px solid var(--accent,#2861b3)}
+ & .dk-w2 {--accent:#237253}
+ & .dk-w3 {--accent:#ae541d}
+ & .dk-w4 {--accent:#544397}
+ & .dk-intro .kicker {color:var(--accent,#255897);font-size:14px}
+ & .dk-intro h2 {font-size:22px;margin-bottom:8px}
+ & .dk-intro h2+p,& .dk-box p {color:#445873;font-size:15px;line-height:1.6}
+ & .dk-actions {display:flex;gap:9px;margin-top:16px;flex-wrap:wrap}
+ & .dk-actions button {width:auto;flex:0 1 auto;padding:11px 16px}
+ & .dk-info {border-top:1px solid var(--dk-line);margin-top:16px;padding-top:6px}
+ & .dk-actions button.primary {margin:0}
+ & .dk-info summary {cursor:pointer;font-size:15px;font-weight:650;padding:9px 0 4px;color:var(--dk-ink)}
+ & .dk-info ol {margin:12px 0;list-style:none;padding:0}
+ & .dk-info li {font-size:14px;padding:4px 0}
+ & .dk-info li small {display:block;font-weight:650}
+ & .dk-grid {display:grid;grid-template-columns:1.12fr 1fr;gap:16px;margin-top:16px;align-items:start}
+ & .dk-box>p {margin:7px 0 12px}
+ & .dk-box p.meta,& .dk-file small,& .dk-person small,& .dk-card small {font-size:13px;font-weight:500;line-height:1.52;display:block}
+ & .dk-card {display:grid;align-items:center;width:100%;grid-template-columns:32px 1fr auto;text-align:left;gap:10px;margin:9px 0;padding:13px 12px;border-color:var(--dk-line)}
+ & .dk-card span:first-child {background:#eff4fb;border-radius:9px;color:var(--dk-ink);font-size:14px;text-align:center;padding:5px 0}
+ & .dk-card em {font-size:13px;color:#215191;font-style:normal;letter-spacing:-.03em}
+ & .dk-card small {text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+ & .dk-card span {min-width:0}
+ & .dk-card:hover {border-color:#7190bc}
+ & .dk-person,& .dk-file {display:flex;align-items:center;gap:6px;border-top:1px solid var(--dk-line);padding:12px 0}
+ & .dk-person>div,& .dk-file>div {flex:1;min-width:0;font-size:15px}
+ & .dk-staff {margin-bottom:14px}
+ & .dk-staff label {font-size:14px;font-weight:600}
+ & select {display:block;width:100%;min-width:0;min-height:44px;border:1px solid #c9d6e5;border-radius:9px;background:#fff;margin-top:5px;padding:8px;font-size:16px}
+ & .dk-person select {width:98px;margin:0}
+ & .dk-info select {margin-bottom:8px}
+ & .dk-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ & .dk-wide {width:100%;margin:6px 0}
+ & .dk-wrap {white-space:pre-wrap}
+ & #picker {width:min(500px,calc(100% - 24px));max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:20px}
+ & #picker .row {flex-wrap:wrap;gap:4px}
+ & #picker .row h2 {flex:1;min-width:0}
+ & #picker p {margin:6px 0 12px;font-size:15px}
+ & #picker label {font-size:15px;margin-top:12px}
+ & #picker textarea {min-height:100px}
+ & #picker audio,& #picker img {width:100%;margin:10px 0}
+ & #picker h3 {margin:12px 0}
+ & #picker ul {font-size:15px;padding-left:20px}
+ & .dk-examples button {border-color:#dde7f4;text-align:left;width:100%;font-size:14px;margin:3px 0;background:#f5f8fc}
+ & .dk-feedback {margin:12px 0;padding:12px 16px;border-radius:12px;background:#f0f5fd}
+ & #dkClock {text-align:center;font-weight:700;font-size:38px;font-variant-numeric:tabular-nums;color:var(--dk-ink)}
+ & #dkWarn,& #dkError {color:#aa283a;font-weight:600}
+ &[aria-busy] [data-deck] {pointer-events:none}
+ @media(max-width:740px){
+  & .dk-grid {grid-template-columns:1fr;gap:12px;margin-top:12px}
+  & .dk-box,& .dk-intro,& .dk-staff {padding:16px}
+  & .dk-actions button {flex:1 1 auto;padding:10px 9px;font-size:14px}
+  & .dk-intro h2 {font-size:21px}
+  & .dk-grid.has-upload .dk-box:last-child {grid-row:1}
+  & .dk-card {padding:12px 9px;gap:8px}
+  & #picker {padding:16px}
+ }
+}
