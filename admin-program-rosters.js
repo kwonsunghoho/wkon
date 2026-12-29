@@ -1,8 +1,8 @@
-// 운영과 같은 신청 기록에서 계좌이체 입금 여부만 수정한다. 검색과 기수·회차 선택은 신청·결제 필터와 분리한다.
+// 운영과 같은 신청 기록에서 입금 확인 및 특강의 재학생 무료 처리를 지원한다. 검색과 기수·회차 선택은 신청·결제 필터와 분리한다.
 'use strict';
 window.MoncProgramRosters = {init({
   admin,rememberAdminView,esc,fmtDate,appPaid,appFree,appIsUnpaid,appChOnly,appMatchesLecture,appScheduleEntries,
-  label,rounds,lecture,applications,online,appLectureKey,loadedRows,transferSaved,enrollment
+  label,rounds,lecture,applications,online,appLectureKey,loadedRows,applicationSaved,enrollment
 }) {
   if (!admin?.id || admin.role !== 'admin') return;
   const dialog = document.createElement('dialog');
@@ -49,26 +49,39 @@ window.MoncProgramRosters = {init({
     const note=refund>0?won(refund)+' 환불'+(paid>refund?' · 잔액 '+won(paid-refund):''):'';
     return {method,amount:prefix+(orderOnly&&!prefix?'신청액 ':'')+price,note};
   }
-  // PG·무료·환불·0원 접수는 입금 확인 대상이 아니다. 오래 열린 명단에서는 기존 상태까지 대조한다.
-  function transfer(a) {
+  // 입금과 재학생 무료는 별도 동작이다. PG·수강 포함·환불·이미 무료인 건은 수정하지 않는다.
+  function manualOrder(a) {
     return a.id && !a._onlineOrder && a.payment_id===null && a.pay_method===null &&
       a.payment_status==='pending' && typeof a.paid==='boolean' && a.refunded===false &&
-      a.refunded_amount===0 && a.paid_amount===null && a.wonder_included===false && a.total_price>0;
+      a.refunded_amount===0 && a.paid_amount===null && a.wonder_included===false;
   }
-  function transferLabel(paid) {return paid?'입금 확인 취소':'입금 확인';}
+  function actionFor(a,target) {
+    if (!manualOrder(a)) return '';
+    if (a.total_price>0) return a.paid?'undo':'deposit';
+    if (target.program==='lecture' && target.lecture===a.lecture_id && a.total_price===0 && !a.paid) {
+      const l=lecture(target.lecture);
+      if (l && (l.price>0 || l.price_label)) return 'student';
+    }
+    return '';
+  }
+  const actions={student:'재학생 무료 처리',deposit:'입금 확인',undo:'입금 확인 취소'};
   let saving=false;
-  async function changeTransfer(row,button,target,view) {
-    const a=row.transfer;
-    if (saving || !sessionValid || !transfer(a)) return;
+  async function applyAction(row,button,target,view) {
+    const a=row.order;
+    if (saving || !sessionValid || !a || !row.action || row.action!==actionFor(a,target)) return;
+    const free=row.action==='student';
     const {paid,total_price}=a;
     const scope=a.challenges?.length>1||a.slot_ids?.length>1?'\n묶음 주문의 모든 프로그램과 회차에 적용됩니다.':'';
-    const prompt=a.paid?'입금 확인을 취소하고 미입금으로 되돌릴까요?\n실제 환불이나 신청 취소는 진행되지 않습니다.':'계좌에 입금된 금액을 확인하셨나요?';
-    if (!confirm([find('h3').textContent,row.name+' · '+row.phone.slice(-4)+' · '+row.amount+scope,prompt].join('\n'))) return;
+    const prompt=free
+      ? (row.student==='재학생'?'':'재학생 여부를 직접 확인해 주세요. 현재 표시 · '+row.student+'\n')+
+        '이 특강 신청을 재학생 무료로 처리할까요?\n회원의 재학생 자격이나 다른 신청은 변경되지 않습니다.'
+      : a.paid?'입금 확인을 취소하고 미입금으로 되돌릴까요?\n실제 환불이나 신청 취소는 진행되지 않습니다.':'계좌에 입금된 금액을 확인하셨나요?';
+    if (!confirm([find('h3').textContent,row.name+' · '+row.phone.slice(-4)+(free?'':' · '+row.amount)+scope,prompt].join('\n'))) return;
     const id=ticket;
     saving=true;
     button.textContent='저장 중…';
     const current=()=>sessionValid && id===ticket && dialog.open;
-    const controls=[...dialog.querySelectorAll('.pr-transfer,.pr-sync,input,select,.pr-tabs button,.pr-more')];
+    const controls=[...dialog.querySelectorAll('.pr-action,.pr-sync,input,select,.pr-tabs button,.pr-more')];
     controls.forEach(el=>el.disabled=true);
     let message='저장 여부를 확인할 수 없습니다. 최신 상태를 확인해 주세요.',warning=true;
     try {
@@ -76,20 +89,21 @@ window.MoncProgramRosters = {init({
         if (current()) close();
         return;
       }
-      const next=!paid;
+      const patch=free?{payment_status:'free'}:{paid:!paid};
       // 동일 주문을 다른 관리자가 먼저 처리했거나 환불·무료로 바꿨다면 덮어쓰지 않는다.
-      const {data,error}=await MONC.sb.from('applications').update({paid:next})
+      let update=MONC.sb.from('applications').update(patch)
         .eq('id',a.id).eq('paid',paid).eq('payment_status','pending').eq('total_price',total_price)
         .is('payment_id',null).is('pay_method',null).is('paid_amount',null)
-        .eq('refunded',false).eq('refunded_amount',0).eq('wonder_included',false)
-        .select('*');
+        .eq('refunded',false).eq('refunded_amount',0).eq('wonder_included',false);
+      if (free) update=update.eq('lecture_id',target.lecture);
+      const {data,error}=await update.select('*');
       if (error) {
-        message=error.code==='MC001'?'정원이 마감되어 입금 확인을 저장하지 못했습니다.':
-          error.code==='42501'?'저장 권한을 확인해 주세요.':'입금 상태를 저장하지 못했습니다.';
-      } else if (data?.length===1 && data[0].id===a.id && data[0].paid===next) {
-        message=row.name+' · '+(next?'입금 확인 완료':'입금 확인 취소 완료');
+        message=error.code==='MC001'?'정원이 마감되어 저장하지 못했습니다.':
+          error.code==='42501'?'저장 권한을 확인해 주세요.':'신청 상태를 저장하지 못했습니다.';
+      } else if (data?.length===1 && data[0].id===a.id && (free?data[0].payment_status==='free':data[0].paid===patch.paid)) {
+        message=row.name+' · '+actions[row.action]+' 완료';
         warning=false;
-        if (sessionValid) transferSaved(data[0]);
+        if (sessionValid) applicationSaved(data[0]);
       } else message='기록이 변경됐거나 권한이 없어 저장하지 않았습니다.';
     } catch {
       // 응답이 끊긴 경우 재전송하지 않고 서버에서 읽어 온 결과를 보여 준다.
@@ -182,7 +196,7 @@ window.MoncProgramRosters = {init({
       } else if (a._onlineOrder?.course_id!==course) continue;
       for (const [id,text] of parts) options.set(id,text);
       const [group,badge]=status(a);
-      list.push({student:enrolled?.(a)||'조회 불가',name:a.name||'이름 미등록',phone:a.phone||'',date:a.created_at,parts,group,badge,pending,transfer:transfer(a)?a:null,...payment(a,group,l)});
+      list.push({student:enrolled?.(a)||'조회 불가',name:a.name||'이름 미등록',phone:a.phone||'',date:a.created_at,parts,group,badge,pending,action:actionFor(a,target),order:a,...payment(a,group,l)});
     }
     list.sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0));
     const choices=[...options];
@@ -230,12 +244,12 @@ window.MoncProgramRosters = {init({
           (r.method?'<span class="pr-method">'+esc(r.method)+'</span>':'')+
           (r.amount?'<b class="pr-amount">'+esc(r.amount)+'</b>':'')+
           (details.length?'<small>'+details.map(d=>'<span>'+esc(d)+'</span>').join('')+'</small>':'')+
-          (r.transfer?'<button type="button" class="pr-transfer'+(r.transfer.paid?' pr-undo':'')+'" data-row="'+i+'">'+transferLabel(r.transfer.paid)+'</button>':'')+'</li>';
+          (r.action?'<button type="button" class="pr-action '+(r.action==='student'?'pr-student-free':'pr-transfer'+(r.action==='undo'?' pr-undo':''))+'" data-row="'+i+'">'+actions[r.action]+'</button>':'')+'</li>';
       }).join('')+'</ul>'+(visible.length>limit?'<button class="pr-more">더 보기</button>':''):
         '<p class="pr-empty">'+(data.truncated?'불러온 범위에 해당하는 신청이 없습니다.':q||tab?'조건에 맞는 신청이 없습니다.':'아직 신청 내역이 없습니다.')+'</p>';
       results.onclick=e=>{
-        const button=e.target.closest('.pr-transfer');
-        if (button) changeTransfer(visible[Number(button.dataset.row)],button,target,
+        const button=e.target.closest('.pr-action');
+        if (button) applyAction(visible[Number(button.dataset.row)],button,target,
           {enrolled:data.enrolled,tab,part:select?.value,query:search.value,scroll:results.scrollTop,limit,height:results.offsetHeight});
       };
       if (find('.pr-more')) find('.pr-more').onclick=()=>{limit+=40;draw(true);};

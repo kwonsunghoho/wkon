@@ -33,6 +33,13 @@ function seedPrograms(d) {
  d.applications[11].member_id='x4';
  d.applications[11].phone=d.members[4].phone;
  d.applications[12].member_id='x6';
+ // 0원 대기 네 건 중 한 건은 번호만 일치한다. 기존 무료 11건과 구분한다.
+ for(let i=0;i<15;i++) {
+   const n=i===3?4:i%2?3:0;
+   d.applications.push(app(100+i,{created_at:new Date(Date.now()-i*60000).toISOString(),lecture_id:'l1',member_id:'x'+n,phone:d.members[n].phone,
+     challenges:[{type:'lecture',lecture_id:'l1',name:d.special_lectures[1].title}],
+     total_price:0,payment_status:i<4?'pending':'free',payment_id:null,paid_amount:null,pay_method:null,refunded_amount:0}));
+ }
  window.__bankChanges=[];
  window.__bankTest=(patch,rows)=>{
    window.__bankChanges.push([patch,rows.map(a=>a.id)]);
@@ -125,7 +132,8 @@ async function check(b,w,open,tag){
   await p.evaluate(()=>Object.assign(window.__bankRows.find(x=>x.id==='row-10'),{refunded:false,total_price:0}));
   await dlg.locator('.pr-sync').click();await wait(1);
   await shot('check-price');
-  assert.match(await rows.innerText(),/금액 확인/);assert.doesNotMatch(await rows.innerText(),/무료|미입금/);
+  assert.match(await rows.innerText(),/금액 확인/);assert.doesNotMatch(await rows.innerText(),/미입금/);
+  assert.equal(await dlg.locator('.pr-student-free').count(),1);
   assert.equal(await dlg.locator('.pr-transfer').count(),0);
   await p.evaluate(()=>Object.assign(window.__bankRows.find(x=>x.id==='row-10'),{total_price:40000,pay_method:'tosspay'}));
   await dlg.locator('.pr-sync').click();await wait(1);
@@ -139,6 +147,38 @@ async function check(b,w,open,tag){
   await p.keyboard.press('Escape');await p.waitForFunction(()=>!history.state?.programRoster);
   await p.click('#lec-group-ended summary');await p.click('[data-lecture=l2].pr-open');await wait(1);
   assert.match(await rows.innerText(),/윤지안/);assert.match(await rows.innerText(),/환불 완료/);await close();assert(await p.locator('#lec-group-ended').evaluate(e=>e.open));
+  await p.click('[data-lecture=l1].pr-open');await wait(15);
+  const free=dlg.getByRole('button',{name:'재학생 무료 처리',exact:true});
+  assert.equal(await free.count(),4);
+  await dlg.locator('[data-group="2"]').click();await wait(4);
+  await shot('student-free');
+  const exception=rows.filter({hasText:'번호 일치'}).getByRole('button',{name:'재학생 무료 처리'});
+  await p.evaluate(()=>{window.bankOK=false;window.__bankChanges=[]});
+  await exception.click();
+  assert.match(await p.evaluate(()=>window.lastPrompt),/직접 확인/);
+  assert.deepEqual(await p.evaluate(()=>window.__bankChanges),[]);
+  await p.evaluate(()=>{window.bankOK=true;window.__bankFail='42501'});
+  await exception.click();await info.getByText(/권한/).waitFor();
+  assert.equal(await free.count(),4);
+  await p.evaluate(()=>window.__bankFail=null);
+  await exception.click();await wait(3);
+  assert.match(await info.innerText(),/재학생 무료 처리 완료/);
+  assert.deepEqual(await p.evaluate(()=>window.__bankChanges.at(-1)),[{payment_status:'free'},['row-103']]);
+  assert.match(await dlg.locator('[data-group="4"]').innerText(),/12/);
+  await p.evaluate(()=>window.__bankRows.find(r=>r.id==='row-100').paid=true);
+  await rows.filter({hasText:'최유진'}).getByRole('button',{name:'재학생 무료 처리'}).click();
+  await info.getByText(/저장하지 않았습니다/).waitFor();
+  assert.deepEqual(await p.evaluate(()=>window.__bankChanges.at(-1)),[{payment_status:'free'},[]]);
+  await p.evaluate(()=>window.__bankRows.find(r=>r.id==='row-100').paid=false);
+  await dlg.locator('.pr-sync').click();await wait(3);
+  for(const left of [2,1,0]){await free.first().click();await wait(left)}
+  await dlg.locator('[data-group="4"]').click();await wait(15);
+  assert.equal(await dlg.locator('.pr-action').count(),0);
+  await dlg.locator('.pr-sync').click();await wait(15);
+  assert.equal(await rows.filter({hasText:'번호 일치'}).count(),1);
+  await shot('student-done');await close();
+  await p.evaluate(()=>activateTab('apps'));await p.click('#afKind [data-kind=lecture]');await p.selectOption('#afSub','l1');
+  await p.waitForFunction(()=>document.querySelectorAll('#appsBody .apl-row [data-field=free][aria-pressed=true]').length===15);
   await p.evaluate(()=>activateTab('onlinecourses'));await p.click('.pr-open[data-program=online]');await wait(1);
   assert.match(await rows.innerText(),/김서연/);assert.match(await rows.innerText(),/120,000원/);await shot('online');assert.equal(await dlg.locator('.pr-transfer').count(),0);await close();
   await p.evaluate(()=>activateTab('lectures'));
@@ -162,7 +202,7 @@ async function check(b,w,open,tag){
   assert.equal(await p.evaluate(()=>window.__bankChanges.length),previousWrites);
   await lecture.click();await dlg.getByRole('alert').waitFor();assert.equal(await rows.count(),0);
   await close();
-  console.log(w,'입금 확인·확인 취소·동시 처리·거절·챌린지 기수·중복 종목·기간·상태·검색·복귀·특강 회차·같은 이름의 특강·온라인 과정 확인');
+  console.log(w,'금액 확인 4건·재학생 무료 처리·운영 대조·입금 확인·확인 취소·동시 처리·거절·챌린지 기수·중복 종목·기간·상태·검색·복귀·특강 회차·같은 이름의 특강·온라인 과정 확인');
  }catch(e){console.log((await p.locator('body').innerText()).slice(-390));throw e;}
  finally{await p.close()}
 }

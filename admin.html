@@ -1186,7 +1186,7 @@
   <link rel="stylesheet" href="refund-details.css?v=1">
 <link rel="stylesheet" href="community-admin.css?v=20261121-knowhow">
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
-  <link rel="stylesheet" href="admin-program-rosters.css?v=4">
+  <link rel="stylesheet" href="admin-program-rosters.css?v=5">
   <link rel="stylesheet" href="admin-ui.css?v=20261226-center">
   <link rel="stylesheet" href="admin-members.css?v=20261224-2">
   <link rel="stylesheet" href="admin-short.css?v=20261224-2">
@@ -2712,7 +2712,7 @@
   <link rel="stylesheet" href="online-course-refunds.css?v=20261103-applicants">
   <script src="online-course-refunds.js?v=20261103-applicants"></script>
 <script src="lesson-video.js?v=20261226-auto"></script>
-<script src="admin-program-rosters.js?v=4"></script>
+<script src="admin-program-rosters.js?v=5"></script>
 <script src="online-course-admin.js?v=roster1"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261226-auto"></script>
@@ -10144,7 +10144,7 @@
             return '미등록';
           };
         },
-        transferSaved(updated) {
+        applicationSaved(updated) {
           const row = _apps.find(a => a.id === updated.id);
           if (row) Object.assign(row, updated);
           renderApps();
