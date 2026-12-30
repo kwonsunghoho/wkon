@@ -28,3 +28,12 @@ img.ca-original{min-height:0}#caToast{position:fixed;z-index:10005;bottom:24px;l
 @media(max-width:1100px){
   .ca-nav-group > div:has(> button[data-id=experiences]) { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+/* 목록의 검색 조건을 유지하며 상세 관리만 갱신한다. */
+#caDialog:has(.ca-study-frame){max-width:1080px;overflow:hidden}
+#caDialogBody:has(.ca-study-frame){padding:0}
+.ca-study-frame{display:block;border:0;width:100%;height:min(760px,calc(90dvh - 90px));background:var(--surface)}
+@media(max-width:700px){
+  #caDialog:has(.ca-study-frame) .ca-dialog-head{padding:10px 16px}
+  .ca-study-frame{height:calc(92dvh - 76px)}
+}

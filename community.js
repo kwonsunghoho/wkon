@@ -2,6 +2,14 @@
 (function () {
   'use strict';
   const app = document.getElementById('community-app'), dialog = document.getElementById('community-dialog');
+  const desk=document.documentElement.hasAttribute('data-study-desk');
+  if(desk){
+    if(!window.frameElement?.classList.contains('ca-study-frame')||!parent.MONC){
+      app.textContent='관리자 화면에서 스터디 관리를 열어 주세요.';
+      return;
+    }
+    window.MONC=parent.MONC;
+  }
   const headers = [document.getElementById('navbar'), document.querySelector('.iab')].filter(Boolean);
   if (headers.length) {
     const alignNavigation=()=>{
@@ -252,7 +260,28 @@
     event.preventDefault();
     goToCommunity(event.detail.href,event.detail.replace);
   });
+  async function renderDesk(){
+    const turn=++sequence,main=document.getElementById('main'),id=route().id;
+    main.innerHTML='<p role="status">스터디 정보를 불러오고 있습니다.</p>';
+    try{
+      if(!session||!consent||!operator||!id)throw new Error('community:forbidden');
+      const state=await rpc('member','study-state',{id});
+      if(turn!==sequence)return;
+      if(!state.administrator||!state.can_manage||state.item?.id!==id)throw new Error('community:forbidden');
+      const row={id};
+      try{await loadRoomEntries([row]);}catch{ /* 스터디룸 조회와 참여자 관리는 독립적으로 동작한다. */ }
+      if(turn!==sequence||(await MONC.getSession())?.user.id!==session.user.id)return;
+      ownState={...state,desk:true,room_available:!!row.room_entry,room_deletable:row.room_entry?.can_delete===true};
+      current=state.item;
+      main.innerHTML=MONCStudyManagement.render(current,ownState);
+    }catch(err){
+      if(turn!==sequence)return;
+      current=null;ownState={};
+      main.innerHTML=`<div class="cm-error" role="alert">${esc(errorText(err))}<br>${btn('retry','다시 불러오기','',true)}</div>`;
+    }
+  }
   async function render(entry) {
+    if(desk)return renderDesk();
     clearTimeout(monthlyTimer);
     const turn=++sequence,{view,id}=route();shell(view);let main=document.getElementById('main');
     currentExperience=null;
@@ -1151,6 +1180,11 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     button.disabled=pending;
   }
   async function act(action,id,node) {
+    if(desk&&(action==='desk-moderate'||action==='desk-delete')){
+      if(current?.id===id&&ownState.administrator)
+        window.frameElement?.dispatchEvent(new Event(action==='desk-delete'?'study-delete':'study-moderate'));
+      return;
+    }
     if(action==='study-delete') {
       const owner=route().view==='study'?current?.id===id&&ownState.owner:studyActivity?.members.get(id)==='owner';
       if(!operator && !owner)return;
@@ -1186,7 +1220,11 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       if(ownState.administrator&&current?.id===id&&current.monthly?.within_period)roundForm(action,current);
       return;
     }
-    if(action==='sm-profile'){if(!(await member()))return;const p=(await rpc('member','profile',{id})).item;if(p)open('스터디 프로필',profileHTML({...p,mine:false}));return;}
+    if(action==='sm-profile'){if(!(await member()))return;const p=(await rpc('member','profile',{id})).item;if(p){
+      const row=ownState.administrator&&[...(ownState.members||[]),...(ownState.applications||[])].find(v=>v.profile?.id===id);
+      const nickname=row?MONCStudyManagement.personLabel({...row,profile:p},ownState):p.nickname;
+      open('스터디 프로필',profileHTML({...p,nickname,mine:false}));
+    }else toast('프로필을 확인할 수 없어요.');return;}
     if(action==='admin-next'||action==='admin-prev'){adminOffset=Math.max(0,adminOffset+(action==='admin-next'?30:-30));render();return;}
     if(action==='condition-add') {
       const list=body.querySelector('[data-study-conditions]');
@@ -1286,7 +1324,10 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     if(action==='asset-scope') { const sample=current.samples.find(s=>s.id===id);form('샘플 공개 범위','scope',`<input type="hidden" name="id" value="${id}">`+select('scope','누가 볼 수 있나요?',scopes,sample.scope));return; }
     if(action==='asset-read') { const data=await file('read',{id});const url=new URL(data.url);if(url.protocol!=='https:'&&url.origin!==location.origin)throw new Error('파일 URL 오류');let html;if(data.kind==='text') { const r=await fetch(data.url);if(!r.ok)throw new Error('파일 오류');html=`<div class="cm-thread-body">${esc(await r.text())}</div>`; }else if(data.mime.startsWith('audio/'))html=`<audio controls class="cm-file-view" src="${esc(data.url)}"></audio>`;else if(data.mime.startsWith('video/'))html=`<video controls playsinline class="cm-file-view" src="${esc(data.url)}"></video>`;else if(data.mime.startsWith('image/'))html=`<img class="cm-file-view" src="${esc(data.url)}" alt="인증 원본">`;else html=`<a class="cm-btn cm-full" href="${esc(data.url)}">인증 원본 열기</a>`;open(data.title,html+`<p class="cm-help">접근 링크는 60초 후 만료됩니다.</p>`);return; }
     const operations={ 'post-delete':['post-delete',{id},'글을 삭제할까요?'], 'comment-delete':['comment-delete',{id},'댓글을 삭제할까요?'], 'application-withdraw':['application-withdraw',{id},'지원을 철회할까요?'], 'proof-withdraw':['proof-withdraw',{id},'인증 신청을 철회하고 원본을 삭제할까요?'], 'study-close':['study-close',{id},'모집을 마감할까요? 기존 참여자는 유지되고, 대기 중인 지원은 마감 처리됩니다.'], 'study-end':['study-end',{id},'스터디 활동을 종료할까요? 기존 기록과 안내는 보관되지만 이 스터디는 다시 모집할 수 없습니다.'], 'study-leave':['study-leave',{id},current?.monthly&&current.status==='open'?'신청을 취소할까요? 다른 학생이 이 자리에 신청할 수 있어요.':'스터디에서 나갈까요?'], 'study-remove-member':['study-remove-member',{id:current.id,profile_id:id},'이 참여자를 스터디에서 내보낼까요? 참여자 안내를 더 이상 볼 수 없고, 참여 종료 알림이 전달됩니다.'], 'study-transfer':['study-transfer',{id:current.id,profile_id:id},'이 회원에게 모집자 역할을 인계할까요?'], 'application-accept':['application-decide',{id,decision:'accept'},'이 지원자의 참여를 승인할까요?'], 'application-reject':['application-decide',{id,decision:'reject'},'이 지원자를 대기 목록에서 제외할까요? 지원자는 결과를 확인할 수 있습니다.'] };
-    if(operations[action]) { const [a,d,q]=operations[action];if(ownState.administrator&&['application-decide','study-remove-member','study-transfer','study-close','study-end'].includes(a)){const approving=a==='application-decide'&&d.decision==='accept';pendingOperation={action:a,data:d,studyId:current.id};form(approving?'스터디 참여 승인':'관리자 처리 확인','admin-operation',`<p>${esc(q)}</p>`,approving?'참여 승인':'확인하고 처리');return;}if(!confirm(q))return;await rpc('member',a,d);toast('반영했어요.');if(action==='post-delete')navigate(currentExperience?'experiences':'board');else render();return; }
+    if(operations[action]) { const [a,d,q]=operations[action];if(ownState.administrator&&['application-decide','study-remove-member','study-transfer','study-close','study-end'].includes(a)){const approving=a==='application-decide'&&d.decision==='accept';const person=a==='application-decide'?ownState.applications?.find(v=>v.id===id)
+      :['study-transfer','study-remove-member'].includes(a)?ownState.members?.find(v=>v.profile?.id===id):null;
+      const subject=person?MONCStudyManagement.personLabel(person,ownState):current.title;
+      pendingOperation={action:a,data:d,studyId:current.id};form(approving?'스터디 참여 승인':'관리자 처리 확인','admin-operation',`<p><strong>${esc(subject)}</strong></p><p>${esc(q)}</p>`,approving?'참여 승인':'확인하고 처리');return;}if(!confirm(q))return;await rpc('member',a,d);toast('반영했어요.');if(action==='post-delete')navigate(currentExperience?'experiences':'board');else render();return; }
     if(action==='asset-delete') { if(!confirm('첨부한 파일을 삭제할까요?'))return;await file('delete',{id});toast('파일을 삭제했어요.');render();return; }
   }
   document.addEventListener('click',async e=>{
@@ -1368,6 +1409,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
         delete d.weekdays;
       }
       if(!(await member()))return;
+      if(desk&&(!operator||!ownState.administrator))throw new Error('community:forbidden');
       if(f.dataset.form.startsWith('monthly-')){
         const op=d.op||f.dataset.form.slice(8);
         const times=op==='hours'?Array.from(f.querySelectorAll('input[name="chosen"]'),r=>r.value):fd.getAll('times');
@@ -1409,7 +1451,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
             if(d.tags.length>5||d.tags.some(v=>v.length>20))throw new Error('bad_study_texts');
           }
           const r=f.dataset.monstudy&&!d.id?await createMonstudy({...d,monstudy_kind:f.dataset.monstudy}):await rpc('member','study-save-companion',d);
-          after=()=>navigate('study',r.id);
+          if(!desk)after=()=>navigate('study',r.id);
           break;
         }
         case 'apply': case 'contact': await rpc('member',f.dataset.form==='apply'?'apply':'study-contact-consent',{
@@ -1421,7 +1463,9 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
         case 'sample': case 'proof': {const proof=f.dataset.form==='proof',upload=new FormData();upload.set('action','upload');upload.set('kind',proof?'proof':d.kind);upload.set('title',proof?'면접 경험 인증 원본':d.title);upload.set('scope',proof?'private':d.scope);upload.set('file',fd.get('file'));const result=await file('upload',upload);if(proof) {try{await rpc('member','proof-submit',{airline:d.airline,year:Number(d.year),stage:d.stage,asset_id:result.id});}catch(err){await file('delete',{id:result.id}).catch(()=>{});throw err;}}break;}
       }
       const messages={'round-edit':'모집글을 수정했어요.','round-close':'신규 신청을 마감했어요.','round-reopen':'모집을 다시 시작했어요.',profile:'프로필을 저장했어요.',post:d.id?'글을 수정했어요.':'글을 올렸어요.',guide:'참여자 안내를 저장했어요.','study-reopen':'모집을 다시 시작했어요.',study:f.dataset.minCapacity?'정원을 저장했어요. 다시 모집하기를 눌러 주세요.':d.id?'모집글을 수정했어요.':'스터디 모집을 시작했어요.',apply:current?.monthly?'신청 완료 · 마감 후 개강 여부를 알려드려요.':'지원을 보냈어요. 지원 결과는 내 활동에서 확인하세요.',report:'신고를 접수했어요.',scope:'샘플 공개 범위를 변경했어요.',sample:'샘플을 첨부했어요.',proof:'인증 신청을 보냈어요. 몬크 확인 후 결과를 알려드려요.','proof-reject':'인증을 반려했어요.',assessment:'실력검증 결과를 등록했어요.'};
-      close();toast(messages[f.dataset.form]||'저장했어요.');after();
+      close();toast(messages[f.dataset.form]||'저장했어요.');
+      if(desk)window.frameElement?.dispatchEvent(new Event('study-saved'));
+      after();
     }catch(err){
       const constraints={studies_title_check:['title','스터디 이름을 4~100자로 입력해 주세요.'],studies_description_check:['description','모집 소개를 10~5000자로 입력해 주세요.'],studies_schedule_check:['schedule','모임 시간을 선택해 주세요.'],studies_location_check:['location','지역·장소를 100자 이하로 입력해 주세요.'],studies_check:['location','오프라인 모임의 지역·장소를 입력해 주세요.'],studies_capacity_check:['capacity','전체 인원은 모집자를 포함해 2~12명으로 선택해 주세요.'],studies_goals_check:['goals','목표 항공사·면접을 100자 이하로 입력해 주세요.'],studies_mode_check:['mode','온라인 또는 오프라인을 선택해 주세요.'],studies_min_level_check:['min_level','실력 레벨 조건을 다시 선택해 주세요.']};
       const problem=f.dataset.form==='study'?Object.entries(constraints).find(([key])=>String(err?.message||err).includes('"'+key+'"'))?.[1]:null;
@@ -1446,7 +1490,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
   addEventListener('pageshow',async e=>{if(e.persisted){document.querySelectorAll('button[data-cm-pending]').forEach(b=>setPending(b,false));const prior=session?.user.id;session=await MONC.getSession();if(!session){operator=false;consent=false;me=null;close();render();}else{consent=await MONC.requireConsent();me=null;if(prior!==session.user.id){close();render();}else if(!dialog.open)render();}}});
   (async()=>{
     const initial=location.href;
-    const view=route().view;
+    const view=desk?'study':route().view;
     const turn=sequence;
     try {
       // 공개 목록은 권한 검사와 함께 읽되 동의가 확인된 다음에만 그린다.

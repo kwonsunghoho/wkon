@@ -282,3 +282,38 @@
   .sm-admin-row .sm-row-actions > * { min-width:0; }
   .sm-admin-row .sm-room-actions { grid-column:1 / -1; }
 }
+
+.sm-member h3,.sm-person-heading h2,.sm-desk .sm-header h2{overflow-wrap:anywhere}
+html[data-study-desk] body{margin:0;background:var(--surface);padding:0}
+html[data-study-desk] .cm-app.sm-mode{width:100%;max-width:none;margin:0;padding:0}
+html[data-study-desk] #main{padding:24px 28px 40px;margin:0}
+.sm-desk .sm-header h2{font-size:22px;word-break:keep-all}
+.sm-desk .sm-summary{margin:16px 0 4px}
+.sm-desk .sm-tabs{gap:22px;flex-wrap:wrap}
+.sm-desk .sm-setting-actions{flex-wrap:wrap}
+@media(max-width:700px){
+  html[data-study-desk] #main{padding:18px 16px 28px}
+  .sm-desk .sm-header h2{font-size:19px}
+  .sm-desk .sm-summary{margin:12px 0 4px}
+  .sm-desk .sm-tabs{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:6px;margin-bottom:12px;overflow-x:auto}
+  .sm-desk .sm-tabs .sm-button{font-size:14px;word-break:keep-all;white-space:nowrap;min-width:max-content}
+  .sm-desk.sm-detail-active .sm-tabs{display:none}
+  .sm-mode .sm-applicant,.sm-mode .sm-list-head{grid-template-columns:minmax(86px,1fr) minmax(0,1.7fr)}
+  .sm-mode .sm-member-actions{gap:6px;flex-wrap:wrap}
+}
+
+.sm-desk .sm-members .sm-section-head{display:none}
+.sm-desk .sm-member{padding:16px 0}
+.sm-desk .sm-member:first-of-type{padding-top:0}
+.sm-desk .sm-member h3{font-size:17px;line-height:1.45;margin:0}
+.sm-desk .sm-member p{margin:5px 0 0;line-height:1.55}
+.sm-desk .sm-member:has(.sm-owner-label){background:var(--bg2);padding:14px;border-radius:8px;border:0;margin:6px 0}
+.sm-desk .sm-tabs{margin-bottom:18px}
+.sm-desk .sm-owner-label{font-size:12px}
+.sm-desk .sm-header p{margin-top:5px}
+.sm-desk .sm-member-actions{max-width:100%}
+.sm-desk .sm-member-actions summary{color:var(--action);font-weight:700}
+.sm-desk .sm-member-contact{font-variant-numeric:tabular-nums}
+.sm-desk .sm-setting-actions [data-action="desk-delete"]{color:#a1392e}
+.sm-desk .sm-applicant>strong{line-height:1.45}
+.cm-toast{pointer-events:none}
