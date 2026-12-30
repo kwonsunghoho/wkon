@@ -10,7 +10,7 @@ const schoolDesk=(()=>{
  const root=$('layout'), fold=$('stuFold'), info=$('schoolInfo');
  const choices=[...head.querySelectorAll('[data-school]')];
  const day=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(t));
- let tab='all', rows=new Map(), waiting=new Set(), phase='idle', assignment=false, request=0, rights={};
+ let tab='all', rows=new Map(), classless=new Map(), phase='idle', assignment=false, request=0, rights={};
  function configure(d){rights=d||{};}
  function reset(){
   tab='all';status.value='';fold.open=false;
@@ -32,20 +32,25 @@ const schoolDesk=(()=>{
    if(v!==request)return;
    if(error||!Array.isArray(data?.students)||!Array.isArray(data.unplaced)||data.students.some(s=>!s.member))throw Error();
    rows=new Map(data.students.map(s=>[s.member,summarize(s,data.today)]));
-   waiting=new Set(data.unplaced.map(s=>s.member));assignment=data.register===true;
+   // 수료자도 학생카드에서는 다음 반을 지정할 수 있다. 수료 등록·취소 직후에는 갱신된 카드 상태를 우선한다.
+   classless=new Map(data.unplaced.map(s=>[s.member,false]));
+   for(const s of data.reassignable||[])classless.set(s.member,true);
+   assignment=data.register===true;
    phase='ready';
   }catch{
    if(v!==request)return;
-   phase='error';rows.clear();waiting.clear();assignment=false;
+   phase='error';rows.clear();classless.clear();assignment=false;
   }
   renderMemberList();
  }
  function invalidate(){
-  request++;phase='idle';rows.clear();waiting.clear();assignment=false;
+  request++;phase='idle';rows.clear();classless.clear();assignment=false;
  }
  function active(){return roster.scope==='students'}
  function pendingOnly(){return active()&&tab==='pending'}
- function isDone(m){return completion.card(stuNorm(m.phone),m.id).done===true}
+ function isDone(m){return completion.card(stuNorm(m.phone),m.id).done??classless.get(m.id)??false}
+ function needsClass(m){return classless.has(m.id)&&!isDone(m)}
+ function classLabel(m){return isDone(m)?'8주 수료':'반 미배정'}
  function select(key){
   if(!choices.some(b=>b.dataset.school===key))return;
   tab=key;status.value='';selected.clear();
@@ -65,7 +70,7 @@ const schoolDesk=(()=>{
   const ready=phase==='ready';
   const valid=people.filter(m=>students.has(m.id));
   const counts={all:valid.length,pending:_students?.filter(s=>s.status==='pending').length,
-   unplaced:ready&&assignment?valid.filter(m=>waiting.has(m.id)).length:null,
+   unplaced:ready&&assignment?valid.filter(needsClass).length:null,
    ended:people.filter(m=>period(m)?.state==='ended').length,
    complete:completion.available()?valid.filter(isDone).length:null};
   choices.forEach(b=>{
@@ -76,7 +81,7 @@ const schoolDesk=(()=>{
   });
   info.textContent=phase==='error'?'수업 현황을 불러오지 못했습니다. 담당 권한을 확인하거나 다시 조회하세요.':
    !completion.available()?'수료 상태를 확인할 수 없습니다. 다시 조회해 주세요.':
-   tab==='unplaced'?'현재 수강 중이거나 개강 예정인 반이 없는 재학생입니다.':
+   tab==='unplaced'?'수강 중이거나 개강 예정인 반이 없는 재학생입니다. 8주 수료자는 제외됩니다.':
    tab==='complete'?'정규반 8주 수료가 확인된 재학생입니다.':
    tab==='pending'?'재학생 신청을 확인하고 수강 종료일을 지정해 주세요.':'';
   status.hidden=!ready||tab!=='all';
@@ -90,7 +95,7 @@ const schoolDesk=(()=>{
  }
  function filter(list){
   if(tab==='pending')return [];
-  if(tab==='unplaced')return list.filter(m=>waiting.has(m.id));
+  if(tab==='unplaced')return list.filter(needsClass);
   if(tab==='complete')return list.filter(isDone);
   if(tab!=='all'||!status.value)return list;
   return list.filter(m=>status.value==='assigned'?rows.has(m.id):!!rows.get(m.id)?.[status.value]);
@@ -108,7 +113,7 @@ const schoolDesk=(()=>{
  function search(m,q){return rows.get(m.id)?.classes.some(c=>c.title.toLowerCase().includes(q))}
  function label(m){
   const s=rows.get(m.id);
-  if(!s)return phase==='idle'?'–':waiting.has(m.id)?'반 미배정':phase==='ready'?'–':phase==='error'?'조회 실패':'조회 중';
+  if(!s)return phase==='idle'?'–':classless.has(m.id)?classLabel(m):phase==='ready'?'–':phase==='error'?'조회 실패':'조회 중';
   const extra=s.classes.length>1?' 외 '+(s.classes.length-1)+'개':'';
   return esc(s.classes[0].title)+extra+'<small>'+[s.rate!=null?'제출 '+s.rate+'%':'',s.pending?'피드백 '+s.pending:'',s.missing?'미제출 '+s.missing:'',s.last?'최근 '+day(s.last).slice(5):''].filter(Boolean).join(' · ')+'</small>';
  }
@@ -119,7 +124,7 @@ const schoolDesk=(()=>{
   box.replaceChildren();box.onclick=null;
   if(!m||isArchived(m)||myProfile?.role!=='admin')return;
   if(phase==='idle')load();
-  const s=rows.get(m.id),canAssign=assignment&&waiting.has(m.id);
+  const s=rows.get(m.id),canAssign=assignment&&classless.has(m.id);
   const consult=rights.management&&(rights.intake??rights.register)&&rights.stage3!==false;
   if(!s&&!canAssign&&!consult&&phase!=='error')return;
   const lines=(s?.classes||[]).map((c,i)=>'<div class="school-course"><strong>'+esc(c.title)+'</strong><small>'+esc(c.starts)+' ~ '+esc(c.ends)+'</small>'+
@@ -127,8 +132,8 @@ const schoolDesk=(()=>{
     '<div>'+(c.book?button('book','승준로그북',i):'')+(c.archive?button('archive','승준 아카이브',i):'')+'</div>'+
     c.pending.map((t,j)=>button('work',day(t.at).slice(5)+' · '+t.title+' 피드백',i,j)).join('')+
     (c.missing.length?'<details><summary>미제출 과제 '+c.missing.length+'건</summary>'+c.missing.map(t=>'<p>'+day(t.due)+' · '+esc(t.title)+'</p>').join('')+'</details>':'')+'</div>').join('');
-  box.innerHTML='<div class="school-card-top"><strong>'+(s?'수강 중·예정 '+s.classes.length+'개 반':canAssign?'반 미배정':'수업·상담')+'</strong>'+
-   (canAssign?button('assign','반 배정'):'')+(consult?button('consult','상담·결제'):'')+'</div>'+lines+
+  box.innerHTML='<div class="school-card-top"><strong>'+(s?'수강 중·예정 '+s.classes.length+'개 반':canAssign?classLabel(m):'수업·상담')+'</strong>'+
+   (canAssign?button('assign',isDone(m)?'새 반 배정':'반 배정'):'')+(consult?button('consult','상담·결제'):'')+'</div>'+lines+
    (phase==='error'?button('reload','수업 현황 다시 조회'):'');
   box.onclick=e=>{
    const b=e.target.closest('[data-lesson]');if(!b||!box.contains(b))return;

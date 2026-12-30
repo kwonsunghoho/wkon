@@ -123,7 +123,7 @@ window.MONC_STUDENTS=({api,box,esc,wrap,openWork,archive,assign})=>{
    data=await api('student_center');
    if(!card){render();return}
    data.students=data.students.filter(s=>s.member===card.member);
-   data.unplaced=data.unplaced.filter(s=>s.member===card.member);
+   data.unplaced=[...data.unplaced,...(data.reassignable||[])].filter(s=>s.member===card.member);
    ui.waiting=!data.students.length&&!!data.unplaced.length;
    expanded=data.students[0]?.classes[0]?.id||'';
    if(!expanded&&!ui.waiting){box.innerHTML='<p class="sc-empty">배정 상태가 변경되었거나 열람 권한이 없습니다. 학생카드로 돌아가 다시 확인하세요.</p>';return}

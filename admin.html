@@ -2793,7 +2793,7 @@
   <script src="challenge-mission-admin.js?v=20261226-auto"></script>
   <script src="admin-ui.js?v=school1"></script>
   <script src="admin-short.js?v=20261224-2"></script>
-  <script src="admin-school.js?v=1"></script>
+  <script src="admin-school.js?v=2"></script>
   <script src="admin-members.js?v=school1"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
@@ -4023,7 +4023,7 @@
     let _students = null, _stuLoading = false;
     const completion = studentCompletions({client:sb, notify:toast, redraw(reset) {
       if (reset) stuLimit = 10;
-      if (roster.scope==='students') renderMemberList(); else roster.drawStudentCard();
+      if (roster.scope==='students') renderMemberList(); else {roster.drawStudentCard();schoolDesk.card(members.find(m=>m.id===currentId));}
       const dates = new Map([...document.querySelectorAll('[data-stu-until]')].map(el => [el.dataset.stuUntil, el.value]));
       renderStudents();
       document.querySelectorAll('[data-stu-until]').forEach(el => {
