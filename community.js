@@ -501,7 +501,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       return commentThread===thread&&session?.user.id===userId&&view==='thread'&&id===postId;
     };
     thread.pending=true;
-    submit.disabled=true;
+    setPending(submit,true);
     input.readOnly=true;
     try {
       if(!(await member())||!active()||!form.isConnected) return;
@@ -548,7 +548,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     } finally {
       thread.pending=false;
       input.readOnly=false;
-      submit.disabled=false;
+      setPending(submit,false);
     }
   }
   function threadHTML(p) {
@@ -1096,14 +1096,14 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     experience.mountPostForm(body.querySelector('[data-form=experience]'));
   }
   async function openExperienceForm(node,item) {
-    node.disabled=true;
+    setPending(node,true);
     try {
       if(!(await member(true)))return;
       await showExperienceForm(item);
     } catch(error) {
       toast(errorText(error));
     } finally {
-      node.disabled=false;
+      setPending(node,false);
     }
   }
   function roundForm(action,s) {
@@ -1145,6 +1145,10 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     form(label,action,hidden+`<p><strong>${esc(s.title)}</strong></p>
       <p>${reopen?'남은 자리에 다시 신청을 받습니다.':'새 신청을 중단합니다. 개강 판정 전까지 다시 모집할 수 있습니다.'}</p>
       <p class="cm-help">기존 신청 ${s.members}명 유지 · ${esc(seoulDate(s.monthly.closes_at))}에 5명 이상이면 개강하고 5명 미만이면 폐강합니다.</p>`,label);
+  }
+  function setPending(button,pending) {
+    button.toggleAttribute('data-cm-pending',pending);
+    button.disabled=pending;
   }
   async function act(action,id,node) {
     if(action==='study-delete') {
@@ -1243,7 +1247,12 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       const {airline,stage,recruit_year,half}=currentExperience;
       await showExperienceForm({kind:'note',airline,stage,recruit_year,half,request_id:currentExperience.id});return;
     }
-    if(action==='monstudy-create'&&operator) {
+    if((action==='monstudy-create'||action==='monstudy-program')&&!operator) {
+      chooseStudyType();
+      toast('몬스터디는 몬크 운영진만 개설할 수 있어요.');
+      return;
+    }
+    if(action==='monstudy-create') {
       open('몬스터디 개설하기',programPickerHTML());
       dialog.scrollTop=0;
       body.querySelector('.cm-monstudy-picker > details > summary').focus({preventScroll:true});
@@ -1322,7 +1331,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       if(pendingVotes.has(id))return;
       pendingVotes.add(id);
       node.setAttribute('aria-busy','true');
-    } else node.disabled=true;
+    } else setPending(node,true);
     try {
       await act(action,id,node);
     } catch(err) {
@@ -1331,7 +1340,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       if(vote) {
         pendingVotes.delete(id);
         node.removeAttribute('aria-busy');
-      } else node.disabled=false;
+      } else setPending(node,false);
     }
   });
   document.addEventListener('input',e=>{
@@ -1345,7 +1354,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     if(f.matches('[data-comment-form]')) {e.preventDefault();await saveInlineComment(f);return;}
     if(f.matches('[data-admin-search]')){e.preventDefault();const data=new FormData(f);adminQuery=String(data.get('q')||'').trim();adminStatus=String(data.get('status')||'');adminOffset=0;render();return;}
     if(f.matches('[data-search]')) {e.preventDefault();filters.q=new FormData(f).get('q').trim();if(route().view==='home')history.pushState(null,'',path('board'));syncFilters();next=null;render();return;}
-    if(!f.dataset.form)return;e.preventDefault();const submit=f.querySelector('[type=submit]'),error=f.querySelector('[role=alert]');if(submit.disabled)return;submit.disabled=true;error.hidden=true;const fd=new FormData(f),d=Object.fromEntries(fd);let after=()=>render();
+    if(!f.dataset.form)return;e.preventDefault();const submit=f.querySelector('[type=submit]'),error=f.querySelector('[role=alert]');if(submit.disabled)return;setPending(submit,true);error.hidden=true;const fd=new FormData(f),d=Object.fromEntries(fd);let after=()=>render();
     try {
       if(f.dataset.form==='study') {
         const problems=studyErrors(f);showStudyErrors(f,problems);
@@ -1420,7 +1429,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
         close();await render();toast(errorText(err));return;
       }
       if(problem)showStudyErrors(f,[problem]);error.textContent=problem?problem[1]:errorText(err);error.hidden=false;
-    }finally{submit.disabled=false;}
+    }finally{setPending(submit,false);}
   });
   document.addEventListener('keydown',e=>{
     if(e.target.id==='f-study-tag'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();addStudyTag(e.target.value);}
@@ -1434,7 +1443,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     currentUrl=location.href;close();filters=readFilters();next=null;render();
   });
   // 입력 중인 글을 보존하고 복귀 시 버튼만 복원한다. 새로고침은 작성자 선택에 맡긴다.
-  addEventListener('pageshow',async e=>{if(e.persisted){document.querySelectorAll('button:disabled').forEach(b=>b.disabled=false);const prior=session?.user.id;session=await MONC.getSession();if(!session){operator=false;consent=false;me=null;close();render();}else{consent=await MONC.requireConsent();me=null;if(prior!==session.user.id){close();render();}else if(!dialog.open)render();}}});
+  addEventListener('pageshow',async e=>{if(e.persisted){document.querySelectorAll('button[data-cm-pending]').forEach(b=>setPending(b,false));const prior=session?.user.id;session=await MONC.getSession();if(!session){operator=false;consent=false;me=null;close();render();}else{consent=await MONC.requireConsent();me=null;if(prior!==session.user.id){close();render();}else if(!dialog.open)render();}}});
   (async()=>{
     const initial=location.href;
     const view=route().view;

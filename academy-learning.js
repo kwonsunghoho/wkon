@@ -53,7 +53,12 @@
    if(!valid())return;
    const types={deck:'만능답변 10개 설계반',self:'자기이해 답변반',mock:'실전모의면접반',past:'기출문제풀이반'};
    const from=new URLSearchParams(location.search);
-   const selectedWeek=weekly?.find(n=>n.room_id===from.get('room')&&n.week===Number(from.get('week'))&&(!from.get('slot')||n.slot===Number(from.get('slot'))))||weekly?.[0];
+   const targeted=!eid&&(from.has('room')||from.has('week')||from.has('slot'));
+   const selectedWeek=targeted
+    ? weekly?.find(n=>n.room_id===from.get('room')&&n.week===Number(from.get('week'))&&(!from.get('slot')||n.slot===Number(from.get('slot'))))
+    : weekly?.[0];
+   const missing=targeted&&weekly&&!selectedWeek
+    ? '<p class="lr-slab" role="status">'+(from.has('slot')?'선택한 카드에 저장된 기록이 없어요.':'이 스터디의 해당 주차에 저장된 기록이 없어요.')+'</p>' : '';
    const materialLink=(id,title)=>id?'<a href="answers.html?material='+encodeURIComponent(id)+'#materials">'+title+' ↗</a>':'';
    const mine=weekly?.length?`<details class="lr-fold" open><summary>몬스터디 · ${weekly.length}개 기록</summary>${weekly.map(n=>`<details name="weekly-records" class="lr-weekly-record" ${n===selectedWeek?'open':''}>
     <summary>${types[n.kind]} · ${n.week}주차${n.kind==='deck'?'<br>'+ (n.slot?String(n.slot).padStart(2,'0')+' ':'')+esc(n.topic):''}<small>${esc(date(n.updated_at))} · 나만 보기</small></summary>
@@ -64,7 +69,7 @@
    if(record)record.restore();
    panel(`<div class="lr-head"><h2>${eid?esc(name)+' · ':''}승준 아카이브</h2><button id="lrBack">돌아가기</button></div><div class="flight" id="flightArchive"></div>
     ${(a.books||[]).map(x=>bookButton(x.id,'승준로그북 · '+x.title)).join('')}
-    ${mine}${group('수업 답변과 첨삭',a.classwork)}${group('개인 면접 답변',a.answers)}${group('경험 소재',a.stories)}
+    ${missing}${mine}${group('수업 답변과 첨삭',a.classwork)}${group('개인 면접 답변',a.answers)}${group('경험 소재',a.stories)}
     ${eid?`<div class="lr-slab"><h3>강사 메모 · 학생 비공개</h3><form id="lrNotes"><label for="lrNote">강점, 보완점, 다음 지도 방향</label><textarea required maxlength="3000" id="lrNote"></textarea><button class="ac-primary">메모 저장</button></form>
     ${a.notes.map((n,i)=>`<article><small>${esc(n.author)} · ${date(n.at)} ${n.previous?' · 이전 기록':n.parent?' · 수정됨':''}</small><p>${esc(n.body)}</p>${n.mine&&!n.previous?`<button data-edit="${i}">수정</button>`:''}</article>`).join('')}</div>`:
     `<div class="lr-links"><a href="answers.html">승준노트 ↗</a><a href="sojae.html">소재 발굴 ↗</a></div><h3>스터디 피드백</h3>${rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,true))}">${esc(r.room_title||r.title||'스터디 기록')} · ${Number(r.note_count)}건 →</a>`).join('')||(rooms?'받은 피드백이 없습니다.':'스터디 기록을 로드하지 못했습니다.') }<p>내가 쓴 글은 만료 후에도 남아요. 강사 피드백은 수강 기간에만 보이고 스터디 기록은 방별 열람 권한을 따라요.</p>`}`);
@@ -75,8 +80,19 @@
    bind('#lrBack',()=>{if(desk&&window.MONC_DESK_HISTORY?.back('archive'))return;if(location.hash==='#archive')history.replaceState(null,'',location.pathname+location.search);return desk?teacher():student();});
    if(!eid)return;
    let parent=null;
-   bind('[data-edit]',b=>{const n=a.notes[b.dataset.edit];parent=n.id;$('lrNote').value=n.body;$('lrNotes').querySelector('button').textContent='수정 이력 남기기';$('lrNote').focus();});
-   $('lrNotes').onsubmit=e=>{e.preventDefault();action(async()=>{const body=$('lrNote').value.trim();if(!body)return;await api('learn_note',{enrollment:eid,parent,body});await archive(eid,name);});};
+   const note=$('lrNote');
+   bind('[data-edit]',b=>{const n=a.notes[b.dataset.edit];parent=n.id;note.setCustomValidity('');note.value=n.body;$('lrNotes').querySelector('button').textContent='수정 이력 남기기';$('lrNote').focus();});
+   note.oninput=()=>note.setCustomValidity('');
+   $('lrNotes').onsubmit=e=>{
+    e.preventDefault();
+    const body=note.value.trim();
+    if(!body){
+     note.setCustomValidity('메모 내용을 입력해 주세요.');
+     note.reportValidity();
+     return;
+    }
+    action(async()=>{await api('learn_note',{enrollment:eid,parent,body});await archive(eid,name);});
+   };
   };
   async function student(){
    if(lastId&&lastId!==id)selected=id;

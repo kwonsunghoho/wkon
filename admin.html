@@ -1010,6 +1010,7 @@
       color: var(--accent-ink); font-size: 12.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
     .rcs-h select { flex: 1; min-width: 120px; }
     .rcs-mv { display: flex; gap: 6px; margin-left: auto; }
+    .rcs-mv .ri-edit:disabled { opacity: .35; cursor: not-allowed; }
     .rcs-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 9px; margin-top: 10px; }
     .rcs-g .field label { font-size: 12px; color: var(--text-muted); }
     /* 계산 미리보기 — 저장 버튼 위에 둔다. 누른 뒤에 보이는 근거는 근거가 아니다(원칙 13). */
@@ -8710,8 +8711,8 @@
               ${RC_ROLES.map(r => `<option value="${r[0]}"${r[0] === s.key ? ' selected' : ''}>${esc(RC_ROLE_HELP[r[0]])}</option>`).join('')}
             </select>
             <span class="rcs-mv">
-              <button class="ri-edit rcs-up" type="button" data-i="${i}" aria-label="위로">↑</button>
-              <button class="ri-edit rcs-down" type="button" data-i="${i}" aria-label="아래로">↓</button>
+              <button class="ri-edit rcs-up" type="button" data-i="${i}" aria-label="위로" ${i === 0 ? 'disabled' : ''}>↑</button>
+              <button class="ri-edit rcs-down" type="button" data-i="${i}" aria-label="아래로" ${i === _rcStages.length - 1 ? 'disabled' : ''}>↓</button>
               <button class="ri-del is-danger rcs-del" type="button" data-i="${i}">삭제</button>
             </span>
           </div>
@@ -9716,8 +9717,13 @@
     });
 
     document.getElementById('apqBulkBtn').addEventListener('click', async () => {
-      const lines = document.getElementById('apqBulk').value.split('\n').map(s => s.trim()).filter(Boolean);
-      if (!lines.length) return;
+      const input = document.getElementById('apqBulk');
+      const lines = input.value.split('\n').map(s => s.trim()).filter(Boolean);
+      if (!lines.length) {
+        input.focus();
+        toast('추가할 기출문제를 한 줄 이상 입력해 주세요.');
+        return;
+      }
       const rows = lines.map(l => {
         const [content, airline, qtype, intent] = l.split('\t').map(s => (s || '').trim());
         return { content, airline: airline || null,
