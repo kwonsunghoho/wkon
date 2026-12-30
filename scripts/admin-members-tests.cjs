@@ -216,7 +216,7 @@ async function favorites(b,w){
 async function officeOnly(b,w){
  const p=await open(b,w,'admin.html?tab=today',false);
  await p.waitForSelector('body.authed #group-office[aria-current=page]');
- assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['업무','프로그램','수업 관리','회원 관리','운영','사이트']);
+ assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['업무','프로그램','재학생 관리','회원 관리','운영','사이트']);
  await p.click('#group-office');
  assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['운영 홈','매출 관리','인재 채용']);
  if(tag)await p.screenshot({path:tag+'/'+w+'-office-only.png'});
@@ -310,7 +310,7 @@ const view=v=>p.click('[data-view='+v+']');
 const scope=s=>p.click('[data-scope='+s+']');
 await p.waitForSelector('body.authed #staffNav .staff-member');
 assert.equal(await p.locator('#tabs aside:visible,#tabs .dock:visible,#tabs .phone:visible').count(),0);
-assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정·업무','프로그램','수업 관리','회원 관리','운영','사이트']);
+assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정·업무','프로그램','재학생 관리','회원 관리','운영','사이트']);
 const menu=()=>p.click('#staffNav [data-cal=all]');
 if(w===375||w===1280){
  assert.equal(await p.locator('[data-section=rounds] [data-tab=questions]').count(),0);

@@ -215,7 +215,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
      return a.left>=b.left-1&&a.right<=b.right+1&&a.bottom<=b.bottom+1;
     })),true);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),idx===3?['일정·업무','수업 관리']:['일정·업무','프로그램','수업 관리','회원 관리','운영','사이트']);
+    assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),idx===3?['일정·업무','재학생 관리']:['일정·업무','프로그램','재학생 관리','회원 관리','운영','사이트']);
    }
    assert.equal(await p.locator('#opsTitle').isVisible(),false);
    await p.setViewportSize({width:375,height:812});

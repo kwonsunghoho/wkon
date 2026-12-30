@@ -18,7 +18,7 @@ module.exports=async function test(b,w,open,tag) {
  try {
   p.setDefaultTimeout(5500);
   await p.waitForSelector(row(0));
-  assert.equal(await p.innerText('#group-classes'),'수업 관리');
+  assert.equal(await p.innerText('#group-classes'),'재학생 관리');
   assert.equal(await p.innerText('#group-members'),'회원 관리');
   await p.click('#group-classes');
   await p.waitForSelector('#staffPanel a[href$="academy-desk.html#students"]');
