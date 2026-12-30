@@ -47,6 +47,17 @@ const btn = (action, label, extra = '') =>
   '<button type="button" data-action="' + action + '" ' + extra + '>' + label + '</button>';
 const jump = (id, label) => btn('go', h(label), 'data-to="' + h(id) + '"');
 function notice(s) {
+  if (panel.open) {
+    let message = panel.querySelector('[role="status"]');
+    if (!message) {
+      message = document.createElement('p');
+      message.setAttribute('role', 'status');
+      panel.querySelector('.body').prepend(message);
+    }
+    message.textContent = s;
+    message.scrollIntoView({block:'nearest'});
+    return;
+  }
   $('notice').textContent = s;
   $('notice').hidden = false;
   clearTimeout(timer);
@@ -129,7 +140,7 @@ function locate() {
   const label = section.dataset.label + (q ? ' · ' + q : '');
   if ($('where').textContent !== label) {
     $('where').textContent = label;
-    localStorage.setItem('place:' + info.user + ':' + app, here);
+    try { localStorage.setItem('place:' + info.user + ':' + app, here); } catch { /* 위치 기억은 선택 기능 */ }
     all('#toc button').forEach((b) =>
       b.classList.toggle('on', b.dataset.to === section.id || b.dataset.to === here),
     );
@@ -251,11 +262,18 @@ function layout() {
   };
   window.visualViewport?.addEventListener('resize', resizeKeyboard);
   resizeKeyboard();
-  document.addEventListener('focusin', (e) => {
-    if (!e.target.closest('[data-field],#format')) $('format').hidden = true;
-  });
+  // 버튼을 누르는 도중에 서식 줄을 접으면 손을 떼기 전에 본문이 위로 움직여 클릭이 사라진다.
+  const hideFormat = (e) => {
+    if (e.target.closest('[data-field],#format')) return;
+    if (e.type === 'focusin' && e.target.closest('button,a,input,select,summary')) return;
+    if ($('format')) $('format').hidden = true;
+  };
+  document.addEventListener('focusin', hideFormat);
+  document.addEventListener('click', hideFormat, true);
   refresh();
-  const initial = location.hash.slice(1) || (current.searchParams.get('trial') === '1' && 'w2.q2') || localStorage.getItem('place:' + info.user + ':' + app);
+  let place;
+  try { place = localStorage.getItem('place:' + info.user + ':' + app); } catch { /* 처음부터 열기 */ }
+  const initial = location.hash.slice(1) || (current.searchParams.get('trial') === '1' && 'w2.q2') || place;
   if (info.teacher) {
     const followScroll = () => {
       if (!teacherAnchor || panel.open) return;
@@ -553,6 +571,7 @@ function mountCompany(id) {
       group +
       '">' +
       label +
+      '<div data-past-reason hidden>' + read(group + '.why.f0', '선택 이유') + '</div>' +
       block(group, i) +
       questions +
       field(group + '.compare', '두 답변을 비교하며', i.compare) +
@@ -600,8 +619,14 @@ function extraRefresh() {
       media = info.videos.find((v) => v.id === video);
     if ($('videoRef').dataset.id !== video) {
       $('videoRef').dataset.id = video;
-      $('play').hidden = true;
-      $('play').removeAttribute('src');
+      const player = $('play');
+      player.hidden = true;
+      if (player.hasAttribute('src')) {
+        player.onerror = null;
+        player.pause();
+        player.removeAttribute('src');
+        player.load();
+      }
       $('videoRef').innerHTML = media
         ? btn('play', h(media.title + ' · ' + stamp(media.at)) + ' 재생')
         : video
@@ -617,6 +642,7 @@ function extraRefresh() {
       if (!$(id)) mountCompany(code);
       for (const el of all('[data-name="' + code + '"]')) el.textContent = companyTitle(code);
       $(id).classList.toggle('past', active !== code);
+      $(id).querySelector('[data-past-reason]').hidden = code === active;
       $(id + '.why').hidden = code !== active;
     }
     for (const el of all('[data-company]')) el.textContent = companyTitle(active);
@@ -642,13 +668,19 @@ function askText(label, initial, apply, other = '') {
   $('entry').onsubmit = async (e) => {
     e.preventDefault();
     const v = e.target.elements[0].value.trim();
-    if (!v) return;
+    if (!v) return notice(label + ' 항목에 내용을 입력해 주세요.');
+    const submit = e.target.querySelector('button');
+    if (submit.disabled) return;
+    submit.disabled = true;
     try {
       await apply(v);
+      if (!submit.isConnected || !panel.open) return;
       panel.close();
       refresh();
     } catch {
-      notice('연결을 확인한 뒤 다시 시도해 주세요.');
+      if (submit.isConnected && panel.open) notice('연결을 확인한 뒤 다시 시도해 주세요.');
+    } finally {
+      submit.disabled = false;
     }
   };
 }
@@ -658,13 +690,28 @@ document.addEventListener('change', (e) => {
 async function custom(action, b) {
   const { key, id } = b.dataset;
   if (action === 'play') {
-    const res = await MONC.sb.functions.invoke('academy-media', {
-      body: { action: 'read', params: { id: n.value('videoRef') } },
-    });
-    if (res.error || !res.data?.url) return notice('보관 기간과 재생 권한을 확인해 주세요.');
-    $('play').controls = true;
-    $('play').src = res.data.url;
-    $('play').hidden = false;
+    const video = n.value('videoRef'), player = $('play');
+    if (b.disabled) return;
+    b.disabled = true;
+    try {
+      const res = await MONC.sb.functions.invoke('academy-media', {
+        body: { action: 'read', params: { id: video } },
+      });
+      if (!b.isConnected || n.closed || video !== n.value('videoRef')) return;
+      if (res.error || !res.data?.url) return notice('보관 기간과 재생 권한을 확인해 주세요.');
+      player.controls = true;
+      player.src = res.data.url;
+      player.hidden = false;
+      player.onerror = () => notice('영상을 불러오지 못했어요. 재생 버튼을 다시 눌러 주세요.');
+      try {
+        await player.play();
+      } catch (err) {
+        if (err.name === 'NotAllowedError') notice('영상 안의 재생 버튼을 눌러 주세요.');
+        else if (err.name !== 'AbortError' && !player.error && player.isConnected) player.onerror?.();
+      }
+    } finally {
+      b.disabled = false;
+    }
     return;
   }
   if (readOnly) return;
@@ -676,22 +723,25 @@ async function custom(action, b) {
       modal(
         '지원 이력 선택',
         attempts()
-          .map((x, i) =>
-            btn('use', h(n.value('pre.past.' + x + '.f1') || '지원 이력 ' + (i + 1)), 'data-id="' + x + '"'),
-          )
+          .map((x, i) => {
+            const title = [1, 0, 2].map(j => n.value('pre.past.' + x + '.f' + j)).filter(Boolean).join(' · ');
+            return btn('use', h(title || '지원 이력 ' + (i + 1)), 'data-id="' + x + '"');
+          })
           .join(''),
       );
       return;
     case 'use': {
+      let copied = 0;
       for (let i = 0; i < 3; i++) {
         const target = 'pre.video.f' + i,
           value = n.value('pre.past.' + id + '.f' + i);
         if (value && !n.value(target)) {
-          const t = n.field(target);
-          t.doc.transact(() => t.insert(0, value), n.local);
+          n.inputs.get(target).q.insertText(0, value, 'user');
+          copied++;
         }
       }
       panel.close();
+      notice(copied ? '빈칸 ' + copied + '개에 지원 이력을 불러왔어요.' : '빈칸에 불러올 지원 이력이 없어요.');
       break;
     }
     case 'media':
@@ -699,7 +749,7 @@ async function custom(action, b) {
         '제출 영상 선택',
         info.videos
           .map((v) => btn('useVideo', h(v.title + ' · ' + stamp(v.at)), 'data-id="' + v.id + '"'))
-          .join('') || '<p>현재 선택할 수 있는 영상이 없어요.</p>',
+          .join('') || '<p>이 수업에 제출한 영상 중 현재 볼 수 있는 영상이 없어요. 기존 영상 링크를 직접 적거나 비워 두고 계속 작성할 수 있어요.</p>',
       );
       return;
     case 'useVideo':
@@ -748,18 +798,24 @@ async function custom(action, b) {
   refresh();
 }
 function showHistory(key) {
-  const picked = key || n.focused || n.log.at(-1)?.field;
+  const written = new Set(n.log.filter(o => fields.has(o.field)).map(o => o.field));
+  if (!written.size) return modal('변경 이력', '<p>아직 저장된 작성 이력이 없어요.</p>');
+  const picked = [key, n.focused].find(k => written.has(k)) ||
+    [...n.log].reverse().find(o => written.has(o.field)).field;
   const changes = n.log.filter((o) => o.field === picked).reverse();
 
-  const labels = (k) =>
-    ($(k.split('.').slice(0, -1).join('.'))?.querySelector('h3')?.textContent || k.split('.')[0].toUpperCase()) +
-    ' · ' +
-    fields.get(k);
+  const labels = (k) => {
+    const parts = k.split('.');
+    const title = $(parts.slice(0, -1).join('.'))?.querySelector('h3')?.textContent;
+    const prefix = parts[0] === 'o5' && companyIDs().includes(parts[1]) ? companyTitle(parts[1]) :
+      k.startsWith('pre.past.') ? '지원 이력 ' + (attempts().indexOf(parts[2]) + 1) : '';
+    return [prefix, title || (!prefix && parts[0].toUpperCase()), fields.get(k)].filter(Boolean).join(' · ');
+  };
   modal(
     '변경 이력',
     '<select id="pick" aria-label="기록 선택">' +
       Array.from(fields.keys())
-        .filter((k) => n.log.some((v) => v.field === k))
+        .filter((k) => written.has(k))
         .map(
           (k) =>
             '<option value="' + h(k) + '" ' + (k === picked ? 'selected' : '') + '>' + h(labels(k)) + '</option>',
@@ -781,7 +837,8 @@ function showHistory(key) {
 }
 function compare(rev) {
   const change = n.log.find((r) => r.n === rev),
-    key = change.field;
+    key = change?.field;
+  if (!fields.has(key)) return showHistory();
   const at = (i) => snapshot(n.log, key, i).toString().trimEnd();
   modal(
     '이 버전 확인',
@@ -817,9 +874,20 @@ document.addEventListener('click', async (e) => {
       case 'close':
         panel.close();
         break;
-      case 'go':
-        jumpTo(to);
+      case 'go': {
+        const source = b.closest('.question')?.id;
+        if (to === 'o5.airlines' && source?.startsWith('o3.q')) {
+          const destination = b.dataset.returnTo;
+          delete b.dataset.returnTo;
+          jumpTo(destination && $(destination) ? destination : 'o5.' + activeCompany() + '.' + source.split('.')[1]);
+        } else {
+          const back = $(to)?.querySelector('[data-to="o5.airlines"]');
+          if (back && b.closest('.airline') && source) back.dataset.returnTo = source;
+          else if (back) delete back.dataset.returnTo;
+          jumpTo(to);
+        }
         break;
+      }
       case 'toc':
         modal(
           '수업 목차',
@@ -865,6 +933,7 @@ document.addEventListener('click', async (e) => {
         break;
       case 'restore': {
         const op = n.log.find((o) => o.n === +rev);
+        if (readOnly || !fields.has(op?.field)) return;
         if (+base !== n.rev) {
           compare(+rev);
           return notice('내용이 달라졌어요. 다시 확인해 주세요.');
@@ -940,7 +1009,7 @@ async function permissions() {
     return error(e.code === '42501' ? '몬크 오너 계정에서 권한을 관리할 수 있어요.' : '권한 정보를 불러오지 못했어요. 다시 열어 주세요.');
   }
   if (!groups?.length) return error('등록된 수업반이 없습니다.');
-  root.innerHTML = '<section id="staff" class="roster empty"><a href="wonder-log.html">← 원더로그</a>' +
+  root.innerHTML = '<section id="staff" class="roster empty"><a href="wonder-desk.html">← 원더몬크 관리</a>' +
     '<p class="cohort">원더몬크 1기</p><h1>선생님 권한 관리</h1>' +
     '<p>허용한 선생님은 선택한 반의 모든 학생 기록을 보고 함께 수정할 수 있어요.</p>' +
     '<label>수업반<select id="group">' + groups.map(g => '<option value="' + h(g.id) + '">' + h(g.name) + '</option>').join('') + '</select></label>' +
@@ -958,20 +1027,41 @@ async function permissions() {
   }
   async function change(person, allow, g) {
     if (!confirm(g.name + ' 원더로그에서 ' + person.name + ' 선생님의 열람·편집 권한을 ' + (allow ? '허용할까요?' : '회수할까요?'))) return;
-    await call('set_teacher', { group:g.id, person:person.id, allow });
-    groups = await call('staff');
-    render();
+    let changed = false;
+    try {
+      await call('set_teacher', { group:g.id, person:person.id, allow });
+      changed = true;
+      groups = await call('staff');
+      if (!groups?.some(row => row.id === g.id)) throw Error('group');
+      render();
+    } catch (e) {
+      if (!changed && e.code === '22023') throw e;
+      // 응답이 끊겼을 때 이전 명단으로 같은 변경을 다시 보내지 않는다.
+      stale = true;
+      $('people').replaceChildren();
+      form.hidden = true;
+      result.textContent = changed ? '권한은 변경됐지만 최신 명단을 불러오지 못했어요. ' : '권한 변경 결과를 확인할 수 없어요. ';
+      const retry = document.createElement('button');
+      retry.textContent = '명단 다시 불러오기';
+      retry.onclick = () => location.reload();
+      result.append(retry);
+      return;
+    }
     form.reset();
     result.textContent = g.name + ' · ' + person.name + (allow ? ' 선생님에게 권한을 부여했어요.' : ' 선생님의 권한을 회수했어요.');
   }
-  let busy = false;
+  let busy = false, stale = false;
   async function run(fn) {
-    if (busy) return;
+    if (busy || stale) return;
     busy = select.disabled = true;
+    form.inert = $('people').inert = true;
     result.textContent = '';
     try { await fn(); }
     catch (e) { result.textContent = e.code === '22023' ? '이 계정은 담당 선생님으로 추가할 수 없어요.' : '권한을 다시 확인해 주세요. 새로고침하면 최신 명단을 볼 수 있어요.'; }
-    finally { busy = select.disabled = false; }
+    finally {
+      busy = false;
+      form.inert = $('people').inert = select.disabled = stale;
+    }
   }
   select.onchange = () => {form.reset(); result.textContent = '';render();};
   $('people').onclick = e => {
@@ -1011,7 +1101,7 @@ async function init() {
   if (!app) return rosterView();
   if (!roster.some((r) => r.app === app)) return error('열 수 있는 기록이 없습니다.');
   progress.textContent = '편집기 준비 중 · 4/5';
-  ({Notebook, rpc, snapshot} = await import('./wonder-log-sync.js?v=1222switch'));
+  ({Notebook, rpc, snapshot} = await import('./wonder-log-sync.js?v=1229audit'));
   progress.textContent = '수업 기록 불러오는 중 · 5/5';
   n = new Notebook(app, {
     status: (s) => {

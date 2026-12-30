@@ -91,6 +91,10 @@ body {
 .skip:focus {
   top: 0;
 }
+/* 고정된 공통 메뉴 높이만큼 문서를 내려 첫 줄과 공개 범위 버튼을 가리지 않는다. */
+#app:has(> #bar) {
+  padding-top: var(--nav);
+}
 #bar {
   position: sticky;
   top: var(--nav);

@@ -64,7 +64,14 @@ for(const width of [320,375,768,1280]){
   await page.waitForTimeout(100);
   const layout=await link.evaluate(a=>{const box=a.getBoundingClientRect();return {width:innerWidth,overflow:document.documentElement.scrollWidth-innerWidth,clip:a.scrollWidth>a.clientWidth,font:getComputedStyle(a).fontFamily,underNav:box.top>=document.querySelector('#navbar').getBoundingClientRect().bottom-1};});
   console.log(layout);
-  assert(!layout.overflow && !layout.clip && layout.underNav && layout.font.includes('Pretendard'));
+  assert(!layout.overflow && !layout.clip && layout.underNav);
+  // MONC Home은 홈에서 사용하는 프리텐다드 서브셋이다.
+  assert(/MONC Home|Pretendard/.test(layout.font));
+  assert(await link.evaluate(async a=>{
+    const style=getComputedStyle(a);
+    const faces=await document.fonts.load(style.fontWeight+' 16px '+style.fontFamily,'원더로그');
+    return faces.some(f=>f.status==='loaded' && /MONC Home|Pretendard/.test(f.family));
+  }));
   await page.screenshot({path:'teacher-home-'+width+'.png'});
 }
 if (touch) {

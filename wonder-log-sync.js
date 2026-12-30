@@ -4,6 +4,55 @@ const uuid = () => crypto.randomUUID();
 const chars = (bytes) => bytes.toBase64?.() || btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const LOCAL = Symbol('local');
+const MAX_DELTA = 500000; // log_changes.delta의 Base64 글자 수 제한
+
+// 기기에는 원본 하나를 보존하고 전송할 때만 분할한다. 기존 미전송 원고도 동일하게 처리한다.
+// Yjs 식별자와 삭제 범위를 유지해야 다음 편집, 실행 취소, 다른 기기의 변경이 그대로 연결된다.
+function forSync(op) {
+  if (op.delta.length <= MAX_DELTA) return [op];
+  const raw = bytes(op.delta);
+  const { structs, ds } = Y.decodeUpdate(raw);
+  const parts = [];
+  const encode = (items) => {
+    const { client, clock } = items[0].id;
+    const enc = new Y.UpdateEncoderV1();
+    enc.writeLen(1); // 로컬 편집 한 건은 단일 client의 연속된 구조체다.
+    enc.writeLen(items.length);
+    enc.writeClient(client);
+    enc.writeLen(clock);
+    for (const item of items) item.write(enc, 0);
+    enc.writeLen(0); // 삭제 범위는 마지막에 한 번만 전송
+    const data = enc.toUint8Array();
+    if (data.length <= (MAX_DELTA * 3) / 4) {
+      parts.push(chars(data));
+    } else if (items.length > 1) {
+      const mid = Math.floor(items.length / 2);
+      encode(items.slice(0, mid));
+      encode(items.slice(mid));
+    } else {
+      const item = items[0];
+      if (!(item.content instanceof Y.ContentString)) throw Error('분할할 수 없는 변경입니다.');
+      let mid = Math.floor(item.length / 2);
+      if (/[\uDC00-\uDFFF]/.test(item.content.str[mid])) mid--;
+      const left = item.content.copy();
+      const right = left.splice(mid);
+      encode([new Y.Item(item.id, null, item.origin, null, item.rightOrigin, item.parent, item.parentSub, left)]);
+      encode([new Y.Item(Y.createID(client, clock + mid), null, Y.createID(client, clock + mid - 1),
+        null, item.rightOrigin, item.parent, item.parentSub, right)]);
+    }
+  };
+  if (structs.length) encode(structs);
+  if (ds.clients.size) {
+    const end = structs.at(-1);
+    const vector = new Map(end ? [[end.id.client, end.id.clock + end.length]] : []);
+    parts.push(chars(Y.diffUpdate(raw, Y.encodeStateVector(vector))));
+  }
+  // 재접속 시에도 같은 토큰으로 재전송한다. 마지막 조각의 저장이 확인돼야 원본을 지운다.
+  return parts.map((delta, i) => {
+    const suffix = (parseInt(op.token.slice(-8), 16) + parts.length - 1 - i) >>> 0;
+    return { ...op, token: op.token.slice(0, -8) + suffix.toString(16).padStart(8, '0'), delta };
+  });
+}
 const initial = new Y.Doc();
 initial.clientID = 1;
 initial.getText('t').insert(0, '\n');
@@ -79,16 +128,39 @@ export class Notebook {
     this.info = await rpc('open', { ...this.args, pos: null });
     this.prefix = 'wl:' + this.info.user + ':' + this.app + ':';
     this.apply(this.info);
-    while (this.rev < this.info.rev) this.apply(await rpc('sync', this.args));
+    while (!this.closed && this.rev < this.info.rev) {
+      const before = this.rev;
+      this.apply(await rpc('sync', this.args));
+      if (this.rev === before) throw Error('기록 순서 확인');
+    }
+    if (this.closed) throw Error('접근 권한 확인');
     if (this.info.book.editable) {
-      const saved = Object.keys(localStorage)
-        .filter((k) => k.startsWith(this.prefix))
-        .map((k) => JSON.parse(localStorage.getItem(k)))
-        .sort((a, b) => a.time - b.time);
-      for (const op of saved) {
-        this.queue.push(op);
-        Y.applyUpdate(this.field(op.field).doc, bytes(op.delta));
+      const saved = [];
+      let skipped = false;
+      try {
+        for (const key of Object.keys(localStorage)) {
+          if (!key.startsWith(this.prefix)) continue;
+          try {
+            const op = JSON.parse(localStorage.getItem(key));
+            if (op && this.prefix + op.token === key && op.delta && op.field) saved.push(op);
+            else skipped = true;
+          } catch {
+            skipped = true;
+          }
+        }
+      } catch {
+        this.events.notice('기기 임시 저장을 사용할 수 없어요. 저장될 때까지 창을 열어 두세요.');
       }
+      for (const op of saved.sort((a, b) => a.time - b.time)) {
+        try {
+          const parts = forSync(op);
+          Y.applyUpdate(this.field(op.field).doc, bytes(op.delta));
+          this.queue.push(...parts);
+        } catch {
+          skipped = true;
+        }
+      }
+      if (skipped) this.events.notice('일부 임시 기록을 읽지 못해 기기에 그대로 보관했어요.');
     }
     return this.info;
   }
@@ -131,12 +203,12 @@ export class Notebook {
   }
   push(field, bytesValue) {
     const op = { token: uuid(), field, delta: chars(bytesValue), time: Date.now() };
-    this.queue.push(op);
     try {
       localStorage.setItem(this.prefix + op.token, JSON.stringify(op));
     } catch {
       this.events.notice('기기 임시 저장 공간이 부족해요. 저장될 때까지 창을 열어 두세요.');
     }
+    this.queue.push(...forSync(op));
     this.status();
     this.schedule(75);
   }
@@ -187,7 +259,11 @@ export class Notebook {
       }
       this.apply(data);
       if (this.closed) return;
-      for (const change of changes) localStorage.removeItem(this.prefix + change.token);
+      try {
+        for (const change of changes) localStorage.removeItem(this.prefix + change.token);
+      } catch {
+        // 서버 확인은 끝났다. 남은 임시 기록은 같은 토큰으로 중복 저장을 막는다.
+      }
       this.queue.splice(0, changes.length);
       if (special) {
         this.atomic = null;
@@ -226,7 +302,12 @@ export class Notebook {
       text.delete(0, text.length);
       text.applyDelta(ops, { sanitize: false });
     });
-    this.atomic = { field: key, token: uuid(), delta: chars(Y.encodeStateAsUpdate(d, vector)), kind, base };
+    const delta = chars(Y.encodeStateAsUpdate(d, vector));
+    if (delta.length > MAX_DELTA) {
+      this.events.notice('한 번에 복사하거나 복원하기에는 너무 길어요. 원본은 그대로 유지됩니다.');
+      return false;
+    }
+    this.atomic = { field: key, token: uuid(), delta, kind, base };
     this.status();
     this.schedule(0);
     return true;
@@ -236,8 +317,12 @@ export class Notebook {
     t.doc.transact(() => t.doc.getMap('meta').set('value', value), LOCAL);
   }
   deny() {
-    if (this.prefix)
-      for (const key of Object.keys(localStorage)) if (key.startsWith(this.prefix)) localStorage.removeItem(key);
+    try {
+      if (this.prefix)
+        for (const key of Object.keys(localStorage)) if (key.startsWith(this.prefix)) localStorage.removeItem(key);
+    } catch {
+      // 기기 저장이 차단되어도 권한 변경은 즉시 반영한다.
+    }
     this.close();
     this.events.deny();
   }

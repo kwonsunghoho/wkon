@@ -219,7 +219,7 @@ const host = createServer(async (req, res) => {
       return;
     }
     if (
-      !/^(wonder-log[\w.-]*|nav\.(js|css)|tokens.css|vendor\/wonder-log[\w.-]*|fonts\/(?:suit|classroom)\/[\w.-]+|images\/[\w/.-]+)$/.test(
+      !/^(wonder-log[\w.-]*|nav\.(js|css)|(?:tokens|course-font|monc-type|member-ui)\.css|vendor\/wonder-log[\w.-]*|fonts\/(?:suit|classroom)\/[\w.-]+|images\/[\w/.-]+)$/.test(
         path,
       ) ||
       path.includes('..')
@@ -293,6 +293,9 @@ async function launch(id, width = 1280, query = '?app=' + app + '#w2.q2') {
     return route.abort();
   });
   const page = await context.newPage();
+  page.on('response', (r) => {
+    if (r.status() === 404) errors.push('404 ' + new URL(r.url()).pathname);
+  });
   page.setDefaultTimeout(7000);
   page.on('pageerror', (e) => {
     console.error(e);
@@ -343,6 +346,21 @@ try {
   await owner.getByText('다시 허용').waitFor({state:'detached'});
   await owner.locator('#group').selectOption(groupB);
   assert.equal(await owner.locator('.staff-row').count(),1);
+  assert.equal(await owner.locator('#staff a').first().getAttribute('href'), 'wonder-desk.html');
+  await owner.locator('#group').selectOption(groupA);
+  await owner.evaluate(() => {
+    const call = MONC.sb.rpc;
+    MONC.sb.rpc = (name,args) => args.act === 'staff' ? Promise.resolve({error:{code:'offline'}}) : call(name,args);
+  });
+  await owner.locator('.staff-row').first().getByText('권한 회수').click();
+  await owner.locator('#result button').waitFor();
+  assert.match(await owner.locator('#result').innerText(), /권한은 변경/);
+  assert(await owner.locator('#group').isDisabled());
+  assert.equal(await owner.locator('.staff-row').count(), 0);
+  await owner.locator('#result button').click();
+  await owner.locator('#group').selectOption(groupA);
+  await owner.getByText('다시 허용').click();
+  await owner.getByText('다시 허용').waitFor({state:'detached'});
   await owner.close();
   console.log('오너 권한 화면 · 추가, 회수, 복원, 반 전환 통과');
   await assign(groupA);
@@ -357,6 +375,27 @@ try {
   await access(first,false);
   await realTeacher.getByText(/열람 권한이 변경/).waitFor();
   await access(first,true);
+  // 250개씩 내려오는 기록과 변경 한 건당 저장 한도를 함께 점검한다.
+  await realStudent.locator('[data-check]').first().evaluate(el => {
+    for (let i = 0; i < 251; i++) el.click();
+  });
+  await saved(realStudent);
+  const oversized = '가'.repeat(130000) + '끝';
+  await edit(realStudent, 'w2.q1.draft').fill(oversized);
+  await saved(realStudent);
+  assert.equal(await one('select count(*)::int value from wonder_private.log_changes where app=$1 and field=$2', [book, 'w2.q1.draft']), 2);
+  await realStudent.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {get() {throw new DOMException('disabled', 'SecurityError');}});
+  });
+  await realStudent.reload();
+  await edit(realStudent).waitFor();
+  assert(await realStudent.locator('[data-check]').first().isChecked());
+  assert(await edit(realStudent, 'w2.q1.draft').evaluate((el, s) => el.textContent === s, oversized));
+  await edit(realStudent).fill('기기 저장 차단 후 작성');
+  await saved(realStudent);
+  await realStudent.reload();
+  await wait(realStudent, '기기 저장 차단 후 작성');
+  console.log('250건 넘는 이력 · 대용량 분할 저장 · 기기 저장 차단 후 편집과 재접속');
   await Promise.all([realStudent.close(), realTeacher.close()]);
   console.log('1기 직접 접속 및 담당 학생 선택 · 양방향 반영과 열려 있는 창의 권한 회수 확인');
   const [a, t] = await Promise.all([launch(student, 375), launch(first)]);
@@ -461,16 +500,23 @@ try {
   for (const w of [320, 375, 768, 1280]) {
     const page = w === 375 ? a2 : t2;
     await page.setViewportSize({ width: w, height: 870 });
+    await edit(page).click();
+    await page.locator('#format').waitFor();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('[data-action="privacy"]').click();
+    await page.locator('#panel [data-action="close"]').click();
+    assert.deepEqual(await page.locator('[data-action="go"]').evaluateAll(links =>
+      links.filter(b => !document.getElementById(b.dataset.to)).map(b => b.dataset.to)), []);
     await toQ(page, 'w2.q2');
     await page.waitForTimeout(200);
     assert.equal(
       await page.evaluate(async () => {
-        const font = await document.fonts.load('700 16px Pretendard', '면접 연습');
+        const font = await document.fonts.load('700 16px ' + getComputedStyle(document.querySelector('#app')).fontFamily, '면접 연습');
         return (
-          font[0]?.status === 'loaded' &&
+          font.some(f => f.status === 'loaded' && /MONC Home|Pretendard/.test(f.family)) &&
           Array.from(document.querySelectorAll('#app *, #panel *'))
             .filter((el) => el.offsetWidth && el.innerText)
-            .every((el) => getComputedStyle(el).fontFamily.includes('Pretendard'))
+            .every((el) => /MONC Home|Pretendard/.test(getComputedStyle(el).fontFamily))
         );
       }),
       true,
@@ -519,7 +565,22 @@ try {
     await page.locator('#entry').waitFor({ state: 'hidden' });
     await saved(page);
   };
+  await write(a2, 'pre.past.first.f0', '2026');
+  await write(a2, 'pre.past.first.f1', '가상 항공사');
+  await write(a2, 'pre.video.f1', '기존 내용');
+  await click(a2, '[data-action="reuse"]');
+  await a2.locator('[data-action="use"]').first().click();
+  assert.equal(await edit(a2, 'pre.video.f0').textContent(), '2026');
+  await wait(t2, '2026', 'pre.video.f0');
+  await wait(t2, '기존 내용', 'pre.video.f1');
+  await click(a2, '[data-action="reuse"]');
+  await a2.locator('[data-action="use"]').first().click();
+  assert.match(await a2.locator('#notice').innerText(), /불러올 지원 이력이 없어요/);
+  await edit(a2, 'w2.q3.draft').click();
   await a2.getByText('변경 이력').click();
+  assert.equal(await a2.locator('#pick').inputValue(), 'pre.video.f0');
+  assert(await a2.locator('#panel .history').count() > 0);
+  console.log('지원 이력 즉시 반영 · 기존 값 보존 · 빈 항목에서 변경 이력');
   await a2.selectOption('#pick', 'w2.q1.final');
   await a2.locator('[data-action="preview"]').last().click();
   a2.once('dialog', (dialog) => dialog.accept());
@@ -527,6 +588,22 @@ try {
   await wait(t2, '저는 함께 일하는 기쁨을 압니다.', 'w2.q1.final');
   await wait(t2, final);
   console.log('이전 버전 미리보기와 문항별 복원');
+  await click(t2, '[data-action="topic"]');
+  await t2.locator('#entry input').fill('   ');
+  await t2.locator('#entry button').click();
+  assert.match(await t2.locator('#panel [role="status"]').innerText(), /입력/);
+  await t2.evaluate(() => {
+    const call = MONC.sb.rpc;
+    MONC.sb.rpc = (name,args) => {
+      if (args.act !== 'topic') return call(name,args);
+      MONC.sb.rpc = call;
+      return Promise.resolve({error:{code:'offline'}});
+    };
+  });
+  await t2.locator('#entry input').fill('테스트 주제');
+  await t2.locator('#entry button').click();
+  await t2.locator('#panel [role="status"]').filter({hasText:/연결/}).waitFor();
+  await t2.keyboard.press('Escape');
   await input(t2, 'ask', '면접에서 가장 중요한 점은?');
   await edit(a2, 'w2.extra1.draft').waitFor();
   await write(a2, 'w2.extra1.draft', '미소입니다.');
@@ -535,8 +612,17 @@ try {
   await wait(a2, '미소입니다.', 'w2.extra1.draft');
   console.log('선생님 추가 질문 · 제외 후 기록 유지');
   await input(a2, 'name', '첫 항공사');
+  await write(a2, 'o5.initial.why.f0', '첫 선택 이유');
   await write(a2, 'o5.initial.q1.f0', '첫 항공사 답변');
   await input(a2, 'other', '둘째 항공사');
+  await a2.locator('.airline.past [data-past-reason]').getByText('첫 선택 이유').waitFor();
+  await click(a2, '[id="o5.initial.q5"] [data-to="o3.q5"]');
+  await click(a2, '[id="o3.q5"] [data-to="o5.airlines"]');
+  await a2.waitForFunction(() => {
+    const top = document.getElementById('o5.initial.q5').getBoundingClientRect().top;
+    return top >= 0 && top < innerHeight;
+  });
+  console.log('이전 회사 선택 이유와 비교하던 문항으로 복귀');
   await t2
     .locator('.airline:not(.past) > strong')
     .getByText('둘째 항공사')
