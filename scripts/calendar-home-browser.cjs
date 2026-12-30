@@ -133,6 +133,14 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
       if(k==='office')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['운영 홈','매출 관리','인재 채용','직원 권한']);
       await shot('group-'+k+w);
       const fold=name=>p.locator('#staffPanel [data-fold="'+name+'"]');
+      const split=['members','programs','manage'].includes(k);
+      assert.equal(await p.locator('#staffPanel .staff-split').count(),split?1:0);
+      if(split){
+       const left=await p.locator('#staffPanel [data-fold]').first().boundingBox();
+       const right=await p.locator('#staffPanel a:visible').first().boundingBox();
+       assert(left.x+left.width<=right.x&&Math.abs(left.y-right.y)<2);
+       assert.equal(await p.locator('#staffPanel [data-fold][aria-expanded=true]').count(),1);
+      }
       if(k==='classes'){
        assert.equal(await p.locator('#staffPanel a:visible').count(),4);
        assert.equal(await p.locator('#staffPanel a').count(),4);
@@ -156,6 +164,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
        assert(await p.isVisible('#staffPanel [data-route=questions]'));
        await shot('group-tools'+w);
        await fold('홈페이지').click();
+       assert.deepEqual(await p.locator('#staffPanel').boundingBox(),panel);
        assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['홈 편집','수강 후기 관리','후기 승인']);
        await shot('site-home'+w);
        await fold('커뮤니티 · 자료').click();
@@ -172,9 +181,9 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
        await shot('group-wonder'+w);
        await fold('원더몬크').click();
        await p.keyboard.press('Escape');await p.click('#group-programs');
-       assert.equal(await p.locator('#staffPanel a:visible').count(),0);
-       await shot('group-closed'+w);
-       await fold('원더몬크').click();
+       assert.equal(await p.locator('#staffPanel a:visible').count(),6);
+       assert.equal(await fold('원더몬크').getAttribute('aria-expanded'),'true');
+       await shot('group-remembered'+w);
       }
      }
      await p.keyboard.press('Escape');assert(!await p.isVisible('#staffPanel'));

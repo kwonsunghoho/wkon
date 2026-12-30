@@ -94,13 +94,18 @@ window.StaffNav=(()=>{
   box.innerHTML=links.map((link,i)=>'<a class="'+(i?'staff-extra':'staff-member')+'" '+attrs(link)+' title="'+link[0]+' 바로가기"><span>'+shortName(link[0])+'</span></a>').join('');
   highlightShortcuts();
  }
- function highlightShortcuts(){
+ function activeLink(a){
+  const [tab,view]=a.dataset.route?.split('/')||[];
   const focus=new URLSearchParams(location.search).get('focus');
-  for(const a of host().querySelectorAll('.staff-quick a')){
-   const [tab,view]=a.dataset.route?.split('/')||[];
-   const matches=page==='members'?view===(focus||'all'):!view||view===focus;
-   a.classList.toggle('selected',tab===page&&matches||a.getAttribute('href')==='#'+page);
-  }
+  if(tab)return tab===page&&(page==='members'?view===(focus||'all'):view===(focus||undefined));
+  const url=new URL(a.href,location.href);
+  if(url.pathname!==location.pathname)return false;
+  if(document.querySelector('main.ac-desk'))return (url.hash.slice(1)||'class')===page;
+  if(document.getElementById('opsApp'))return url.hash==='#'+page;
+  return url.search===location.search&&url.hash===location.hash;
+ }
+ function highlightShortcuts(){
+  for(const a of host().querySelectorAll('.staff-quick a'))a.classList.toggle('selected',activeLink(a));
  }
  function refreshPins(){
   const root=host();
@@ -137,7 +142,7 @@ window.StaffNav=(()=>{
   pins=readPins(event.newValue);
   refreshPins();
  });
- // 제목과 표시 상태는 허용된 메뉴 목록에서만 만든다. 빈 문자열은 모두 접은 상태다.
+ // 접을 수 있는 그룹만 빈 문자열을 허용한다. 좌우 메뉴는 항상 한 분류를 보여 준다.
  function lastFold(key,names){
   let saved=folds.get(key);
   if(saved===undefined&&pinKey)try{saved=localStorage.getItem(foldPrefix+key);}catch{}
@@ -149,7 +154,9 @@ window.StaffNav=(()=>{
  }
  function toggleFold(btn){
   const box=btn.closest('#calResults,.staff-links-grid');
+  const split=box.classList.contains('staff-split');
   const show=btn.getAttribute('aria-expanded')==='false';
+  if(split&&!show)return;
   for(const row of box.querySelectorAll('[data-fold]')){
    const active=row===btn&&show;
    row.setAttribute('aria-expanded',String(active));
@@ -162,6 +169,7 @@ window.StaffNav=(()=>{
    byHover=false;cancelTimers();
    box.closest('#staffPanel').querySelector('[role=status]').textContent='';
   }
+  if(split)return;
   // 작은 화면에서 앞의 묶음이 접혀도 방금 누른 제목과 첫 항목이 보이게 한다.
   const top=btn.getBoundingClientRect().top-box.getBoundingClientRect().top;
   if(top<0||top+(show?100:44)>box.clientHeight)box.scrollTop+=top;
@@ -309,21 +317,30 @@ window.StaffNav=(()=>{
   panel.style.setProperty('--trigger',rect.left+rect.width/2+'px');
   panel.setAttribute('aria-labelledby',trigger.id);
   openKey=key;byHover=hover;
-  panel.querySelector('h2').textContent=section[1];
   const list=panel.querySelector('.staff-links-grid');
   const groups=new Map();
   section[3].forEach((item,i)=>{
    const active=pins.includes(pinId(item));
    const group=subgroup(key,item);
    const label=group==='원더몬크'?item[0].replace('원더몬크 ','').replace(/^원더몬크$/,'전체 보기'):item[0];
-   const link='<div class="staff-dest"><a '+attrs(item)+'>'+label+icon(5)+'</a><button type="button" data-pin="'+i+'" aria-label="'+item[0]+' 즐겨찾기" title="즐겨찾기" aria-pressed="'+active+'">'+icon(10)+'</button></div>';
+   const link='<div class="staff-dest"><a '+attrs(item)+'>'+label+'</a><button type="button" data-pin="'+i+'" aria-label="'+item[0]+' 즐겨찾기" title="즐겨찾기" aria-pressed="'+active+'">'+icon(10)+'</button></div>';
    groups.set(group,(groups.get(group)||'')+link);
   });
   const names=[...groups.keys()];
   // 일정과 업무의 기본 동작은 바로 보이고 교육·보고만 접는다.
   const folded=names.length>1;
-  const chosen=folded?lastFold(key,names):'';
+  const split=folded&&!groups.has('');
+  const chosen=folded?(lastFold(key,names)||(split?names[0]:'')):'';
+  list.classList.toggle('staff-split',split);
   list.innerHTML=names.map((name,i)=>folded&&name?foldRow('sub-'+key+'-'+i,name,groups.get(name),chosen===name):groups.get(name)).join('');
+  if(split){
+   // 열의 높이를 가장 긴 목록에 맞춰 모바일에서도 전환할 때 위치가 바뀌지 않게 한다.
+   const rows=Array.from(list.children);
+   rows.forEach((row,i)=>row.style.setProperty('--slot',i));
+   list.style.setProperty('--groups',rows.length);
+   list.style.setProperty('--items',Math.max(...rows.map(row=>row.querySelectorAll('a').length)));
+  }
+  for(const a of list.querySelectorAll('a'))if(activeLink(a))a.setAttribute('aria-current','page');
   panel.querySelector('[role=status]').textContent='';
   panel.hidden=false;list.scrollTop=0;
  }
@@ -346,9 +363,23 @@ window.StaffNav=(()=>{
   }
   root.addEventListener('keydown',e=>{
    if(e.key==='Escape'&&openKey){e.preventDefault();collapse(true);return;}
+   const group=e.target.closest('.staff-split [data-fold]');
+   if(group&&['ArrowDown','ArrowUp','ArrowRight'].includes(e.key)){
+    e.preventDefault();
+    const options=Array.from(panel.querySelectorAll('[data-fold]'));
+    const step=e.key==='ArrowRight'?0:e.key==='ArrowDown'?1:-1;
+    const target=options[(options.indexOf(group)+step+options.length)%options.length];
+    toggleFold(target);
+    (step?target:document.getElementById(target.getAttribute('aria-controls')).querySelector('a'))?.focus();
+    return;
+   }
+   if(e.key==='ArrowLeft'&&e.target.closest('.staff-split .staff-dest')){
+    e.preventDefault();panel.querySelector('[data-fold][aria-expanded=true]')?.focus();return;
+   }
    const b=e.target.closest('nav [data-cal]');
    if(b&&['ArrowDown','ArrowUp'].includes(e.key)){
-    e.preventDefault();expand(b.dataset.cal);panel.querySelector('[data-fold],a')?.focus();
+    e.preventDefault();expand(b.dataset.cal);
+    (panel.querySelector('.staff-split [data-fold][aria-expanded=true]')||panel.querySelector('[data-fold],a'))?.focus();
    }
   });
   root.addEventListener('focusout',e=>{
@@ -373,7 +404,7 @@ window.StaffNav=(()=>{
    root.className='staff-bar';
    root.innerHTML='<div class="staff-inner"><a class="staff-logo" href="index.html" aria-label="몬크 홈"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-640.webp" alt="MONC"></a>'+
     '<nav aria-label="학원 운영"></nav>'+
-    '<section id="staffPanel" hidden><div class="staff-panel-head"><h2></h2><button type="button" data-collapse aria-label="메뉴 접기">'+icon(6)+'</button></div>'+
+    '<section id="staffPanel" hidden>'+
     '<div class="staff-links-grid"></div><div role="status"></div></section>'+
     '<div class="staff-actions"><div class="staff-hub"><button type="button" data-cal="favorites" title="즐겨찾기" aria-haspopup="dialog">'+icon(10)+'<span></span></button><span class="staff-quick"></span></div><button type="button" data-cal="all" aria-label="전체 메뉴 검색" aria-haspopup="dialog">'+icon(8)+'</button>'+
     '<button type="button" data-cal="bell" aria-label="업무 알림" hidden>알림</button><a class="staff-me" href="mypage.html"></a></div></div>'+
@@ -419,7 +450,6 @@ window.StaffNav=(()=>{
      else collapse();
      return;
     }
-    if(target.hasAttribute('data-collapse')){collapse(true);return;}
     collapse();
     if(target.dataset.cal==='favorites'){menu(true);return;}
     if(target.dataset.cal==='all'){menu();return;}

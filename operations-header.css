@@ -103,17 +103,17 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
 #staffNav.staff-bar .staff-me svg{display:none}
 #staffNav .staff-fold{grid-column:1/-1;margin:0;padding:0;min-width:0;background:none;border:0;box-shadow:none}
 #staffNav .staff-fold h3{margin:0;padding:0;font:inherit;color:inherit;letter-spacing:inherit}
-/* 묶음은 한 줄 전체를 쓰고, 이동 링크는 오른쪽 화살표와 별표를 분리한다. */
-#staffNav .staff-fold button[data-fold]{
+/* 전체 메뉴 검색창 안에서 쓰는 접이식 분류. */
+#staffNav #staffMenu .staff-fold button[data-fold]{
  width:100%;justify-content:flex-start;gap:6px;text-align:left;min-height:50px;padding:0 14px;
  color:#173962;font-size:16px;font-weight:750;background:#eaf1fb;border:1px solid #c8d9ee;border-radius:10px
 }
 /* 보조 기술에는 버튼 이름과 aria-expanded가 이미 제공된다. */
-#staffNav .staff-fold button[data-fold]::after{content:"펼치기" / "";margin-left:auto;color:#315784;font-size:13px;font-weight:600}
-#staffNav .staff-fold button[data-fold]:hover{background:#deebfc;border-color:#98b6de}
-#staffNav .staff-fold button[data-fold][aria-expanded=true]{background:#1b3a6b;border-color:#1b3a6b;color:white}
-#staffNav .staff-fold button[data-fold][aria-expanded=true]::after{content:"접기" / "";color:#e0edff}
-#staffNav .staff-fold button[data-fold][aria-expanded=true]:focus-visible{outline:2px solid #b9d9ff;outline-offset:-4px}
+#staffNav #staffMenu .staff-fold button[data-fold]::after{content:"펼치기" / "";margin-left:auto;color:#315784;font-size:13px;font-weight:600}
+#staffNav #staffMenu .staff-fold button[data-fold]:hover{background:#deebfc;border-color:#98b6de}
+#staffNav #staffMenu .staff-fold button[data-fold][aria-expanded=true]{background:#1b3a6b;border-color:#1b3a6b;color:white}
+#staffNav #staffMenu .staff-fold button[data-fold][aria-expanded=true]::after{content:"접기" / "";color:#e0edff}
+#staffNav #staffMenu .staff-fold button[data-fold][aria-expanded=true]:focus-visible{outline:2px solid #b9d9ff;outline-offset:-4px}
 #staffNav .staff-fold button svg{order:1;width:18px;height:18px;stroke-width:2.25}
 #staffNav .staff-fold button[aria-expanded=true] svg{transform:rotate(180deg)}
 #staffNav .staff-fold>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 4px}
@@ -171,29 +171,64 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
  #staffFavorites .fav-rank{width:22px}
 }
 #staffNav.staff-bar .staff-actions [data-cal=all]{width:40px;padding:0;background:transparent}
+/* 펼침 메뉴. 바로가기는 두 열로, 분류만 있는 메뉴는 좌우로 나눈다. */
 #staffNav #staffPanel{
- --pw:min(510px,calc(100vw - 40px));width:var(--pw);position:absolute;top:100%;
- left:clamp(20px,calc(var(--trigger) - var(--pw) / 2),calc(100% - var(--pw) - 20px));
- display:flex;flex-direction:column;max-height:calc(100dvh - var(--bar-height) - 20px);
- background:white;border:1px solid #d9e2ef;border-radius:0 0 18px 18px;
- box-shadow:0 14px 38px #16305622,0 3px 9px #142c500c;padding:12px 18px;
- animation:staffDrop .14s ease-out;
+ --pw:388px;--side-width:154px;--group-h:40px;--link-h:38px;
+ position:absolute;top:100%;width:var(--pw);left:clamp(20px,calc(var(--trigger) - var(--pw) / 2),calc(100% - var(--pw) - 20px));
+ display:flex;flex-direction:column;max-height:calc(100dvh - var(--bar-height) - 20px);overflow:hidden;
+ background:white;border:1px solid #dee3eb;border-radius:0 0 14px 14px;
+ box-shadow:0 12px 30px -8px #17284321,0 3px 8px #17284306;
 }
-@keyframes staffDrop{from{opacity:0;transform:translateY(-5px)}}
-#staffNav .staff-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;margin-bottom:6px}
-#staffNav .staff-panel-head h2{color:#142d51;font:750 19px/1.4 MoncDesk,OpsPretendard,sans-serif;letter-spacing:-.03em;margin:0}
-#staffNav #staffPanel .staff-panel-head button{min-width:44px;margin-right:-9px;color:#536989}
-#staffNav .staff-links-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:1px 2px 3px;overflow-anchor:none}
-#staffNav .staff-dest{display:flex;border:1px solid #dce5f1;align-items:stretch;background:white;border-radius:9px;box-shadow:0 1px 2px #1c3c640a}
-#staffNav .staff-dest:is(:hover,:focus-within){background:#f4f8fe;border-color:#adc9ee}
-#staffNav #staffPanel a{flex:1;min-width:0;min-height:48px;padding:8px 8px 8px 14px;gap:4px;justify-content:space-between;text-align:left;white-space:normal;word-break:keep-all;font-size:15px;font-weight:500}
-#staffNav #staffPanel a svg{width:16px;color:#50719a;stroke-width:2}
-#staffNav #staffPanel [data-pin]{flex:none;width:44px;color:#70829b;position:relative}
-#staffNav #staffPanel [data-pin]:before{content:"";position:absolute;left:0;height:18px;border-left:1px solid #dae2ee}
-#staffNav #staffPanel [data-pin] svg{width:18px;height:18px}
+#staffNav .staff-links-grid{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;overflow-y:auto;
+ overscroll-behavior:contain;scrollbar-width:thin;padding:10px 12px 12px;overflow-anchor:none
+}
+#staffNav .staff-dest{display:flex;align-items:center;min-width:0;border-radius:6px}
+#staffNav #staffPanel a{
+ flex:1;min-width:0;min-height:36px;padding:5px 0 5px 10px;justify-content:start;text-align:left;white-space:normal;
+ word-break:keep-all;color:#37465a;font-size:14px;font-weight:480;letter-spacing:-.02em;line-height:1.35;position:relative
+}
+#staffNav #staffPanel a[aria-current]{color:#174794;font-weight:690}
+#staffNav #staffPanel [data-pin]{color:#8392a6;min-height:32px;width:32px;flex:none}
+#staffNav #staffPanel [data-pin] svg{width:15px;height:15px}
 #staffNav #staffPanel [data-pin][aria-pressed=true] svg{fill:#2663c2;color:#2663c2}
-#staffNav #staffPanel [role=status]{margin:12px 2px 2px;font-size:13px;color:#526882;line-height:1.5}
-#staffNav #staffPanel [role=status]:empty{margin:0}
+@media(min-width:731px) and (hover:hover) and (pointer:fine){
+ #staffNav .staff-dest:not(:hover,:focus-within) [data-pin][aria-pressed=false]{opacity:0}
+}
+#staffNav .staff-dest:is(:hover,:focus-within),#staffNav #staffPanel button[data-fold]:hover{background:#f3f6fa}
+#staffNav #staffPanel a:hover{color:#104791}
+#staffNav #staffPanel button[data-fold]{
+ width:100%;justify-content:start;gap:8px;padding:0 9px;min-height:38px;border-radius:6px;
+ color:#344358;font-size:14px;font-weight:610;letter-spacing:-.025em;text-align:left
+}
+#staffNav #staffPanel button[data-fold] svg{margin-left:auto;width:15px;height:15px;color:#8c99a9;stroke-width:1.8}
+#staffNav #staffPanel button[data-fold][aria-expanded=true]{color:#154b9e;font-weight:700}
+#staffNav #staffPanel button[data-fold][aria-expanded=true] svg{color:currentColor}
+#staffNav #staffPanel .staff-fold>div{gap:0 9px;margin:0}
+#staffNav .staff-links-grid:not(.staff-split) .staff-fold{border-top:1px solid #e7ecf2;margin-top:6px;padding-top:5px}
+#staffNav #staffPanel:has(.staff-split){--pw:362px}
+#staffNav .staff-split{
+ position:relative;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:minmax(max(calc(var(--groups) * var(--group-h)),calc(var(--items) * var(--link-h))),auto);
+ padding:12px 12px 12px calc(var(--side-width) + 12px);
+ background:linear-gradient(to right,#f7f9fc calc(var(--side-width) - 1px),#e8edf4 calc(var(--side-width) - 1px),#e8edf4 var(--side-width),white var(--side-width))
+}
+#staffNav .staff-split .staff-fold{grid-area:1/1;align-self:start}
+#staffNav .staff-split h3{position:absolute;top:calc(12px + var(--group-h) * var(--slot));left:10px;width:calc(var(--side-width) - 20px)}
+#staffNav #staffPanel .staff-split button[data-fold]{padding:0 12px}
+#staffNav #staffPanel .staff-split button[data-fold] svg{transform:rotate(-90deg);width:14px;opacity:0}
+#staffNav #staffPanel .staff-split button[data-fold][aria-expanded=true] svg{opacity:1}
+#staffNav #staffPanel .staff-split button[data-fold][aria-expanded=true]{background:white;color:#1c4886;box-shadow:0 1px 4px #1e365714,0 0 0 1px #263d590b}
+#staffNav #staffPanel .staff-split .staff-fold>div{grid-template-columns:minmax(0,1fr)}
+#staffNav #staffPanel .staff-split a{min-height:var(--link-h);padding-left:14px}
+#staffNav #staffPanel .staff-split a[aria-current]::before{content:"";width:3px;height:14px;border-radius:2px;background:#306fce;position:absolute;left:2px}
+#staffNav #staffPanel [role=status]{padding:8px 14px 12px;font-size:13px;color:#526882;line-height:1.5}
+#staffNav #staffPanel [role=status]:empty{display:none}
+@media(max-width:730px),(hover:none),(pointer:coarse){
+ #staffNav #staffPanel{--group-h:45px;--link-h:44px}
+ #staffNav #staffPanel a,#staffNav #staffPanel button[data-fold]{min-height:44px}
+ #staffNav #staffPanel [data-pin]{width:38px;min-height:44px;color:#8495aa}
+}
 @media(max-width:1279px){
  #staffNav .staff-inner{gap:20px}
  body>#staffNav.staff-bar nav{gap:12px}
@@ -226,15 +261,14 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
  body>#staffNav.staff-bar nav button svg:first-child{display:block}
  body>#staffNav.staff-bar nav button svg:last-child{display:none}
  body>#staffNav.staff-bar nav button[aria-expanded=true]{background:#edf4ff;box-shadow:inset 0 3px #2464cc}
- #staffNav #staffPanel{position:fixed;inset:auto 0 calc(67px + env(safe-area-inset-bottom));width:auto;max-height:calc(100dvh - 138px - env(safe-area-inset-bottom));padding:6px 12px 11px;border-radius:18px 18px 0 0;box-shadow:0 -10px 34px #162d531c;animation:none}
- #staffNav .staff-panel-head{margin:0 4px 3px}
- #staffNav .staff-panel-head h2{font-size:17px}
- #staffNav .staff-links-grid{gap:6px}
- #staffNav .staff-fold>div{gap:4px;margin:4px 0}
- #staffNav .staff-fold button[data-fold]{font-size:15px;min-height:46px;padding-inline:11px}
- #staffNav #staffPanel a{padding:6px 4px 6px 9px;gap:2px;font-size:14px;min-height:46px}
- #staffNav #staffPanel a svg{width:14px}
- #staffNav #staffPanel [role=status]{font-size:12px;margin-top:6px}
+ #staffNav #staffPanel{
+  position:fixed;inset:auto 0 calc(67px + env(safe-area-inset-bottom));width:auto;--side-width:138px;
+  max-height:calc(100dvh - 138px - env(safe-area-inset-bottom));border-radius:16px 16px 0 0;box-shadow:0 -8px 26px #17284314
+ }
+ #staffNav .staff-split{padding-inline:145px 6px}
+ #staffNav .staff-split h3{width:122px;left:8px}
+ #staffNav #staffPanel .staff-split button[data-fold]{padding:0 7px}
+ #staffNav #staffPanel [role=status]{font-size:12px}
 }
 @media(max-width:450px),(min-width:731px) and (max-width:1080px){
  #staffNav.staff-bar .staff-me{display:grid;place-items:center;width:34px;flex:none}
@@ -259,4 +293,3 @@ body>#staffNav.staff-bar nav:has([aria-expanded=true]) [aria-current]:not([aria-
  #staffNav.staff-bar .staff-actions .staff-member{padding-inline:5px}
  #staffNav .staff-quick span{font-size:12px}
 }
-@media(prefers-reduced-motion:reduce){#staffNav #staffPanel{animation:none}}
