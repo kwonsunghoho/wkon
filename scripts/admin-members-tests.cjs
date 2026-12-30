@@ -106,6 +106,7 @@ if(k==='admin_student_expiry'){
  for(const id of ids)d.academy_students.find(s=>s.phone_norm===entries[id].phone).valid_until=null;
  return {data:{changed:ids.length},error:null};
 }
+if(k==='admin_student_completions' && window.__cardTest)return window.__cardTest(b);
 if(k==='admin_student_completions' && window.__accessTest && b.p_action==='list') {
  data={can_write:true,entries:{[d.members[0].phone]:{id:'x0',state:'manual',revision:1}}};
 }
@@ -601,6 +602,11 @@ assert.deepEqual(errors,[]);await p.close();console.log(w,'credits ok')
  if(tag)fs.mkdirSync(tag,{recursive:true});
  const b=await chromium.launch({headless:true,channel:process.argv[3]||undefined});
  try{
+  if(process.env.MONC_CARD_ONLY){
+   const test=require('./member-card-tests.cjs');
+   for(const w of [375,1280,768,320])await test(b,w,open,tag);
+   assert.deepEqual(errors,[]);return;
+  }
   if(process.env.MONC_ACCESS_ONLY){
    const test=process.env.MONC_DATES_ONLY?require('./member-dates-tests.cjs'):require('./member-access-tests.cjs');
    for(const w of [375,1280,768,320])await test(b,w,open,tag);

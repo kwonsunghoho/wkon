@@ -1189,7 +1189,7 @@
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
   <link rel="stylesheet" href="admin-program-rosters.css?v=5">
   <link rel="stylesheet" href="admin-ui.css?v=20261226-center">
-  <link rel="stylesheet" href="admin-members.css?v=term1">
+  <link rel="stylesheet" href="admin-members.css?v=card1">
   <link rel="stylesheet" href="admin-short.css?v=20261224-2">
   <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync">
   <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
@@ -2769,7 +2769,7 @@
     <footer><button type="button" data-cancel autofocus>돌아가기</button><button type="button" data-save>수료 등록</button></footer>
   </dialog>
   <script src="dialog-dismiss.js?v=1"></script>
-  <script src="admin-completion.js?v=1"></script>
+  <script src="admin-completion.js?v=card1"></script>
   <script src="community-admin.js?v=20261230-actions1"></script>
   <link rel="stylesheet" href="online-course-refunds.css?v=20261103-applicants">
   <script src="online-course-refunds.js?v=20261103-applicants"></script>
@@ -2780,7 +2780,7 @@
   <script src="challenge-mission-admin.js?v=20261226-auto"></script>
   <script src="admin-ui.js?v=20261226-menugroups"></script>
   <script src="admin-short.js?v=20261224-2"></script>
-  <script src="admin-members.js?v=term1"></script>
+  <script src="admin-members.js?v=card1"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
   <script src="refund-details.js?v=1"></script>
@@ -3619,12 +3619,11 @@
             <div class="mh-nm">
               <b>${esc(m.name || '(이름 없음)')}</b>
               ${myTier ? `<span class="tier ${myTier.cls}">${myTier.label}</span>` : ''}
-              <span id="mrFacts"></span><span class="mr-access" id="mrDetailAccess"></span>
+              <span id="mrFacts"></span>
               ${m.is_owner ? '<span class="madm">오너</span>' : (m.role === 'admin' ? '<span class="madm">관리자</span>' : '')}
               ${isArchived(m) ? '<span class="mb mb-arc">보관됨</span>' : ''}
             </div>
             <div class="mh-meta">
-              <span id="mrHistory" aria-label="수강 기간과 챌린지 참여 이력"></span>
               ${m.cohort_id ? '<span>수동 그룹 · '+esc((cohorts.find(c => c.id === m.cohort_id) || {}).name || '확인 중')+'</span>' : ''}
               ${m.major ? `<span>${esc(m.major)}</span>` : ''}
               ${m.phone ? `<span><a href="tel:${esc(String(m.phone).replace(/[^0-9+]/g, ''))}">${esc(m.phone)}</a></span>`
@@ -3633,6 +3632,8 @@
               ${mySeen ? `<span>마지막 움직임 ${esc(seenLabel(mySeen))}</span>` : ''}
             </div>
           </div>
+          <section id="mrDetailAccess" aria-label="재학생 자격과 수료"></section>
+          <div id="mrHistory" aria-label="수강 기간과 챌린지 참여 이력"></div>
           <div class="mh-st">
             <div class="${appList.length ? 'ok' : ''}"><b>${appList.length}</b><span>신청</span></div>
             <div><b>${chSubsReady ? roster.submissionTotal(id,chSubs.length) : '–'}</b><span>제출물</span></div>
@@ -4007,6 +4008,7 @@
     let _students = null, _stuLoading = false;
     const completion = studentCompletions({client:sb, notify:toast, redraw(reset) {
       if (reset) stuLimit = 10;
+      roster.drawStudentCard();
       const dates = new Map([...document.querySelectorAll('[data-stu-until]')].map(el => [el.dataset.stuUntil, el.value]));
       renderStudents();
       document.querySelectorAll('[data-stu-until]').forEach(el => {
@@ -4063,8 +4065,13 @@
       cnt.hidden = false;
       cnt.textContent = (pendN ? '대기 ' + pendN + ' · ' : '') + _students.length + '명';
       // 가입·인증 여부는 이미 받아 둔 회원 목록으로 맞춘다(추가 조회 없음)
-      const byPhone = new Map();
-      members.forEach(m => { const d = stuNorm(m.phone); if (d) byPhone.set(d, m); });
+      const byPhone = new Map(), verified = new Map();
+      members.forEach(m => {
+        const d = stuNorm(m.phone);
+        if (!d) return;
+        byPhone.set(d, m);
+        if (m.verified_at && !isArchived(m)) verified.set(d,verified.has(d)?null:m);
+      });
       // 승인 기본 종료일 = 오늘 + 6개월(오너 확정 2026-09-16) — 칸에서 고칠 수 있다
       const def = new Date(); def.setMonth(def.getMonth() + 6);
       const defUntil = def.toISOString().slice(0, 10);
@@ -4074,7 +4081,12 @@
       document.getElementById('stuList').innerHTML = list.length
         ? list.slice(0,stuLimit).map(s => {
             const m = byPhone.get(s.phone_norm);
-            const head = '<div class="stu-main"><b>' + esc(s.name || '(이름 없음)') + '</b> '
+            const owner = verified.get(s.phone_norm);
+            const linked = !_membersTruncated && !_loadErr['회원'] && owner && (!s.member_id || s.member_id===owner.id);
+            const name = '<b>' + esc(s.name || '(이름 없음)') + '</b>';
+            const head = '<div class="stu-main">' + (linked
+              ? '<button type="button" class="stu-card" data-stu-card="'+esc(owner.id)+'">'+name+'<span>학생카드 ›</span></button> '
+              : name+' ')
               + '<span class="num">' + esc(stuFmt(s.phone_norm)) + '</span></div>';
             if (isPending(s)) {
               // 신청은 인증 회원만 받으므로 여기 줄은 이미 '가입+인증'이다 — 승인만 남았다
@@ -4163,6 +4175,8 @@
     });
 
     document.getElementById('stuList').addEventListener('click', async (e) => {
+      const card = e.target.closest('[data-stu-card]');
+      if (card) { selectMember(card.dataset.stuCard); return; }
       const ok = e.target.closest('[data-stu-ok]');
       if (ok) {
         ok.disabled = true;

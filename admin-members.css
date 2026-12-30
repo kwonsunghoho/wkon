@@ -52,7 +52,7 @@
 #layout #mSegFold[open]+#mrRoundClear{display:none}
 #layout #mrRoundClear svg{width:16px;height:16px}
 .mr-due{color:#b4372d;font-weight:680}
-#mrHistory{display:flex;flex-wrap:wrap;gap:5px 14px;flex-basis:100%;line-height:1.55;color:#385878}
+#mrHistory{display:flex;flex-wrap:wrap;gap:5px 14px;padding:0 clamp(14px,2vw,20px) 16px;font-size:13px;font-weight:600;line-height:1.55;color:#385878}
 #mrHistory strong{width:100%;word-break:keep-all;color:#245b9c;font-weight:650}
 #mrHistory:empty,#mrFacts:empty{display:none}
 #layout .mr-folds .sfold{border:0;margin:0;padding:0}
@@ -77,6 +77,9 @@
 #stuBody .stu-row{grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:10px 4px}
 #stuBody .stu-main{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;overflow-wrap:anywhere;font-size:14px}
 #stuBody .stu-main b{font-size:15px}
+#stuBody .stu-main .stu-card{display:inline-flex;align-items:center;gap:7px;min-height:44px;max-width:100%;padding:0;border:0;background:none;color:#1b3a6b;cursor:pointer;font:inherit}
+#stuBody .stu-card span{font-size:12px;font-weight:650;color:#195598;white-space:nowrap;background:#edf4ff;border:1px solid #d1e0f3;border-radius:7px;padding:4px 7px}
+#stuBody .stu-card:hover b{text-decoration:underline}
 #stuBody .stu-sub{font-size:13px}
 #stuBody .stu-row.pend{background:#f3f7fd;border-radius:8px;padding-inline:12px}
 #stuBody .stu-act{grid-column:2;grid-row:1/span 2;margin:0;align-items:center}
@@ -339,6 +342,30 @@ html:has(#mrDrawer[open],#mrSegment[open]){overflow:hidden}
 #layout .mr-access-btn{color:#1557a6;font-size:13px;font-weight:680;background:#eef5ff;box-shadow:none;border:1px solid #cadcf5;min-height:40px;padding:6px 12px;border-radius:9px;line-height:1.35;white-space:nowrap;cursor:pointer}
 #layout .mr-access-btn.is-active{color:#384d67;background:white;border-color:#ccd7e6}
 #layout .mr-access-btn:hover{border-color:#4479bb;background:#f3f7ff}
+/* 학생카드는 화면 폭보다 왼쪽 명단을 뺀 실제 카드 폭을 기준으로 배치한다. */
+#mrDetailAccess{margin:0 20px 16px;padding:0 16px;border:1px solid #dae4f0;border-radius:13px;background:#f7faff;container-type:inline-size}
+#mrDetailAccess:empty{display:none}
+#mrDetailAccess .mr-student-line{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 0;min-height:62px;word-break:keep-all}
+#mrDetailAccess>*+*{border-top:1px solid #dfe8f3}
+#mrDetailAccess .mr-student-line>div{display:grid;grid-template-columns:152px auto;align-items:center;gap:3px 12px;min-width:0}
+#mrDetailAccess span,#mrDetailAccess summary{font-size:13px;font-weight:620;color:#516680;line-height:1.5}
+#mrDetailAccess strong{font-size:15px;line-height:1.45;font-weight:710;color:#193252;font-variant-numeric:tabular-nums}
+#mrDetailAccess strong.ok{color:#10654f}
+#mrDetailAccess summary{cursor:pointer;width:fit-content;padding:10px 0}
+#mrDetailAccess button{flex:none;min-height:44px;min-width:112px;border-radius:9px;border:1px solid #c8d6e6;padding:7px 12px;background:white;color:#204b80;box-shadow:0 2px 3px #1c416809;font:inherit;font-size:14px;line-height:1.35;font-weight:680;cursor:pointer}
+#mrDetailAccess button.primary{background:#1b3a6b;border-color:#1b3a6b;color:white;box-shadow:0 3px 6px #143d6b21}
+#mrDetailAccess button.danger{color:#9e3131}
+#mrDetailAccess button:hover{border-color:#3162a3;box-shadow:0 2px 7px #143d6b26}
+#mrDetailAccess button:disabled{opacity:.6;cursor:wait}
+@container (max-width:530px){
+ #mrDetailAccess .mr-student-line>div{grid-template-columns:minmax(0,1fr)}
+ #mrDetailAccess button{min-width:100px;padding-inline:9px;font-size:13px}
+ #mrDetailAccess strong{font-size:14px}
+}
+@media(max-width:600px){
+ #mrDetailAccess{margin:0 12px 12px;padding:0 12px}
+ #mrDrawer .mhead .mh-top{padding:16px 14px 12px}
+}
 @container members (min-width:701px){
  #layout.mr-quick #mrColumns{position:relative;padding-right:151px}
  #layout.mr-quick #mrColumns::after{content:"재학생 권한";position:absolute;right:12px;width:106px;text-align:center;top:50%;transform:translateY(-50%)}
