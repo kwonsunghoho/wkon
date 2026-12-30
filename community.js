@@ -79,6 +79,8 @@
     const s=String(e?.message||e||'');
     const translations={
       round_invalid:'이름은 4자 이상, 소개는 10자 이상 입력하고 장소를 확인해 주세요.',
+      round_past:'변경하면 신청 마감 시각이 이미 지납니다. 더 늦은 시작 시간을 선택해 주세요.',
+      round_changed:'수업 시간이 변경됐어요. 새 일정을 확인한 뒤 다시 신청해 주세요.',
       monthly_closed:'이 반은 접수 기간이 아니에요. 모집 일정을 다시 확인해 주세요.',
       monthly_students:'학생 전용 신청입니다. 로그인 정보와 약관 동의를 확인해 주세요.',
       monthly_managed:'자동 모집 중인 반입니다. 마감 시각에 개강 여부가 결정됩니다.',
@@ -1071,17 +1073,22 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
   function fileForm(proof=false) { form(proof?'면접 진출 경험 인증':'샘플 첨부',proof?'proof':'sample',(proof?field('airline','항공사','','text',40,true)+field('year','채용 연도',new Date().getFullYear(),'number',4,true)+field('stage','진출 전형','','text',60,true):field('title','샘플 제목','','text',100,true)+select('kind','파일 종류',{text:'답변 텍스트 (.txt)',audio:'음성 (.mp3, .wav, .m4a, .webm)',video:'영상 (.mp4, .webm)'},'text')+select('scope','공개 범위',scopes,me?.sample_scope||'organizer'))+`<div class="cm-field"><label class="cm-label" for="f-file">${proof?'합격 메일·합격증 (PDF, PNG, JPG, 8MB 이하)':'샘플 파일 (텍스트 40KB · 음성 20MB · 영상 40MB 이하)'}</label><input id="f-file" name="file" type="file" ${proof?'accept=".pdf,.png,.jpg,.jpeg"':''} required></div><label class="cm-check"><input type="checkbox" name="file_confirm" required>${proof?'본인·항공사·전형을 확인할 수 있는 자료이며 불필요한 개인정보를 가렸습니다.':'직접 작성·녹음한 자료이며 다른 사람의 개인정보와 몬크 비공개 교재가 포함되어 있지 않습니다.'}</label>${proof?'<p class="cm-help">몬크가 서류를 확인한 뒤 승인하면 인증이 반영됩니다. 승인·반려 후 원본은 30일 보관하고 삭제하며, 인증 결과는 유지합니다.</p>':''}`,proof?'인증 신청하기':'첨부하기'); }
   async function contactForm(apply) {
     const turn=sequence;
+    let study=current;
     if(apply&&current.monstudy_kind){
       const fresh=await rpc('member','study-state',{id:current.id});
       if(turn!==sequence)return;
       if(!fresh.item||fresh.item.monstudy_access!=='ok'||(fresh.item.monthly&&!hasOpenSeat(fresh.item))){close();await render();return;}
+      study=fresh.item;
+      if(study.monthly&&(study.monthly.starts_at!==current.monthly?.starts_at||study.monthly.closes_at!==current.monthly?.closes_at)){
+        close();await render();toast(errorText('round_changed'));return;
+      }
     }
     const d=await rpc('member','study-contact-self',{id:current.id}),c=d.contact||{};
     if(turn!==sequence)return;
-    const direct=apply&&current.monthly;
+    const direct=apply&&study.monthly;
     form(direct?'몬스터디 수강 신청':apply?'스터디 지원하기':'조장에게 연락처 제공',apply?'apply':'contact',
       '<p class="cm-help">공개 화면에서는 닉네임으로 표시됩니다. 몬크 운영 관리자는 스터디 운영·문의 처리를 위해 신청·참여 정보와 실명·연락처를 확인할 수 있습니다.</p><section class="cm-private-contact"><h3>조장에게 전달할 정보</h3><dl><dt>실명</dt><dd>'+esc(c.name||'미등록')+'</dd><dt>휴대폰 번호</dt><dd>'+esc(c.phone||'미등록')+'</dd></dl><a class="cm-text-link" href="mypage.html">정보가 다르면 마이페이지에서 수정</a></section>'+
-      (direct?monthlyDates(current):apply?field('message','지원 이유 (선택)','','textarea',1500,false):'')+
+      (direct?monthlyDates(study)+`<input type="hidden" name="expected_starts_at" value="${esc(direct.starts_at)}"><input type="hidden" name="expected_closes_at" value="${esc(direct.closes_at)}">`:apply?field('message','지원 이유 (선택)','','textarea',1500,false):'')+
       '<section class="cm-contact-consent"><h3>실명·연락처 제공 동의</h3><p>제공받는 사람: 이 스터디 조장 '+esc(d.owner_nickname||'모집자')+'</p><p>항목: 회원 정보의 실명·휴대폰 번호<br>목적: 참여 확인 및 스터디 일정 안내<br>이용 기간: 지원·참여 중. 지원 제외·철회·탈퇴·활동 종료 시 열람이 종료됩니다.</p><p>동의를 거부할 수 있으나, 동의하지 않으면 스터디에 지원할 수 없습니다. 조장이 바뀌면 다시 동의해야 합니다.</p><input type="hidden" name="contact_owner" value="'+esc(d.owner_id)+'"><label class="cm-check"><input type="checkbox" name="contact_consent" required>위 내용을 확인했으며 실명·연락처 제공에 동의합니다. (필수)</label></section>',direct?'동의하고 수강 신청':apply?'동의하고 지원하기':'동의하고 제공하기');
   }
   async function showExperienceForm(item) {
@@ -1106,12 +1113,35 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
   function roundForm(action,s) {
     const hidden=`<input type="hidden" name="id" value="${esc(s.id)}"><input type="hidden" name="revision" value="${esc(s.monthly.revision)}">`;
     if(action==='round-edit'){
+      const first=new Date(s.monthly.starts_at);
+      const original=first.toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
+      const weekday=first.toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',weekday:'long'});
       form('모집글 수정',action,hidden+
         field('title','스터디 이름 (4자 이상)',s.title,'text',100,true)+
+        `<div class="cm-time-range">
+          <div class="cm-field"><label class="cm-label" for="f-round-start">수업 시작 시간</label>
+            <input id="f-round-start" name="start_time" type="time" max="22:00" step="60" required value="${esc(original)}" aria-describedby="cm-time-help"></div>
+          <div class="cm-field"><label class="cm-label" for="f-round-end">종료 시간 (자동)</label>
+            <input id="f-round-end" type="text" readonly tabindex="-1"></div>
+        </div><p id="cm-time-help" class="cm-help" aria-live="polite"></p>`+
         field('location','공개 장소',s.location,'text',100,true)+
         field('goals','목표 항공사·면접 (선택)',s.goals)+
         field('description','모집 소개 (10자 이상)',s.description,'textarea',5000,true)+
-        `<p class="cm-help">${esc(s.schedule)} · 정원 10명<br>일정과 신청 자격은 그대로 유지됩니다.</p>`,'수정 저장');
+        `<p class="cm-help">기존 신청 ${s.members}명과 신청 자격, 정원 10명을 유지합니다.</p>`,'수정 저장');
+      const start=body.querySelector('#f-round-start'),end=body.querySelector('#f-round-end'),help=body.querySelector('#cm-time-help');
+      const minutes=value=>Number(value.slice(0,2))*60+Number(value.slice(3));
+      const preview=()=>{
+        if(!start.value||!start.validity.valid){
+          end.value='';help.textContent='시작 시간을 00:00~22:00 사이로 선택해 주세요.';return;
+        }
+        const time=minutes(start.value),offset=(time-minutes(original))*60000;
+        end.value=time===1320?'00:00 (다음 날)':String(Math.floor(time/60)+2).padStart(2,'0')+start.value.slice(2);
+        const when=first.getTime()+offset;
+        help.replaceChildren(`매주 ${weekday} · 첫 수업 ${seoulDate(when)}`,document.createElement('br'),
+          `${s.monthly.manual_closed?'개강 판정':'신청 마감'} ${seoulDate(when-86400000)} (수업 24시간 전)`);
+      };
+      start.oninput=start.onchange=preview;
+      preview();dialog.scrollTop=0;
       return;
     }
     const reopen=action==='round-reopen';
@@ -1187,7 +1217,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     }
     if(action.startsWith('monthly-'))return monthlyAction(action,id);
     if(action==='study-create'){if(await member())chooseStudyType();return;}
-    if(!(await member(!['notices','asset-read','proof-withdraw','application-withdraw'].includes(action))))return;
+    if(!(await member(!['apply','contact-consent','notices','asset-read','proof-withdraw','application-withdraw'].includes(action))))return;
     if(action==='profile-edit') { editProfile(me);return; }
     if(action==='post-edit'&&currentExperience) {
       await showExperienceForm(currentExperience);return;
@@ -1377,7 +1407,10 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
           after=()=>navigate('study',r.id);
           break;
         }
-        case 'apply': case 'contact': await rpc('member',f.dataset.form==='apply'?'apply':'study-contact-consent',{id:current.id,message:(d.message||'').trim(),contact_consent:fd.has('contact_consent'),contact_owner:d.contact_owner});break;
+        case 'apply': case 'contact': await rpc('member',f.dataset.form==='apply'?'apply':'study-contact-consent',{
+          id:current.id,message:(d.message||'').trim(),contact_consent:fd.has('contact_consent'),contact_owner:d.contact_owner,
+          expected_starts_at:d.expected_starts_at,expected_closes_at:d.expected_closes_at
+        });break;
         case 'report': await rpc('member','report',d);break;
         case 'scope': await rpc('member','asset-scope',d);break;
         case 'sample': case 'proof': {const proof=f.dataset.form==='proof',upload=new FormData();upload.set('action','upload');upload.set('kind',proof?'proof':d.kind);upload.set('title',proof?'면접 경험 인증 원본':d.title);upload.set('scope',proof?'private':d.scope);upload.set('file',fd.get('file'));const result=await file('upload',upload);if(proof) {try{await rpc('member','proof-submit',{airline:d.airline,year:Number(d.year),stage:d.stage,asset_id:result.id});}catch(err){await file('delete',{id:result.id}).catch(()=>{});throw err;}}break;}
@@ -1387,6 +1420,9 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     }catch(err){
       const constraints={studies_title_check:['title','스터디 이름을 4~100자로 입력해 주세요.'],studies_description_check:['description','모집 소개를 10~5000자로 입력해 주세요.'],studies_schedule_check:['schedule','모임 시간을 선택해 주세요.'],studies_location_check:['location','지역·장소를 100자 이하로 입력해 주세요.'],studies_check:['location','오프라인 모임의 지역·장소를 입력해 주세요.'],studies_capacity_check:['capacity','전체 인원은 모집자를 포함해 2~12명으로 선택해 주세요.'],studies_goals_check:['goals','목표 항공사·면접을 100자 이하로 입력해 주세요.'],studies_mode_check:['mode','온라인 또는 오프라인을 선택해 주세요.'],studies_min_level_check:['min_level','실력 레벨 조건을 다시 선택해 주세요.']};
       const problem=f.dataset.form==='study'?Object.entries(constraints).find(([key])=>String(err?.message||err).includes('"'+key+'"'))?.[1]:null;
+      if(f.dataset.form==='apply'&&current?.monthly&&String(err?.message||err).includes('community:round_changed')){
+        close();await render();toast(errorText(err));return;
+      }
       if(problem)showStudyErrors(f,[problem]);error.textContent=problem?problem[1]:errorText(err);error.hidden=false;
     }finally{submit.disabled=false;}
   });
