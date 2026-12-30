@@ -253,7 +253,6 @@ function layout() {
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe($('bar'));
   if ($('navbar')) resizeObserver.observe($('navbar'));
-  resize();
   window.addEventListener('load', resize, { once: true });
   // 모바일 키보드가 열린 동안에는 서식 도구만 남겨 본문 공간을 확보한다.
   const resizeKeyboard = () => {
@@ -300,6 +299,7 @@ function layout() {
     document.addEventListener('focusin', trackField);
     document.addEventListener('input', trackField);
   }
+  resize();
   if (initial) jumpTo(initial);
   else locate();
   if (initial && teacherAnchor) {
@@ -316,7 +316,15 @@ function layout() {
 }
 function refresh() {
   extraRefresh();
-  for (const el of all('[data-field]')) n.mount(el);
+  // 처음 열 때만 모든 입력칸을 한 번에 연결한다. 이후에는 선택 영역과 한글 조합을 유지한다.
+  const book = $('book'), parent = book.parentNode;
+  const initial = n.inputs.size === 0;
+  if (initial) book.remove();
+  try {
+    for (const el of book.querySelectorAll('[data-field]')) n.mount(el);
+  } finally {
+    if (initial) parent.append(book);
+  }
   for (const b of all('[data-action="copy"]')) {
     const key = b.dataset.key;
     const start = n.log.find((o) => o.field === key + '.final');
@@ -1101,7 +1109,7 @@ async function init() {
   if (!app) return rosterView();
   if (!roster.some((r) => r.app === app)) return error('열 수 있는 기록이 없습니다.');
   progress.textContent = '편집기 준비 중 · 4/5';
-  ({Notebook, rpc, snapshot} = await import('./wonder-log-sync.js?v=1229audit'));
+  ({Notebook, rpc, snapshot} = await import('./wonder-log-sync.js?v=1230speed'));
   progress.textContent = '수업 기록 불러오는 중 · 5/5';
   n = new Notebook(app, {
     status: (s) => {

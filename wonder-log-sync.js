@@ -125,12 +125,12 @@ export class Notebook {
     if (this.rev < data.rev) this.again = true;
   }
   async open() {
-    this.info = await rpc('open', { ...this.args, pos: null });
+    this.info = await rpc('open', { ...this.args, pos: null, initial: true });
     this.prefix = 'wl:' + this.info.user + ':' + this.app + ':';
     this.apply(this.info);
     while (!this.closed && this.rev < this.info.rev) {
       const before = this.rev;
-      this.apply(await rpc('sync', this.args));
+      this.apply(await rpc('sync', { ...this.args, initial: true }));
       if (this.rev === before) throw Error('기록 순서 확인');
     }
     if (this.closed) throw Error('접근 권한 확인');
@@ -362,7 +362,11 @@ export class Notebook {
         }
         return item;
       });
-    q.setContents(clean(text.toDelta()), 'silent');
+    const content = text.toDelta();
+    // Quill 기본값과 같은 빈 줄은 다시 넣지 않는다. 빈 목록 등 서식은 유지한다.
+    if (content.length !== 1 || content[0].insert !== '\n' || content[0].attributes) {
+      q.setContents(clean(content), 'silent');
+    }
     q.root.setAttribute('aria-label', el.dataset.label || key);
     q.root.setAttribute('spellcheck', 'false');
     const cursors = q.getModule('cursors');

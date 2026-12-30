@@ -100,6 +100,9 @@ await query(`insert into wonder_private.groups(id,program_id,kind,name,capacity)
 await query('insert into wonder_private.sojae_teachers values ($1,1,$2),($3,1,$2)',[groupC,first,excluded]);
 await db.exec(await readFile('supabase/migrations/20261216130500_wonder_log_first_class.sql','utf8'));
 await db.exec(await readFile('supabase/migrations/20261216132000_wonder_log_teacher_home.sql','utf8'));
+const initialRead = await migration('20261230121500_wonder_log_initial_read.sql');
+await db.exec(initialRead);
+await db.exec(initialRead);
 const canEnterFromHome = user => rpc(user,'teacher_home',{});
 assert.equal(await canEnterFromHome(first),true);
 assert.equal(await canEnterFromHome(pupil),false);
@@ -178,6 +181,36 @@ assert.equal(await granted(second),false);
 await assert.rejects(rpc(second,'sync',officialArgs),{code:'42501'});
 await access(second,true);
 assert.equal(await granted(second),true);
+// 별도 트랜잭션에서만 수업 중 변동 이력을 재현하고 실제 화면 검사용 기록은 비워 둔다.
+const discard = new Error('test rollback');
+await db.transaction(async tx => {
+  await tx.query(`insert into wonder_private.log_changes(app,n,token,field,delta,actor,kind)
+    select $1,i,gen_random_uuid(),'w2.q1.draft',repeat('A',48),case when i%2=0 then $2::uuid else $3::uuid end,'edit'
+    from generate_series(1,2060) i`,[book,admin,pupil]);
+  await tx.query('update wonder_private.log_books set revision=2060 where app=$1',[book]);
+  await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [pupil]);
+  const readPage = async (after,initial) => (await tx.query(
+    "select public.wonder_log('sync',$1::jsonb) value",
+    [JSON.stringify({...officialArgs,after,initial})])).rows[0].value.changes;
+  const oldPage = await readPage(0,false);
+  const all = await readPage(0,true);
+  assert.equal(oldPage.length,250);
+  assert.equal(all.length,2060);
+  assert.deepEqual(all.slice(0,250),oldPage);
+  assert.equal(all[1].author,'몬크');
+  assert.equal(all.at(-1).n,2060);
+  await tx.query("update wonder_private.log_changes set delta=repeat('A',500000) where app=$1 and n<=3",[book]);
+  const large = await readPage(0,true);
+  assert.equal(large.length,2);
+  while (large.at(-1).n < 2060) {
+    const rest = await readPage(large.at(-1).n,true);
+    assert.equal(rest[0].n,large.at(-1).n + 1);
+    large.push(...rest);
+  }
+  assert.deepEqual(large.map(c=>c.n),all.map(c=>c.n));
+  throw discard;
+}).catch(error => { if (error!==discard) throw error; });
+console.log('초기 이력 2,060건 한 번에 조회, 작성자와 순서 유지, 대용량 분할·이어 읽기');
 await assign(groupB);
 assert.equal(await granted(first),false);
 assert.equal(await granted(outsider),true);
