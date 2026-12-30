@@ -40,6 +40,16 @@
   });
  }
  async function load(){try{if(isAdmin)await admin();else{state=await call('view');student();}}catch(e){message(e.message);}}
- async function init(){session=await MONC.getSession();if(!session){location.href='login.html?returnTo='+encodeURIComponent(location.pathname+location.search);return;}if(!await MONC.requireConsent())return;if(isAdmin&&!await MONC.requireAdmin())return;await load();MONC.sb.auth?.onAuthStateChange((_e,s)=>{if(s?.user.id!==session.user.id){document.querySelectorAll('video').forEach(v=>{v.pause();v.removeAttribute('src');});location.reload();}});}
+ async function init(){
+  session=await MONC.getSession();
+  if(!session){
+   location.href='login.html?returnTo='+encodeURIComponent('course-feedback.html'+location.search+location.hash);
+   return;
+  }
+  if(!await MONC.requireConsent())return;
+  if(isAdmin&&!await MONC.requireAdmin())return;
+  await load();
+  MONC.sb.auth?.onAuthStateChange((_e,s)=>{if(s?.user.id!==session.user.id){document.querySelectorAll('video').forEach(v=>{v.pause();v.removeAttribute('src');});location.reload();}});
+ }
  window.addEventListener('beforeunload',e=>{if(busy||dirty){e.preventDefault();e.returnValue='';}});window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});init().catch(()=>message('로그인 상태를 확인하지 못했습니다. 다시 열어 주세요.'));
 })();

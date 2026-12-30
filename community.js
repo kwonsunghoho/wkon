@@ -337,7 +337,7 @@
         app.classList.toggle('sm-mode',!!showManagement);
         main.innerHTML=current?(showManagement?MONCStudyManagement.render(current,ownState):studyDetailHTML(current)):empty('볼 수 없는 모집글입니다.');
         if(!showManagement&&url.searchParams.get('panel')==='info')main.querySelector('.cm-detail-hero h2')?.focus({preventScroll:true});
-        if(reopening&&ownState.can_manage&&current?.status==='closed'){
+        if(reopening&&ownState.can_manage&&MONCStudyManagement.canReopen(current)){
           main.querySelector('[data-action="study-reopen"]')?.focus({preventScroll:true});
           studyReopenForm(current);
         }
@@ -600,8 +600,8 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
   }
   function studySettingsLink(s,className='') {
     if(s.monthly)return '<a class="'+className+'" href="'+esc(studyPath(s.id,'members'))+'">참여자 보기</a>';
-    const closed=s.status==='closed';
-    return `<a class="${className}" href="${esc(path('study',s.id)+'&panel='+(closed?'reopen':'settings'))}">${closed?'다시 모집하기':'모집 설정'}</a>`;
+    const reopen=MONCStudyManagement.canReopen(s);
+    return `<a class="${className}" href="${esc(path('study',s.id)+'&panel='+(reopen?'reopen':'settings'))}">${reopen?'다시 모집하기':'모집 설정'}</a>`;
   }
   function hasOpenSeat(s) {
     return s.status==='open'&&s.members<s.capacity&&(!s.monthly||s.monthly.accepting);
@@ -849,7 +849,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
           ${manage?`<details class="cm-activity-manage" name="study-management"><summary aria-label="${esc(s.title)} 관리">관리</summary>
             <div class="cm-activity-menu">
               <a href="${esc(studyPath(s.id,'settings'))}">모집 설정</a>
-              ${!s.monthly&&s.status==='closed'?`<a href="${esc(studyPath(s.id,'reopen'))}">다시 모집하기</a>`:''}
+              ${MONCStudyManagement.canReopen(s)?`<a href="${esc(studyPath(s.id,'reopen'))}">다시 모집하기</a>`:''}
               ${studyDeleteButton(s)}
             </div>
           </details>`:''}
@@ -1017,10 +1017,6 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
   }
   function studyReopenForm(s) {
     if(s.members>=s.capacity){
-      if(s.members>=12){
-        open('스터디 정원이 찼어요','<p>최대 정원인 12명이 참여 중입니다. 빈자리가 생기면 다시 모집할 수 있어요.</p>');
-        return;
-      }
       studyEdit(s,s.members+1);
       return;
     }
@@ -1261,7 +1257,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     }
     if(action==='self-study-create') { studyForm({study_category:filters.study_category||'interview'});return; }
     if(action==='study-edit') { studyEdit(current);return; }
-    if(action==='study-reopen') { if(ownState.can_manage&&current?.id===id&&current.status==='closed')studyReopenForm(current);return; }
+    if(action==='study-reopen') { if(ownState.can_manage&&current?.id===id&&MONCStudyManagement.canReopen(current))studyReopenForm(current);return; }
     if(action==='study-guide') { form('참여자 안내','guide',field('guide','승인된 참여자에게만 보이는 시간·장소·연락 방법',ownState.member_guide,'textarea',1500));return; }
     if(action==='sample-create'||action==='proof-create') { fileForm(action==='proof-create');return; }
     if(action==='assessment-info') { open('몬크 실력검증 안내',`<p>수업 평가나 레벨테스트로 확인한 실력 레벨과 면접 역량을 프로필에 표시해요. 면접 경험 인증과는 별개예요.</p><p>Lv.1 기본 준비<br>Lv.2 실전 대응<br>Lv.3 스터디 리딩</p><p class="cm-help">수강 이력만으로 자동 부여되지는 않습니다. 평가 일정은 운영진에게 문의해 주세요.</p>`);return; }
@@ -1386,7 +1382,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
         case 'experience': {const r=await experience.save(d);after=()=>navigate('thread',r.id,true);break;}
         case 'guide': await rpc('member','study-guide',{id:current.id,guide:d.guide});break;
         case 'study-reopen':
-          if(!ownState.can_manage||current?.id!==d.id||current.status!=='closed')throw new Error('community:already_processed');
+          if(!ownState.can_manage||current?.id!==d.id||!MONCStudyManagement.canReopen(current))throw new Error('community:already_processed');
           await rpc('member','study-reopen',{id:d.id});
           break;
         case 'admin-operation': if(!pendingOperation||pendingOperation.studyId!==current?.id)throw new Error('community:already_processed');await rpc('member',pendingOperation.action,pendingOperation.data);pendingOperation=null;break;

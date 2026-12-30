@@ -677,7 +677,7 @@
   <script src="https://cdn.portone.io/v2/browser-sdk.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-config.js?v=unified-end1"></script>
-  <script src="online-course-notes.js?v=20261029"></script>
+  <script src="online-course-notes.js?v=20261230-actions1"></script>
   <script src="media-storage.js?v=2"></script>
   <script src="refund-details.js?v=1"></script>
   <!-- 미결 결제 기록 공용 창구 — 결제 복귀 유실 자가 회복(2026-08-10) -->
@@ -887,6 +887,12 @@
     }
 
     // ── 내 답변노트 접이 (answers + questions 조인, RLS 상 내 것만) ──
+    // 소재 발굴 초안은 문항에서 이어 쓰고, 나머지는 제목이 같아도 선택한 답변을 연다.
+    function answerHref(a) {
+      return a.status === 'draft' && a.question_id
+        ? 'sojae.html?q=' + encodeURIComponent(a.question_id)
+        : 'answers.html#a=' + encodeURIComponent(a.id);
+    }
     async function loadAnswerNotes(memberId) {
       const el = document.getElementById('answerNotes');
       try {
@@ -919,10 +925,8 @@
           const meta = [catOf(a), fmtDot(a.updated_at)].filter(Boolean).join(' · ');
           const preview = a.content && a.content.trim()
             ? esc(a.content.trim().slice(0, 60)) + (a.content.trim().length > 60 ? '…' : '')
-            : '아직 작성 전 — 눌러서 이어쓰기';
-          // 소재 발굴에서 온 초안만 이어쓰기 화면이 있다. 직접 쓴 글은 저장소에서 고친다.
-          const href = a.question_id ? 'sojae.html?q=' + encodeURIComponent(a.question_id) : 'answers.html';
-          return `<li><a class="v2-item" href="${href}">
+            : (a.question_id ? '아직 작성 전 — 눌러서 이어쓰기' : '아직 작성 전');
+          return `<li><a class="v2-item" href="${answerHref(a)}">
               <span class="v2-note-top"><span class="v2-chip">작성 중</span><span class="v2-note-meta">${esc(meta)}</span></span>
               <span class="v2-note-t">${esc(titleOf(a))}</span>
               <span class="v2-note-p">${preview}</span>
@@ -930,7 +934,7 @@
         };
         const finalCard = a => {
           const meta = [catOf(a), fmtDot(a.updated_at)].filter(Boolean).join(' · ');
-          return `<li><a class="v2-item" href="answers.html">
+          return `<li><a class="v2-item" href="${answerHref(a)}">
               <span class="v2-note-top"><span class="v2-chip is-done">완료</span><span class="v2-note-meta">${esc(meta)}</span></span>
               <span class="v2-note-t">${esc(titleOf(a))}</span>
             </a></li>`;
@@ -1438,7 +1442,7 @@
       subs.forEach(s => { subOf[s.challenge + '#' + s.type] = s; });
 
       // 답변형 챌린지 작성 여부 — 답변노트 조회(loadAnswerNotes)를 재사용한다(추가 요청 없음).
-      // doneOf[챌린지][DAY 번호] = 그 답변의 제목. 목록이 최신순이라 먼저 걸린 것이 최신이다.
+      // doneOf[챌린지][DAY 번호] = 그 답변. 목록이 최신순이라 먼저 걸린 것이 최신이다.
       // ⚠️ 제목은 두 곳에서 온다 — 직접 쓴 글은 title, 소재 발굴 답변은 questions.content
       //    (answers.html·답변노트 접이의 titleOf 와 같은 규칙).
       const doneOf = {};
@@ -1451,7 +1455,7 @@
           rows.forEach(a => {
             const t = (a.title || '').trim() || ((a.questions || {}).content || '').trim();
             const n = dayNoOf(t, ch);
-            if (n && !(n in d)) d[n] = t;
+            if (n && !(n in d)) d[n] = a;
           });
         });
       }
@@ -1476,10 +1480,10 @@
             <p class="v2-cs-hint">문항을 누르면 나만의 승준노트에 답변을 쓸 수 있어요. 쓴 답변은 저장소에 남아 AI킬러·첨삭으로 이어져요.</p>
             <ul class="v2-cs-days">${days.map((d, i) => {
               const done = doneC[i + 1];
-              // 이미 쓴 문항은 저장소로 보낸다 — ?title=…#new 로 보내면 같은 제목의 빈 답변이 또 생긴다.
+              // 이미 쓴 문항은 해당 답변을 연다. 새 글로 열면 같은 제목의 빈 답변이 또 생긴다.
               // ⚠️ 새 답변 제목엔 챌린지 표식을 붙인다(위 CH_DAY_MARK) — 안 붙이면 두 챌린지의
               //    같은 DAY 번호가 서로 '작성됨'으로 잘못 뜬다.
-              const href = done ? 'answers.html' : 'answers.html?title=' + encodeURIComponent((CH_DAY_MARK[c] || '') + d) + '#new';
+              const href = done ? answerHref(done) : 'answers.html?title=' + encodeURIComponent((CH_DAY_MARK[c] || '') + d) + '#new';
               return `<li><a href="${href}">
                 <span class="q">${esc(d)}</span>
                 <span class="v2-chip${done ? ' is-done' : ''}">${done ? '작성됨' : '쓰기'}</span>

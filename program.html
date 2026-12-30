@@ -1328,7 +1328,11 @@
       var st = await AP.init();
       USER = st.user;
       if (st.mode === 'real') {
-        if (!USER) { location.href = 'login.html'; return; }
+        if (!USER) {
+          // 공유받은 프로그램과 학습 일차를 로그인·가입 후에도 유지한다.
+          location.replace('login.html?returnTo=' + encodeURIComponent('program.html' + location.search + location.hash));
+          return;
+        }
         if (!(await MONC.requireConsent())) return;
         // 본인인증 게이트(2026-08-26 오너 지시) — 승준 도구는 인증 회원만(fail-open)
         if (!(await MONC.requireVerified())) return;

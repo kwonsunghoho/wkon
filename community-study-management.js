@@ -88,7 +88,7 @@
     const content=tab==='applicants'?applicants(s,st):tab==='members'?members(s,st):tab==='guide'?`<section class="sm-guide"><div class="sm-section-head"><h2>참여 안내</h2><span class="sm-meta">참여자·운영 관리자에게만 공개</span></div><p class="sm-copy">${e(st.member_guide||'모임 장소와 준비물을 안내해 주세요.')}</p>${['open','closed'].includes(s.status)?button('study-guide',st.member_guide?'안내 수정':'안내 작성',s.id):''}</section>`:tab==='settings'?settings(s,st):`<section class="sm-guide"><h2>모집 정보</h2>${window.MONCActivity?.sourceHTML(s)||''}${definition([['진행 방식',s.mode==='online'?'온라인':'오프라인'],['장소',s.location],['목표',s.goals]])}<h3>스터디 소개</h3><p class="sm-copy">${e(s.description)}</p><h3>모집 조건</h3><ul>${[...(s.recruitment_conditions||[]),s.min_level?`몬크 Lv.${s.min_level} 이상`:"",s.require_experience?"면접 진출 경험 인증 필수":"",...(s.required_skills||[]).map(k=>skillNames[k])].filter(Boolean).map(v=>`<li>${e(v)}</li>`).join('')||'<li>별도 조건 없음</li>'}</ul></section>`;
     const settingButton=button('sm-tab','모집 설정','settings',`aria-pressed="${tab==='settings'}"`);
     const tabs=[['members','참여자 '+s.members],['guide','참여 안내'],['info','모집 정보']];
-    const reopen=!s.monthly&&s.status==='closed'?button('study-reopen','다시 모집하기',s.id):'';
+    const reopen=canReopen(s)?button('study-reopen','다시 모집하기',s.id):'';
     const secondary=reopen||(showApplicants?button('sm-tab',`승인 대기 ${pending}명`,'applicants',`aria-pressed="${tab==='applicants'}" aria-controls="sm-content"`):'');
     const observer=st.administrator&&!st.owner&&!st.joined;
     const application=!s.monthly&&observer&&s.status==='open'&&s.members<s.capacity&&st.application?.status!=='pending'
@@ -121,5 +121,8 @@
     if(innerWidth<=700&&['sm-select','sm-back'].includes(action))document.querySelector('.sm-root')?.scrollIntoView({block:'start'});
     return true;
   }
-  window.MONCStudyManagement={render,act,roomEntry};
+  function canReopen(s) {
+    return !!s&&!s.monthly&&s.status==='closed'&&s.members<(s.monstudy_kind?10:12);
+  }
+  window.MONCStudyManagement={render,act,roomEntry,canReopen};
 })();

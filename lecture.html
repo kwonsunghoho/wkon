@@ -129,6 +129,7 @@
     .lc-slot.is-on .dot::after { content: ''; position: absolute; width: 5px; height: 9px; left: 5px; top: 1px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg); }
     .lc-slot.is-applied { background: var(--bg2); cursor: default; }
     .lc-slot.is-applied .seat { color: var(--accent-ink); font-weight: 700; }
+    .lc-slots.is-complete .dot { display: none; }
     .lc-slots .slot-hint, .lc-selected { margin: 6px 0 10px; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
     .lc-selected { margin: 8px 0 16px; }
     .lc-appliednote { padding: 12px 14px; margin: 0 0 16px; background: var(--accent-tint); font-size: 14px; line-height: 1.6; border-radius: 10px; }
@@ -531,7 +532,7 @@
       const sticky = document.getElementById('stickyGo');
       if (sticky) sticky.addEventListener('click', () => {
         // 로그인 게이트 상태면 폼이 없다 — 스크롤 대신 바로 로그인으로
-        if (_loginGated) { location.href = window.moncLoginHref ? window.moncLoginHref() : 'login.html'; return; }
+        if (_loginGated) { location.href = lectureLoginHref(); return; }
         document.getElementById('applyBox').scrollIntoView({ behavior: 'smooth' });
         setTimeout(() => { const n = document.getElementById('appName'); if (n) n.focus(); }, 400);
       });
@@ -647,11 +648,15 @@
        화면 잠금은 안내일 뿐, 최종 방어는 RLS(20260805140000)와 verify-payment 다.
        ⚠️ 열린 신청 폼일 때만 바꾼다 — 마감·예정 안내(lc-closednote)를 덮으면 안 된다. */
     let _loginGated = false;
+    function lectureLoginHref() {
+      // 공통 메뉴가 아직 로드되지 않아도 같은 특강으로 돌아온다.
+      return window.moncLoginHref?.() || 'login.html?returnTo=' + encodeURIComponent('lecture.html' + location.search + location.hash);
+    }
     function showLoginGate() {
       const box = document.getElementById('applyBox');
       if (!box || !box.querySelector('#appConsent')) return;
       _loginGated = true;
-      const href = window.moncLoginHref ? window.moncLoginHref() : 'login.html';
+      const href = lectureLoginHref();
       box.innerHTML = '<h2>신청하기</h2>'
         + '<div class="lc-logingate"><p class="t">특강 신청은 로그인 후 이용할 수 있어요.<br>신청 내역이 계정에 남아 마이페이지에서 확인할 수 있어요.</p>'
         + '<a class="lc-loginbtn" href="' + href + '">로그인하고 신청하기</a></div>';
@@ -673,9 +678,9 @@
     async function markAlreadyApplied() {
       await loadAppliedKeys();
       if (!_appliedKeys) return;
+      const box = document.getElementById('applyBox');
       if (!SLOTS.length) {
         if (!_appliedKeys.has(selectionKey(null))) return;
-        const box = document.getElementById('applyBox');
         if (box && box.querySelector('#appConsent')) box.innerHTML = '<div class="lc-closednote">이미 신청하신 특강이에요.<br>신청 내역은 <a href="mypage.html">마이페이지</a>에서 확인할 수 있어요.</div>';
       } else {
         paintSlots();
@@ -683,10 +688,21 @@
         const available = SLOTS.some(s => !slotApplied(s.id) && !LEC.slotFull(s));
         const note = document.getElementById('appliedNote');
         if (note) { note.hidden = !count; note.innerHTML = count + '개 시간대를 신청하셨어요.' + (available ? ' 다른 시간대도 추가로 신청할 수 있어요.' : '') + ' <a href="mypage.html">내역 보기</a>'; }
+        if (!count || available) return;
+        // 나머지 시간이 모두 마감됐거나 이미 신청한 경우에는 결제 폼 대신 신청 현황만 남긴다.
+        const picker = document.getElementById('slotPicker');
+        if (note && picker) {
+          const title = box.querySelector('h2');
+          title.textContent = '신청 내역';
+          picker.classList.add('is-complete');
+          picker.querySelector('.cap').textContent = '시간대별 신청 현황';
+          picker.querySelector('.slot-hint')?.remove();
+          box.replaceChildren(title, note, picker, ...box.querySelectorAll('.kakao-ask, .lc-refund'));
+          document.querySelector('.lc-sticky .info .p').textContent = '신청한 시간대 ' + count + '개';
+        }
       }
-      const all = SLOTS.length ? SLOTS.some(s => slotApplied(s.id)) && SLOTS.every(s => slotApplied(s.id) || LEC.slotFull(s)) : true;
       const sticky = document.getElementById('stickyGo');
-      if (sticky && all) { sticky.disabled = true; sticky.textContent = '신청 완료'; }
+      if (sticky) { sticky.disabled = true; sticky.textContent = '신청 완료'; }
     }
     function noteApplied(ids) {
       if (!_appliedKeys) _appliedKeys = new Set();
@@ -698,7 +714,7 @@
       const duplicate = SLOTS.length ? selectedIds().some(slotApplied) : slotApplied(null);
       if (!duplicate) return false;
       hideBankModal();
-      alert('이미 신청한 시간대가 포함되어 있어요. 다른 시간대를 선택해 주세요.');
+      alert('이미 신청한 시간대가 포함되어 있어요. 신청 내역을 확인해 주세요.');
       await markAlreadyApplied();
       return true;
     }
@@ -728,7 +744,7 @@
       // 특강 신청은 로그인 필수(2026-08-05) — 게이트가 그려지기 전의 클릭도 여기서 막는다
       if (!_memberId) {
         alert('특강 신청은 로그인 후 이용할 수 있어요.');
-        location.href = window.moncLoginHref ? window.moncLoginHref() : 'login.html';
+        location.href = lectureLoginHref();
         return null;
       }
       // 시간대가 있는 특강은 하나 이상 골라야 한다(정원·마감이 타임마다 따로라서)
@@ -880,6 +896,8 @@
     /* ── 계좌이체 ── */
     async function openBankModal() {
       if (!readApplicant()) return;
+      // 입금 안내 전에 인증을 마친다. 최종 접수 시에도 세션과 본인인증을 다시 확인한다.
+      if (!(await MONC.requireVerified())) return;
       // 접수될 수 없는 신청에 입금 계좌를 먼저 보여주면 안 된다(입금부터 하고 막히는 사고)
       if (await dupBlocked()) return;
       if (!(await ensureSeatOpen()) || !(await ensureMultiReady(false))) return;
@@ -984,7 +1002,7 @@
         if (e && (e.code === '42501' || String(e.message || '').includes('row-level security'))) {
           hideBankModal();
           alert('로그인이 만료되어 신청이 접수되지 않았어요.\n로그인 후 다시 신청해 주세요.');
-          location.href = window.moncLoginHref ? window.moncLoginHref() : 'login.html';
+          location.href = lectureLoginHref();
           return false;
         }
         console.error('신청 저장 실패', e);

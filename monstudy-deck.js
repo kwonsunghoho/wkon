@@ -229,10 +229,17 @@ window.createAnswerDeck=function(room){
    await load();if(opened&&root.querySelector('.dk-staff details'))root.querySelector('.dk-staff details').open=true;
    tip(msg||'저장했어요.');
  }
+ async function refresh(){
+   const initial=!d;
+   await load();
+   const n=Number(qs.get('slot'));
+   if(initial&&!d.teacher&&weeks[week].includes(n)&&card(n))detail(n);
+ }
  async function run(act,v){
+   // 첫 조회 실패 뒤에는 카드가 없다. 재시도도 처음 열 때처럼 주차와 카드 위치를 복원한다.
+   if(act==='refresh')return refresh();
    const n=Number(v),base={slot:n,rev:card(n)?.rev||0};
    switch(act){
-    case 'refresh':return load();
     case 'week':week=n;bag=[];render();return;
     case 'close':if(!dirty||confirm('저장하지 않은 내용을 닫을까요?'))close();return;
     case 'prep':return prep();
@@ -312,7 +319,7 @@ window.createAnswerDeck=function(room){
  window.addEventListener('pagehide',()=>{if(recorder?.state==='recording')recorder.stop();stream?.getTracks().forEach(t=>t.stop())},opts);
  panel.classList.add('deck-panel');
  return {
-   show(){panel.hidden=false;guard(async()=>{const initial=!d;await load();const n=Number(qs.get('slot'));if(initial&&!d.teacher&&weeks[week].includes(n)&&card(n))detail(n);})},
+   show(){panel.hidden=false;guard(refresh)},
    hide(){close();panel.hidden=true},
    lock(){locked=true;scope.abort();clearTimeout(toast);close();d=null;root.replaceChildren();panel.classList.remove('deck-panel');panel.hidden=true;$('toast').hidden=true}
  };

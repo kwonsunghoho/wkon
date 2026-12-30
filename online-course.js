@@ -18,7 +18,16 @@
  function message(text,id='course-message'){const el=$('#'+id);if(el){el.textContent=text||'';el.hidden=!text;}if(id==='course-message'&&$('#purchase-message')){$('#purchase-message').textContent=text||'';$('#purchase-message').hidden=!text;}}
  function errorText(e){return messages[e?.code]||'연결을 확인한 뒤 다시 시도해 주세요.';}
  async function call(action,args={},signal){const r=await MONC.sb.functions.invoke('online-course',{body:{action,courseId,...args},signal});if(signal?.aborted)throw new Error('aborted');if(r.error)throw Object.assign(new Error('network'),{code:'network'});if(!r.data?.ok)throw Object.assign(new Error(r.data?.error||'unavailable'),{code:r.data?.error});if(r.data.serverNow)offset=Date.parse(r.data.serverNow)-Date.now();return r.data;}
- async function guard(){session=await MONC.getSession();if(!session){location.href='login.html?returnTo='+encodeURIComponent(location.pathname+location.search);return false;}return await MONC.requireConsent();}
+ async function guard(){
+  session=await MONC.getSession();
+  if(!session){
+   // 로그인 복귀에는 알려진 문서명과 현재 강의·회차·재생 위치만 전달한다.
+   const file={catalog:'course.html',library:'classroom.html',watch:'classroom-watch.html'}[page];
+   location.href='login.html?returnTo='+encodeURIComponent(file+location.search+location.hash);
+   return false;
+  }
+  return await MONC.requireConsent();
+ }
  const pendingKey=()=>`monc_pending_online_course:${session.user.id}`;
  async function verify(paymentId,cid=courseId,quiet=false){
   const r=await MONC.sb.functions.invoke('verify-payment',{body:{paymentId,courseId:cid}});
@@ -117,7 +126,33 @@
    return `<article class="course-card recent"><div class="oc-library-cover" aria-hidden="true"><span>MONC · INTERVIEW CLASS</span><strong>${esc(e.title)}</strong><small>승무원 영상면접 심화과정</small></div><div class="course-content"><div class="course-topline"><span class="course-level">온라인 심화과정</span><span class="course-period">${e.admin_preview?'관리자 테스트 · ':e.wonder_free?'원더몬크 포함 · ':e.short_offer_id?'단기 수강 · ':''}${state}</span></div><h2>${esc(e.title)}</h2><p class="course-description">영상을 보고 내 메모로 정리하며 학습합니다.</p><div class="resume-context"><span>${progress.filter(p=>p.completed).length}강 학습 완료</span><p>${e.started_at?'최근 학습 위치 '+fmt(last?.position_seconds):'아직 수강 기간이 시작되지 않았습니다.'}</p></div><a class="resume-action" href="classroom-watch.html?enrollment=${encodeURIComponent(e.id)}${last?'&lesson='+encodeURIComponent(last.lesson_id):''}"><strong>${ended(e)?'수강 기록 보기':e.started_at?'이어서 학습하기':'강의실 입장'}</strong><span aria-hidden="true">→</span></a>${e.short_offer_id?'':e.wonder_free?'<a class="fb-library-link" href="index.html?wonder=mine">원더몬크 과제 열기</a>':`<a class="fb-library-link" data-feedback-course="${esc(e.course_id)}" href="course-feedback.html?enrollment=${encodeURIComponent(e.id)}">과제·피드백<span class="fb-entry-status"></span></a>`}<p class="course-until">${esc(period)}</p></div></article>`;
   }).join(''):`<p class="oc-empty">${filter==='ended'?'종료된 강의가 없습니다.':'아직 구매한 강의가 없습니다.'}</p>`;
  }
- async function loadLibrary(){if(!(await guard()))return;await recover();const r=await call('library');library=r.enrollments;drawLibrary();window.MONCCourseFeedback?.refresh();document.querySelectorAll('[data-course-filter]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.courseFilter;document.querySelectorAll('[data-course-filter]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));drawLibrary();window.MONCCourseFeedback?.refresh();}));}
+ async function loadLibrary(){
+  if(!(await guard()))return;
+  await recover();
+  const r=await call('library');
+  library=r.enrollments;drawLibrary();window.MONCCourseFeedback?.refresh();
+  const tabs=document.querySelectorAll('[data-course-filter]');
+  tabs.forEach(b=>{
+   b.addEventListener('click',()=>{
+    filter=b.dataset.courseFilter;
+    tabs.forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
+    drawLibrary();window.MONCCourseFeedback?.refresh();
+   });
+   b.disabled=false;
+  });
+ }
+ // 초기 조회가 끝나기 전에는 수강 목록과 플레이어를 조작할 수 없다.
+ // 재시도는 같은 주소를 새로 열어 이벤트나 재생 확인 타이머가 중복되지 않게 한다.
+ function showLoadFailure(text){
+  message(text);
+  $('#course-library')?.replaceChildren();
+  const grid=$('.watch-grid');
+  if(grid)grid.hidden=true;
+  const retry=document.createElement('button');
+  retry.type='button';retry.className='oc-primary';retry.textContent='다시 불러오기';
+  retry.addEventListener('click',()=>{retry.disabled=true;location.reload();});
+  $('#course-message').append(document.createElement('br'),retry);
+ }
  function enrollmentArgs(){return {enrollmentId:view.enrollment.id,lessonId:selected?.id};}
  function period(){const e=view.enrollment;$('#watch-period').textContent=(e.admin_preview?'관리자 테스트 · ':e.wonder_free?'원더몬크 포함 · ':e.short_offer_id?'단기 수강 · ':'')+(e.revoked_at?'이용이 취소된 수강권입니다.':ended(e)?'수강 기간이 종료되었습니다.':e.started_at?`${day((e.wonder_free||e.short_offer_id)?Date.parse(e.expires_at)-1:e.expires_at)}까지 수강 가능`:`첫 재생일부터 ${e.access_days}일 동안 수강`); }
  function stopAccess(){view.expired=true;resetMedia();$('#oc-controls').hidden=true;$('#oc-video-cover').hidden=false;$('#first-play-note').textContent=messages.access_expired;$('#oc-start').disabled=true;period();}
@@ -362,7 +397,7 @@
     a.href=['course','task','app'].every(k=>/^[a-f0-9-]{36}$/i.test(params.get(k))) && /^\d{4}-\d\d-\d\d$/.test(params.get('due'))?'academy.html?'+back:'index.html?wonder=mine';
    }
   }
-  if(!view.lessons.length){message('강의가 아직 등록되지 않았습니다.');$('#oc-start').disabled=true;$('#first-play-note').textContent='강의 등록 준비 중입니다.';return;}
+  if(!view.lessons.length){showLoadFailure('강의가 아직 등록되지 않았습니다.');return;}
   noteEditor=MONCCourseNotes.editor($('#watch-notes'),{ownerId:session.user.id,getTime:()=>mediaReady&&loadedLesson?.id===selected?.id?video.currentTime:null,onJump:jump});
   selectLesson(view.lessons.find(l=>l.id===params.get('lesson'))||view.lessons[0]);
   noteEditor.select(selected);
@@ -477,9 +512,22 @@
     else if(!busy)void checkAccess();
    }
   });
+  $('#oc-outline').disabled=false;
+  $('#oc-fullscreen').disabled=false;
  }
  window.addEventListener('pageshow',e=>{if(e.persisted){if(page==='catalog'){busy=false;$('#purchase-button').disabled=false;recover();}else location.reload();}});
  window.addEventListener('pagehide',()=>{if(video)video.pause();});
- async function init(){try{if(!window.MONC?.sb)throw {code:'not_ready'};if(page==='catalog')await catalog();if(page==='library')await loadLibrary();if(page==='watch')await watch();MONC.sb.auth?.onAuthStateChange((event,s)=>{if(session&&(!s||s.user.id!==session.user.id)){if(video)resetMedia();location.reload();}});}catch(e){message(errorText(e));if($('#course-library'))$('#course-library').innerHTML='<p class="oc-empty">강의실을 불러오지 못했습니다. 새로고침 후 다시 확인해 주세요.</p>';if($('#oc-start'))$('#oc-start').disabled=true;}}
+ async function init(){
+  try{
+   if(!window.MONC?.sb)throw {code:'not_ready'};
+   if(page==='catalog')await catalog();
+   if(page==='library')await loadLibrary();
+   if(page==='watch')await watch();
+   MONC.sb.auth?.onAuthStateChange((event,s)=>{if(session&&(!s||s.user.id!==session.user.id)){if(video)resetMedia();location.reload();}});
+  }catch(e){
+   if(page==='library'||page==='watch')showLoadFailure(errorText(e));
+   else message(errorText(e));
+  }
+ }
  init();
 })();

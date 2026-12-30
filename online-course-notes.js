@@ -64,7 +64,11 @@
    if(b.dataset.note==='replace'){replacePrompt.hidden=true;const previous=saved;saved=box.value;if(!await select(pendingLesson||lesson))saved=previous;return;}
    if(b.dataset.note==='time'&&!box.disabled){const seconds=getTime?.();if(!Number.isFinite(seconds)){status.textContent='영상을 먼저 재생하면 현재 시간을 넣을 수 있습니다.';return;}
     const start=box.selectionStart,end=box.selectionEnd,text='['+time(seconds)+'] ';
-    if(box.value.length-end+start+text.length>12000)return;
+    const excess=box.value.length-end+start+text.length-box.maxLength;
+    if(excess>0){
+     status.textContent='현재 시간을 넣으려면 메모를 '+excess+'자 이상 줄여 주세요.';
+     return;
+    }
     box.setRangeText(text,start,end,'end');box.dispatchEvent(new Event('input'));box.focus();return;
    }
    if(b.dataset.noteTime!==undefined&&await flush())onJump?.(Number(b.dataset.noteTime));
