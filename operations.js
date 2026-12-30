@@ -79,14 +79,15 @@
   bar.innerHTML=team.views(active);
  }
  function changeView(next){
-  if(!S.schedule||!scheduleView()||S.loading||!['month','week','staff','slots'].includes(next))return;
+  if(!S.schedule||!scheduleView()||!['month','week','staff','slots'].includes(next))return;
   if(next===scheduleView()&&!(next==='staff'&&S.view==='day'))return;
   const old=S.tab;
   S.tab=['month','week'].includes(next)?'calendar':'schedule';
   S.calendarWeek=next==='week';S.view=next==='slots'?'slots':'week';
   S.bulk=false;S.selected.clear();S.archived=false;S.category='전체';S.person='';S.eventFilter=false;
   history.replaceState({...history.state,calendarDate:S.date,scheduleView:next,detail:false},'','#'+S.tab);
-  if(old==='calendar'&&S.tab==='calendar'){paintViews();calendar.paint();}
+  // 조회 중 클릭도 반영한다. 기간이 같으면 진행 중인 조회를 그대로 쓰고 범위가 달라지면 refresh가 마지막 요청을 이어받는다.
+  if(old==='calendar'&&S.tab==='calendar'){paintViews();if(!S.loading)calendar.paint();}
   else refresh();
  }
  function render(){

@@ -88,6 +88,15 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
     await pins(['#schedule','#calendar']);
     assert.deepEqual(await p.locator('#staffNav .staff-quick a').allTextContents(),['스케줄']);
     await pins([]);
+    // 같은 순간 새로고침과 보기 전환을 해도 탭 선택이 사라지면 안 된다.
+    await p.evaluate(()=>{
+     document.querySelector('#calHome [data-cal=today]').click();
+     document.querySelector('[data-schedule-view=week]').click();
+    });
+    await p.waitForSelector('#calHome .grid.week');
+    assert.equal(await p.locator('#calHome .day').count(),7);
+    await p.click('[data-schedule-view=month]');
+    await p.waitForSelector('#calHome .grid:not(.week)');
    }
    const nav=async current=>{
     await p.waitForSelector('#staffNav nav [data-cal="'+current+'"][aria-current="page"]');
