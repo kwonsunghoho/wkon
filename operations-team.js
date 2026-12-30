@@ -31,20 +31,25 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
   const start=U.shift(S.date,-((U.parseYmd(S.date).getDay()+5)%7));
   return Array.from({length:7},(_,i)=>U.shift(start,i)).filter((d,i)=>i<5||d===S.date||forDay(d).length||events.some(e=>e.date===d));
  }
+ function views(active){
+  const tabs=[['month','월간'],['week','주간'],['staff','직원별'],['slots','빈자리']];
+  return `<div class="schedule-tabs" role="group" aria-label="스케줄 보기">${tabs.map(([id,label])=>
+   button(label,`data-schedule-view="${id}" aria-pressed="${id===active}"`)).join('')}</div><details class="wk-actions"><summary>일정 관리</summary><div class="tm-links">${S.plan_class?`<a class="school-jump" href="academy-desk.html?new=1&date=${S.date}#term">＋ 새 반 편성</a>`:''}${button('내 일정 공유','id="tmShare" class="primary"')}${button('일정 등록','id="opAddEvent"')}
+   ${S.work?button('업무 인계','id="tmTransfer"'):''}</div></details>`;
+ }
  function tools(events){
   const month=U.parseYmd(S.date);
   const first=U.shift(S.date,-((month.getDay()+5)%7));
   const last=S.view==='week'&&!S.bulk?weekDates(events).at(-1):U.shift(first,6);
   const md=d=>Number(d.slice(5,7))+'월 '+Number(d.slice(-2))+'일';
-  const label=S.view==='week'?md(first)+' – '+(first.slice(0,7)===last.slice(0,7)?Number(last.slice(-2))+'일':md(last)):S.view==='day'?dateLabel(S.date):month.getFullYear()+'년 '+(month.getMonth()+1)+'월';
-  return `<details class="wk-actions"><summary>일정 관리</summary><div class="tm-links">${S.plan_class?'<a class="school-jump" href="academy-desk.html?new=1#term">＋ 새 반 편성</a>':''}${button('내 일정 공유','id="tmShare" class="primary"')}${button('일정 등록','id="opAddEvent"')}
-   ${S.work?button('업무 인계','id="tmTransfer"'):''}</div></details>
-   <div class="tm-toolbar"><div class="tm-month">${button('‹','id="opPrev" aria-label="이전 기간"')}<strong>${E(label)}</strong>${button('›','id="opNext" aria-label="다음 기간"')}${button('오늘','id="opToday"')}</div>
-   <div class="tm-views">${[['week','주간'],['month','월간'],['day','하루'],['slots','빈자리']].map(([key,label])=>button(label,`data-unit="${key}" aria-pressed="${S.view===key}"`)).join('')}
-   ${button(S.person||S.category!=='전체'||S.archived?'필터 •':'필터',`id="tmFilter" aria-expanded="${!!S.eventFilter}"`)}</div></div>
-   <div class="ops-filter" ${S.eventFilter?'':'hidden'}>${S.view==='week'?`<label>직원<select id="tmWho">${optionsForTeam(S.staff.filter(p=>p.active&&p.schedule&&p.id))}</select></label>`:''}<label>기준 날짜<input id="opDate" type="date" value="${S.date}" required></label>
+  const label=S.view==='week'?md(first)+' – '+(first.slice(0,7)===last.slice(0,7)?Number(last.slice(-2))+'일':md(last)):dateLabel(S.date);
+  return `<div class="tm-toolbar"><div class="tm-month">${button('‹','id="opPrev" aria-label="이전 기간"')}<strong>${E(label)}</strong>${button('›','id="opNext" aria-label="다음 기간"')}${button('오늘','id="opToday"')}</div>
+   <div class="tm-views">${S.view==='slots'?'<label>기준일 <input id="opDate" type="date" value="'+S.date+'" required></label>'+select('기간','opWeeks',[['4','4주'],['8','8주'],['12','12주']],String(S.weeks)):
+    button(S.view==='day'?'직원별로 돌아가기':'하루 보기',`data-unit="${S.view==='day'?'week':'day'}"`)+
+    button(S.person||S.category!=='전체'||S.archived?'필터 •':'필터',`id="tmFilter" aria-expanded="${!!S.eventFilter}"`)}</div></div>
+   ${S.view==='slots'?'':`   <div class="ops-filter" ${S.eventFilter?'':'hidden'}>${S.view==='week'?`<label>직원<select id="tmWho">${optionsForTeam(S.staff.filter(p=>p.active&&p.schedule&&p.id))}</select></label>`:''}<label>기준 날짜<input id="opDate" type="date" value="${S.date}" required></label>
    ${select('분류','opCategory',['전체',...U.categories].map(x=>[x,x]),S.category)}
-   <label class="ops-checkrow"><input id="opArchived" type="checkbox" ${S.archived?'checked':''}>보관 일정 포함</label></div>`;
+   <label class="ops-checkrow"><input id="opArchived" type="checkbox" ${S.archived?'checked':''}>보관 일정 포함</label></div>`}`;
  }
  function dayList(d,events){
   const rows=events.filter(e=>e.date===d),personal=forDay(d),closed=U.restDay(d);
@@ -96,21 +101,9 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
  function optionsForTeam(people){
   return '<option value="">직원 전체</option>'+people.map(p=>`<option value="${p.id}" ${p.id===S.person?'selected':''}>${E(p.name)}</option>`).join('');
  }
- function calendar(events,first,last){
-  let html=`<div class="tm-grid"><div class="tm-calendar"><div class="tm-days">${[...'일월화수목금토'].map(x=>`<span>${x}</span>`).join('')}${'<i></i>'.repeat(U.parseYmd(first).getDay())}`;
-  for(let d=first;d<=last;d=U.shift(d,1)){
-   const closed=U.restDay(d),n=events.filter(e=>e.date===d).length,personal=forDay(d),off=personal.filter(p=>p.kind==='off');
-   const meets=events.filter(e=>e.interview&&e.date===d).length;
-   const mark=meets?'면접 '+meets:off.length?'휴무':personal.length?labels[personal[0].kind]:closed&&closed!=='정기 휴무'?closed:'';
-   const hint=[dateLabel(d),closed,n?n+'건':'',...personal.map(x=>name(x.owner_id)+' '+labels[x.kind])].filter(Boolean).join(', ');
-   html+=`<button data-day="${d}" aria-label="${E(hint)}" title="${E(hint)}" aria-pressed="${d===S.date}" class="${closed?'rest ':''}${d===S.team.today?'now':''}">
-   <b>${+d.slice(-2)}</b><span>${mark?`<em class="${off.length?'off':personal.length?'out':'holiday'}">${E(mark)}</em>`:''}${n?`<small>${n}건</small>`:''}</span></button>`;
-  }
-  return html+`</div><div class="tm-legend"><span>정기 휴무·공휴일</span><span>개인 휴무</span><span>외근·출장·탄력근무</span></div></div>${dayList(S.date,events)}</div>`;
- }
  function share(){
   const day=['calendar','schedule'].includes(S.tab)?S.date:S.team.today;
-  show('내 일정 공유',`<form id="tmForm" class="ops-form"><p class="tm-info">${E(name(S.me))} 님의 일정이 승인 없이 팀 달력에 바로 표시됩니다.</p>
+  show('내 일정 공유',`<form id="tmForm" class="ops-form"><p class="tm-info">${E(name(S.me))} 님의 일정이 승인 없이 스케줄에 바로 표시됩니다.</p>
    <div class="tm-types">${Object.entries(labels).map(([key,v])=>`<label><input type="radio" name="kind" value="${key}" ${key==='off'?'checked':''}>${v}</label>`).join('')}</div>
    <div class="job-dates"><label>시작일<input name="start" type="date" required value="${day}"></label><label>종료일<input name="end" type="date" required value="${day}"></label></div>
    <div class="job-dates" id="tmShift" hidden><label>근무 시작<input name="shift_from" type="time" min="12:00" max="13:00" value="12:00" required></label><label>종료 예정<output>21:00</output></label></div>
@@ -129,8 +122,8 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
   f.oninput=update;update();
   f.onsubmit=e=>{e.preventDefault();const data=Object.fromEntries(new FormData(f));run(()=>write('schedule_share',data),async()=>{
    await close();S.date=data.start;
-   if(S.tab==='calendar')history.replaceState({...history.state,calendarDate:S.date},'');
-   else{S.tab='schedule';S.view='month';history.replaceState(history.state,'','#schedule');}
+   if(['schedule','calendar'].includes(S.tab))history.replaceState({...history.state,calendarDate:S.date},'');
+   else{S.tab='calendar';S.calendarWeek=false;history.replaceState({calendarDate:S.date},'','#calendar');}
    await refresh();message('팀 일정에 공유했습니다.');
   });};
  }
@@ -249,5 +242,5 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
    else if(r)availability(r);
   }
  }
- return {headsUp,tools,dayList,calendar,week,click,loadLabel,share};
+ return {headsUp,views,tools,dayList,week,click,loadLabel,share};
 };

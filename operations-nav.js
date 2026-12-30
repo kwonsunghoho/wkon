@@ -17,7 +17,7 @@ window.StaffNav=(()=>{
  const folds=new Map();
  let foldPrefix='';
  const code=link=>link[2]||link[1].replace(/^operations\.html#/,'#');
- const shortName=name=>name.replace('원더몬크 ','원더 ').replace('주간표 · 빈자리','주간표').replace('관리자 전체 메뉴','관리자 메뉴').replace('무료 이용 설정','무료 이용').replace('회원 처리 현황','회원 현황');
+ const shortName=name=>name.replace('원더몬크 ','원더 ').replace('관리자 전체 메뉴','관리자 메뉴').replace('무료 이용 설정','무료 이용').replace('회원 처리 현황','회원 현황');
  function subgroup(key,item){
   const id=code(item);
   if(key==='home')return ['#learn','#report'].includes(id)?'교육 · 보고':'';
@@ -36,7 +36,7 @@ window.StaffNav=(()=>{
  function destinations(d){
   const groups=[
    ['home',d.schedule?'일정·업무':'업무',d.schedule?0:2,[
-    ...(d.schedule===true?[['스케줄',ops('calendar'),null,'월간 일정'],['주간표 · 빈자리',ops('schedule'),null,'일정 편집']]:[]),
+    ...(d.schedule===true?[['스케줄',ops('calendar'),null,'팀 달력 월간 주간 주간표 직원별 빈자리 일정 편집']]:[]),
     ...(d.work?[['업무 · 공지',ops('work'),null,'내 업무']]:[]),
     ['오늘 업무',ops('today'),null,'검수 미제출'],
     ...(d.work&&!teamSales(d)?[['내 실적',ops('sales'),null,'개인 매출']]:[]),
@@ -71,7 +71,7 @@ window.StaffNav=(()=>{
  }
  const listed=()=>sections.flatMap(g=>g[3]);
  // 화면에 따라 주소가 달라도 같은 홈 편집 메뉴다. 기존 단일 고정값도 순서의 첫 항목으로 읽는다.
- const canonical=id=>['members/students',school+'students'].includes(id)?'members/enrolled':['homevideos','#content'].includes(id)?'homebanners':id;
+ const canonical=id=>id==='#schedule'?'#calendar':['members/students',school+'students'].includes(id)?'members/enrolled':['homevideos','#content'].includes(id)?'homebanners':id;
  const pinId=item=>canonical(code(item));
  function readPins(raw){
   if(!raw)return [];
@@ -546,8 +546,7 @@ window.StaffNav=(()=>{
   const title=main.querySelector('.ops-heading h1');
   if(title)title.textContent=personal?'학원 운영':'수업·업무 관리';
   const entries=[
-   [d.allowed||d.work||d.schedule,'today',d.schedule?'일정':'오늘',ops+(d.schedule?'calendar':'today')],
-   [personal&&d.schedule,'schedule','주간표',ops+'schedule'],
+   [d.allowed||d.work||d.schedule,'today',d.schedule?'스케줄':'오늘',ops+(d.schedule?'calendar':'today')],
    [hasIntake(d),'intake','상담·결제',school+'#intake'],
    [d.work,'work',personal?'내 업무':'직원 업무',ops+'work'],
    [d.work&&typeof d.management==='boolean'&&!teamSales(d),'sales','내 실적',ops+'sales'],

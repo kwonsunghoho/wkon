@@ -5,7 +5,7 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
  const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';
 
  const kinds=['수업','상담','업무','휴무'],shifts={off:'휴무',field:'외근',trip:'출장',early:'탄력근무'};
- let week=false,personal=false,items=[],byDate,deadlines,alerts=[];
+ let personal=false,items=[],byDate,deadlines,alerts=[];
  const fmt=t=>t?.slice(0,5)||'';
  const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
  const weekday='일월화수목금토';
@@ -98,7 +98,7 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
    (tasks.length>1?'<b class="due-total">'+(tasks.length>99?'99+':tasks.length+'건')+'</b>':'')+'</span>';
  }
  function cells(d){
-  const m=d.getMonth(),y=d.getFullYear(),start=new Date(y,m,1);
+  const week=S.calendarWeek,m=d.getMonth(),y=d.getFullYear(),start=new Date(y,m,1);
   const first=week?U.shift(S.date,-d.getDay()):U.shift(U.ymd(start),-start.getDay());
   const count=week?7:Math.ceil((new Date(y,m+1,0).getDate()+start.getDay())/7)*7;
   const today=U.today();
@@ -117,6 +117,14 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
      '<span class="dots">'+dots.map(k=>'<i class="k'+k+'"></i>').join('')+'</span></button>';
    }).join('');
  }
+ function interviews(){
+  if(S.calendarWeek)return '';
+  const list=items.filter(x=>x.meeting&&x.day.startsWith(S.date.slice(0,7)));
+  if(!list.length)return '';
+  return '<details class="month-meetings"><summary>이달의 면접 일정 · '+list.length+'건</summary>'+
+   list.map(x=>'<button data-cal-date="'+x.day+'"><strong>'+E(dateLabel(x.day))+' '+E(x.start||'시간 미정')+'</strong> '+
+    E([x.meeting.mine?'내 담당':'',x.owner,x.title,x.meeting.place,x.meeting.team].filter(Boolean).join(' · '))+'</button>').join('')+'</details>';
+ }
  function paint(){
   collect();
   const d=U.parseYmd(S.date);
@@ -127,8 +135,8 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
    ['팀 전체','내 일정'].map((t,i)=>'<button data-cal="'+(i?'self':'team')+'" class="'+(!!i===personal?'on':'')+'" aria-pressed="'+(!!i===personal)+'">'+t+'</button>').join('')+
    '</div></section><div class="layout"><section class="box"><div class="strip">'+
    kinds.map((t,i)=>'<span><i class="k'+i+'"></i>'+t+'</span>').join('')+
-   '<button data-cal="week">'+(week?'월간 보기':'주간 보기')+'</button></div><div class="grid'+(week?' week':'')+'">'+cells(d)+'</div></section>'+
-   '<aside aria-live="polite" class="box panel">'+details()+'</aside></div></div>';
+   '</div><div class="grid'+(S.calendarWeek?' week':'')+'">'+cells(d)+'</div></section>'+
+   '<aside aria-live="polite" class="box panel">'+details()+'</aside></div>'+interviews()+'</div>';
  }
  function link(label,href){
   return '<a class="cal-link" href="'+E(href)+'">'+E(label)+icon(0)+'</a>';
@@ -154,6 +162,8 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
  function chooseDate(day,force=false){
   const load=day.slice(0,7)!==S.date.slice(0,7);
   S.date=day;
+  const plan=document.querySelector('#scheduleViews .school-jump');
+  if(plan)plan.href='academy-desk.html?new=1&date='+day+'#term';
   history.replaceState({...history.state,calendarDate:day},'');
   if(load||force||S.loading)refresh();else paint();
  }
@@ -165,11 +175,10 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
   switch(k){
    case 'today':chooseDate(U.today(),true);break;
    case 'add':add();break;
-   case 'week':week=!week;paint();break;
    case 'team':case 'self':personal=k==='self';paint();break;
    case 'prev':case 'next':{
     const d=U.parseYmd(S.date),n=k==='next'?1:-1;
-    chooseDate(week?U.shift(S.date,n*7):U.ymd(new Date(d.getFullYear(),d.getMonth()+n,1)));break;
+    chooseDate(S.calendarWeek?U.shift(S.date,n*7):U.ymd(new Date(d.getFullYear(),d.getMonth()+n,1)));break;
    }
    case 'conflict':
     show('시간이 겹치는 일정',alerts.map(({x,y,id,duration})=>'<section class="cal-conflict"><h3>'+E(name(id))+' · '+duration+'분</h3>'+eventLine(x)+eventLine(y)+'</section>').join(''));break;

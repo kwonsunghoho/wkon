@@ -81,7 +81,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
    await p.click('#opsClose');await p.waitForSelector('#opsDialog',{state:'hidden'});
    await show('.day-grid a[data-jump-class]');
    await shot('today');
-   await p.click('.day-top a[href="#schedule"]');await show('.team-mode');
+   await p.click('.day-top a[href="#calendar"]');await show('#calHome .grid');await p.click('[data-schedule-view=staff]');await show('.team-mode');
    await p.click('#group-home');await p.click('#staffPanel a[href$="#calendar"]');await show('#calHome .grid');
    await p.click('[data-cal=all]');await p.click('#calResults [data-fold="일정·업무"]');await p.click('#calResults a[href="#today"]');await show('.day-grid');
    console.log(width,'직원 업무 이어쓰기·통합 일정 통과');

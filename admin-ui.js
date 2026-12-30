@@ -423,14 +423,14 @@ function staffHome(profile,d){
  window.StaffNav?.admin(d,profile,pages,openSearch,openGuide,desk||'today');
  const school=d.plan_class||d.register||d.teacher;
  const links=[];
- if(d.allowed)links.push(d.schedule?['operations.html#calendar','일정','cal','팀 달력·내 업무 확인']:['operations.html#today','오늘','cal','내 업무 확인']);
+ if(d.allowed)links.push(d.schedule?['operations.html#calendar','스케줄','cal','팀 달력·내 업무 확인']:['operations.html#today','오늘','cal','내 업무 확인']);
  if((d.intake??d.register)&&d.stage3!==false)links.push(['academy-desk.html#intake','상담·결제','users','상담 관리·등록·예약']);
  if(d.work)links.push(['operations.html#work','직원 업무','cal',d.targets>1?'배정 가능 '+d.targets+'명':'본인 업무 등록']);
  if(school)links.push(['academy-desk.html#term','반 관리','book','학생·과제·로그북']);
  if(d.work)links.push(['operations.html#sales',(d.sales_all??d.management)?'매출 관리':'내 실적','inbox',(d.sales_all??d.management)?'월별 매출·개인 실적':'개인 실적']);
  if(profile.is_owner===true&&d.staff_admin===true)links.push(['operations.html#staff','직원 권한','approve','직급·개별 권한']);
  staffLinks=links.map(([url,label,,desc])=>[url,label,'내 업무',desc]);
- if(d.schedule)staffLinks.push(['operations.html#schedule','통합 일정','내 업무','일정 확인·등록']);
+ if(d.schedule)staffLinks.push(['operations.html#calendar','스케줄','내 업무','주간표·직원별 일정·빈자리 확인 및 등록']);
  if(d.teacher)staffLinks.push(['academy-desk.html','과제·피드백','내 업무','담당 수업 제출물']);
  if(!d.allowed){
   ops.splice(0,ops.length,...ops.filter(([id])=>id!=='operations.html'));

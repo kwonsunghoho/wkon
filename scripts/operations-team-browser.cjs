@@ -47,7 +47,7 @@ assert.equal(new URL(p.url()).hash,'#schedule');
 await p.goForward();await p.waitForSelector('#opEventForm');await p.keyboard.press('Escape');await p.waitForSelector('#opsDialog',{state:'hidden'});
 await p.click('#tmFilter');await p.selectOption('#tmWho',{label:'한지우'});await p.waitForSelector('.wk-board tbody tr:only-child',{state:'attached'});
 await p.selectOption('#tmWho','');
-await p.click('[data-unit=month]');await p.waitForSelector('.tm-agenda :text("김하늘")');
+await p.click('[data-unit=day]');await p.waitForSelector('.tm-agenda :text("김하늘")');
 assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 if(process.env.MONC_TERM_SHOTS){
  const original=p.viewportSize();await p.setViewportSize({width,height:1800});
@@ -57,7 +57,7 @@ if(process.env.MONC_TERM_SHOTS){
 const share=async kind=>{
  await p.click('.wk-actions summary');await p.click('#tmShare');await p.click('.tm-types input[value='+kind+']');
  await p.fill('#tmForm [name=start]',day(1));await p.fill('#tmForm [name=end]',day(1));await p.click('#tmForm button.primary');
- await p.waitForSelector('#opsDialog',{state:'hidden'});await p.waitForSelector('[data-day="'+day(1)+'"][aria-pressed=true]');
+ await p.waitForSelector('#opsDialog',{state:'hidden'});await p.waitForFunction(d=>history.state.calendarDate===d,day(1));
 };
 await share('off');
 await p.waitForSelector('.tm-near button:has-text("한지우 개인 휴무")');
@@ -68,11 +68,12 @@ assert.equal(await p.locator('#tmCompare :disabled[type=radio]').count(),2);
 await p.locator('#tmCompare label:has-text("윤서진") input').check();await p.fill('#tmCompare textarea','수업 자료는 공유 폴더에 올렸습니다. 상담 전 신청 내용을 확인해 주세요.');
 await p.click('#tmReview');await p.click('#tmReturn');assert.equal(await p.inputValue('#tmCompare textarea'),'수업 자료는 공유 폴더에 올렸습니다. 상담 전 신청 내용을 확인해 주세요.');
 await p.click('#tmReview');await p.click('#tmCommit');await p.waitForSelector('#opsMessage:has-text("3건을 인계")');
-await p.click('[data-day="'+day(5)+'"]');await p.waitForSelector('.tm-agenda button:has-text("윤서진")');
+if(!await p.isVisible('#opDate'))await p.click('#tmFilter');
+await p.fill('#opDate',day(5));await p.waitForSelector('.tm-agenda button:has-text("롤플레이"):has-text("윤서진")');
 assert.equal(await p.locator('.tm-agenda .ops-card:has-text("윤서진")').count(),2);
 await p.click('.tm-agenda button:has-text("롤플레이")');await p.waitForSelector('.ops-history:has-text("이가람 → 윤서진")');await p.click('#opsClose');
-for(const view of ['week','day','slots','month']){
- await p.click('[data-unit='+view+']');await p.waitForSelector('#opsTools:not([aria-busy]) [data-unit='+view+'][aria-pressed=true]');
+for(const view of ['staff','slots','week','month']){
+ await p.click('[data-schedule-view='+view+']');await p.waitForSelector('[data-schedule-view='+view+'][aria-pressed=true]');
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
 }
 await visit(1,'work');await p.click('.job-row:has-text("주간 면접 자료")');
