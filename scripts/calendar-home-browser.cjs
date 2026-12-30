@@ -108,7 +108,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
     assert.equal(await p.locator('#group-office').count(),idx===3?0:1);
     if(idx!==0){
      await p.click('#group-home');
-     assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['팀 달력','주간표 · 빈자리','상담 관리','업무 · 공지','오늘 업무',...(idx===3?['내 실적']:[])]);
+     assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['스케줄','주간표 · 빈자리','상담 관리','업무 · 공지','오늘 업무',...(idx===3?['내 실적']:[])]);
      await shot('group-home-'+label+w);
      if(idx===1){
       await p.click('#group-office');
@@ -129,7 +129,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
       }
       const panel=await p.locator('#staffPanel').boundingBox();
       assert.ok(panel.x>=0&&panel.x+panel.width<=w+1&&panel.y>=0&&panel.y+panel.height<=p.viewportSize().height);
-      if(k==='home')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['팀 달력','주간표 · 빈자리','상담 관리','업무 · 공지','오늘 업무']);
+      if(k==='home')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['스케줄','주간표 · 빈자리','상담 관리','업무 · 공지','오늘 업무']);
       if(k==='office')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['운영 홈','매출 관리','인재 채용','직원 권한']);
       await shot('group-'+k+w);
       const fold=name=>p.locator('#staffPanel [data-fold="'+name+'"]');

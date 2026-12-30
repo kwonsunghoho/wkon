@@ -130,7 +130,7 @@ return {data,error:null};
 };
 }
 const errors=[];
-// 기본 주소는 팀 달력으로 이동하므로 운영 홈을 명시한 뒤 회원 메뉴로 들어간다.
+// 기본 주소는 스케줄으로 이동하므로 운영 홈을 명시한 뒤 회원 메뉴로 들어간다.
 async function open(b,w,site='admin.html?tab=today',schedule=true,extra){
 const p=await b.newPage({viewport:{width:w,height:880},locale:'ko-KR',reducedMotion:'reduce'});
 p.setDefaultTimeout(20000);p.on('pageerror',err=>{console.log('ERROR',w,err.stack?.slice(0,220));errors.push(err.message)});p.on('dialog',d=>d.dismiss());
@@ -206,7 +206,7 @@ async function favorites(b,w){
    assert.equal(await restricted.locator('#staffFavorites a').count(),1);
    assert.equal(await restricted.locator('#staffFavorites a').getAttribute('data-route'),'members/paid');
    await restricted.click('#staffMenu [data-fav=add]');
-   assert.equal(await restricted.locator('#staffFavorites .fav-row').filter({hasText:/팀 달력|주간표/}).count(),0);
+   assert.equal(await restricted.locator('#staffFavorites .fav-row').filter({hasText:/스케줄|주간표/}).count(),0);
   }finally{await restricted.close()}
   assert.deepEqual(errors,[]);
   console.log(w,'기존 고정값·복수 등록·검색·순서·저장·이동·중복 제거·전체 해제 통과');

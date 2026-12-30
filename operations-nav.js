@@ -36,7 +36,7 @@ window.StaffNav=(()=>{
  function destinations(d){
   const groups=[
    ['home',d.schedule?'일정·업무':'업무',d.schedule?0:2,[
-    ...(d.schedule===true?[['팀 달력',ops('calendar'),null,'월간 일정'],['주간표 · 빈자리',ops('schedule'),null,'일정 편집']]:[]),
+    ...(d.schedule===true?[['스케줄',ops('calendar'),null,'월간 일정'],['주간표 · 빈자리',ops('schedule'),null,'일정 편집']]:[]),
     ...(hasIntake(d)?[['상담 관리',school+'intake',null,'상담·등록 상담 예약 문의 접수 반 배정 결제 확인']]:[]),
     ...(d.work?[['업무 · 공지',ops('work'),null,'내 업무']]:[]),
     ['오늘 업무',ops('today'),null,'검수 미제출'],
