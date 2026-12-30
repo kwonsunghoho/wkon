@@ -46,7 +46,20 @@
   }
   function members(s,st){return `<section class="sm-members"><div class="sm-section-head"><h2>참여자 ${s.members}명</h2><span class="sm-meta">${s.monthly?'운영자 제외':'조장 포함'}</span></div>${(st.members||[]).map(v=>`<article class="sm-member"><div><h3>${e(v.profile?.nickname||'프로필 확인 불가')}${v.role==='owner'?'<span class="sm-owner-label">조장</span>':''}</h3><p class="sm-meta">${e(v.profile?.goals||'목표 미입력')} · ${e(proof(v.profile))}</p>${v.contact?`<p class="sm-member-contact">${e(v.contact.name)} · ${e(v.contact.phone)}</p>`:v.role!=='owner'?'<p class="sm-meta">실명·연락처 제공 동의 전</p>':''}</div><div class="sm-member-actions">${v.profile?button('sm-profile','프로필 보기',v.profile.id):''}${v.role!=='owner'&&v.profile&&['open','closed'].includes(s.status)?`<details><summary>참여 관리</summary><div>${s.monthly?'':button('study-transfer','조장 인계',v.profile.id)}${button('study-remove-member','내보내기',v.profile.id)}</div></details>`:''}</div></article>`).join('')}</section>`;}
   function settings(s,st){
-    if(s.monthly)return `<section class="sm-settings"><h2>자동 모집</h2><p>운영자를 제외한 재학생 10명까지 선착순으로 신청합니다. 첫 수업 24시간 전에 신청자가 5명 이상이면 스터디룸이 자동으로 열립니다.</p><p>신청 마감 · ${e(new Date(s.monthly.closes_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}))}</p>${s.status==='closed'?button('study-end','스터디 활동 종료',s.id):''}</section>`;
+    if(s.monthly){
+      const m=s.monthly;
+      const deadline=e(new Date(m.closes_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'}));
+      const buttons=st.administrator&&m.within_period
+        ?button('round-edit','모집글 수정',s.id)+(m.manual_closed?button('round-reopen','다시 모집하기',s.id):button('round-close','모집 마감',s.id))
+        :s.status==='closed'?button('study-end','스터디 활동 종료',s.id):'';
+      const message=m.decision==='cancelled'?'신청자가 5명 미만이라 폐강됐어요.':m.decision==='confirmed'?'개강을 확정했습니다.':
+        m.manual_closed?'새 신청을 마감했습니다. 기존 신청은 유지되며 개강 판정 전까지 다시 모집할 수 있어요.':
+        '운영자를 제외한 재학생 10명까지 선착순으로 신청합니다.';
+      return `<section class="sm-settings"><h2>모집 설정</h2><p>${message}</p>
+        <p>${m.manual_closed?'개강 판정':'신청 마감'} · ${deadline}</p>
+        ${!m.decision?'<p class="sm-meta">첫 수업 24시간 전, 신청자가 5명 이상이면 스터디룸이 열리고 5명 미만이면 폐강됩니다.</p>':''}
+        <div class="sm-setting-actions">${buttons}</div></section>`;
+    }
     return `<section class="sm-settings"><h2>모집 설정</h2><p>${s.status==='open'?`현재 ${Math.max(0,s.capacity-s.members)}명이 더 참여할 수 있어요.`:s.status==='closed'?'모집은 마감됐지만 기존 참여자와 안내는 유지됩니다.':s.status==='hidden'?'숨김 상태입니다. 관리자 콘텐츠 관리에서 숨김을 해제할 수 있습니다.':'스터디 활동이 종료됐습니다. 기존 기록은 보관됩니다.'}</p><div class="sm-setting-actions">${['open','closed'].includes(s.status)?button('study-edit','모집글 수정',s.id):''}${s.status==='open'?button('study-close','모집 마감',s.id):''}</div>${['open','closed'].includes(s.status)?`<details class="sm-end"><summary>활동 종료 관리</summary><p>모집 마감과 달리 실제 스터디 활동을 종료합니다. 종료 후에는 다시 모집할 수 없습니다.</p>${button('study-end','스터디 활동 종료',s.id)}</details>`:''}${st.room_deletable?button('delete-empty-room','미모집 스터디룸 삭제',s.id):''}${st.administrator?'<p class="sm-meta">작업 내용과 작업자는 관리 이력에 자동으로 기록됩니다.</p>':''}</section>`;}
   function roomEntry(id, secondary='', {observer=false, application=''}={}) {
     const label=application?'스터디룸 들어가기':observer?'스터디룸 열람':'스터디룸 열기';
@@ -86,7 +99,7 @@
       <div class="sm-breadcrumb">${button(st.administrator?'study-admin':'studies',st.administrator?'전체 스터디 관리':'스터디 목록')}${st.administrator||st.owner?button('study-delete','스터디 삭제',s.id,`data-study-title="${e(s.title)}"`):''}</div>
       <header class="sm-header"><div><p class="sm-meta">${e(window.MONCActivity?.categories[s.study_category]||'면접 준비')}</p><h2>${e(s.title)}</h2><p>${e(s.schedule)}${s.location?' · '+e(s.location):''}</p></div>${room?'':settingButton}</header>
       ${st.administrator&&!room?'<p class="sm-admin-label">운영 관리자 · 전체 스터디 관리 권한</p>':''}
-      <div class="sm-summary"><strong>${e(s.monthly?.decision==='cancelled'?'폐강':s.monthly&&s.status==='closed'?'개강 확정':status[s.status]||s.status)}</strong><span>참여 ${s.members} / ${s.capacity}명</span>${s.monthly?'<span>운영자 제외</span>':room?'':`<span>승인 대기 ${pending}명</span>`}</div>
+      <div class="sm-summary"><strong>${e(s.monthly?.manual_closed&&s.status==='open'?'모집 마감':s.monthly?.decision==='cancelled'?'폐강':s.monthly&&s.status==='closed'?'개강 확정':status[s.status]||s.status)}</strong><span>참여 ${s.members} / ${s.capacity}명</span>${s.monthly?'<span>운영자 제외</span>':room?'':`<span>승인 대기 ${pending}명</span>`}</div>
       ${roomActions}
       ${room&&application?`<div class="sm-setting-actions sm-admin-application">${secondary}</div>`:''}
       ${!room&&application?`<div class="sm-room-actions sm-recruit-actions">${application}</div>`:''}
