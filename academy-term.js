@@ -39,9 +39,20 @@
   const guide=guideAccess&&window.MONC_GUIDE?.({api,box,esc,status:(...args)=>status(...args)});
   if(guide)tools.querySelector('[data-view="guide"]').hidden=false;
   const query=new URLSearchParams(location.search);
+  const card=window.frameElement?.studentCard;
   let appointment=query.get('appointment');
   let startNew=query.get('new')==='1',requested=query.get('course');
   let state,tab='',selected=requested||'',draft=null,filters={offset:0,query:'',filter:'open'},version=0,busy=false,retry;
+  if(card){
+   document.body.classList.add('in-student-card');
+   filters.filter='all';
+   window.studentCanLeave=async()=>{
+    if(busy)return false;
+    if($('acBook')){await $('bkExit')?.onclick?.();return !$('acBook')}
+    if(page?.leave&&await page.leave()===false)return false;
+    return true;
+   };
+  }
   // 방문 기록에는 화면 번호만 둔다. 입력값과 학생 정보는 이 탭의 메모리에만 남긴다.
   const pages=new Map();
   let page,serial=Date.now(),queued=false,settling=null;
@@ -80,7 +91,7 @@
    draft=null;
    await load();
   }
-  const apiCall=(a,p={})=>api('term_'+a,p);
+  const apiCall=(a,p={})=>api('term_'+a,card&&a==='board'&&p.desk==='consult'?{...p,card_member:card.member}:p);
   const selectedTerm=()=>state.terms.find(t=>t.course_id===selected)||state.terms[0];
   const channels={naver:'네이버',kakao:'카카오톡',visit:'방문',etc:'기타'};
   const roles={card:'카드',transfer:'계좌이체',consult:'상담',refund:'환불'};
@@ -99,8 +110,8 @@
   }
   function mode(k){
    tab=k;version++;window.StaffNav?.change(k==='guide'?'class':k);
-   document.title=(k==='students'?'학생 통합 관리':k==='intake'?'상담 관리':k==='term'?'반별 명단':k==='guide'?'로그북 양식':'수업 피드백')+' — MONC 몬크';
-   document.querySelector('.ac-intro h1').textContent=k==='students'?'학생 통합 관리':k==='intake'?'상담 관리':'수업 운영';
+   document.title=(k==='students'?'재학생 통합 관리':k==='intake'?'상담·결제':k==='term'?'반별 명단':k==='guide'?'로그북 양식':'수업 피드백')+' — MONC 몬크';
+   document.querySelector('.ac-intro h1').textContent=k==='students'?'재학생 통합 관리':k==='intake'?'상담·결제':'수업 운영';
    document.querySelector('.ac-intro p').textContent=k==='term'?'반을 선택해 학생과 과제를 관리하세요.':k==='intake'?'최종 상담부터 반 배정과 결제 확인까지 관리합니다.':'담당 반의 제출물을 확인하고 피드백을 남겨 주세요.';
    for(const b of tools.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.view===k));
    $('ctPanel').hidden=!tab;$('acTools').hidden=!!tab||($('acPlan').hidden&&$('acRegister').hidden);
@@ -315,7 +326,7 @@
       ${x.final?caption([x.student,x.course,courseLabel(x),roles[x.method],x.registrar?'배정 '+x.registrar:'',x.verified?'확인 '+x.verified:''].filter(Boolean).join(' · ')):''}
       ${x.receipt?caption(x.receipt+' · 잔액 '+x.balance.toLocaleString('ko-KR')+'원'):''}</div><div class="ct-actions">${actions}</div></li>`;
    };
-   box.innerHTML=`<header class="ct-head"><h2>상담 관리</h2>${state.consult?btn('상담 접수','inquiry','',true):''}</header>
+   box.innerHTML=`<header class="ct-head"><h2>상담·결제</h2>${state.consult?btn('상담 접수','inquiry','',true):''}</header>
     ${link}
     <form id="ctSearch"><select aria-label="조회 범위" name="filter">${choices([['open','진행 중'],['all','전체 내역']],filters.filter)}</select>
      <input name="query" aria-label="상담번호" maxlength="40" placeholder="상담번호" value="${esc(filters.query)}"><button>조회</button></form>

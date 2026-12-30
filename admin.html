@@ -1189,11 +1189,11 @@
   <link rel="stylesheet" href="online-course-admin.css?v=20261104-delete-spacing">
   <link rel="stylesheet" href="admin-program-rosters.css?v=5">
   <link rel="stylesheet" href="admin-ui.css?v=20261226-center">
-  <link rel="stylesheet" href="admin-members.css?v=card1">
+  <link rel="stylesheet" href="admin-members.css?v=school1">
   <link rel="stylesheet" href="admin-short.css?v=20261224-2">
   <link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync">
   <link rel="stylesheet" href="home-banners-admin.css?v=20261223-align">
-<link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script><script src="monc-promo.js?v=1" defer></script><link rel="stylesheet" href="operations-header.css?v=split1"><script src="operations-nav.js?v=students1"></script></head>
+<link rel="stylesheet" href="course-notifications.css?v=20261103"><script src="course-notifications.js?v=20261103b" defer></script><link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script><script src="monc-promo.js?v=1" defer></script><link rel="stylesheet" href="operations-header.css?v=split1"><script src="operations-nav.js?v=school1"></script></head>
 <body>
   <!-- 라인 아이콘 스프라이트(9대 원칙 3 — 이모지 혼용 금지, currentColor 리컬러) -->
   <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" style="display:none">
@@ -1240,10 +1240,24 @@
   <div class="tab-panel" id="panel-members">
   <div class="layout" id="layout" style="display:none;">
     <section class="side" aria-label="회원 목록">
+      <a id="schoolShortcut" href="admin.html?tab=members&amp;focus=enrolled" hidden>재학생 통합 관리 ›</a>
+      <div id="schoolHead" hidden>
+        <div class="school-title"><h1>재학생 통합 관리</h1>
+          <button type="button" id="schoolReload" title="새로고침" aria-label="새로고침"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg></button>
+          <button type="button" data-fold="stuFold">명부·일괄 등록</button>
+        </div>
+        <div id="schoolTabs" role="group" aria-label="재학생 구분">
+          <button data-school="all">전체 재학생 <b id="mrStudents">–</b></button>
+          <button data-school="pending">승인 대기 <b id="mrPending">–</b></button>
+          <button data-school="unplaced">반 미배정 <b>–</b></button>
+          <button data-school="ended">수강 종료 <b>–</b></button>
+          <button data-school="complete">8주 수료 <b>–</b></button>
+        </div>
+        <div id="schoolInfo" role="status"></div>
+      </div>
       <div class="mr-head">
         <div class="mr-scopes" role="group" aria-label="회원 구분">
           <button data-scope="all" aria-pressed="true">전체 회원 <b id="mCount">–</b></button>
-          <button data-scope="students">재학생 <b id="mrStudents">–</b></button>
           <button data-scope="short">단기 수강생 <b id="mrShort">–</b></button>
           <button data-scope="paid">결제 이력 <b id="mrPaid">–</b></button>
         </div>
@@ -1259,6 +1273,10 @@
       </div>
       <div class="mr-tools">
         <label class="ad-srch"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="search" class="search" id="search" placeholder="이름, 전화번호, 이메일 검색" aria-label="회원 검색"></label>
+          <select aria-label="수업 현황" id="schoolStatus" class="af-select" hidden>
+            <option value="">수업 현황 전체</option><option value="assigned">반 배정</option>
+            <option value="pending">피드백 대기</option><option value="missing">과제 미제출</option><option value="expiry">만료 임박</option>
+          </select>
       <div class="af-field" id="mFilterField">
         <label for="mFilter">회원 보기</label>
         <select id="mFilter" class="af-select">
@@ -1313,10 +1331,6 @@
         <button data-fold="mrDistFold">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v17h18M8 15v-4m5 4V5m5 10V8"/></svg>
           회원 현황
-        </button>
-        <button data-fold="stuFold">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 2v5q6 5 12 0v-5m4-2v7"/></svg>
-          재학생 관리 <b id="mrPending"></b>
         </button>
         <button data-fold="mrCohortFold">
           <svg aria-hidden="true"><use href="#i-users"/></svg>
@@ -1408,7 +1422,6 @@
       <div id="mrStatus" role="status" hidden></div>
       <div id="mrExpiryBar" role="group" aria-label="수강 상태" hidden>
         <button type="button" data-period="all">전체 <b></b></button>
-        <button type="button" data-period="ended">수강 종료 <b></b></button>
         <button type="button" data-period="known">종료 전 <b></b></button>
         <button type="button" data-period="unknown">확인 필요 <b></b></button>
       </div>
@@ -2769,7 +2782,7 @@
     <footer><button type="button" data-cancel autofocus>돌아가기</button><button type="button" data-save>수료 등록</button></footer>
   </dialog>
   <script src="dialog-dismiss.js?v=1"></script>
-  <script src="admin-completion.js?v=card1"></script>
+  <script src="admin-completion.js?v=school1"></script>
   <script src="community-admin.js?v=20261230-actions1"></script>
   <link rel="stylesheet" href="online-course-refunds.css?v=20261103-applicants">
   <script src="online-course-refunds.js?v=20261103-applicants"></script>
@@ -2778,9 +2791,10 @@
 <script src="online-course-admin.js?v=roster1"></script>
   <script src="challenge-curriculum-admin.js?v=20261128-common-reuse"></script>
   <script src="challenge-mission-admin.js?v=20261226-auto"></script>
-  <script src="admin-ui.js?v=20261226-menugroups"></script>
+  <script src="admin-ui.js?v=school1"></script>
   <script src="admin-short.js?v=20261224-2"></script>
-  <script src="admin-members.js?v=card1"></script>
+  <script src="admin-school.js?v=1"></script>
+  <script src="admin-members.js?v=school1"></script>
 
   <script src="media-storage.js?v=20261222-roles"></script>
   <script src="refund-details.js?v=1"></script>
@@ -3316,7 +3330,7 @@
         if (!pass(f, m, t)) return false;
         if (!condPass(m, { appIdx, seenOf })) return false;
         if (!q) return true;
-        return (m.name && m.name.toLowerCase().includes(q))
+        return (roster.scope==='students'&&schoolDesk.search(m,q)) || (m.name && m.name.toLowerCase().includes(q))
           || (m.email && m.email.toLowerCase().includes(q))
           || (qd && (m.phone || '').replace(/\D/g, '').includes(qd));
       });
@@ -3633,6 +3647,7 @@
             </div>
           </div>
           <section id="mrDetailAccess" aria-label="재학생 자격과 수료"></section>
+          <section id="schoolCard" aria-label="수업과 상담"></section>
           <div id="mrHistory" aria-label="수강 기간과 챌린지 참여 이력"></div>
           <div class="mh-st">
             <div class="${appList.length ? 'ok' : ''}"><b>${appList.length}</b><span>신청</span></div>
@@ -4008,7 +4023,7 @@
     let _students = null, _stuLoading = false;
     const completion = studentCompletions({client:sb, notify:toast, redraw(reset) {
       if (reset) stuLimit = 10;
-      roster.drawStudentCard();
+      if (roster.scope==='students') renderMemberList(); else roster.drawStudentCard();
       const dates = new Map([...document.querySelectorAll('[data-stu-until]')].map(el => [el.dataset.stuUntil, el.value]));
       renderStudents();
       document.querySelectorAll('[data-stu-until]').forEach(el => {
@@ -4038,6 +4053,7 @@
         return;
       }
       _students = data || [];
+      schoolDesk.invalidate();
       document.getElementById('stuMissing').hidden = true;
       document.getElementById('stuBody').hidden = false;
       renderStudents();
@@ -4051,7 +4067,8 @@
       const digits = roster.phoneQuery(q);
       const today = roster.today();
       const list = _students.filter(s => {
-        if (!completion.matches(s)) return false;
+        if (roster.pendingOnly() && s.status!=='pending') return false;
+        if (!roster.pendingOnly() && !completion.matches(s)) return false;
         if (!q) return true;
         return (digits && String(s.phone_norm || '').includes(digits)) || String(s.name || '').toLowerCase().includes(q);
       });
@@ -4466,6 +4483,7 @@
       }
       if (name !== 'rounds') window.MONCMissionSchedule.leaveUpload();
       paintAdminTab(button, false, focus);
+      if (name==='members' && !focus && roster.scope==='students') roster.jump('all');
       if (memberJump) {
         roster.jump(focus);
         rememberAdminView();
@@ -4478,11 +4496,6 @@
         if (sel && [...sel.options].some(o => o.value === focus)) {
           roster.clear(); document.getElementById('mSegFold').open = true; sel.value = focus; _mFilter = focus; selected.clear(); _mShown = M_PAGE; renderMemberList();
         }
-      }
-      // '오늘'의 재학생 승인 대기 → 회원 관리 탭의 '재학생 명단' 접이를 열고 그 자리로(2026-09-16)
-      if (name === 'members' && focus === 'students') {
-        const fold = document.getElementById('stuFold');
-        if (fold) { fold.open = true; fold.scrollIntoView({ block: 'start' }); }   // open 이 toggle 을 쏘아 loadStudents 가 돈다
       }
       if (name === 'waitlist' && focus === 'waiting') {
         const cb = document.getElementById('wlHideDone');

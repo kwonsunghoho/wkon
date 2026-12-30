@@ -69,7 +69,7 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
     const url=new URL(r.request().url()),file=url.pathname.slice(1);
     if(!url.href.startsWith(base)||file.includes('..'))return r.abort();
     if(file==='supabase-config.js')return r.fulfill({contentType:'text/javascript',body:`const session={user:{id:"${people[role]}"}};window.MONC={requireAdmin:async()=>({role:'admin',name:'${names[role]}',is_owner:${role===0}}),requireSession:async()=>session,getSession:async()=>session,requireConsent:async()=>true,getMyProfile:async()=>({name:'${names[role]}',role:'admin',is_owner:${role===0}}),sb:{rpc:window.localCall,from:()=>new Proxy(function(){},{get(t,k,r){if(k==='then')return ok=>ok({data:[],error:null});if(k==='maybeSingle')return async()=>({data:null,error:null});return r},apply(t,ctx){return ctx}}),auth:{onAuthStateChange(){}}}};`});
-    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio|media-storage|wonder-submission)\.js|operations[-\w]*\.(html|js|css)|admin-(?:ui|short|members|completion)\.(css|js)|nav\.(js|css)|monc-hub\.(js|css)|home-[\w-]+\.(js|css)|wonder-common\.js|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
+    if(!/^(admin\.html|(?:sojae-common|lecture-common|phone-check|review-rich|community-admin|community-study-delete|refund-details|round-gate|online-course-refunds|online-course-admin|challenge-curriculum-admin|challenge-mission-admin|scroll-keep|ba-audio|media-storage|wonder-submission)\.js|operations[-\w]*\.(html|js|css)|admin-(?:ui|short|members|completion|school)\.(css|js)|nav\.(js|css)|monc-hub\.(js|css)|home-[\w-]+\.(js|css)|wonder-common\.js|tokens.css|inapp.js|images\/[\w./-]+|fonts\/[\w./-]+)$/.test(file)||!fs.existsSync(file))return r.abort();
     await r.fulfill({path:path.resolve(file)});
    });
 
@@ -108,7 +108,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
     assert.equal(await p.locator('#group-office').count(),idx===3?0:1);
     if(idx!==0){
      await p.click('#group-home');
-     assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['스케줄','주간표 · 빈자리','상담 관리','업무 · 공지','오늘 업무',...(idx===3?['내 실적']:[])]);
+     assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['스케줄','주간표 · 빈자리','업무 · 공지','오늘 업무',...(idx===3?['내 실적']:[])]);
      await shot('group-home-'+label+w);
      if(idx===1){
       await p.click('#group-office');
@@ -129,7 +129,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
       }
       const panel=await p.locator('#staffPanel').boundingBox();
       assert.ok(panel.x>=0&&panel.x+panel.width<=w+1&&panel.y>=0&&panel.y+panel.height<=p.viewportSize().height);
-      if(k==='home')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['스케줄','주간표 · 빈자리','상담 관리','업무 · 공지','오늘 업무']);
+      if(k==='home')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['스케줄','주간표 · 빈자리','업무 · 공지','오늘 업무']);
       if(k==='office')assert.deepEqual(await p.locator('#staffPanel a:visible').allTextContents(),['운영 홈','매출 관리','인재 채용','직원 권한']);
       await shot('group-'+k+w);
       const fold=name=>p.locator('#staffPanel [data-fold="'+name+'"]');
@@ -224,8 +224,8 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    assert.equal(await p.locator('#calResults [href="#staff"]').count(),idx===0?1:0);
    assert.equal(await p.locator('#calResults a[href*="tab=today"]').count(),idx===3?0:1);
    assert.equal(await p.locator('#results-home a').count(),idx===3?6:7);
-   assert.equal(await p.locator('#results-classes [href$="#intake"]').count(),0);
-   assert.equal(await p.locator('#results-home [href$="#intake"]').count(),1);
+   assert.equal(await p.locator('#results-classes [href$="#intake"]').count(),1);
+   assert.equal(await p.locator('#results-home [href$="#intake"]').count(),0);
    const menu=await p.locator('#calResults section').evaluateAll(rows=>rows.map(row=>[row.querySelector('h3').innerText,[...row.querySelectorAll('a')].map(a=>[a.textContent,a.getAttribute('href')])]));
    const paths=menu.flatMap(([,links])=>links.map(([,url])=>url));
    assert.equal(new Set(paths).size,paths.length,'같은 메뉴 주소가 중복되었습니다.');
@@ -238,7 +238,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
     }
    }
    await p.fill('#calSearch','상담·등록');
-   assert.deepEqual(await p.locator('#calResults a:visible').allTextContents(),['상담 관리']);
+   assert.deepEqual(await p.locator('#calResults a:visible').allTextContents(),['상담·결제']);
    await p.fill('#calSearch','');
    assert.equal(await p.locator('#results-manage [data-route=questions]').count(),idx===3?0:1);
    assert.equal(await p.locator('#results-office a').count(),idx===3?0:idx===0?7:6);

@@ -98,3 +98,8 @@
 @media(max-width:400px){
 .sc{--space:12px}#scFilters{gap:4px}#scFilters button{padding:5px 6px}
 }
+
+/* 학생카드 안에서는 해당 회원의 수업과 상담만 노출한다. */
+body.in-student-card :is(#staffNav,.ac-top,.ac-intro,#ctTools,#hubNotices,#acUsage,#deskNav,.sc-controls,#scFilters,.sc>nav,.sc>header,.sc-labels,.sc-note){display:none!important}
+body.in-student-card{padding:0!important}
+body.in-student-card #academy{width:100%;max-width:100%;padding:12px;margin:0}

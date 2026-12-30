@@ -1,5 +1,7 @@
 // 수업과 학생을 다시 고르지 않도록 현재 탭에서만 선택과 검색 조건을 유지한다.
 window.MONC_STUDENTS=({api,box,esc,wrap,openWork,archive,assign})=>{
+ const card=window.frameElement?.studentCard;
+ let first=true;
  const ui={q:'',filter:'all',sort:'priority',waiting:false};
  const $=id=>box.querySelector('#'+id);
  const day=stamp=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(stamp));
@@ -36,7 +38,7 @@ window.MONC_STUDENTS=({api,box,esc,wrap,openWork,archive,assign})=>{
    if(['missing','rate','priority'].includes(ui.sort))ui.sort='name';
   }
   const options=booksOnly?choices.filter(([k])=>['activity','expiry','name'].includes(k)):choices;
-  box.innerHTML='<section class="sc'+(booksOnly?' books-only':'')+'" id="scRoot"><header><h2>학생 통합 관리</h2>'+button('refresh','<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>새로고침','sc-refresh')+'</header>'+
+  box.innerHTML='<section class="sc'+(booksOnly?' books-only':'')+'" id="scRoot"><header><h2>재학생 통합 관리</h2>'+button('refresh','<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>새로고침','sc-refresh')+'</header>'+
    (data.register?'<nav aria-label="학생 구분">'+button('active','수강생 <b>'+rows.length+'</b>',!w?'on':'')+button('waiting','반 미배정 <b>'+data.unplaced.length+'</b>',w?'on':'')+'</nav>':'')+
    '<div class="sc-controls"><label><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="scQuery" aria-label="학생 찾기" type="search" autocomplete="off" value="'+esc(ui.q)+'" placeholder="'+(w?'이름 또는 끝번호':'이름, 반'+(data.register?', 끝번호':''))+'"></label>'+
    (w?'':'<select id="scSort" aria-label="학생 정렬">'+options.map(([v,l])=>'<option value="'+v+'" '+(ui.sort===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')+'</div>'+
@@ -117,7 +119,24 @@ window.MONC_STUDENTS=({api,box,esc,wrap,openWork,archive,assign})=>{
   }
  }
  async function load(){
-  try{data=await api('student_center');render();}
+  try{
+   data=await api('student_center');
+   if(!card){render();return}
+   data.students=data.students.filter(s=>s.member===card.member);
+   data.unplaced=data.unplaced.filter(s=>s.member===card.member);
+   ui.waiting=!data.students.length&&!!data.unplaced.length;
+   expanded=data.students[0]?.classes[0]?.id||'';
+   if(!expanded&&!ui.waiting){box.innerHTML='<p class="sc-empty">배정 상태가 변경되었거나 열람 권한이 없습니다. 학생카드로 돌아가 다시 확인하세요.</p>';return}
+   render();
+   if(!first)return;
+   first=false;
+   const s=shown[0],c=s?.classes?.find(c=>c.id===card.enrollment);
+   if(ui.waiting&&card.action==='assign'){await click({target:box.querySelector('[data-sc=assign]')});return}
+   if(!c)return;
+   if(card.action==='book'&&c.book)await window.MONC_BOOK({api,esc,students:[{id:c.id}],enrollment:c.id});
+   if(card.action==='archive'&&c.archive)await archive(c,s.name);
+   if(card.action==='work'&&c.pending.some(t=>t.task===card.task))await openWork(card.task,c.id);
+  }
   catch(e){box.innerHTML='<p class="sc-empty">학생 목록을 열 수 없습니다. 담당 수업과 연결 상태를 확인해 주세요.</p>'+button('refresh','다시 시도');box.querySelector('[data-sc]').onclick=wrap(load);throw e;}
  }
  return {load};

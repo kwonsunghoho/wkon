@@ -298,6 +298,7 @@ const roster = (() => {
         otherSort=sort.value;
         sort.add(new Option('수강 종료순','expiry'),0);
         sort.value=studentSort;
+        if(!sort.value)sort.value='expiry';
       }else{
         studentSort=sort.value;
         sort.querySelector('[value=expiry]').remove();
@@ -307,7 +308,7 @@ const roster = (() => {
       studentTable=on;
     }
     root.classList.toggle('mr-expiry',on);
-    expiryBar.hidden=!on;
+    expiryBar.hidden=!on||schoolDesk.tab!=='all';
     if(!on)return list;
     if(!periods||api.studentError)periodFilter='all';
     const buckets={all:list.filter(m=>students.has(m.id)),ended:[],known:[],unknown:[]};
@@ -321,7 +322,7 @@ const roster = (() => {
       btn.setAttribute('aria-pressed',String(key===periodFilter));
       btn.querySelector('b').textContent=btn.disabled?'–':num(buckets[key].length);
     }
-    const result=buckets[periodFilter];
+    const result=schoolDesk.tab==='ended'?buckets.ended:schoolDesk.assigned?list:buckets[periodFilter];
     if(sort.value==='expiry')result.sort((a,b)=>{
       const x=period(a),y=period(b);
       return (x?.end||'9999-12-31').localeCompare(y?.end||'9999-12-31') ||
@@ -545,6 +546,7 @@ const roster = (() => {
 
   function clear() {
     periodFilter='all';
+    schoolDesk.reset();
     shortPrograms.clear();
     filter.value = '';
     api.scope = 'all';
@@ -691,6 +693,7 @@ const roster = (() => {
     $('mrNext').disabled = i < 0 || i === order.length - 1;
     drawHistory();
     drawStudentCard();
+    schoolDesk.card(members.find(m=>m.id===currentId));
     if ($('mrFacts')) {
       const facts = [];
       if (receipts.has(currentId)) facts.push('결제 이력 · ' + [...receipts.get(currentId)].join(', '));
@@ -774,18 +777,21 @@ const roster = (() => {
     $('mrStudents').textContent = !_students || api.studentError ? '–' : num(active.filter(m => students.has(m.id)).length);
     $('mrPaid').textContent = missing.length ? (api.finished && _actReady && (api.creditsLoaded || api.creditError) ? '확인 필요' : '–') : num(active.filter(m => receipts.has(m.id)).length);
     $('mrArchive').textContent = num(arcN);
-    const pending = _students?.filter(s => s.status === 'pending').length;
-    $('mrPending').textContent = pending ? '대기 ' + num(pending) : '';
-    $('mrPending').parentElement.setAttribute('aria-label',pending ? '재학생 관리, 승인 대기 '+num(pending)+'명' : '재학생 관리');
+    schoolDesk.update(scope==='students',active,students,period,!!periods);
+    $('search').placeholder=scope==='students'?'이름, 반, 전화번호 검색':'이름, 전화번호, 이메일 검색';
     all('[data-scope]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === scope));
     all('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === (board ? 'board' : 'table')));
     if (scope === 'short') list = list.filter(m=>shortPrograms.filtered(m.id).length);
-    if (scope === 'students') list = list.filter(m => students.has(m.id)||(!board&&period(m)?.state==='ended'));
+    if (scope === 'students') {
+      list=list.filter(m=>schoolDesk.assigned?schoolDesk.has(m.id):students.has(m.id)||(!board&&period(m)?.state==='ended'));
+      list=schoolDesk.filter(list);
+    }
     if (scope === 'paid') list = list.filter(m => receipts.has(m.id));
     if (_loadErr['회원']) list = [];
     list=periodList(list,scope==='students'&&!board);
     if ($('mrSort').value === 'name') list.sort((a,b) => (a.name || '힣').localeCompare(b.name || '힣','ko'));
     if ($('mrSort').value === 'seen') list.sort((a,b) => seenOf.get(b.id) - seenOf.get(a.id));
+    schoolDesk.order(list);
     visibleIds = list.map(m => m.id);
     const visible = new Set(visibleIds);
     for (const id of selected) if (!visible.has(id)) selected.delete(id);
@@ -828,7 +834,7 @@ const roster = (() => {
       const contact = '<span class="mr-contact">' + phone + '<small title="' + email + '">' + email + '</small></span>';
       const body = board
         ? who + badges + (scope==='short'?'<span class="mr-task">'+shortPrograms.cell(m.id)+'</span>':'') + '<span class="mr-task">' + (lane === 0 ? status + (cohort?' · ':'') : '') + cohort + (lane === 2 ? ' · 제출 0건' : '') + '</span>' + contact + '<span class="mr-time">'+when+'</span>'
-        : who + contact + badges + '<span class="mr-class">'+(scope==='short'?shortPrograms.cell(m.id):cohort)+'</span><span class="mr-pay">'+status+'</span>'
+        : who + contact + badges + '<span class="mr-class">'+(scope==='short'?shortPrograms.cell(m.id):scope==='students'?schoolDesk.label(m):cohort)+'</span><span class="mr-pay">'+status+'</span>'
           + '<span class="mr-stat"><span class="mr-sr">제출 </span>'+(subs && (!filter.value || progress) ? num(count) : '–')+'</span>'
           + '<span class="mr-stat"><span class="mr-sr">답변 </span>'+(answers ? num(_ansCount.get(m.id)||0) : '–')+'</span>'
           + '<span class="mr-stat"><span class="mr-sr">크레딧 </span>'+(api.creditsLoaded ? num(_credBal.get(m.id)||0) : '–')+'</span>'
@@ -882,9 +888,22 @@ const roster = (() => {
     }
   });
   $('mrSort').onchange = () => mReset();
-  $('mrReset').onclick = () => { clear(); mReset(); };
+  function switchSchool(key){
+    periodFilter=key==='ended'?'ended':'all';
+    board=false;
+    schoolDesk.select(key);
+    mReset();
+  }
+  $('schoolTabs').onclick=e=>{
+    const key=e.target.closest('[data-school]')?.dataset.school;
+    if(key){switchSchool(key);rememberAdminView()}
+  };
+  $('stuFold').addEventListener('toggle',()=>{
+    if(!$('stuFold').open&&schoolDesk.pendingOnly())switchSchool('all');
+  });
+  $('mrReset').onclick = () => { const school=api.scope==='students'; clear(); if(school)api.scope='students';mReset(); };
   // 관리 도구는 하나씩 열고, 적용한 검색 조건은 도구를 바꿔도 유지한다.
-  const panels = all('.mr-options [data-fold]').map(b => $(b.dataset.fold));
+  const panels = all('.mr-options [data-fold],#schoolHead [data-fold]').map(b => $(b.dataset.fold));
   function closePanels(except) {
     for (const panel of panels) if (panel !== except) panel.open = false;
   }
@@ -910,6 +929,7 @@ const roster = (() => {
   });
   all('[data-view]').forEach(b => b.onclick = () => {
     board = b.dataset.view === 'board';
+    if(board&&api.scope==='students'){schoolDesk.select('all');periodFilter='all'}
     renderMemberList();
   });
   root.addEventListener('click', e => {
@@ -931,22 +951,25 @@ const roster = (() => {
     if (b.dataset.jump != null) $('mrLane'+b.dataset.jump).scrollIntoView({block:'start'});
   });
   // 메뉴에서 지정한 회원 구분과 보기 방식만 방문 기록에 남긴다.
-  function snapshot(){return {scope:api.scope,board,approval:$('stuFold').open};}
+  function snapshot(){return {scope:api.scope,board,school:schoolDesk.tab,approval:$('stuFold').open};}
   function restore(view){
     if(!['all','students','short','paid'].includes(view.scope))return;
     if(api.scope!==view.scope||board!==view.board){
       api.scope=view.scope;board=!!view.board;mReset();
     }
-    $('stuFold').open=!!view.approval;
+    if(view.scope==='students'&&!board)switchSchool(view.school||'all');
+    $('stuFold').open=view.scope==='students'&&!!view.approval;
   }
   function jump(focus){
     closePanels();
-    if(focus!=='board')clear();
+    if(focus!=='board'||api.scope==='students')clear();
     if(focus==='short'||focus==='programs')api.scope='short';
-    if(focus==='enrolled')api.scope='students';
+    if(focus==='enrolled'||focus==='students'){
+      api.scope='students';switchSchool(focus==='students'?'pending':'all');return;
+    }
     if(focus==='paid')api.scope='paid';
     board=focus==='board';mReset();
     if(focus==='programs')$('spManage').click();
   }
-  return Object.assign(api, {snapshot,restore,jump,today, loadPeriods,syncEnd,phoneQuery, load, reloadProgress:async()=>{try{await loadProgress();}catch{progress=null;}}, indexFiles, submissionTotal, clear, open, close, render, position, drawStudentCard, refreshDetail, resetPages:() => {limits = [];}});
+  return Object.assign(api, {snapshot,restore,jump,today,pendingOnly:schoolDesk.pendingOnly, loadPeriods,syncEnd,phoneQuery, load, reloadProgress:async()=>{try{await loadProgress();}catch{progress=null;}}, indexFiles, submissionTotal, clear, open, close, render, position, drawStudentCard, refreshDetail, resetPages:() => {limits = [];}});
 })();

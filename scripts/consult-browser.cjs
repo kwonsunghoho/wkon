@@ -82,7 +82,7 @@ async function main(){
    await click('#group-home');await show('#staffPanel a[href$="#intake"]');
    if(out)await p.screenshot({path:path.join(out,'menu'+width+'.png'),animations:'disabled'});
    await click('#staffPanel a[href$="#intake"]');await show('.cs-person');await show('#group-home[aria-current=page]');
-   assert.match(await p.title(),/상담 관리/);
+   assert.match(await p.title(),/상담·결제/);
    await p.goBack();await show('#calHome .panel .entry');
   }
   await p.goto(base+'academy-desk.html#intake');await show('.cs-person');await show('#staffNav');

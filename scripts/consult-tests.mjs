@@ -1,10 +1,14 @@
+import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {consultations} from './consult-db.mjs';
 
 async function test(){
- const {save,list,detail,db,run,post,op,staff,student,course_id,at}=await consultations();
+ const {ac,save,list,detail,db,run,post,op,staff,student,course_id,at}=await consultations();
  try{
+  for(const file of ['20261226072055_monc_student_center.sql','20261230122420_monc_student_workspace.sql']){
+   await db.exec((await readFile('supabase/migrations/'+file,'utf8')).replaceAll('now()','public.class_now()'));
+  }
   const entry={name:'문하늘',phone:'010-0000-1133',likelihood:'high',next:'2027-05-06T17:30',assigned:staff[2],note:'체험 수업 문의',request_id:randomUUID()};
   await assert.rejects(save(student,entry),/forbidden/);
   await assert.rejects(save(3,{name:'   '}),/consult_invalid/);
@@ -72,6 +76,10 @@ async function test(){
   const payer=randomUUID();
   await run("insert into public.members(id,name,role,agreed_at) values($1,'문하늘','member',now())",payer);
   await post(2,'assign',{id,revision:2,member_id:payer,course_id});
+  const linked=async(i,card_member)=>(await list(i,{filter:'all',card_member})).cases.map(c=>c.id);
+  assert.deepEqual(await linked(0,payer),[id]);
+  assert.deepEqual(await linked(0,randomUUID()),[]);
+  assert.deepEqual(await linked(2,payer),[]);
   const sales=async i=>(await op(i,'work_sales_month',{day:'2027-05-01'})).net;
   const amount=1520000,priorNet=await sales(3);
   await post(2,'paid',{id,revision:3,amount,paid_on:'2027-05-06',receipt:'LOCAL-TEST-010'});
@@ -86,6 +94,9 @@ async function test(){
   assert.ok(!JSON.stringify(await list(2)).includes('기존 문의'));
   await assert.rejects(detail(2,old.id),/forbidden/);
   await assert.rejects(save(2,{name:'취소'}),/forbidden/);
+  await at('2027-05-21 15:00');
+  assert.ok((await ac(0,'student_center',{})).students.some(s=>s.member===student));
+  assert.ok((await ac(3,'student_center',{})).students.every(s=>!s.member));
   await assert.rejects(db.transaction(async tx=>{await tx.exec('set local role authenticated;select * from academy_private.consult_notes')}),/permission denied/);
   console.log('상담 이력·예약·기존 건·역할·동시 수정·중복 방지·실적·환불 검증 통과');
  } finally{await db.close()}

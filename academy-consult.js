@@ -46,7 +46,7 @@ window.MONC_CONSULT=({box,btn,esc,choices,wrap,save,apiCall,today,channels,roles
   const f=filters.filter, pages=filters.offset||s.cases.length>50;
   const tabs=[['open','진행 중'],...(s.consult?[['scheduled','예약']]:[]),['all','전체']];
   box.innerHTML=`<section class="cs">
-   <header class="ct-head"><h2>상담 관리</h2>${s.consult?btn('＋ 새 상담','inquiry','',true):''}</header>
+   <header class="ct-head"><h2>${window.frameElement?.studentCard?'연결된 상담·결제':'상담·결제'}</h2>${s.consult&&!window.frameElement?.studentCard?btn('＋ 새 상담','inquiry','',true):''}</header>
    <div class="cs-controls">
     <div class="cs-tabs" role="group" aria-label="상담 목록">${tabs.map(([k,t])=>`<button type="button" data-scope="${k}" aria-pressed="${k===f}">${t}</button>`).join('')}</div>
     <form id="ctSearch" role="search" autocomplete="off">

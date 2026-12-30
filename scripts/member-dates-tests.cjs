@@ -20,7 +20,11 @@ module.exports=async function test(b,w,open,tag){
    if(tag)await p.screenshot({path:tag+'/'+name+w+'.png',animations:'disabled'});
   };
   const click=sel=>p.click(sel);
-  const select=key=>click('[data-period='+key+']');
+  const select=async key=>{
+   if(key==='ended')return click('[data-school=ended]');
+   if(!await p.isVisible('#mrExpiryBar'))await click('[data-school=all]');
+   await click('[data-period='+key+']');
+  };
   const row=i=>'[data-edit-date=x'+i+']';
   const ids=()=>p.evaluate(()=>[...visibleIds]);
   const save=async()=>{

@@ -21,9 +21,9 @@ module.exports=async function test(b,w,open,tag) {
   assert.equal(await p.innerText('#group-classes'),'재학생 관리');
   assert.equal(await p.innerText('#group-members'),'회원 관리');
   await p.click('#group-classes');
-  await p.waitForSelector('#staffPanel a[href$="academy-desk.html#students"]');
+  await p.waitForSelector('#staffPanel [data-route="members/enrolled"]');
   await p.keyboard.press('Escape');
-  await p.click('#layout [data-scope=students]');
+  await p.click('[data-school=all]');
   await p.waitForSelector(row(0));
   assert.equal(await p.innerText('#mrStudents'),'2');
   assert.equal(await p.innerText(row(0)),'재학생 해제');
@@ -47,7 +47,7 @@ module.exports=async function test(b,w,open,tag) {
   await p.waitForSelector(row(0),{state:'detached'});
   assert.equal(await p.innerText('#mrStudents'),'1');
   assert.deepEqual(await p.evaluate(()=>[__accessTest.academy_students.length,__accessTest.academy_students[0].valid_until,__accessTest.academy_students[0].memo]),[6,null,'이전 메모']);
-  await p.click('#layout [data-scope=all]');
+  await p.click('#group-members');await p.click('#staffPanel [data-route="members/all"]');
   await p.waitForSelector(row(0));
   assert.equal(await p.innerText(row(0)),'재학생 등록');
   await shot('all');
@@ -59,6 +59,7 @@ module.exports=async function test(b,w,open,tag) {
   await p.fill('#mrAccessUntil',await p.evaluate(()=>window.firstEnd));await save();
   await p.waitForSelector(row(0)+'.is-active');
   assert.equal(await p.innerText('#mrStudents'),'2');
+  await p.click('#group-classes');await p.click('#staffPanel [data-route="members/enrolled"]');
   await p.click('[data-fold=stuFold]');
   await p.selectOption('#stuCompletionFilter','complete');
   await p.waitForSelector('#stuList .sc-done');
@@ -66,6 +67,7 @@ module.exports=async function test(b,w,open,tag) {
   assert(!await p.evaluate(()=>calls.some(([key,action])=>key==='admin_student_completions' && action!=='list')));
   await p.selectOption('#stuCompletionFilter','all');
   await p.click('[data-fold=stuFold]');
+  await p.click('#group-members');await p.click('#staffPanel [data-route="members/all"]');
   assert.equal(await p.innerText(row(1)),'재학생 승인');
   await p.click('#mlist .minfo[data-id=x1]');await p.click('#mrDetailAccess button');
   await save();await p.waitForSelector('#mrDetailAccess .is-active');await p.click('#mrClose');
@@ -79,7 +81,7 @@ module.exports=async function test(b,w,open,tag) {
    window.__periods.x5={end:'2027-06-12',state:'upcoming'};
    return loadStudents();
   });
-  await p.click('#layout [data-scope=students]');
+  await p.click('#group-classes');await p.click('#staffPanel [data-route="members/enrolled"]');
   const order=()=>p.evaluate(()=>[...visibleIds]);
   assert.deepEqual(await order(),['x2','x0','x3','x5','x1']);
   await p.selectOption('#mrSort','name');await p.selectOption('#mrSort','expiry');
@@ -93,7 +95,7 @@ module.exports=async function test(b,w,open,tag) {
   await p.click('#mrEndSelected');assert(await p.isDisabled('#mrEndSave'));
   await shot('warning');
   await p.check('#mrEndAck');assert(await p.isEnabled('#mrEndSave'));await p.click('#mrEndCancel');
-  await p.click('[data-period=ended]');assert.deepEqual(await order(),['x2','x0']);
+  await p.click('[data-school=ended]');assert.deepEqual(await order(),['x2','x0']);
   assert.equal(await p.locator('.mchk:checked').count(),0);
   await p.check('#selAll');
   if(w<701)await p.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
@@ -112,9 +114,9 @@ module.exports=async function test(b,w,open,tag) {
   await p.check('#selAll');await p.click('#mrEndSelected');await p.click('#mrEndSave');
   await p.waitForSelector('#mrEndDialog',{state:'hidden'});
   await p.waitForFunction(()=>document.querySelector('#mrStudents').textContent==='3');
-  await p.click('[data-period=all]');assert.deepEqual(await order(),['x3','x5','x1']);
+  await p.click('[data-school=all]');assert.deepEqual(await order(),['x3','x5','x1']);
   assert.equal(await other(),before);
-  await p.click('#layout [data-scope=all]');
+  await p.click('#group-members');await p.click('#staffPanel [data-route="members/all"]');
   await p.click(row(3));
   await p.evaluate(()=>__accessTest.academy_students[3].valid_until='2099-02-02');
   await p.click('#mrAccessSave');await p.waitForSelector('#mrAccessError:not(:empty)');

@@ -487,3 +487,80 @@ html:has(:is(#mrEndDialog,#mrDateDialog)[open]){overflow:hidden}
  #layout.mr-expiry #mBulkWrap:has(#mrDateSelected:not([hidden])) :is(#mrEndSelected,#mrDateSelected){padding:7px 6px;font-size:13px;min-height:44px;white-space:nowrap}
  #layout.mr-expiry #mBulkWrap:has(#mrDateSelected:not([hidden])) #selCount{font-size:12px}
 }
+
+/* 재학생 명단과 학교 업무는 같은 상세 카드와 선택 상태를 사용한다. */
+body.show-school #main:has(#panel-members.active) #opsSections [data-section=members],
+#layout.mr-school :is(.mr-head,.mr-options,#mFilterField),
+#layout.school-pending :is(.mr-tools,.mr-controls,#mBulkWrap,#mrHint,#mrColumns,#mlist,#mMore,#stuRegister,#stuCompletionFilter,#mrExpiryBar,#mrLanes,#mSegFold,#mrRoundClear),
+#layout.school-pending #stuFold>summary,#layout.school-pending [data-fold=stuFold]{display:none!important}
+#layout .mr-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+#layout.mr-school .mr-views{position:static}
+#layout.mr-school .mr-tools{grid-template-columns:minmax(0,1fr) auto auto}
+#layout.mr-school #mrExpiryBar{grid-template-columns:repeat(3,minmax(0,1fr))}
+#layout.school-pending #stuBody .sc-tools{grid-template-columns:1fr}
+#schoolHead .school-title,#schoolCard .school-card-top,#schoolTool>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#schoolHead .school-title,#schoolTool>div{justify-content:space-between}
+#schoolShortcut:not([hidden]){display:inline-flex;align-items:center;min-height:44px;margin-bottom:10px;font-weight:650;color:#1d4274}
+#schoolHead h1{margin:0;color:#172f50;font-size:clamp(22px,2vw,28px);font-weight:780;letter-spacing:-.045em}
+#schoolHead :is(button,select),#schoolCard button,#schoolTool button{font:inherit;font-size:14px;letter-spacing:-.025em;font-weight:650;background:white;border:1px solid #ccd9ea;min-height:44px;color:#1d4274;border-radius:10px;padding:8px 13px;cursor:pointer;box-shadow:0 2px 4px #1234660b}
+#schoolHead :is(button,select):hover,#schoolCard button:hover,#schoolTool button:hover{border-color:#6b90bf;background:#f4f8ff}
+#schoolHead button:disabled{opacity:.6;cursor:default}
+#schoolTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0}
+#schoolTabs button{display:flex;align-items:center;justify-content:space-between;font-size:16px;min-height:62px;padding:10px 18px;border-radius:12px;gap:5px}
+#schoolTabs b{font-size:20px;color:#2e5c91;font-weight:730}
+#schoolTabs [aria-pressed=true]{background:#1b3a6b;color:white;border-color:#163762;box-shadow:0 4px 9px #16376230}
+#schoolTabs [aria-pressed=true] b{color:#fff}
+#schoolTabs [data-school=pending]:not([aria-pressed=true]) b{color:#ab4e13}
+#schoolHead .school-title{gap:6px}
+#schoolHead #schoolReload{margin-left:auto;padding:4px;width:40px;display:grid;place-items:center}
+#schoolHead #schoolTabs [aria-pressed=true]:hover{background:#1b3a6b;color:white}
+#layout.mr-school .mr-class{white-space:normal;overflow-wrap:anywhere}
+#layout.mr-school .mr-tools:has(#schoolStatus:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(145px,18%) auto auto}
+#layout.mr-school .mr-tools #schoolStatus{min-width:0;width:100%}
+#schoolInfo{color:#425b78;line-height:1.55;font-size:14px;margin-bottom:12px}
+#schoolInfo:empty,#schoolCard:empty{display:none}
+#layout.mr-school .mr-class small{display:block;font-size:12px;line-height:1.5;color:#376098}
+#schoolCard{margin:0 20px 18px;line-height:1.5}
+#schoolCard .school-card-top>strong{margin-right:auto;font-size:16px}
+#schoolCard button{padding-inline:12px;background:#f4f8ff}
+#schoolCard .school-course{padding-top:12px;margin-top:10px;border-top:1px solid #e1e7ef}
+#schoolCard .school-course button{margin:6px 6px 0 0;overflow-wrap:anywhere;max-width:100%}
+#schoolCard :is(small,p,summary){display:block;font-size:13px;color:#506887;margin:4px 0}
+#schoolCard summary{cursor:pointer;color:#1b4d87;display:list-item;padding:8px 0}
+#schoolTool{width:min(1200px,100vw);height:min(95dvh,1100px);max-width:100vw;max-height:100dvh;padding:0;margin:auto;border:none;border-radius:16px;overflow:hidden;color:#193454}
+#schoolTool[open]{display:flex;flex-direction:column}
+#schoolTool::backdrop{background:#12233e88}
+#schoolTool>div{padding:8px 16px;border-bottom:1px solid #dce5f0;flex-wrap:nowrap}
+#schoolTool strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#schoolTool button{flex:none}
+#schoolTool iframe{display:block;flex:1;width:100%;border:0;min-height:0}
+@container members (max-width:900px){
+ #schoolTabs{gap:6px}
+ #schoolTabs button{padding:8px 3px;flex-direction:column;justify-content:center;font-size:14px;gap:2px}
+ #schoolTabs b{font-size:16px}
+}
+@container members (max-width:720px){
+ #layout .mr-scopes{grid-template-columns:repeat(3,1fr)}
+ #layout .mr-options button{justify-content:center;padding:4px;gap:3px;font-size:13px}
+ #layout .mr-options button svg,#layout .mr-options button:after{display:none}
+ #layout .mr-options #mrArchive{margin:0}
+ #layout.mr-school .mr-controls{flex-wrap:wrap;gap:8px}
+ #layout.mr-school .mr-tools{grid-template-columns:minmax(0,1fr) auto}
+ #layout.mr-school .mr-tools:has(#schoolStatus:not([hidden])){grid-template-columns:minmax(0,1fr) auto auto}
+ #layout.mr-school .mr-tools .ad-srch{grid-column:1/-1}
+ #schoolTabs{margin:12px 0;gap:4px}
+ #schoolTabs button{font-size:13px;padding:6px 0;letter-spacing:-.045em}
+ #schoolHead .school-title button{font-size:13px;padding-inline:8px}
+}
+@container members (max-width:392px){
+ #schoolTabs{grid-template-columns:repeat(6,1fr);gap:6px}
+ #schoolTabs button{grid-column:span 2;flex-direction:row;min-height:46px}
+ #schoolTabs button:nth-last-child(-n+2){grid-column:span 3}
+ #schoolHead h1{font-size:clamp(16px,5.15vw,20px)}
+ #schoolHead .school-title button{padding-inline:5px;font-size:12px}
+}
+@media(max-width:720px){
+ #schoolCard{margin:0 14px 14px}
+ #schoolTool{height:100dvh;border-radius:0}
+ #schoolTool>div{padding:6px 10px}
+}

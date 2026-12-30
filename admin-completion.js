@@ -105,5 +105,5 @@ function studentCompletions({client, redraw, notify}) {
     }
     redraw();
   };
-  return {load, matches, controls, card, open};
+  return {load, matches, controls, card, open, available:()=>!failed};
 }

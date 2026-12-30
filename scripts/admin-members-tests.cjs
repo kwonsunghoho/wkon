@@ -125,6 +125,7 @@ if(b.p_action==='access')Object.assign(data,{staff_admin:schedule,courses:['원�
 else if(b.p_action==='bootstrap')data={allowed:true,management:true,plan_class:true,register:true,teacher:true,schedule:true,me:'m1',staff:[{id:'m1',name:'박선생'}]};
 else data={items:[],days:[],staff:[]};
 }
+if(k==='academy_api'&&window.__schoolTest)return {data:window.__schoolTest(b.p_action,b.p),error:null};
 if(k==='academy_api')data=b.p_action==='bootstrap'?{teacher:true,plan_class:true,register:true,courses:[],enrollments:[],staff:[]}:Object.assign([],{items:[]});
 if(k==='wonder_api')data=b.p_action==='home'?{admin:true,desks:[prog],programs:[prog]}:b.p_action==='desk'?{program:prog,rows:[],groups:[],staff:[],judges:[],applications:[],teachers:[]}:[];
 return {data,error:null};
@@ -160,10 +161,10 @@ async function favorites(b,w){
   const key=await p.evaluate(async()=>'monc:staff:shortcut:'+(await MONC.getSession()).user.id);
   await p.evaluate(k=>localStorage.setItem(k,'members/enrolled'),key);
   await p.reload();await show.waitFor();
-  assert.equal(await top.innerText(),'재학생');
+  assert.equal(await top.innerText(),'재학생 통합 관리');
   await p.click('#group-members');
   for(const name of ['결제 이력','단기 수강생'])await pin(name).click();
-  assert.equal(await p.locator('#staffPanel [data-pin][aria-pressed=true]').count(),3);
+  assert.equal(await p.locator('#staffPanel [data-pin][aria-pressed=true]').count(),2);
   await snap('panel');
   await show.click();
   assert.equal(await list.locator('a').count(),3);
@@ -184,7 +185,7 @@ async function favorites(b,w){
   await show.click();
   assert.deepEqual(await list.locator('a').evaluateAll(nodes=>nodes.map(a=>a.dataset.route||a.getAttribute('href'))),['members/paid','members/enrolled','operations.html#today']);
   await list.locator('[data-route="members/enrolled"]').click();
-  await p.waitForSelector('#layout [data-scope=students][aria-pressed=true]');
+  await p.waitForSelector('#layout [data-school=all][aria-pressed=true]');
   await top.click();await p.waitForSelector('#layout [data-scope=paid][aria-pressed=true]');
   await p.click('#staffNav [data-cal=all]');await p.fill('#calSearch','영상 업로드');
   await p.waitForSelector('#calResults a[data-route="rounds/upload"]');await p.keyboard.press('Escape');
@@ -244,11 +245,11 @@ async function movedMenus(b,w){
    if(fold){
     const distinct=await item.evaluate(a=>{
      const toggle=a.closest('.staff-fold').querySelector('[data-fold]');
-     return getComputedStyle(toggle,'::after').content.includes('접기')&&
+     return toggle.getAttribute('aria-expanded')==='true'&&toggle.getAttribute('aria-controls')===a.closest('.staff-fold>div').id&&
       Number(getComputedStyle(toggle).fontWeight)>Number(getComputedStyle(a).fontWeight)&&
-      a.querySelector('svg').getBoundingClientRect().width>0;
+      toggle.querySelector('svg').getBoundingClientRect().width>0&&a.nextElementSibling.matches('[data-pin]');
     });
-    assert(distinct,w+'px '+route+' 묶음 제목과 이동 화살표 구분');
+    assert(distinct,w+'px '+route+' 묶음 제목·펼침 표시와 바로가기 구분');
    }
    await item.click();
    await p.waitForSelector('#panel-'+route.split('/')[0]+'.active');
@@ -303,11 +304,16 @@ async function deskWidths(b){
   assert.equal((await p.locator('#main').boundingBox()).width,1152);
  }finally{await p.close()}
 }
+const selectScope=p=>async s=>{
+ if(s==='students'){await p.click('#group-classes');await p.click('#staffPanel [data-route="members/enrolled"]');return;}
+ if(await p.isVisible('#schoolHead')){await p.click('#group-members');await p.click('#staffPanel [data-route="members/all"]');}
+ await p.click('[data-scope='+s+']');
+};
 async function run(b,w){
 const p=await open(b,w);p.setDefaultTimeout(5000);
 const ids=()=>p.evaluate(()=>[...visibleIds].sort());
 const view=v=>p.click('[data-view='+v+']');
-const scope=s=>p.click('[data-scope='+s+']');
+const scope=selectScope(p);
 await p.waitForSelector('body.authed #staffNav .staff-member');
 assert.equal(await p.locator('#tabs aside:visible,#tabs .dock:visible,#tabs .phone:visible').count(),0);
 assert.deepEqual(await p.locator('#staffNav nav [data-cal]').allTextContents(),['일정·업무','프로그램','재학생 관리','회원 관리','운영','사이트']);
@@ -338,13 +344,13 @@ assert.equal(await p.locator('.mitem').count(),100);
 await snap('A');
 if(w===375||w===1280){
  const jump=async focus=>{
-  await p.click('#group-members');
+  await p.click(focus==='enrolled'?'#group-classes':'#group-members');
   const target=p.locator('#staffPanel [data-route="members/'+focus+'"]');
   if(!await target.isVisible())await p.click('#staffPanel [data-fold="관리 도구"]');
   await target.click();
  };
  for(const [focus,target] of [['enrolled','students'],['paid','paid'],['short','short']]){
-  await jump(focus);await p.waitForSelector('#layout [data-scope='+target+'][aria-pressed=true]');
+  await jump(focus);await p.waitForSelector(target==='students'?'#schoolHead':'#layout [data-scope='+target+'][aria-pressed=true]');
  }
  await jump('board');await p.waitForSelector('#layout [data-view=board][aria-pressed=true]');
  await p.goBack();await p.waitForSelector('#layout [data-view=table][aria-pressed=true]');
@@ -474,6 +480,7 @@ assert(!await p.isVisible('#mrRound'));assert(await p.isVisible('#mSegOn'));
 await p.click('#mrReset');
 await scope('archive');assert.deepEqual(await ids(),['x125']);await p.check('#selAll');assert(await p.isVisible('#bulkUnarchive'));
 await scope('all');assert.equal(await p.evaluate(()=>selected.size),0);
+await scope('students');
 await p.click('[data-fold=stuFold]');await p.waitForSelector('[data-stu-del]');await snap('approval');
 assert(await p.evaluate(()=>stuList.clientHeight===stuList.scrollHeight && stuBody.clientWidth===stuBody.scrollWidth));
 if(tag)await p.locator('#stuFold').screenshot({path:tag+'/'+w+'-approval-panel.png',style:'.ops .dock,.ops .phone{visibility:hidden!important}'});
@@ -488,7 +495,7 @@ await p.fill('#stuSearch','no-match-4828');assert.equal(await p.locator('.stu-ro
 await p.fill('#stuSearch','4828');assert.equal(await p.locator('.stu-row').count(),1);
 await p.fill('#stuSearch','');
 await p.evaluate(()=>{_students=window.savedStudents;renderStudents()});
-await p.click('[data-fold=stuFold]');
+await p.click('[data-fold=stuFold]');await scope('all');
 await p.click('.minfo[data-id=x0]');await p.waitForSelector('#fName',{state:'attached'});await snap('detail');
 assert(!await p.locator('#detail').innerText().then(t=>t.includes('undefined')));
 if(w<820){await p.click('#mrSwitch');await snap('rail')}
@@ -515,9 +522,10 @@ await p.click('#mrPrev');await p.waitForFunction(()=>document.querySelector('#fN
 await p.keyboard.press('Escape');assert(!await p.isVisible('#mrDrawer'));
 await p.selectOption('#mrSort','name');await p.fill('#search','가짜회원');assert(await p.isDisabled('#selAll'));await p.click('#mrReset');
 
+await scope('students');
 await p.click('[data-fold=stuFold]');await p.click('[data-stu-ok]');
 await p.waitForFunction(()=>document.querySelector('#mrStudents').textContent==='3');
-await p.click('[data-fold=stuFold]');
+await p.click('[data-fold=stuFold]');await scope('all');
 await p.click('.minfo[data-id=x1]');await p.waitForSelector('#fName',{state:'attached'});
 await p.click('#appsInDetail [data-appfield=paid]');
 await p.waitForFunction(()=>document.querySelector('#mrPaid').textContent==='9');
@@ -555,6 +563,7 @@ assert.deepEqual(errors,[]);await p.close();console.log(w,'passed');
 }
 async function extended(b,w){
 const p=await open(b,w);p.setDefaultTimeout(5000);
+const scope=selectScope(p);
 const ids=()=>p.evaluate(()=>[...visibleIds].sort());
 await p.evaluate(()=>document.querySelector('.tabbtn[data-tab="members"]').click());
 await p.waitForFunction(()=>roster.finished&&tierReady());
@@ -578,11 +587,12 @@ await p.selectOption('#mrSegmentPick','new-member_segments');await p.click('#mrS
 assert.equal((await ids()).length,125);await p.click('#mrReset');console.log(w,'segments ok');
 await p.click('[data-fold=mrCohortFold]');await p.fill('#cohortName','가상 3기');await p.click('#addCohortBtn');await p.waitForFunction(()=>cohorts.length===3);
 await p.click('[data-fold=mrCohortFold]');
+await scope('students');
 await p.click('[data-fold=stuFold]');await p.fill('#stuPaste','가상 010-0000-4834');await p.fill('#stuUntil','2099-12-31');await p.click('#stuAdd');
 await p.waitForFunction(()=>_students.length===7);
 await p.click('[data-stu-del="01000004834"]');await p.waitForFunction(()=>_students.length===6);
 await p.click('[data-stu-del="01000004828"]');await p.waitForFunction(()=>_students.length===5);
-await p.click('[data-fold=stuFold]');console.log(w,'cohort, student add remove reject ok');
+await p.click('[data-fold=stuFold]');await scope('all');console.log(w,'cohort, student add remove reject ok');
 await p.click('.minfo[data-id=x1]');
 await p.click('[data-appfield=free]');await p.waitForFunction(()=>_apps.some(a=>a.member_id==='x1'&&a.payment_status==='free'));
 await p.click('[data-appfield=free]');await p.click('[data-appfield=paid]');await p.click('[data-appfield=refunded]');await p.waitForFunction(()=>_apps.some(a=>a.member_id==='x1'&&a.refunded));
@@ -602,6 +612,11 @@ assert.deepEqual(errors,[]);await p.close();console.log(w,'credits ok')
  if(tag)fs.mkdirSync(tag,{recursive:true});
  const b=await chromium.launch({headless:true,channel:process.argv[3]||undefined});
  try{
+  if(process.env.MONC_SCHOOL_ONLY){
+   const test=require('./student-workspace-tests.cjs');
+   for(const w of [375,1280,768,320])await test(b,w,open,tag);
+   assert.deepEqual(errors,[]);return;
+  }
   if(process.env.MONC_CARD_ONLY){
    const test=require('./member-card-tests.cjs');
    for(const w of [375,1280,768,320])await test(b,w,open,tag);

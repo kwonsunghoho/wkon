@@ -37,7 +37,6 @@ window.StaffNav=(()=>{
   const groups=[
    ['home',d.schedule?'일정·업무':'업무',d.schedule?0:2,[
     ...(d.schedule===true?[['스케줄',ops('calendar'),null,'월간 일정'],['주간표 · 빈자리',ops('schedule'),null,'일정 편집']]:[]),
-    ...(hasIntake(d)?[['상담 관리',school+'intake',null,'상담·등록 상담 예약 문의 접수 반 배정 결제 확인']]:[]),
     ...(d.work?[['업무 · 공지',ops('work'),null,'내 업무']]:[]),
     ['오늘 업무',ops('today'),null,'검수 미제출'],
     ...(d.work&&!teamSales(d)?[['내 실적',ops('sales'),null,'개인 매출']]:[]),
@@ -45,15 +44,16 @@ window.StaffNav=(()=>{
    ]],
    ['programs','프로그램',12,[]],
    ['classes','재학생 관리',1,[
-    ...(d.teacher||d.register?[['학생 통합 관리',school+'students',null,'학생 찾기 수강생 만료 미배정 제출률 로그북']]:[]),
+    ...(manager?manager.links.classes:d.teacher||d.register?[['재학생 통합 관리',school+'students',null,'학생 찾기 수강생 만료 미배정 제출률 로그북']]:[]),
     ...(hasClass(d)?[['반별 명단',school+'term',null,'정규반 단기반 1:1 수업 반 관리']]:[]),
-    ...(d.teacher?[['과제 · 피드백','academy-desk.html',null,'정규반 수업'],['학생 화면 ↗','academy.html',null,'내 수업 과제 제출']]:[])
+    ...(d.teacher?[['과제 · 피드백','academy-desk.html',null,'정규반 수업'],['학생 화면 ↗','academy.html',null,'내 수업 과제 제출']]:[]),
+    ...(hasIntake(d)?[['상담·결제',school+'intake',null,'상담 관리 상담·등록 상담 예약 문의 접수 반 배정 결제 확인']]:[]),
    ]],
    ['members','회원 관리',9,[]],
    ['office','운영',11,[]],
    ['manage','사이트',4,d.content&&!manager?[['홈 편집',ops('content'),null,'홈페이지 편집 메인 배너 홈 유튜브']]:[]]
   ];
-  if(manager)for(const [key,,,list] of groups)list.push(...manager.links[key]||[]);
+  if(manager)for(const [key,,,list] of groups)if(key!=='classes')list.push(...manager.links[key]||[]);
   const office=groups.find(([key])=>key==='office')[3];
   if(d.work&&teamSales(d))office.splice(1,0,['매출 관리',ops('sales'),null,'전체 매출 실적']);
   if(d.staff_admin===true&&d.staff_profiles===true)office.push(['직원 권한',ops('staff')]);
@@ -71,7 +71,7 @@ window.StaffNav=(()=>{
  }
  const listed=()=>sections.flatMap(g=>g[3]);
  // 화면에 따라 주소가 달라도 같은 홈 편집 메뉴다. 기존 단일 고정값도 순서의 첫 항목으로 읽는다.
- const canonical=id=>['homevideos','#content'].includes(id)?'homebanners':id;
+ const canonical=id=>['members/students',school+'students'].includes(id)?'members/enrolled':['homevideos','#content'].includes(id)?'homebanners':id;
  const pinId=item=>canonical(code(item));
  function readPins(raw){
   if(!raw)return [];
@@ -97,6 +97,7 @@ window.StaffNav=(()=>{
  function activeLink(a){
   const [tab,view]=a.dataset.route?.split('/')||[];
   const focus=new URLSearchParams(location.search).get('focus');
+  if(tab==='members'&&page==='members'&&document.getElementById('layout')?.classList.contains('mr-school'))return view==='enrolled';
   if(tab)return tab===page&&(page==='members'?view===(focus||'all'):view===(focus||undefined));
   const url=new URL(a.href,location.href);
   if(url.pathname!==location.pathname)return false;
@@ -280,7 +281,8 @@ window.StaffNav=(()=>{
    if(page==='sales')return teamSales(state)?'office':'home';
    return page==='content'?'manage':'home';
   }
-  if(document.querySelector('main.ac-desk'))return page==='intake'?'home':'classes';
+  if(document.querySelector('main.ac-desk'))return 'classes';
+  if(page==='members')return document.getElementById('layout')?.classList.contains('mr-school')?'classes':'members';
   if(location.pathname.endsWith('/talent-admin.html'))return 'office';
   return sections.find(g=>g[3].some(x=>x[2]?.split('/')[0]===page))?.[0]||'manage';
  }
@@ -546,7 +548,7 @@ window.StaffNav=(()=>{
   const entries=[
    [d.allowed||d.work||d.schedule,'today',d.schedule?'일정':'오늘',ops+(d.schedule?'calendar':'today')],
    [personal&&d.schedule,'schedule','주간표',ops+'schedule'],
-   [hasIntake(d),'intake','상담 관리',school+'#intake'],
+   [hasIntake(d),'intake','상담·결제',school+'#intake'],
    [d.work,'work',personal?'내 업무':'직원 업무',ops+'work'],
    [d.work&&typeof d.management==='boolean'&&!teamSales(d),'sales','내 실적',ops+'sales'],
    [canClass,'class',personal?'내 수업':'반 관리',school+'#term'],

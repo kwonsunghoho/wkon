@@ -39,7 +39,7 @@ module.exports=async function test(browser,width,open,out){
   await wait('#mlist [data-access=x0]');
   const unaffected=()=>p.evaluate(()=>JSON.stringify([__accessTest.members,__accessTest.applications,__accessTest.program_enrollments]));
   const before=await unaffected();
-  await click('[data-fold=stuFold]');await click('[data-stu-card=x0]');
+  await enter(0);
   await wait(act('completion'));await shot('card');
   await p.evaluate(()=>document.querySelector('#mmemoBody').value='미저장 메모');
   await click(act('completion'));await wait(dlg+'[open]');await shot('confirm');
@@ -60,7 +60,7 @@ module.exports=async function test(browser,width,open,out){
   await click('#mrNext');await wait(act('access')+':has-text("재학생 승인")');
   assert.equal(await p.locator(act('completion')).count(),0);
   await click('#mrPrev');await wait(act('completion'));
-  await click('#mrClose');await click('[data-fold=stuFold]');await enter(3);
+  await click('#mrClose');await enter(3);
   assert.match(await p.innerText(card),/수료 · 정규반/);
   assert.equal(await p.locator(act('dates')+','+act('completion')).count(),0);
   await click('#mrClose');await enter(1);await access();await wait(act('completion'));
