@@ -21,6 +21,20 @@ html:has(dialog.monc-access[open]) {overflow:hidden}
 .monc-access .ma-steps {list-style:decimal outside;padding-left:34px}
 .monc-access .ma-steps li+li {margin-top:8px}
 .monc-access .ma-steps li::marker {font-weight:800;color:var(--accent)}
+.monc-access .ma-apple {list-style:none;padding:0;border-block:1px solid #e3eaf1}
+.monc-access .ma-apple li {display:flex;gap:13px;padding:15px 0;align-items:flex-start}
+.monc-access .ma-apple li+li {border-top:1px solid #e9eef4}
+.monc-access .ma-apple strong {display:block;color:#122946;font-size:17px;font-weight:800;line-height:1.4}
+.monc-access .ma-apple p,.monc-access .ma-help p {margin:4px 0 0;font-size:14px;line-height:1.5;color:#485c75}
+.monc-access .ma-symbol {flex:0 0 40px;display:grid;place-items:center;height:40px;background:#edf5ff;border-radius:12px}
+.ma-apple .ma-symbol::before {content:"";width:25px;height:25px;background:#0866ca;mask:var(--ma-glyph) center/contain no-repeat}
+.ma-apple .ma-share {--ma-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M8 8H6Q4 8 4 10V20Q4 22 6 22H18Q20 22 20 20V10Q20 8 18 8H16M12 15V2M8 6L12 2L16 6'/%3E%3C/svg%3E")}
+.ma-apple .ma-plus {--ma-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.65' stroke-linecap='round'%3E%3Crect x='2.5' y='2.5' width='19' height='19' rx='4'/%3E%3Cpath d='M12 7v10M7 12h10'/%3E%3C/svg%3E")}
+.ma-apple .ma-check {--ma-glyph:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 12l5 5L20 6'/%3E%3C/svg%3E")}
+.monc-access .ma-help {margin:0 0 8px}
+.monc-access .ma-help summary {cursor:pointer;padding:13px 0;font-size:14px;font-weight:700;color:#214d86}
+.monc-access .ma-help p {margin:0 0 16px}
+.monc-access .ma-help summary:focus-visible {outline:2px solid #558cdd}
 .monc-access button,.ma-tools button,button.ma-profile {
   width:100%; display:flex; align-items:center; justify-content:center; min-height:48px;
   padding:11px 14px; border:1px solid #dae2ec; border-radius:13px;

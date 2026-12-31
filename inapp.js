@@ -12,7 +12,7 @@
   const firstVisit = page === 'index.html' && url.searchParams.get('install') === '1';
   const returning = ['paymentId','payresult','code','identityVerificationId','error','error_description'].some(k=>url.searchParams.has(k)) ||
     /access_token|refresh_token|error=/.test(url.hash);
-  let installEvent, sheet, installedHere = false;
+  let installEvent, sheet, installedHere = false, prompting = false;
   window.MONC_INAPP = inApp;
   const how = apple ? '카카오톡 메뉴에서 외부 브라우저로 열거나 링크를 복사해 Safari에 붙여넣으세요.'
     : '앱 메뉴에서 다른 브라우저로 열거나 링크를 복사해 인터넷 앱에 붙여넣으세요.';
@@ -173,38 +173,62 @@
     window.moncContinueOutside = showExternal;
   }
 
-  function showInstall() {
-    if (installedNow()) return;
-    if (inApp) return showExternal('/index.html?install=1','install');
-    const title = '몬크 홈 화면에 추가';
-    const native = installEvent && !apple;
-    const {body,desc,show} = panel(title,native ? '홈 화면에서 바로 몬크를 열 수 있어요.' :
-      apple ? 'Safari에서 다음 순서로 추가해 주세요.' : '인터넷 앱의 메뉴에서 추가할 수 있어요.');
-    const steps = el('ol','ma-steps');
-    const items = apple ? ['Safari의 공유 버튼을 누르세요.','‘홈 화면에 추가’를 선택하세요.','‘웹 앱으로 열기’가 보이면 켜고 ‘추가’를 누르세요.'] :
-      ['Chrome의 ⋮ 또는 삼성 인터넷의 ☰ 메뉴를 여세요.','‘홈 화면에 추가’ 또는 ‘앱 설치’를 선택하세요.','삼성 인터넷에서는 ‘현재 페이지 추가’에서 ‘홈 화면’을 선택할 수도 있어요.'];
-    items.forEach(t=>steps.append(el('li','',t)));
-    steps.hidden = !!native;
-    body.append(steps);
-    const ok = btn(native ? '홈 화면에 추가' : '확인','ma-primary',async () => {
-      const prompt = installEvent;
-      if (!steps.hidden || !prompt) { close(); return; }
-      installEvent = null;
-      try {
-        await prompt.prompt();
-        const result = await prompt.userChoice;
-        if (result.outcome === 'accepted') hideInstall();
-        close();
-      } catch {
-        desc.textContent = '브라우저 메뉴에서 직접 추가해 주세요.';
-        steps.hidden = false; ok.textContent = '확인';
-      }
+  function appleGuide() {
+    const {body,show} = panel('홈 화면에 몬크 추가','Safari에서 아래 순서로 눌러 주세요.');
+    const steps = el('ol','ma-apple');
+    const items = [
+      ['share','공유','공유 아이콘이 안 보이면 주소창의 페이지 메뉴에서 찾으세요.'],
+      ['plus','홈 화면에 추가','공유 목록을 아래로 내려 선택하세요.'],
+      ['check','추가','‘웹 앱으로 열기’가 보이면 켠 뒤 오른쪽 위의 ‘추가’를 누르세요.']
+    ];
+    items.forEach(([symbol,title,detail],i)=>{
+      const row = el('li');
+      const icon = el('span','ma-symbol ma-'+symbol);
+      icon.setAttribute('aria-hidden','true');
+      const label = el('div');
+      label.append(el('strong','',(i+1)+'. '+title),el('p','',detail));
+      row.append(icon,label);
+      steps.append(row);
     });
-    body.append(ok);
+    const more = el('details','ma-help');
+    more.append(el('summary','','‘홈 화면에 추가’가 안 보여요'),el('p','','공유 목록 맨 아래의 ‘동작 편집’에서 ‘홈 화면에 추가’ 옆의 +를 누르세요.'));
+    body.append(steps,more,btn('안내 닫고 Safari로 돌아가기','ma-primary',close));
     show();
+  }
+  function manualGuide() {
+    const samsung = /SamsungBrowser/i.test(ua);
+    const {body,show} = panel('홈 화면에 몬크 추가',samsung?'삼성 인터넷 메뉴에서 추가할 수 있어요.':'브라우저 메뉴에서 직접 추가할 수 있어요.');
+    const steps = el('ol','ma-steps');
+    const items = samsung ? ['아래쪽 ☰ 메뉴를 누르세요.','‘현재 페이지 추가’에서 ‘홈 화면’을 선택하세요.','‘추가’를 누르세요.'] :
+      ['Chrome 오른쪽 위의 ⋮ 메뉴를 누르세요.','‘홈 화면에 추가’ 또는 ‘앱 설치’를 선택하세요.','‘추가’ 또는 ‘설치’를 누르세요.'];
+    items.forEach(t=>steps.append(el('li','',t)));
+    const direct = btn('설치창 열기','ma-primary ma-ready',()=>{close();showInstall();});
+    direct.hidden = !installEvent;
+    body.append(steps,direct,btn('닫기','ma-text',close));
+    show();
+  }
+  async function showInstall() {
+    if (installedNow() || prompting) return;
+    if (inApp) return showExternal('/index.html?install=1','install',android);
+    if (apple) return appleGuide();
+    const event = installEvent;
+    if (!event) return manualGuide();
+    // 브라우저가 한 번만 허용하는 설치 요청은 사용자가 누른 시점에 바로 실행한다.
+    installEvent = null;
+    prompting = true;
+    try {
+      const result = await event.prompt();
+      const choice = result ?? await event.userChoice;
+      if (choice?.outcome === 'accepted') hideInstall();
+    } catch {
+      if (!installedNow()) manualGuide();
+    } finally {
+      prompting = false;
+    }
   }
   function hideInstall() {
     installedHere = true;
+    if (sheet?.querySelector('.ma-ready')) close();
     dismissSuggestion();
     document.querySelectorAll('[data-monc-install]').forEach(n => n.hidden = true);
   }
@@ -214,11 +238,11 @@
     try { localStorage.setItem(pauseKey,String(Date.now()+30*86400000)); } catch {}
   }
   function suggestInstall() {
-    if (installedNow() || returning || firstVisit || !(apple || android)) return;
-    const anchor = {'index.html':'#wonderOpenEntry','mypage.html':'#content .v2-shortcuts','classroom.html':'#course-library'}[page];
+    if (installedNow() || returning || !(apple || android)) return;
+    const anchor = {'index.html':firstVisit?'#platformHome':'#wonderOpenEntry','mypage.html':'#content .v2-shortcuts','classroom.html':'#course-library'}[page];
     const target = anchor && document.querySelector(anchor);
     if (!target) return;
-    try { if (Number(localStorage.getItem(pauseKey)) > Date.now()) return; } catch {}
+    try { if (!firstVisit && Number(localStorage.getItem(pauseKey)) > Date.now()) return; } catch {}
     const bar = el('aside','ma-suggest'+(page==='index.html'?' shell':''));
     bar.setAttribute('aria-label','홈 화면 바로가기');
     const add = btn('','ma-add',()=>{
@@ -237,8 +261,10 @@
     target.after(bar);
   }
   window.addEventListener('beforeinstallprompt', e => {
-    if (inApp || special || installedNow() || !document.querySelector('script[src^="nav.js"]') || !document.querySelector('link[rel=manifest]')) return;
+    if (apple || inApp || special || installedNow() || !document.querySelector('script[src^="nav.js"]') || !document.querySelector('link[rel=manifest]')) return;
     e.preventDefault(); installEvent = e;
+    const direct = sheet?.querySelector('.ma-ready');
+    if (direct) direct.hidden = false;
   });
   window.addEventListener('appinstalled',hideInstall);
 
@@ -270,7 +296,10 @@
     if (firstVisit) {
       url.searchParams.delete('install');
       history.replaceState(history.state,'',url.href);
-      showInstall();
+      // 외부 앱에서 넘어온 새 탭은 자동 설치할 수 없다. 첫 화면에 실행 버튼을 둔다.
+      if (inApp) showExternal('/index.html?install=1','install');
+      else if (android) suggestInstall();
+      else showInstall();
       return;
     }
     suggestInstall();

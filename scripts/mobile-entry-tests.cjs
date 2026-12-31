@@ -168,18 +168,59 @@ async function run(kind){
  assert.equal(await p.locator('.ma-suggest').count(),0);
  await p.locator('#hamburger').click();await p.locator('.ma-install').first().click();
  await dims(p);await snap(p,'menu');
- assert.equal(await copy(p),base+'/index.html?install=1');
+ if(ios)assert.equal(await copy(p),base+'/index.html?install=1');
+ else{
+  assert.equal(await p.evaluate(()=>attempts.length),1);
+  assert.ok(await p.evaluate(()=>attempts[0].includes('/index.html?install=1#Intent;')));
+  await p.locator('.ma-secondary').click();
+  assert.equal(await p.evaluate(()=>window.copied),base+'/index.html?install=1');
+ }
  await p.goto(base+'/index.html?install=1');await dims(p);
  assert.equal(await p.locator('.ma-secondary').isVisible(),false);
  assert.equal(await p.locator('.ma-primary').innerText(),'브라우저에서 열기');
- await outside.goto(base+'/index.html?install=1');await dims(outside);await snap(outside,'install');
+ await outside.goto(base+'/index.html?install=1');
  assert.ok(!outside.url().includes('install='));
- await outside.locator('.monc-access .ma-primary').click();
- if(!ios){
-  await outside.evaluate(()=>{const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>window.shown=true;e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e)});
+ if(ios){
+  await dims(outside);
+  assert.deepEqual(await outside.locator('.ma-apple strong').allTextContents(),['1. 공유','2. 홈 화면에 추가','3. 추가']);
+  if(out)await outside.locator('.monc-access[open]').screenshot({path:path.join(out,kind+'-install.png')});
+  await outside.locator('.ma-help summary').click();
+  assert.ok(await outside.locator('.ma-help p').isVisible());
+  for(const [width,height] of [[320,568],[812,375],[375,812]]){
+   await outside.setViewportSize({width,height});await dims(outside);
+  }
+  await outside.locator('.monc-access .ma-primary').click();
+  assert.equal(await outside.locator('.monc-access[open]').count(),0);
+  console.log(kind,'공유·홈 화면에 추가·추가 안내와 동작 편집 펼치기 통과');
+ }else{
+  const offer=outcome=>outside.evaluate(outcome=>{
+   const e=new Event('beforeinstallprompt',{cancelable:true});
+   e.prompt=async()=>{
+    window.shown=(window.shown||0)+1;
+    if(outcome==='error')throw Error('설치창 차단');
+   };
+   e.userChoice=Promise.resolve({outcome});
+   dispatchEvent(e);
+  },outcome);
+  const noDialog=async()=>assert.equal(await outside.locator('.monc-access[open]').count(),0);
+  const trigger=outside.locator('.ma-add');
+  await trigger.waitFor();await noDialog();
+  assert.ok((await trigger.boundingBox()).y<360);
+  await offer('dismissed');
+  await trigger.click();await noDialog();
+  assert.equal(await outside.evaluate(()=>window.shown),1);
   await outside.locator('#hamburger').click();await outside.locator('.ma-install').first().click();
-  await outside.locator('.ma-primary').click();
-  assert.ok(await outside.evaluate(()=>window.shown));assert.ok(await outside.locator('.ma-install').first().isHidden());
+  await outside.locator('.ma-steps').waitFor();
+  assert.ok(await outside.locator('.ma-ready').isHidden());
+  await offer('error');
+  await outside.locator('.ma-ready').click();await dims(outside);
+  assert.equal(await outside.evaluate(()=>window.shown),2);
+  await outside.locator('.monc-access[open] .ma-close').click();
+  await offer('accepted');
+  await outside.locator('.ma-install').first().click();await noDialog();
+  assert.equal(await outside.evaluate(()=>window.shown),3);
+  assert.ok(await outside.locator('.ma-install').first().isHidden());
+  console.log(kind,'상단 추가·전체 메뉴 한 번 누르기, 설치 취소·미지원·지연·오류·승인 통과');
  }
  await p.goto(base+'/login.html?code=test&returnTo=mypage.html');
  assert.equal(await p.locator('.monc-access[open]').count(),0);
