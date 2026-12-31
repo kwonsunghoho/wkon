@@ -147,7 +147,8 @@
   function myHtml(hint) {
     var platform = document.body.hasAttribute('data-platform');
     var study = onHome ? '<a class="nav-study" href="' + STUDY + '" data-home-action="home_shortcut">내 스터디</a>' : '';
-    return study + '<a class="nav-my" aria-label="' + (platform ? (hint ? '내 정보' : '내 정보 로그인') : (hint ? '마이페이지' : '마이: 로그인')) + '" href="' + (hint ? 'mypage.html' : loginHref()) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>' + (platform ? '내 정보' : '마이') + '</span></a>';
+    var consultation = onHome ? '<a class="nav-consult" href="#contact" data-home-action="home_shortcut">상담 신청</a>' : '';
+    return study + '<a class="nav-my" aria-label="' + (platform ? (hint ? '내 정보' : '내 정보 로그인') : (hint ? '마이페이지' : '마이: 로그인')) + '" href="' + (hint ? 'mypage.html' : loginHref()) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span>' + (platform ? '내 정보' : '마이') + '</span></a>' + consultation;
   }
   function accountHtml(hint) {
     return hint ? '<a href="mypage.html"><span class="mm-name">' + esc(hint.name || '회원') + ' 님</span><span>내 정보 →</span></a>'
@@ -270,17 +271,18 @@
     }).join('');
   }
   function homeMenuHtml() {
-    var items = groups.slice(0, 3).concat({
-      id: 'more', label: '더보기',
-      sections: groups.slice(3).map(function (group) { return { label: group.label, links: group.sections[0].links }; })
-    });
+    var items = [
+      { id:'courses',label:'교육과정',sections:[{links:[['#researchFeatures','전체 교육과정']].concat(groups[0].sections[0].links)}] },
+      { id:'reviews',label:'수강후기',sections:[{links:groups[3].sections[0].links.concat([['#moncField','수업·행사 현장']])}] },
+      { id:'community',label:'커뮤니티',sections:[{links:[['#monstudy','몬스터디'],['community.html?view=studies&study_category=interview&recruitment=open','모집 중인 스터디']].concat(groups[2].sections[0].links)}] },
+      { id:'resources',label:'자료실',sections:[{links:groups[2].sections[1].links}] },
+      { id:'tools',label:'승준도구',sections:[{links:[['answers.html','나만의 승준노트']].concat(groups[1].sections[0].links)}] }
+    ];
     var controls = items.map(function (item) {
       return '<button class="primary-toggle" type="button" id="primary-title-' + item.id +
         '" aria-expanded="false" aria-controls="primary-menu-' + item.id +
         '"><span class="primary-label">' + esc(item.label) + '</span>' + chevron + '</button>';
     });
-    // 홈에서는 자료만 바로 열고, 커뮤니티의 기존 링크는 기출을 포함한 전체 목록을 연다.
-    controls.splice(2, 0, '<a href="' + AIRLINE + '?kind=airline" data-menu-destination>승준 자료실</a>');
     var panels = items.map(function (item) {
       return '<div class="primary-panel' + (item.sections.length > 1 ? ' has-columns' : '') +
         '" id="primary-menu-' + item.id + '" role="group" aria-labelledby="primary-title-' +

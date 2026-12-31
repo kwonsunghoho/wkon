@@ -3,11 +3,10 @@ import { classReviewList, readLatestClassReviews, excerpt } from './class-review
 const host = document.getElementById('homeReviews');
 const status = document.getElementById('homeReviewStatus');
 const retry = document.getElementById('homeReviewRetry');
-const link = document.getElementById('homeReviewLink');
-const SHOW_MS = 3000;
 const EXCERPT_LENGTH = 62;
 const dateFormat = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
+  year: 'numeric',
   month: '2-digit',
   day: '2-digit'
 });
@@ -22,146 +21,44 @@ function shortQuote(review) {
 }
 
 function card(review) {
-  const figure = document.createElement('figure');
-  const quotation = document.createElement('blockquote');
-  const caption = document.createElement('figcaption');
-  const byline = document.createElement('span');
-  figure.setAttribute('role', 'group');
-  figure.setAttribute('aria-roledescription', '슬라이드');
-
-  quotation.textContent = '“' + shortQuote(review) + '”';
-  byline.textContent = '몬크 수강생';
-  caption.append(byline);
-
+  const a = document.createElement('a');
+  a.href = classReviewList + '#review-' + encodeURIComponent(review.id);
+  a.dataset.homeAction = 'home_shortcut';
+  a.className = 'flow-review';
+  const meta = document.createElement('span');
+  meta.className = 'flow-byline';
+  const byline = document.createElement('b');
+  const label = (review.byline || '').replace(/ · 수강생$/, '').trim();
+  byline.textContent = !label || label === '몬크 수강생' ? '몬크 수강생' : Array.from(label)[0] + '** · 수강생';
+  meta.append(byline);
   if (review.createdAt && Number.isFinite(Date.parse(review.createdAt))) {
     const date = document.createElement('time');
     date.dateTime = review.createdAt;
     date.textContent = dateFormat.format(new Date(review.createdAt)).replace(/\s|\.$/g, '');
-    caption.append(date);
+    meta.append(date);
   }
-
-  figure.append(quotation, caption);
-  return figure;
-}
-
-function pointLink(review) {
-  link.href = review ? classReviewList + '#review-' + encodeURIComponent(review.id) : classReviewList;
-  link.firstChild.textContent = review ? '원문 읽기 ' : '전체 보기 ';
+  const mark = document.createElement('span');
+  mark.className = 'flow-quote';
+  mark.setAttribute('aria-hidden', 'true');
+  mark.textContent = '“';
+  const text = document.createElement('blockquote');
+  text.textContent = excerpt(review).text.trim();
+  const more = document.createElement('span');
+  more.className = 'flow-original';
+  more.textContent = '원문 보기';
+  a.append(mark, meta, text, more);
+  return a;
 }
 
 function carousel(reviews) {
-  const section = host.closest('#doors');
-  const region = host.closest('.home-review-carousel');
-  const controls = region.querySelector('.home-review-controls');
-  const count = controls.querySelector('.home-review-count');
-  const toggle = controls.querySelector('.home-review-play');
-  const toggleLabel = toggle.querySelector('.home-review-play-label');
-  const notice = region.querySelector('.home-review-announcement');
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const slides = reviews.map(card);
-  let current = 0;
-  let autoplay = !motion.matches && 'IntersectionObserver' in window;
-  let visible = false;
-  let hovered = false;
-  let focused = false;
-  let touch;
-  let timer;
-
-  function schedule() {
-    window.clearTimeout(timer);
-    if (!autoplay || !visible || hovered || focused || touch || document.hidden) return;
-    timer = window.setTimeout(() => move(1, false), SHOW_MS);
-  }
-
-  function update(announce) {
-    slides.forEach((slide, index) => {
-      slide.toggleAttribute('inert', index !== current);
-      slide.setAttribute('aria-label', (index + 1) + ' / ' + slides.length);
-    });
-    count.textContent = (current + 1) + ' / ' + slides.length;
-    pointLink(reviews[current]);
-    if (announce) notice.textContent = (current + 1) + '번째 후기, 전체 ' + slides.length + '개';
-  }
-
-  function move(step, announce) {
-    current = (current + step + slides.length) % slides.length;
-    update(announce);
-    if (!motion.matches) slides[current].animate([{opacity:.45},{opacity:1}], {duration:180});
-    schedule();
-  }
-
-  function syncPlayback() {
-    toggle.classList.toggle('is-paused', !autoplay);
-    toggleLabel.textContent = autoplay ? '일시정지' : '재생';
-    toggle.setAttribute('aria-label', autoplay ? '후기 자동 넘김 일시정지' : '후기 자동 넘김 재생');
-    schedule();
-  }
-
-  host.replaceChildren(...slides);
-  controls.hidden = slides.length <= 1;
-  update(false);
-  if (slides.length <= 1) return;
-
-  controls.querySelector('.home-review-prev').addEventListener('click', () => move(-1, true));
-  controls.querySelector('.home-review-next').addEventListener('click', () => move(1, true));
-  toggle.addEventListener('click', () => {
-    autoplay = !autoplay;
-    if (autoplay) {
-      hovered = false;
-      focused = false;
-    }
-    syncPlayback();
+  host.replaceChildren(...reviews.map(card));
+  const flow = window.moncHomeFlow(host.closest('#doors'), host);
+  document.dispatchEvent(new CustomEvent('monc:home-quotes', {
+    detail: reviews.map(review => ({quote:shortQuote(review)}))
+  }));
+  document.addEventListener('monc:read-quote', event => {
+    if (reviews[event.detail]) flow.center(event.detail);
   });
-
-  section.addEventListener('focusin', () => { focused = true; schedule(); });
-  section.addEventListener('focusout', event => {
-    focused = section.contains(event.relatedTarget);
-    schedule();
-  });
-  section.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'mouse') { hovered = true; schedule(); }
-  });
-  section.addEventListener('pointerleave', () => { hovered = false; schedule(); });
-  controls.addEventListener('keydown', event => {
-    const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
-    if (!step) return;
-    event.preventDefault();
-    move(step, true);
-  });
-
-  host.addEventListener('pointerdown', event => {
-    if (event.pointerType !== 'touch' || !event.isPrimary) return;
-    touch = {id:event.pointerId, x:event.clientX, y:event.clientY};
-    schedule();
-  });
-  host.addEventListener('pointerup', event => {
-    if (event.pointerId !== touch?.id) return;
-    const horizontal = event.clientX - touch.x;
-    const vertical = event.clientY - touch.y;
-    touch = null;
-    if (Math.abs(horizontal) >= 36 && Math.abs(horizontal) > Math.abs(vertical) * 1.25) {
-      move(horizontal < 0 ? 1 : -1, true);
-    } else schedule();
-  });
-  host.addEventListener('pointercancel', event => {
-    if (event.pointerId === touch?.id) { touch = null; schedule(); }
-  });
-
-  document.addEventListener('visibilitychange', schedule);
-  motion.addEventListener('change', event => {
-    if (event.matches) {
-      slides.forEach(slide => slide.getAnimations().forEach(animation => animation.cancel()));
-      autoplay = false;
-      syncPlayback();
-    }
-  });
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting && entry.intersectionRatio >= .6;
-      schedule();
-    }, {threshold:[0,.6], rootMargin:'-90px 0px 0px 0px'}).observe(region);
-  }
-  syncPlayback();
 }
 
 async function load() {
@@ -169,16 +66,14 @@ async function load() {
   retry.hidden = true;
   status.textContent = '수업 후기를 불러오는 중입니다.';
   try {
-    const reviews = await readLatestClassReviews(5);
+    const reviews = await readLatestClassReviews(8);
     if (reviews.length) {
       carousel(reviews);
       status.textContent = '';
     } else {
-      pointLink(null);
       status.textContent = '아직 공개된 수업 후기가 없습니다.';
     }
   } catch {
-    pointLink(null);
     status.textContent = '후기를 불러오지 못했습니다.';
     retry.hidden = false;
   } finally {

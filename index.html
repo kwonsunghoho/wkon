@@ -67,9 +67,9 @@
   <link rel="preload" href="monc-type.css?v=1" as="style">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="nav.css?v=home-logo-3">
-  <link rel="stylesheet" href="home-programs.css?v=20261226-fit">
+  <link rel="stylesheet" href="home-programs.css?v=261231b">
   <link rel="stylesheet" href="home-banners.css?v=20261223-home">
-  <link rel="preload" as="image" href="images/home-recruit-wonder.webp?v=engine-1" referrerpolicy="no-referrer" fetchpriority="high">
+  <link rel="preload" as="image" href="images/home-scenes/ke-class.webp" fetchpriority="high">
   <link rel="modulepreload" href="wonder-common.js">
   <link rel="modulepreload" href="home-banners-data.js">
   <link rel="preconnect" href="https://apzwauiumhmsvrgffjis.supabase.co" crossorigin>
@@ -77,11 +77,16 @@
   <link rel="modulepreload" href="home-banners.js">
   <link rel="stylesheet" href="home-community.css?v=20261223-home">
   <link rel="stylesheet" href="home-youtube.css?v=20261223-home">
-  <script src="nav.js?v=20261227-library" async></script>
+  <link rel="stylesheet" href="home-spotlight.css?v=261231b">
+  <link rel="stylesheet" href="home-flow.css?v=261231b">
+  <link rel="stylesheet" href="home-main.css?v=261231b">
+  <script src="home-flow.js?v=261231b" defer></script>
+  <script src="home-spotlight.js?v=261231b" defer></script>
+  <script src="nav.js?v=261231b" async></script>
   <meta name="apple-mobile-web-app-title" content="몬크"><link rel="stylesheet" href="inapp.css?v=3"><script src="inapp.js?v=20261231-open4" defer></script>
   <script src="review-rich.js?v=20261017" defer></script>
   <script src="researchers-data.js?v=home-catalog-1" defer></script>
-  <script src="home-faculty.js?v=catalog-1" defer></script>
+  <script src="home-study-team.js?v=261231b" defer></script>
   <script src="home-footer.js?v=catalog-1" defer></script>
   <script src="home-contact.js?v=catalog-1" defer></script>
   <link rel="stylesheet" href="monstudy-notice.css?v=20261226-1">
@@ -91,6 +96,64 @@
 <body id="top" class="home-catalog" data-platform>
   <main id="main" tabindex="-1">
     <h1 class="accessible-text" id="platformHome">MONC 몬크 — 승무원 준비의 새로운 기준</h1>
+    <section id="spotlight" aria-label="몬크 주요 소식" aria-roledescription="캐러셀" hidden>
+      <div class="spot-slides">
+        <a class="spot-slide spot-class" href="#researchFeatures" data-home-action="home_shortcut" data-title="교육 과정">
+          <div class="spot-body shell">
+            <div class="spot-copy">
+              <span class="spot-tag">항공 분야 컨설팅 11년</span>
+              <strong class="spot-title">승무원 면접 준비,<br><em>몬크와 함께</em></strong>
+              <p>면접 답변부터 목소리와 표정까지<br class="spot-small"> 분야별 전문가와 함께 연습합니다.</p>
+              <span class="spot-go">교육과정 보기 <i class="arrow"></i></span>
+            </div>
+          </div>
+        </a>
+        <a class="spot-slide spot-life" href="#moncField" data-home-action="home_shortcut" data-title="수업 현장" hidden>
+          <div class="spot-body shell">
+            <div class="spot-copy">
+              <span class="spot-tag">몬크 수업 현장</span>
+              <strong class="spot-title">합격할 때까지,<br><em>몬크가 함께합니다</em></strong>
+              <p>항공 잡페어부터 모의면접, 특강까지<br class="spot-small"> 사진으로 만나보세요.</p>
+              <span class="spot-go">현장 사진 보기 <i class="arrow"></i></span>
+            </div>
+          </div>
+        </a>
+        <a class="spot-slide spot-stories" href="#doors" data-home-action="home_shortcut" data-title="수업 후기" hidden>
+          <div class="spot-body shell">
+            <div class="spot-copy">
+              <span class="spot-tag">수업 후기</span>
+              <strong class="spot-title">수강생이 말하는<br><em>몬크 수업</em></strong>
+              <p>면접을 준비하며 어떤 점이 달라졌을까요?</p>
+              <span class="spot-go">수업 후기 이어보기 <i class="arrow"></i></span>
+            </div>
+            <div class="spot-paper">
+              <div class="spot-note">
+                <span class="spot-quote">“</span>
+                <p>몬크 수강생들의 수업 후기를 만나보세요.</p>
+                <small>몬크 수강생</small>
+              </div>
+            </div>
+          </div>
+        </a>
+        <a class="spot-slide spot-wonder" href="#wonderCourse" data-home-action="home_shortcut" data-title="원더몬크 1기" hidden>
+          <div class="spot-body shell">
+            <div class="spot-copy">
+              <span class="spot-tag">장수생 프로젝트</span>
+              <strong class="spot-title">6주 스파르타<br><em>원더몬크 1기</em></strong>
+              <p id="spotDates">영상면접부터 최종 모의면접까지, 6주 집중 훈련</p>
+              <span class="spot-go">프로젝트 자세히 보기 <i class="arrow"></i></span>
+            </div>
+          </div>
+        </a>
+      </div>
+      <div class="spot-ui shell">
+        <button class="spot-prev" aria-label="이전 주요 소식"></button>
+        <div class="spot-dots"></div>
+        <button class="spot-next" aria-label="다음 주요 소식"></button>
+        <button class="spot-play" aria-label="주요 소식 자동 넘김 일시정지"></button>
+      </div>
+      <span class="spot-announce accessible-text" aria-live="polite"></span>
+    </section>
     <div id="wonderLogHome" class="shell" hidden>
       <a class="admission" href="wonder-log.html" data-home-action="home_shortcut">
         <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
@@ -130,28 +193,125 @@
       <div class="recruit-actions"><a class="admission" href="index.html?wonder=mine">내 원더몬크 <i class="arrow" aria-hidden="true"></i></a></div>
     </nav>
 
-    <section class="programme" id="researchFeatures" aria-labelledby="courses-title">
-      <div class="shell">
-        <div class="section-head" id="learningOptions"><h2 id="courses-title">교육 과정</h2></div>
-        <div class="course-grid" id="quick-links">
-          <a class="course-card" id="online" href="online-courses.html" data-home-action="home_online_service">
-            <img src="images/home-course-online.webp" alt="영합각 심화 강의의 한 장면" width="640" height="320" loading="lazy">
-            <div class="course-copy"><h3>온라인 강의</h3><p>면접 답변을 영상으로 배우고 연습하세요.</p></div>
-            <i class="arrow" aria-hidden="true"></i>
-          </a>
-          <a class="course-card" id="challenges" href="challenges.html" data-home-action="home_challenge_service">
-            <img src="images/home-course-challenge.webp" alt="챌린지를 지도하는 몬크 연구진" width="780" height="390" loading="lazy">
-            <div class="course-copy"><h3>챌린지</h3><p>보이스·표정·면접 답변을 미션으로 연습하세요.</p></div>
-            <i class="arrow" aria-hidden="true"></i>
-          </a>
-          <a class="course-card" id="lectures" href="lectures.html" data-home-action="home_lecture_service">
-            <img src="images/home-course-lecture.webp" alt="몬크 특강 강의실" width="596" height="335" loading="lazy">
-            <div class="course-copy"><h3>특강</h3><p>원하는 주제를 골라 강사와 함께 연습하세요.</p></div>
-            <i class="arrow" aria-hidden="true"></i>
-          </a>
+    <div class="ed layout-b" id="optionsStart"><section class="ed-updates" id="moncNow" aria-label="모집과 새 소식"><div class="shell"><div class="b-section"><div class="ed-head"><h2>모집과 새 소식</h2></div>
+<div class="b-list">
+        <a data-home-action="home_shortcut" class="piece" data-feed-link="study" href="community.html?view=studies&amp;study_category=interview&amp;recruitment=open"><span class="ed-kicker">스터디</span><strong>모집 중인 면접 스터디 보기</strong><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></a>
+        <a data-home-action="home_shortcut" class="piece" data-feed-link="material" href="lab-airline.html"><span class="ed-kicker">면접 자료</span><strong>면접 자료와 기출문제 보기</strong><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></a>
+        <a data-home-action="home_shortcut" class="piece" data-feed-link="news" href="news.html"><span class="ed-kicker">항공 뉴스</span><strong>항공사 뉴스와 산업분석 보기</strong><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></a></div></div>
+<a data-home-action="home_shortcut" class="piece b-focus" href="lectures.html" aria-label="객실·운항 승무원 CRM 원데이 클래스 · 특강 목록 보기"><span class="ed-photo ph-crm" aria-hidden="true"><i style="background-image:var(--im-tutor)"></i></span><div><span>특강 안내</span><strong>CRM 원데이 클래스</strong><small>특강 둘러보기 <svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></small></div></a></div></section>
+      <section class="ed-courses" id="researchFeatures" aria-labelledby="courses-title"><div class="shell" id="learningOptions"><div class="ed-head"><h2 id="courses-title">교육과정</h2></div><div id="quick-links">
+        <a data-home-action="home_shortcut" class="lesson"  id="online" href="online-courses.html"><span class="ed-photo" aria-hidden="true"><img src="images/home-course-online.webp" alt="영합각 심화 강의의 한 장면" width="640" height="320" decoding="async"></span><div><h3>온라인 강의</h3><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></div></a>
+        <a data-home-action="home_shortcut" class="lesson"  id="challenges" href="challenges.html"><span class="ed-photo" aria-hidden="true"><img src="images/home-course-challenge.webp" alt="챌린지를 지도하는 몬크 연구진" width="780" height="390" decoding="async"></span><div><h3>챌린지</h3><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></div></a>
+        <a data-home-action="home_shortcut" class="lesson"  id="lectures" href="lectures.html"><span class="ed-photo ph-studio " aria-hidden="true"><i style="background-image:var(--im-lecture)"></i></span><div><h3>특강</h3><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></div></a></div></div></section></div>
+
+    <section class="home-flow" id="moncField" aria-labelledby="fieldTitle" aria-roledescription="캐러셀" hidden>
+      <div class="flow-heading shell">
+        <h2 id="fieldTitle">몬크 수업·행사 현장</h2>
+        <p>강의실에서 항공 잡페어까지, 몬크와 함께한 순간들</p>
+        <div class="field-buttons flow-controls" hidden>
+          <button type="button" data-back aria-label="이전 현장 사진"></button>
+          <button type="button" data-play aria-label="현장 사진 자동 이동 일시정지"></button>
+          <button type="button" data-forward aria-label="다음 현장 사진"></button>
+        </div>
+      </div>
+      <div class="flow-window"><div class="flow-track field-rail"></div></div>
+      <dialog aria-labelledby="fieldCaption" id="fieldViewer">
+        <button type="button" class="field-close" aria-label="사진 닫기">×</button>
+        <div class="field-frame"><img alt=""></div>
+        <div class="field-bar">
+          <div><strong id="fieldCaption"></strong><span class="field-count"></span></div>
+          <div class="field-buttons">
+            <button type="button" data-back aria-label="이전 사진"></button>
+            <button type="button" data-forward aria-label="다음 사진"></button>
+          </div>
+        </div>
+      </dialog>
+    </section>
+
+    <section id="doors" class="home-flow" aria-labelledby="review-title" aria-roledescription="캐러셀">
+      <div class="flow-heading shell">
+        <h2 id="review-title">몬크 수강 후기</h2>
+        <p>수강생이 직접 남긴 수업 이야기입니다.</p>
+        <div class="field-buttons flow-controls" hidden>
+          <button type="button" data-back aria-label="이전 후기"></button>
+          <button type="button" data-play aria-label="후기 자동 이동 일시정지"></button>
+          <button type="button" data-forward aria-label="다음 후기"></button>
+        </div>
+      </div>
+      <div class="flow-window"><div class="flow-track" id="homeReviews" aria-busy="true"></div></div>
+      <p id="homeReviewStatus" role="status">수업 후기를 불러오는 중입니다.</p>
+      <button type="button" id="homeReviewRetry" hidden>다시 불러오기</button>
+      <a id="homeReviewLink" href="reviews-list.html?kind=ke20" data-home-action="home_shortcut">수업 후기 전체 보기 <i class="arrow" aria-hidden="true"></i></a>
+    </section>
+
+    <div class="proof-set shell">
+      <section id="monstudy" aria-labelledby="studyHead"><div class="shell tb-shell"><article id="study" aria-labelledby="studyHead">
+   <div class="tb-top"><h2 id="studyHead">몬스터디</h2><a class="tb-more" href="community.html?view=studies&amp;study_category=interview&amp;recruitment=all">면접 스터디 보기 <i></i></a></div>
+   <div class="tb-study">
+     <div class="tb-class">
+      <div class="tb-sub">재학생 스터디 &nbsp; / &nbsp; 4주 과정</div>
+      <h3>이번 달, 함께 연습할 주제는?</h3>
+      <div class="tb-choices" role="group" aria-label="몬스터디 반 선택"><button aria-pressed="true">자기이해 답변반</button><button aria-pressed="false">실전모의면접반</button><button aria-pressed="false">기출문제풀이반</button></div>
+      <p>반별 신청 조건과 일정은 모집 글에서 확인하세요.</p>
+     </div>
+     <div id="studyWeeks" aria-live="polite"><div class="tb-film"></div><ol></ol></div>
+   </div>
+  </article>
+  </div></section><section class="home-flow" id="homeTeam" aria-labelledby="teamHeading" aria-roledescription="캐러셀">
+ <div class="flow-heading shell">
+   <h2 id="teamHeading">몬크 연구진</h2>
+   <p>보이스부터 면접 답변까지, 분야별 코치를 만나보세요.</p>
+   <div class="field-buttons flow-controls" hidden>
+    <button type="button" data-back aria-label="이전 연구원"></button>
+    <button type="button" data-play aria-label="몬크 연구진 자동 이동 일시정지"></button>
+    <button type="button" data-forward aria-label="다음 연구원"></button>
+   </div>
+ </div>
+ <div class="flow-window"><div class="flow-track team-rail"></div></div>
+ <a class="team-all" href="researchers.html">연구진 전체 보기 <i class="arrow" aria-hidden="true"></i></a>
+</section>
+<dialog id="teamPanel" aria-labelledby="tmHeading" aria-describedby="tmBio">
+ <button class="tm-close" type="button" aria-label="연구원 소개 닫기" autofocus><svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.7"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+ <div class="tm-grid">
+  <div class="tm-img"><img alt="" id="tmPhoto"></div>
+  <div class="tm-body">
+   <div id="tmCategory"></div>
+   <h3 id="tmHeading" aria-live="polite" aria-atomic="true"><strong id="tmName"></strong><small id="tmRole"></small></h3>
+   <p id="tmBio"></p><p id="tmFocus"></p>
+   <div class="tm-foot"><span class="tm-count" id="tmCount"></span><div class="field-buttons">
+    <button type="button" data-back aria-label="이전 프로필"></button>
+    <button type="button" data-forward aria-label="다음 프로필"></button>
+   </div></div>
+  </div>
+ </div>
+</dialog>
+    <dialog id="projectLayer" aria-labelledby="coursePlanTitle"><form method="dialog"><button aria-label="프로젝트 닫기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button></form>
+    <section class="shell" id="wonderCourse" aria-labelledby="coursePlanTitle" hidden>
+      <div class="section-head">
+        <h2 id="coursePlanTitle">원더몬크 1기</h2>
+        <a href="wonder.html?program=wonder-1" data-home-action="home_shortcut">프로젝트 안내 <i class="arrow"></i></a>
+      </div>
+      <div class="wonder-plan">
+        <img src="images/home-scenes/wonder-one.webp" width="1040" height="1300" loading="lazy" alt="신인감독 김몬크, 승무원 장수생만 뽑습니다">
+        <div class="plan-copy">
+          <p class="plan-label">2027. 1. 5 – 2. 15</p>
+          <strong>6주간의 면접 집중 훈련</strong>
+          <div class="plan-pages" aria-live="polite">
+            <div><b>1주차</b><strong>내 영상 다시 보기</strong><p>지난 영상면접에서 놓친 부분을 짚고, 매일 1분 자기소개를 촬영하며 변화를 확인합니다.</p></div>
+            <div hidden><b>2–3주차</b><strong>경험을 답변으로 바꾸기</strong><p>지원 동기부터 팀워크까지, 내 경험을 담은 답변을 다듬고 모의면접에서 바로 말해 봅니다.</p></div>
+            <div hidden><b>4–5주차</b><strong>표정과 순발력 다듬기</strong><p>전신 영상으로 시선과 자세를 점검하고 예상 밖의 질문에도 내 말로 답하는 연습을 합니다.</p></div>
+            <div hidden><b>6주차</b><strong>최종 모의면접</strong><p>항공 시사부터 개인 질문까지 실전처럼 답한 뒤, 6주 동안 달라진 점과 다음 목표를 정리합니다.</p></div>
+          </div>
+          <div class="field-buttons">
+            <span class="field-count"></span>
+            <button type="button" data-back aria-label="이전 훈련 내용"></button>
+            <button type="button" data-forward aria-label="다음 훈련 내용"></button>
+          </div>
         </div>
       </div>
     </section>
+
+    </dialog>
 
     <section class="community home-community-feed home-community-tabs" id="homeCommunity" aria-labelledby="community-title" data-home-community>
       <div class="shell">
@@ -209,43 +369,6 @@
 
     <section class="video-programme mhv" id="homeYoutube" aria-labelledby="youtubeTitle" hidden></section>
 
-    <div class="proof-set shell">
-      <section class="story" id="doors" aria-labelledby="review-title">
-        <div class="section-head"><h2 id="review-title">몬크 수강 후기</h2><a id="homeReviewLink" href="reviews-list.html?kind=ke20">전체 보기 <i class="arrow" aria-hidden="true"></i></a></div>
-        <div class="home-review-carousel" role="region" aria-roledescription="캐러셀" aria-label="최신 몬크 수강 후기">
-          <div class="home-review-slides" id="homeReviews" aria-busy="true"></div>
-          <div class="home-review-controls" hidden>
-            <span class="home-review-count" aria-hidden="true"></span>
-            <button type="button" class="home-review-play" aria-controls="homeReviews"><span class="home-review-play-icon" aria-hidden="true"></span><span class="home-review-play-label">일시정지</span></button>
-            <button type="button" class="home-review-prev" aria-controls="homeReviews" aria-label="이전 후기"><i class="arrow" aria-hidden="true"></i></button>
-            <button type="button" class="home-review-next" aria-controls="homeReviews" aria-label="다음 후기"><i class="arrow" aria-hidden="true"></i></button>
-          </div>
-          <span class="accessible-text home-review-announcement" aria-live="polite" aria-atomic="true"></span>
-        </div>
-        <p id="homeReviewStatus" role="status">수업 후기를 불러오는 중입니다.</p>
-        <button type="button" id="homeReviewRetry" hidden>다시 불러오기</button>
-      </section>
-
-      <section id="homeTeam" class="faculty" aria-labelledby="faculty-title">
-        <div class="section-head">
-          <h2 id="faculty-title">연구진 소개</h2>
-          <a href="researchers.html" aria-label="몬크 연구진 전체 보기">전체 보기 <i class="arrow" aria-hidden="true"></i></a>
-        </div>
-        <div class="faculty-carousel" role="region" aria-roledescription="캐러셀" aria-label="몬크 연구진 프로필">
-          <div class="faculty-viewport">
-            <div class="faculty-profiles" id="faculty-profiles"></div>
-          </div>
-          <div class="faculty-controls" hidden>
-            <span class="faculty-count" aria-hidden="true"></span>
-            <button type="button" class="faculty-play" aria-controls="faculty-profiles"><span class="faculty-play-icon" aria-hidden="true"></span><span class="faculty-play-label">일시정지</span></button>
-            <button type="button" class="faculty-prev" aria-label="이전 연구진" aria-controls="faculty-profiles"><i class="arrow" aria-hidden="true"></i></button>
-            <button type="button" class="faculty-next" aria-label="다음 연구진" aria-controls="faculty-profiles"><i class="arrow" aria-hidden="true"></i></button>
-          </div>
-          <span class="accessible-text faculty-announcement" aria-live="polite" aria-atomic="true"></span>
-        </div>
-      </section>
-    </div>
-
     <footer class="box-office" id="homeContact" aria-label="몬크 사이트 정보">
       <section class="contact-inner shell" id="contact" aria-labelledby="contact-title">
         <div class="contact-head"><h2 id="contact-title">수업 상담</h2><p>지금 준비하는 면접과 궁금한 수업을 알려주세요.</p></div>
@@ -268,6 +391,7 @@
         <div class="footer-group">
           <h3>승준 커뮤니티</h3>
           <ul>
+            <li><a href="#monstudy">몬스터디</a></li>
             <li><a href="community.html?view=board">게시판</a></li>
             <li><a href="community.html?view=studies&amp;study_category=interview">면접 스터디</a></li>
             <li><a href="community.html?view=studies&amp;study_category=language">어학 스터디</a></li>
@@ -302,7 +426,7 @@
         <div class="footer-group">
           <h3>몬크 안내</h3>
           <ul>
-            <li><a href="researchers.html">몬크·연구진 소개</a></li>
+            <li><a href="#homeTeam">몬크 연구진</a></li>
             <li><a href="reviews-list.html?kind=ke20">수업 후기</a></li>
             <li><a href="reviews-list.html?kind=challenge">챌린지 후기</a></li>
             <li><a href="consult.html">상담 안내</a></li>
@@ -345,8 +469,8 @@
     function startFeed(){
       if(started)return;
       started=true;
-      import('./home-community.js?v=home-focus-1');
-      import('./home-preparation.js?v=review-carousel-1');
+      import('./home-community.js?v=261231b');
+      import('./home-preparation.js?v=261231b');
       import('./home-youtube.js?v=20261223-sync');
     }
     if(location.hash || !document.documentElement.classList.contains('pending-banner'))startFeed();

@@ -280,6 +280,12 @@ function initialize(feed) {
     try {
       const records = await readBoard(kind, client);
       if (records.length) {
+        // 상단의 새 소식과 하단 게시판이 같은 공개 글을 사용한다.
+        const highlight = document.querySelector('[data-feed-link="' + kind + '"]');
+        if (highlight) {
+          highlight.href = BOARDS[kind].detail(encodeURIComponent(records[0].id));
+          highlight.querySelector('strong').textContent = records[0].title;
+        }
         const previous = preview.get(kind);
         const focused = document.activeElement;
         const activeLink = previous.contains(focused) ? focused.className : '';
