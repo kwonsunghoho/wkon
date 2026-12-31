@@ -69,6 +69,17 @@ async function run(kind){
  await p.evaluate(()=>{navigator.clipboard.writeText=async()=>{throw Error('denied')}});
  await p.locator(ios?'.ma-primary':'.ma-secondary').click();await p.locator('.ma-url').waitFor();
  await p.locator('.ma-close').click();
+ const cancel=await open(false);
+ await cancel.goto(course);
+ await cancel.waitForFunction(()=>document.querySelector('#course-price')?.textContent.includes('10,000'));
+ await cancel.evaluate(()=>{window.PortOne.requestPayment=async()=>({code:'USER_CANCEL'})});
+ await askPay(cancel);
+ await cancel.locator('#pmToss').click();
+ await cancel.getByText(/결제창이 종료되었습니다/).first().waitFor();
+ assert.ok(await cancel.locator('#purchase-button').isEnabled());
+ assert.equal(await cancel.evaluate(()=>JSON.parse(localStorage.getItem('monc_course_fixture_v1')||'{}').enrollment??null),null);
+ await cancel.close();
+ console.log(kind,'모의 결제창 취소 후 수강권 미발급 및 버튼 복구 통과');
  await outside.goto(course);
  await outside.waitForFunction(()=>document.querySelector('#course-price')?.textContent.includes('10,000'));
  await askPay(outside);
@@ -85,7 +96,19 @@ async function run(kind){
  await outside.bringToFront();await outside.goto(watchLink);
  await outside.locator('#oc-start:enabled').waitFor();
  await outside.evaluate(()=>{const v=document.querySelector('video');v.muted=true;window.events=[];for(const k of ['seeking','seeked','loadedmetadata','playing','pause','error'])v.addEventListener(k,()=>events.push([k,v.currentTime]))});
+ if(process.env.TEST_SLOW_PLAY)await outside.evaluate(()=>{
+  const invoke=MONC.sb.functions.invoke;
+  MONC.sb.functions.invoke=async(fn,opt)=>{
+   if(opt.body?.action==='play')await new Promise(resolve=>setTimeout(resolve,16000));
+   return invoke(fn,opt);
+  };
+ });
  await outside.locator('#oc-start').click();
+ if(process.env.TEST_SLOW_PLAY){
+  await outside.locator('#oc-player-notice').filter({hasText:'평소보다'}).waitFor({timeout:11500});
+  await outside.waitForFunction(()=>document.querySelector('video').currentTime>3.2,null,{timeout:13000});
+  console.log(kind,'첫 요청 16초 지연 시 재클릭 없이 복구');
+ }
  await outside.waitForFunction(()=>{const v=document.querySelector('video');return v.currentTime>3.2&&!v.paused},null,{timeout:6500}).catch(async e=>{console.log(await outside.evaluate(()=>{const v=document.querySelector('video');return [v.error?.message,v.readyState,v.currentTime,document.hidden,v.paused,v.duration,v.currentSrc,document.querySelector('#oc-player-notice').innerText,events]}));throw e});
  const played=await outside.evaluate(()=>{const v=document.querySelector('video');v.pause();return v.currentTime});
  const landed=await outside.evaluate(()=>events.filter(([event])=>event==='seeked').at(-1)?.[1]);

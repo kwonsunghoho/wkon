@@ -270,14 +270,22 @@
   if(mediaReady&&!keepPlaying){save();unload();}
   busy=true;
   $('#oc-start').disabled=true;
-  if(!keepPlaying)playerNotice(reconnecting?'다시 연결하는 중…':'영상을 불러오는 중…');
+  if(!keepPlaying){
+   message('');
+   playerNotice(reconnecting?'다시 연결하는 중…':'영상을 불러오는 중…');
+  }
+  // 첫 재생은 수강 정보·메모를 동시에 받는 동안 늦어질 수 있다. 기존 주소 갱신 기한은 유지한다.
+  const initialLoad=!refresh&&!keepPlaying&&$('#oc-controls').hidden;
+  const slowNotice=initialLoad?setTimeout(()=>{
+   if(active()&&task.awaitingUrl)playerNotice('연결이 평소보다 오래 걸리고 있어요. 잠시만 기다려 주세요.');
+  },8000):null;
   const timeout=setTimeout(()=>{
    // 통신 모듈이 취소 신호를 늦게 처리하더라도 수동 복구는 바로 허용한다.
-   if(active())retryAt(mediaReady?video.currentTime:task.atExpiry??resume);
-  },15000);
+   if(active())retryAt(mediaReady?video.currentTime:task.atExpiry??resume,initialLoad?'강의 연결이 지연되고 있어요. 다시 재생을 눌러 주세요.':undefined);
+  },initialLoad?35000:15000);
   try{
    const r=await call('play',enrollmentArgs(),controller.signal);
-   clearTimeout(timeout);task.awaitingUrl=false;
+   clearTimeout(slowNotice);clearTimeout(timeout);task.awaitingUrl=false;
    if(!active())return;
    view.enrollment.started_at=r.startedAt;view.enrollment.expires_at=r.expiresAt;period();
    if(ended(view.enrollment)){stopAccess();return;}
@@ -323,7 +331,7 @@
    if(e.code==='access_expired'||e.code==='not_enrolled'||ended(view.enrollment)){stopAccess();return;}
    retryAt(mediaReady?video.currentTime:task.atExpiry??resume,messages[e.code]);
   }finally{
-   clearTimeout(timeout);
+   clearTimeout(slowNotice);clearTimeout(timeout);
    if(active()){
     request=null;busy=false;playerNotice('');
     if(mediaReady){syncPlayButton();syncTimeline();markChapter();}
