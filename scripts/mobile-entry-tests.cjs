@@ -41,18 +41,54 @@ async function run(kind){
   await p.addInitScript(()=>{
    const conn={getSession:async()=>null,signInWithKakao:async()=>{window.signIn='kakao';return {}},signInWithGoogle:async()=>{window.signIn='google';return {}},sb:{auth:{onAuthStateChange:()=>{}}}};
    window.MONC=conn;
+   window.attempts=[];
+   document.addEventListener('click',e=>{
+    const link=e.target.closest('a');
+    if(!link||!['kakaotalk:','intent:'].includes(link.protocol))return;
+    e.preventDefault();window.attempts.push(link.href);
+    if(window.fakeSwitch){
+     Object.defineProperty(document,'hidden',{configurable:true,value:true});
+     document.dispatchEvent(new Event('visibilitychange'));
+     delete document.hidden;
+     document.dispatchEvent(new Event('visibilitychange'));
+    }
+   },true);
    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>window.copied=s}});
   });
   return p;
  };
  const p=await open(),outside=await open(false);
  const snap=async (p,id)=>{if(out){fs.mkdirSync(out,{recursive:true});await p.screenshot({path:path.join(out,kind+'-'+id+'.png')})}};
- const copy=async p=>{await p.locator('.monc-access[open] '+(ios?'.ma-primary':'.ma-secondary')).click();return p.evaluate(()=>window.copied)};
+ const copy=async p=>{
+  const alt=p.locator('.monc-access[open] .ma-secondary');
+  const go=p.locator('.monc-access[open] .ma-primary');
+  assert.ok(await alt.isHidden());
+  const prev=await p.evaluate(()=>attempts.length);
+  await go.click();
+  const links=await p.evaluate(()=>attempts);
+  assert.equal(links.length,prev+1);
+  assert.ok(await alt.isHidden());
+  await alt.waitFor();
+  await alt.click();
+  const value=await p.evaluate(()=>window.copied);
+  const dest=new URL(value);
+  assert.equal(links.at(-1),ios?'kakaotalk://web/openExternal?url='+encodeURIComponent(value):
+   'intent://'+dest.host+dest.pathname+dest.search+dest.hash+'#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end');
+  return value;
+ };
  const dims=async p=>{await p.waitForSelector('.monc-access[open]');assert.ok(await p.evaluate(()=>{const d=document.querySelector('.monc-access[open]'),r=d.getBoundingClientRect();return d.clientWidth>=d.scrollWidth-1&&r.right<=innerWidth+1&&r.left>=-1&&r.bottom<=innerHeight+1}))};
  const askPay=async p=>{await p.locator('#purchase-button').click();await p.locator('#purchase-consent').check();await p.locator('#purchase-confirm').click()};
  await p.goto(base+'/login.html?returnTo='+encodeURIComponent('classroom-watch.html?enrollment=class-1&lesson=lesson-2&at=37&token=secret#access_token=hidden'));
  await dims(p);await snap(p,'login');
+ await p.evaluate(()=>window.fakeSwitch=true);
+ await p.locator('.ma-primary').click();
+ await p.waitForTimeout(2700);
+ assert.equal(await p.evaluate(()=>attempts.length),1);
+ assert.ok(await p.locator('.ma-secondary').isHidden());
+ assert.ok(await p.locator('.ma-primary').isEnabled());
+ await p.evaluate(()=>window.fakeSwitch=false);
  const login=await copy(p);
+ await snap(p,'fallback');
  assert.equal(new URL(login).searchParams.get('returnTo'),'classroom-watch.html?enrollment=class-1&lesson=lesson-2&at=37');
  await p.locator('.ma-text').click();await p.locator('#googleBtn').click();await dims(p);
  assert.equal(await p.evaluate(()=>window.signIn),undefined);
@@ -67,7 +103,7 @@ async function run(kind){
  assert.ok(!await p.evaluate(()=>window.charge));
  const course=await copy(p);assert.equal(course,base+'/course.html?course=expression-advanced');
  await p.evaluate(()=>{navigator.clipboard.writeText=async()=>{throw Error('denied')}});
- await p.locator(ios?'.ma-primary':'.ma-secondary').click();await p.locator('.ma-url').waitFor();
+ await p.locator('.ma-secondary').click();await p.locator('.ma-url').waitFor();
  await p.locator('.ma-close').click();
  const cancel=await open(false);
  await cancel.goto(course);
@@ -86,6 +122,11 @@ async function run(kind){
  await outside.locator('#pmKakao').click();
  await outside.waitForURL('**/classroom.html');
  await outside.locator('.resume-action').first().waitFor();
+ await outside.locator('.ma-suggest').waitFor();
+ await outside.locator('.ma-add').click();await dims(outside);
+ await outside.locator('.ma-close').click();
+ await outside.reload();
+ assert.equal(await outside.locator('.ma-suggest').count(),0);
  console.log(kind,'인앱 주문 차단·링크 복사 복구·모의 결제·수강권 확인 통과');
  await p.goto(base+'/classroom-watch.html?scenario=enrolled&enrollment=00000000-0000-4000-8000-000000000010&lesson=00000000-0000-4000-8000-000000000021&at=3');
  await dims(p);await snap(p,'watch');
@@ -115,9 +156,22 @@ async function run(kind){
  assert.ok(Math.abs(landed-3)<.2 && played<6,JSON.stringify({landed,played}));
  console.log(kind,'모의 구매 후 3초부터 MP4 재생',landed,played);
  await p.locator('.ma-close').click();
+ await p.evaluate(()=>window.fakeSwitch=true);
+ const count=await p.evaluate(()=>attempts.length);
+ await p.locator('#hamburger').click();await p.locator('.ma-out').first().click();
+ assert.equal(await p.evaluate(()=>attempts.length),count+1);
+ await p.locator('.ma-close').click();
+ await p.evaluate(()=>window.fakeSwitch=false);
+ await p.goto(base+'/index.html');
+ await p.locator('.ma-suggest').waitFor();
+ await p.locator('.ma-dismiss').click();await p.reload();
+ assert.equal(await p.locator('.ma-suggest').count(),0);
  await p.locator('#hamburger').click();await p.locator('.ma-install').first().click();
  await dims(p);await snap(p,'menu');
  assert.equal(await copy(p),base+'/index.html?install=1');
+ await p.goto(base+'/index.html?install=1');await dims(p);
+ assert.equal(await p.locator('.ma-secondary').isVisible(),false);
+ assert.equal(await p.locator('.ma-primary').innerText(),'브라우저에서 열기');
  await outside.goto(base+'/index.html?install=1');await dims(outside);await snap(outside,'install');
  assert.ok(!outside.url().includes('install='));
  await outside.locator('.monc-access .ma-primary').click();
@@ -131,6 +185,20 @@ async function run(kind){
  assert.equal(await p.locator('.monc-access[open]').count(),0);
  await p.evaluate(()=>window.moncContinueOutside('https://invalid.example/a.html?token=oops'));
  assert.equal(await copy(p),base+'/index.html');
+ const visitor=await open(false);
+ await visitor.goto(base+'/index.html?payresult=1');
+ assert.equal(await visitor.locator('.ma-suggest').count(),0);
+ await visitor.goto(base+'/index.html');
+ for(const width of [320,360,375,768,1280]){
+  await visitor.setViewportSize({width,height:812});
+  const bar=visitor.locator('.ma-suggest');
+  await bar.waitFor();
+  assert.ok(await bar.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1}));
+  if(width===375&&out)await bar.screenshot({path:path.join(out,kind+'-suggest.png')});
+ }
+ await visitor.evaluate(()=>dispatchEvent(new Event('appinstalled')));
+ assert.equal(await visitor.locator('.ma-suggest').count(),0);
+ await visitor.close();
  console.log(kind,'강의 전환·가로 화면·설치·외부 주소 차단 통과');
  }finally{await browser.close()}
 }

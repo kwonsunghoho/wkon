@@ -31,6 +31,29 @@ html:has(dialog.monc-access[open]) {overflow:hidden}
 .monc-access button.ma-close {width:44px;min-height:44px;color:#546980;padding:0;margin-right:-8px;background:transparent;border:none;font-size:25px;font-weight:400}
 .monc-access button.ma-primary {background:var(--accent);color:#fff;border-color:transparent;box-shadow:0 3px 7px #193c6826}
 .monc-access button.ma-secondary {margin-top:9px}
+.monc-access button.ma-primary:disabled {cursor:wait;background:#385475}
+.monc-access .ma-status {overflow-wrap:anywhere}
+.ma-suggest,.ma-suggest * {box-sizing:border-box}
+aside.ma-suggest {
+  display:flex; align-items:center; margin:16px auto; max-width:100%; min-width:0;
+  background:#fff; border:1px solid #dae3ef; border-radius:18px; text-align:left;
+  box-shadow:0 3px 12px #112c5310; padding:0; color:#152f53;
+}
+.ma-suggest button {display:flex;align-items:center;justify-content:center;margin:0;min-height:44px;
+  cursor:pointer;background:none;color:inherit;font:inherit;border:0;box-shadow:none;border-radius:14px;touch-action:manipulation}
+.ma-suggest button:focus-visible {outline:3px solid #558cdd}
+.ma-suggest button.ma-add {flex:1;min-width:0;gap:12px;text-align:left;padding:14px 0 14px 14px}
+.ma-suggest .ma-add img {width:38px;height:38px;flex:none;border-radius:10px;box-shadow:0 0 0 1px #12294614}
+.ma-suggest .ma-label {flex:1;min-width:0;display:grid;gap:3px;word-break:keep-all;letter-spacing:-.025em;white-space:normal}
+.ma-suggest .ma-label strong {color:#142e50;font-size:15px;line-height:1.4;font-weight:800}
+.ma-suggest .ma-label span {color:#50617a;font-size:13px;line-height:1.4;font-weight:500}
+.ma-suggest .ma-go {padding:8px 13px;background:#193c68;color:white;border-radius:10px;font-size:14px;line-height:1.4;font-weight:700;white-space:nowrap}
+.ma-suggest button.ma-dismiss {color:#596b82;padding:0;width:44px;flex:none;font:400 22px/1 sans-serif}
+@media(max-width:374px) {
+  .ma-suggest button.ma-add {gap:8px;padding-left:10px}
+  .ma-suggest .ma-go {padding:7px 10px}
+  .ma-suggest .ma-add img {width:30px;height:30px}
+}
 .monc-access button.ma-text {background:transparent;border:none;color:#516680;margin-top:4px;font-size:14px}
 .monc-access input.ma-url {display:block;width:100%;font-size:16px;margin-top:12px;padding:10px;border-radius:10px;border:1px solid #b8c6d9}
 .monc-access .ma-status:not(:empty) {margin:12px 0 0;font-size:14px;color:#254b76}

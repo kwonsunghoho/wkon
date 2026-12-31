@@ -9,7 +9,9 @@
   const page = location.pathname.split('/').pop() || 'index.html';
   const url = new URL(location.href);
   const installed = matchMedia('(display-mode: standalone)');
-  const firstVisit = !inApp && page === 'index.html' && url.searchParams.get('install') === '1';
+  const firstVisit = page === 'index.html' && url.searchParams.get('install') === '1';
+  const returning = ['paymentId','payresult','code','identityVerificationId','error','error_description'].some(k=>url.searchParams.has(k)) ||
+    /access_token|refresh_token|error=/.test(url.hash);
   let installEvent, sheet, installedHere = false;
   window.MONC_INAPP = inApp;
   const how = apple ? '카카오톡 메뉴에서 외부 브라우저로 열거나 링크를 복사해 Safari에 붙여넣으세요.'
@@ -81,11 +83,11 @@
     sheet = d;
     return {body, desc, show: () => { d.showModal(); h.focus({preventScroll:true}); }};
   }
-  function showExternal(input, reason = 'browse') {
+  function showExternal(input, reason = 'browse', launchNow = false) {
     const dest = clean(input || current());
     const install = reason === 'install';
     const pay = reason === 'pay';
-    const ios = apple || !android;
+    const canLaunch = android || (apple && kakao);
     const title = install ? '홈 화면에 몬크 추가' : pay ? '브라우저에서 결제해 주세요' :
       reason === 'file' ? '브라우저에서 자료 받기' : reason === 'watch' ? '브라우저에서 강의 듣기' :
       reason === 'login' ? '브라우저에서 로그인하기' : '브라우저에서 이어보기';
@@ -102,7 +104,7 @@
     manual.readOnly = true; manual.hidden = true;
     manual.setAttribute('aria-label','복사할 몬크 링크');
     manual.value = dest.href;
-    const copy = btn('링크 복사',ios ? 'ma-primary' : 'ma-secondary',async () => {
+    const copy = btn('링크 복사',canLaunch ? 'ma-secondary' : 'ma-primary',async () => {
       try {
         await navigator.clipboard.writeText(dest.href);
         status.textContent = '복사했어요. ' + (apple ? 'Safari' : '브라우저') + ' 주소창에 붙여넣으세요.';
@@ -111,19 +113,58 @@
         status.textContent = '위 주소를 길게 눌러 복사해 주세요.';
       }
     });
-    if (ios) body.append(el('p','ma-tip',apple ? '링크를 복사한 다음 Safari 주소창에 붙여넣으세요.' : help));
-    if ([...document.querySelectorAll('textarea[data-keep], input[data-keep]')].some(t => t.value.trim())) {
+    const drafts = [...document.querySelectorAll('textarea[data-keep], input[data-keep]')].some(t => t.value.trim());
+    if (drafts) {
       window.dispatchEvent(new CustomEvent('monc:keep-drafts'));
       body.append(el('p','ma-tip','작성 중인 글은 이 창에만 남아요. 다른 브라우저에서도 필요하면 먼저 글을 복사해 주세요.'));
     }
-    if (!ios) body.append(btn('브라우저에서 열기','ma-primary',() => {
-      status.textContent = '열리지 않으면 링크를 복사해 Chrome이나 삼성 인터넷에 붙여넣으세요.';
-      // 사용자가 누를 때만 실행. 설치되지 않은 특정 브라우저를 강제하지 않는다.
-      location.href = 'intent://' + dest.host + dest.pathname + dest.search + dest.hash +
+    copy.hidden = canLaunch;
+    const launch = btn('브라우저에서 열기','ma-primary',attempt);
+    const dialog = body.closest('dialog');
+    let timer;
+    function stopWaiting() {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange',left);
+      window.removeEventListener('pagehide',left);
+      launch.disabled = false;
+      launch.textContent = '브라우저에서 열기';
+    }
+    function left(event) {
+      if (event.type === 'pagehide' || document.hidden) {
+        stopWaiting();
+        copy.hidden = true; manual.hidden = true; status.textContent = '';
+      }
+    }
+    function fallback() {
+      stopWaiting();
+      if (!dialog.open || document.hidden) return;
+      copy.hidden = false;
+      status.textContent = apple ? '열리지 않았다면 링크를 복사해 Safari 주소창에 붙여넣으세요.' :
+        '열리지 않았다면 링크를 복사해 Chrome이나 삼성 인터넷에 붙여넣으세요.';
+    }
+    function attempt() {
+      if (!canLaunch || launch.disabled) return;
+      status.textContent = '';
+      launch.disabled = true; launch.textContent = '브라우저 여는 중…';
+      copy.hidden = true; manual.hidden = true;
+      document.addEventListener('visibilitychange',left);
+      window.addEventListener('pagehide',left);
+      // 외부 실행 결과를 받는 API가 없어 카톡에 그대로 남았을 때만 대체 경로를 표시한다.
+      timer = setTimeout(fallback,2500);
+      const link = el('a');
+      link.href = apple ? 'kakaotalk://web/openExternal?url=' + encodeURIComponent(dest.href) :
+        'intent://' + dest.host + dest.pathname + dest.search + dest.hash +
         '#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';
-    }));
+      link.hidden = true;
+      body.append(link);
+      try { link.click(); } catch { fallback(); } finally { link.remove(); }
+    }
+    dialog.addEventListener('close',stopWaiting,{once:true});
+    if (canLaunch) body.append(launch);
+    else body.append(el('p','ma-tip',help));
     body.append(copy,manual,status,btn(pay || reason === 'file' || install ? '나중에 하기' : '현재 창에서 계속 보기','ma-text',close));
     show();
+    if (launchNow && !drafts) attempt();
     return true;
   }
   if (inApp) {
@@ -164,7 +205,36 @@
   }
   function hideInstall() {
     installedHere = true;
+    dismissSuggestion();
     document.querySelectorAll('[data-monc-install]').forEach(n => n.hidden = true);
+  }
+  const pauseKey = 'monc:home-shortcut:after';
+  function dismissSuggestion() {
+    document.querySelector('.ma-suggest')?.remove();
+    try { localStorage.setItem(pauseKey,String(Date.now()+30*86400000)); } catch {}
+  }
+  function suggestInstall() {
+    if (installedNow() || returning || firstVisit || !(apple || android)) return;
+    const anchor = {'index.html':'#wonderOpenEntry','mypage.html':'#content .v2-shortcuts','classroom.html':'#course-library'}[page];
+    const target = anchor && document.querySelector(anchor);
+    if (!target) return;
+    try { if (Number(localStorage.getItem(pauseKey)) > Date.now()) return; } catch {}
+    const bar = el('aside','ma-suggest'+(page==='index.html'?' shell':''));
+    bar.setAttribute('aria-label','홈 화면 바로가기');
+    const add = btn('','ma-add',()=>{
+      showInstall();
+      dismissSuggestion();
+    });
+    const icon = el('img');
+    icon.src = '/images/MONC_Logo_Full_Package/assets/favicon/apple-touch-icon.png';
+    icon.alt = ''; icon.width = icon.height = 38;
+    const label = el('span','ma-label');
+    label.append(el('strong','','홈 화면에 몬크 추가'),el('span','','아이콘으로 바로 열어요.'));
+    add.append(icon,label,el('span','ma-go','추가'));
+    const dismiss = btn('×','ma-dismiss',dismissSuggestion);
+    dismiss.setAttribute('aria-label','홈 화면 추가 제안 30일간 닫기');
+    bar.append(add,dismiss);
+    target.after(bar);
   }
   window.addEventListener('beforeinstallprompt', e => {
     if (inApp || special || installedNow() || !document.querySelector('script[src^="nav.js"]') || !document.querySelector('link[rel=manifest]')) return;
@@ -178,7 +248,7 @@
       if (!menu) return false;
       if (menu.parentNode.querySelector('.ma-tools')) return true;
       const tools = el('div','ma-tools');
-      if (inApp) tools.append(btn('브라우저에서 열기','ma-out',() => showExternal()));
+      if (inApp) tools.append(btn('브라우저에서 열기','ma-out',() => showExternal(null,'browse',true)));
       const add = btn('홈 화면에 추가','ma-install',showInstall);
       add.dataset.moncInstall = '';
       add.hidden = installedNow() || special;
@@ -196,15 +266,15 @@
       const add = btn('몬크 홈 화면에 추가','ma-install ma-profile',showInstall);
       add.dataset.moncInstall = ''; shortcut.before(add);
     }
+    if (returning) return;
     if (firstVisit) {
       url.searchParams.delete('install');
       history.replaceState(history.state,'',url.href);
       showInstall();
+      return;
     }
+    suggestInstall();
     if (!inApp) return;
-    // 결제·인증 결과를 처리하는 도중에는 안내창을 띄우거나 주소를 교체하지 않는다.
-    if (['paymentId','payresult','code','identityVerificationId','error','error_description'].some(k=>url.searchParams.has(k)) ||
-        /access_token|refresh_token|error=/.test(url.hash)) return;
     const entry = {
       'login.html':'login','onboarding.html':'login','classroom-watch.html':'watch',
       'mypage.html':'browse','classroom.html':'watch','academy.html':'browse',
