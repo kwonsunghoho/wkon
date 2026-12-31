@@ -251,13 +251,17 @@
     });
   }
   const gallery = window.moncHomeFlow(field, rail);
-  // 세로로 가까워졌을 때 복제 카드까지 한 번에 연결한다. 가로 방향은 브라우저가 지연 로드한다.
-  window.moncHomeNear(rail.parentElement, () => {
+  // 바로가기를 누르면 스크롤 도착을 기다리지 않는다. 첫 장만 바로 받고 나머지는 지연 로드한다.
+  function prepareGallery() {
+    const first = rail.querySelector('button:not([aria-hidden]) img');
     for (const image of rail.querySelectorAll('img[data-src]')) {
+      if (image === first) image.loading = 'eager';
       image.src = image.dataset.src;
       delete image.dataset.src;
     }
-  });
+  }
+  hero.querySelector('.spot-life').addEventListener('click', prepareGallery, {once:true});
+  window.moncHomeNear(rail.parentElement, prepareGallery);
   rail.addEventListener('click', event => {
     const card = event.target.closest('[data-flow-item]');
     if (!card) return;

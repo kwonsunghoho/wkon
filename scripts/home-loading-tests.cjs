@@ -115,6 +115,8 @@ async function check(browser, width) {
       const box = img.getBoundingClientRect();
       return box.right > 0 && box.left < innerWidth && img.complete && img.naturalWidth > 0;
     }, index);
+    assert.equal(await card.first().locator('img').getAttribute('loading'), 'eager');
+    assert.equal(await card.nth(1).locator('img').getAttribute('loading'), 'lazy');
     await ready(0);
     assert((await card.first().locator('img').getAttribute('src')).endsWith('/cards/video-class.webp'));
     assert(!await page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.endsWith('/home-scenes/video-class.webp'))));
