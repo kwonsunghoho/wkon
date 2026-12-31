@@ -1,0 +1,43 @@
+{
+  "name": "몬크 MONC",
+  "short_name": "몬크",
+  "icons": [
+    {
+      "src": "/images/MONC_Logo_Full_Package/assets/favicon/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/MONC_Logo_Full_Package/assets/favicon/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/MONC_Logo_Full_Package/assets/favicon/android-chrome-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "theme_color": "#102B56",
+  "background_color": "#ffffff",
+  "display": "standalone",
+  "lang": "ko",
+  "id": "/",
+  "start_url": "/index.html",
+  "scope": "/",
+  "shortcuts": [
+    {
+      "name": "내 강의실",
+      "url": "/classroom.html"
+    },
+    {
+      "name": "마이페이지",
+      "url": "/mypage.html"
+    },
+    {
+      "name": "승준 자료실",
+      "url": "/lab.html"
+    }
+  ]
+}

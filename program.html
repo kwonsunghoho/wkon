@@ -37,7 +37,7 @@
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
   <script src="nav.js?v=20261221-speed" async></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
-  <script src="inapp.js?v=10" defer></script>
+  <link rel="manifest" href="monc.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="images/MONC_Logo_Full_Package/assets/favicon/apple-touch-icon.png"><link rel="stylesheet" href="inapp.css?v=1"><script src="inapp.js?v=20261231-open1" defer></script>
   <!-- 포트원(PortOne) V2 결제 SDK — 이용권 구매(체험판 없이 유료, lecture.html 과 같은 경로) -->
   <script src="https://cdn.portone.io/v2/browser-sdk.js"></script>
   <style>
@@ -340,7 +340,7 @@
   <!-- 미결 결제 기록 공용 창구 — 결제 복귀 유실 자가 회복(2026-08-10) -->
   <script src="pay-pending.js?v=1"></script>
   <!-- 결제수단(포트원 채널) 공용 창구 — 상점·채널 키는 이 파일 한 곳(2026-08-19) -->
-  <script src="pay-methods.js?v=4"></script>
+  <script src="pay-methods.js?v=5"></script>
   <!-- 결제 복귀 대기 화면 — ?payresult 가 있으면 스스로 뜬다(2026-08-02 D-7).
        ⚠️ defer 를 붙이지 말 것 — 페이지 인라인 스크립트가 URL 에서 payresult 를
           지운 뒤에 실행돼 오버레이가 아예 안 뜬다(실측). -->

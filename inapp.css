@@ -1,0 +1,48 @@
+/* 인앱 전환과 홈 화면 설치 안내. 사이트의 다른 대화상자와 스타일을 공유하지 않는다. */
+dialog.monc-access, .monc-access *, .ma-tools, .ma-tools *, button.ma-profile { box-sizing:border-box }
+dialog.monc-access {
+  --ink:#122946; --accent:#193c68;
+  position:fixed; inset:0; width:min(440px,100%); max-width:100%; height:fit-content;
+  max-height:92vh; max-height:92dvh; margin:auto; padding:0; border:0; border-radius:24px;
+  background:#fff; color:var(--ink); box-shadow:0 18px 64px #04173338;
+  font:500 16px/1.55 'SUIT Variable',SUIT,'Apple SD Gothic Neo',sans-serif;
+  text-align:left; word-break:keep-all; overflow:auto; overscroll-behavior:contain;
+}
+dialog.monc-access:not([open]), .monc-access [hidden], .ma-tools [hidden], button.ma-profile[hidden] {display:none!important}
+dialog.monc-access::backdrop {background:rgba(6,21,45,.48)}
+html:has(dialog.monc-access[open]) {overflow:hidden}
+.monc-access .ma-body {padding:24px 24px 16px}
+.monc-access .ma-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.monc-access .ma-head img {display:block;width:42px;height:42px;border-radius:12px;box-shadow:0 0 0 1px #12294614}
+.monc-access h2 {outline:none;font:800 22px/1.35 'SUIT Variable',SUIT,sans-serif;letter-spacing:-.04em;color:var(--ink);margin:0}
+.monc-access p,.monc-access ol {margin:0;letter-spacing:-.015em}
+.monc-access .ma-desc {margin:8px 0 18px;color:#485c75;font-size:15px}
+.monc-access .ma-tip,.monc-access .ma-steps {font-size:14px;color:#314964;background:#f3f6fa;padding:14px 16px;border-radius:14px;margin:0 0 16px}
+.monc-access .ma-steps {list-style:decimal outside;padding-left:34px}
+.monc-access .ma-steps li+li {margin-top:8px}
+.monc-access .ma-steps li::marker {font-weight:800;color:var(--accent)}
+.monc-access button,.ma-tools button,button.ma-profile {
+  width:100%; display:flex; align-items:center; justify-content:center; min-height:48px;
+  padding:11px 14px; border:1px solid #dae2ec; border-radius:13px;
+  background:#fff; color:#1a385e; font:700 15px/1.45 'SUIT Variable',SUIT,sans-serif;
+  cursor:pointer; letter-spacing:-.02em; touch-action:manipulation;
+}
+.monc-access button:focus-visible,.ma-tools button:focus-visible,button.ma-profile:focus-visible {outline:3px solid #558cdd;outline-offset:2px}
+.monc-access button.ma-close {width:44px;min-height:44px;color:#546980;padding:0;margin-right:-8px;background:transparent;border:none;font-size:25px;font-weight:400}
+.monc-access button.ma-primary {background:var(--accent);color:#fff;border-color:transparent;box-shadow:0 3px 7px #193c6826}
+.monc-access button.ma-secondary {margin-top:9px}
+.monc-access button.ma-text {background:transparent;border:none;color:#516680;margin-top:4px;font-size:14px}
+.monc-access input.ma-url {display:block;width:100%;font-size:16px;margin-top:12px;padding:10px;border-radius:10px;border:1px solid #b8c6d9}
+.monc-access .ma-status:not(:empty) {margin:12px 0 0;font-size:14px;color:#254b76}
+#mobileMenu .ma-tools {display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+#mobileMenu .ma-tools:not(:has(button:not([hidden]))) {display:none}
+#mobileMenu .ma-tools button {flex:1 1 135px;min-height:44px;padding:10px 6px;font-size:14px;background:#f4f7fb}
+button.ma-profile {margin:20px 0 8px}
+button.ma-install::before,button.ma-out::before {content:"";width:18px;height:18px;flex:none;margin-right:6px;background:currentColor;
+  mask:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='4'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E")}
+button.ma-out::before {mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 4h7v7M20 4L9 15M9 5H5Q3 5 3 7v12q0 2 2 2h12q2 0 2-2v-4'/%3E%3C/svg%3E")}
+@media(max-width:600px){
+  dialog.monc-access {margin:auto auto 0;border-radius:24px 24px 0 0}
+  .monc-access .ma-body {padding:20px max(20px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+}
+@media(max-height:500px){.monc-access .ma-head {margin-bottom:6px}.monc-access .ma-body {padding-top:12px}}

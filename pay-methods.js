@@ -115,6 +115,7 @@
   /* 결제수단을 고른다. 돌려주는 값: 채널 키(문자열) 또는 null(닫음).
      카카오 키가 없으면 시트 없이 토스 키 즉시 반환. 이미 열려 있으면 null(중복 클릭). */
   function choose() {
+    if (window.moncContinueOutside?.(null, 'pay')) return Promise.resolve(null);
     if (!kakaoReady()) return Promise.resolve(CHANNELS.toss);
     if (_resolve) return Promise.resolve(null);
     buildSheet();

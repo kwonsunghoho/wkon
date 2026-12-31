@@ -1,123 +1,224 @@
-/* =============================================================================
-   인앱 브라우저 안내 — inapp.js (2026-08-01 · v5 초슬림)
-   =============================================================================
-   인스타(유입 1위)·카톡 인앱 브라우저는 파일 다운로드를 막고 구글 OAuth 를
-   거부한다(disallowed_useragent). 인앱이면 nav 아래에 얇은 안내를 띄운다.
-
-   ⚠️ 하루에 네 번 고친 자리다 — 규칙을 지키지 않으면 다섯 번째가 된다.
-      v1 흐름 안 배너 → nav 와 겹쳐 깨짐. v2 전체 화면 → 기각("상단 설명으로").
-      v3 글+버튼 한 줄 flex → 버튼 문구가 커지며 글이 세로로 무너짐.
-      v4 두 줄+버튼(106~122px) → 기각("홈페이지를 너무 많이 가리잖아").
-      v5(현재) 규칙:
-        - 높이 ~52px 두 줄이 상한. 더 키우지 말 것.
-        - 버튼 요소 없음 — 아이폰은 안내 문장뿐, 안드로이드는 줄 전체가 탭 영역
-          (알약 버튼을 다시 넣으면 높이가 는다). 문구를 상태에 따라 바꾸지 말 것.
-        - 배경은 밝은 종이색 — 남색 금지(페이지 다크 카드와 붙어 보인다).
-        - 글과 조작을 옆으로 붙이지 말 것(v3 사고). × 는 absolute 라 높이 무관.
-   ⚠️ 화면 문자열은 전부 \uXXXX 이스케이프(생성기 scratchpad/gen_inapp.py).
-   ⚠️ 파일을 고치면 페이지들의 src="inapp.js?v=N" 도 같이 올린다. 페이지 HTML
-      캐시가 10분이라 배포 직후엔 옛 판이 보일 수 있다(정상 — 기다리면 바뀐다).
-   ============================================================================= */
-(function () {
+// 인앱에서는 목적지만 전달한다. 세션, 인증 결과, 개인 작성글은 주소에 싣지 않는다.
+(() => {
   'use strict';
+  const ua = navigator.userAgent || '';
+  const kakao = /KAKAOTALK/i.test(ua);
+  const android = /Android/i.test(ua);
+  const apple = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inApp = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|KAKAOTALK|Line\/|NAVER\(inapp|NAVER |DaumApps|everytime|band|Snapchat|Twitter|TikTok/i.test(ua);
+  const page = location.pathname.split('/').pop() || 'index.html';
+  const url = new URL(location.href);
+  const installed = matchMedia('(display-mode: standalone)');
+  const firstVisit = !inApp && page === 'index.html' && url.searchParams.get('install') === '1';
+  let installEvent, sheet, installedHere = false;
+  window.MONC_INAPP = inApp;
+  const how = apple ? '카카오톡 메뉴에서 외부 브라우저로 열거나 링크를 복사해 Safari에 붙여넣으세요.'
+    : '앱 메뉴에서 다른 브라우저로 열거나 링크를 복사해 인터넷 앱에 붙여넣으세요.';
+  const help = kakao ? how : '앱 메뉴에서 외부 브라우저로 열거나 링크를 복사해 브라우저에 붙여넣으세요.';
+  const installedNow = () => installedHere || installed.matches || navigator.standalone === true;
+  const special = /^(academy|academy-desk|challenge-mission|operations)\.html$/.test(page);
 
-  var ua = navigator.userAgent || '';
-  var IN_APP = /Instagram|FBAN|FBAV|FB_IAB|FBIOS|KAKAOTALK|Line\/|NAVER\(inapp|NAVER |DaumApps|everytime|band|Snapchat|Twitter|TikTok/i.test(ua);
-  /* 인앱 판정 단일 소스 — login.html 이 구글 버튼 잠금에 쓴다(2026-08-08).
-     UA 목록을 다른 파일에 복사하지 말 것. 배너를 닫아도(sessionStorage) 판정은 참이어야
-     하므로 아래 early return 들보다 먼저 내보낸다. */
-  window.MONC_INAPP = IN_APP;
-  if (!IN_APP) return;
-
-  var isAndroid = /Android/i.test(ua);
-  var isKakao = /KAKAOTALK/i.test(ua);
-  var appName = /Instagram/i.test(ua) ? "\uc778\uc2a4\ud0c0\uadf8\ub7a8"
-    : isKakao ? "\uce74\uce74\uc624\ud1a1"
-    : /FBAN|FBAV|FB_IAB|FBIOS/i.test(ua) ? "\ud398\uc774\uc2a4\ubd81"
-    : null;
-  var pageUrl = location.href;
-
-  /* 외부 브라우저 탈출 — login.html 구글 버튼이 쓴다(2026-08-08 오너 "설명해도 안 읽는다").
-     글로 안내하는 대신 누르는 순간 처리한다: 안드로이드는 크롬 인텐트로 열고 true,
-     아이폰은 프로그램으로 못 열므로 false 를 돌려주고 호출부가 HOWTO 한 줄을 띄운다.
-     (배너 닫힘 sessionStorage 와 무관하게 살아야 하므로 아래 HIDE_KEY return 보다 앞) */
-  window.MONC_INAPP_OPEN = function (url) {
-    if (!isAndroid) return false;
-    location.href = 'intent://' + String(url || pageUrl).replace(/^https?:\/\//, '')
-      + '#Intent;scheme=https;package=com.android.chrome;end';
+  function clean(input, nested = false) {
+    const home = new URL('/index.html', location.origin);
+    let src;
+    try { src = new URL(input, location.href); } catch { return home; }
+    if (src.origin !== location.origin || src.username || src.password ||
+        !/^\/(?:[a-z0-9-]+\.html)?$/i.test(src.pathname)) return home;
+    const dest = new URL(src.pathname, location.origin);
+    for (const key of ['id','course','enrollment','lesson','at','p','day','c','slots','student','r','shelf','kind','tab','section','round','challenge','mission','week','task','app','due','wonder','date','type','category','post','view','mode','choose','verify','install']) {
+      const val = src.searchParams.get(key);
+      if (val && /^[a-zA-Z0-9가-힣_.,~-]{1,512}$/.test(val)) dest.searchParams.set(key, val);
+    }
+    if (!nested && /\/(login|onboarding)\.html$/.test(dest.pathname)) {
+      const back = src.searchParams.get('returnTo') || window.MONCSignup?.destination;
+      if (back && /^[\w-]+\.html([?#]|$)/.test(back) && !/^(login|onboarding)\./.test(back)) {
+        const safe = clean(back, true);
+        dest.searchParams.set('returnTo', safe.pathname.slice(1) + safe.search + safe.hash);
+      }
+    }
+    if (/^#[\w-]{1,60}$/.test(src.hash)) dest.hash = src.hash;
+    return dest;
+  }
+  function current() {
+    if (page === 'apply.html' && window.moncLoginReturnTo) return window.moncLoginReturnTo();
+    if (page === 'classroom-watch.html' && window.moncWatchReturn) return window.moncWatchReturn();
+    if (page === 'lecture.html' && window.moncLectureReturn) return window.moncLectureReturn();
+    return location.href;
+  }
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+  function btn(label, cls, action) {
+    const b = el('button', cls, label);
+    b.type = 'button';
+    b.addEventListener('click', action);
+    return b;
+  }
+  function close() { if (sheet?.open) sheet.close(); }
+  function panel(title, detail) {
+    close();
+    const d = el('dialog','monc-access');
+    d.setAttribute('aria-labelledby','monc-access-title');
+    const body = el('div','ma-body');
+    const head = el('div','ma-head');
+    const icon = el('img');
+    icon.src = '/images/MONC_Logo_Full_Package/assets/favicon/apple-touch-icon.png';
+    icon.alt = ''; icon.width = icon.height = 42;
+    const x = btn('×','ma-close',close);
+    x.setAttribute('aria-label','안내 닫기');
+    head.append(icon, x);
+    const h = el('h2','',title);
+    h.id = 'monc-access-title'; h.tabIndex = -1; h.autofocus = true;
+    const desc = el('p','ma-desc',detail);
+    body.append(head,h,desc);
+    d.append(body);
+    d.addEventListener('click', e => { if (e.target === d) close(); });
+    d.addEventListener('close', () => { d.remove(); if (sheet === d) sheet = null; });
+    document.body.append(d);
+    sheet = d;
+    return {body, desc, show: () => { d.showModal(); h.focus({preventScroll:true}); }};
+  }
+  function showExternal(input, reason = 'browse') {
+    const dest = clean(input || current());
+    const install = reason === 'install';
+    const pay = reason === 'pay';
+    const ios = apple || !android;
+    const title = install ? '홈 화면에 몬크 추가' : pay ? '브라우저에서 결제해 주세요' :
+      reason === 'file' ? '브라우저에서 자료 받기' : reason === 'watch' ? '브라우저에서 강의 듣기' :
+      reason === 'login' ? '브라우저에서 로그인하기' : '브라우저에서 이어보기';
+    const info = install ? '브라우저에서 열면 홈 화면에 추가하는 방법을 안내해 드려요.' :
+      pay ? '결제는 아직 시작되지 않았어요. 브라우저에서 신청 내용을 확인한 뒤 결제해 주세요.' :
+      reason === 'watch' ? '영상 재생과 전체 화면을 안정적으로 이용하려면 브라우저에서 열어 주세요.' :
+      reason === 'file' ? '자료 저장이 제한될 수 있어요. 브라우저에서 같은 자료를 다시 열어 주세요.' :
+      reason === 'login' ? '구글 로그인과 휴대폰 본인인증은 브라우저에서 진행해 주세요.' :
+      '로그인과 파일 첨부는 브라우저에서 더 안정적으로 이용할 수 있어요.';
+    const {body,show} = panel(title,info);
+    const status = el('p','ma-status');
+    status.setAttribute('role','status');
+    const manual = el('input','ma-url');
+    manual.readOnly = true; manual.hidden = true;
+    manual.setAttribute('aria-label','복사할 몬크 링크');
+    manual.value = dest.href;
+    const copy = btn('링크 복사',ios ? 'ma-primary' : 'ma-secondary',async () => {
+      try {
+        await navigator.clipboard.writeText(dest.href);
+        status.textContent = '복사했어요. ' + (apple ? 'Safari' : '브라우저') + ' 주소창에 붙여넣으세요.';
+      } catch {
+        manual.hidden = false; manual.focus(); manual.select();
+        status.textContent = '위 주소를 길게 눌러 복사해 주세요.';
+      }
+    });
+    if (ios) body.append(el('p','ma-tip',apple ? '링크를 복사한 다음 Safari 주소창에 붙여넣으세요.' : help));
+    if ([...document.querySelectorAll('textarea[data-keep], input[data-keep]')].some(t => t.value.trim())) {
+      window.dispatchEvent(new CustomEvent('monc:keep-drafts'));
+      body.append(el('p','ma-tip','작성 중인 글은 이 창에만 남아요. 다른 브라우저에서도 필요하면 먼저 글을 복사해 주세요.'));
+    }
+    if (!ios) body.append(btn('브라우저에서 열기','ma-primary',() => {
+      status.textContent = '열리지 않으면 링크를 복사해 Chrome이나 삼성 인터넷에 붙여넣으세요.';
+      // 사용자가 누를 때만 실행. 설치되지 않은 특정 브라우저를 강제하지 않는다.
+      location.href = 'intent://' + dest.host + dest.pathname + dest.search + dest.hash +
+        '#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end';
+    }));
+    body.append(copy,manual,status,btn(pay || reason === 'file' || install ? '나중에 하기' : '현재 창에서 계속 보기','ma-text',close));
+    show();
     return true;
-  };
-  var HOWTO = isKakao
-    ? "\uc624\ub978\ucabd \uc544\ub798 Safari \uc544\uc774\ucf58\uc73c\ub85c \uc5f4\uc5b4 \uc8fc\uc138\uc694."
-    : "\uc624\ub978\ucabd \uc704 \u22ef \u2192 \u2018\uc678\ubd80 \ube0c\ub77c\uc6b0\uc800\uc5d0\uc11c \uc5f4\uae30\u2019\ub85c \uc5f4\uc5b4 \uc8fc\uc138\uc694.";
-  window.MONC_INAPP_HOWTO = HOWTO;
-
-  var HIDE_KEY = 'monc_inapp_off';
-  try { if (sessionStorage.getItem(HIDE_KEY) === '1') return; } catch (e) {}
-
-  function mount() {
-    var nav = document.getElementById('navbar');
-    var top = nav ? Math.round(nav.getBoundingClientRect().height) : 0;
-
-    var css = ''
-      + '.iab{position:fixed;left:0;right:0;z-index:90;top:' + top + 'px;'
-      + 'padding:8px 48px 9px 14px;background:#F3F8FF;color:#1E2229;'
-      + 'border-bottom:1px solid rgba(27,58,107,.18);box-shadow:0 4px 14px rgba(20,28,44,.08);'
-      + "font-family:'SUIT Variable',SUIT,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;"
-      + 'word-break:keep-all;-webkit-font-smoothing:antialiased;}'
-      + '.iab-t{margin:0;font-size:12.5px;font-weight:700;line-height:1.45;color:#1B3A6B;}'
-      + '.iab-s{margin:2px 0 0;font-size:12px;font-weight:600;line-height:1.45;color:#5C6675;}'
-      + '.iab.go{cursor:pointer;}'
-      + '.iab.go .iab-s{color:#1B3A6B;text-decoration:underline;text-underline-offset:2px;}'
-      + '.iab-x{position:absolute;top:50%;right:2px;transform:translateY(-50%);'
-      + 'width:44px;height:44px;border:0;background:transparent;color:#5C6675;'
-      + 'font-size:18px;line-height:1;cursor:pointer;}';
-    var st = document.createElement('style');
-    st.textContent = css;
-    document.head.appendChild(st);
-
-    var bar = document.createElement('div');
-    bar.className = 'iab' + (isAndroid ? ' go' : '');
-    bar.setAttribute('role', 'region');
-
-    var l1 = appName ? ('<b>' + appName + '</b>' + " \uc571\uc5d0\uc11c\ub294 \uc790\ub8cc \ubc1b\uae30\u00b7\ub85c\uadf8\uc778\uc774 \uc548 \ub3fc\uc694.") : "\uc774 \uc571 \uc548\uc5d0\uc11c\ub294 \uc790\ub8cc \ubc1b\uae30\u00b7\ub85c\uadf8\uc778\uc774 \uc548 \ub3fc\uc694.";
-    var l2 = isAndroid ? "\uc5ec\uae30\ub97c \ub204\ub974\uba74 Chrome\uc73c\ub85c \uc5f4\ub824\uc694 \u2192" : (isKakao ? "\uc624\ub978\ucabd \uc544\ub798 Safari \uc544\uc774\ucf58\uc73c\ub85c \uc5f4\uc5b4 \uc8fc\uc138\uc694." : "\uc624\ub978\ucabd \uc704 \u22ef \u2192 \u2018\uc678\ubd80 \ube0c\ub77c\uc6b0\uc800\uc5d0\uc11c \uc5f4\uae30\u2019\ub85c \uc5f4\uc5b4 \uc8fc\uc138\uc694.");
-
-    bar.innerHTML = ''
-      + '<p class="iab-t">' + l1 + '</p>'
-      + '<p class="iab-s">' + l2 + '</p>'
-      + '<button class="iab-x" type="button" aria-label="\ub2eb\uae30">\u00d7</button>';
-
-    document.body.appendChild(bar);
-
-    /* 배너는 fixed 라 흐름을 안 밀어서, 본문 맨 위(눈썹 라벨·'← 홈으로' 같은 것)를 덮었다
-       (2026-08-02 C-4). 배너 높이만큼 자리를 만든다.
-       ⚠️ body 의 padding-top 을 건드리지 말 것 — 페이지마다 자기 padding 을 나중에
-          다시 쓰는 곳이 있어 조용히 덮인다(reviews.html 실측: 113 을 넣었는데 56 으로
-          되돌아갔다). 흐름에 들어가는 **자리 차지 요소**는 아무도 덮어쓰지 않는다.
-       ⚠️ 높이는 고정값이 아니라 실측 — 문구가 두 줄이 되는 기기에서 달라진다. */
-    var spacer = document.createElement('div');
-    spacer.className = 'iab-space';
-    spacer.setAttribute('aria-hidden', 'true');
-    document.body.insertBefore(spacer, document.body.firstChild);
-    function sizeSpacer() { spacer.style.height = (bar.offsetHeight || 0) + 'px'; }
-    sizeSpacer();
-    window.addEventListener('resize', sizeSpacer);
-
-    bar.querySelector('.iab-x').addEventListener('click', function (ev) {
-      ev.stopPropagation();   // 안드로이드에선 줄 전체가 탭 영역이라 닫기가 이동으로 새면 안 된다
-      bar.remove();
-      spacer.remove();        // 안 지우면 화면 위에 빈 띠가 남는다
-      try { sessionStorage.setItem(HIDE_KEY, '1'); } catch (e) {}
-    });
-
-    if (isAndroid) bar.addEventListener('click', function () {
-      // 줄 전체가 탭 영역(52px — 터치 44px 충족). 같은 주소 폴백은 제자리 루프라 없음.
-      location.href = 'intent://' + pageUrl.replace(/^https?:\/\//, '')
-        + '#Intent;scheme=https;package=com.android.chrome;end';
-    });
+  }
+  if (inApp) {
+    window.MONC_INAPP_HOWTO = help;
+    window.MONC_INAPP_OPEN = (target) => showExternal(target,'login');
+    window.moncContinueOutside = showExternal;
   }
 
-  if (document.body) mount();
-  else document.addEventListener('DOMContentLoaded', mount);
+  function showInstall() {
+    if (installedNow()) return;
+    if (inApp) return showExternal('/index.html?install=1','install');
+    const title = '몬크 홈 화면에 추가';
+    const native = installEvent && !apple;
+    const {body,desc,show} = panel(title,native ? '홈 화면에서 바로 몬크를 열 수 있어요.' :
+      apple ? 'Safari에서 다음 순서로 추가해 주세요.' : '인터넷 앱의 메뉴에서 추가할 수 있어요.');
+    const steps = el('ol','ma-steps');
+    const items = apple ? ['Safari의 공유 버튼을 누르세요.','‘홈 화면에 추가’를 선택하세요.','‘웹 앱으로 열기’가 보이면 켜고 ‘추가’를 누르세요.'] :
+      ['Chrome의 ⋮ 또는 삼성 인터넷의 ☰ 메뉴를 여세요.','‘홈 화면에 추가’ 또는 ‘앱 설치’를 선택하세요.','삼성 인터넷에서는 ‘현재 페이지 추가’에서 ‘홈 화면’을 선택할 수도 있어요.'];
+    items.forEach(t=>steps.append(el('li','',t)));
+    steps.hidden = !!native;
+    body.append(steps);
+    const ok = btn(native ? '홈 화면에 추가' : '확인','ma-primary',async () => {
+      const prompt = installEvent;
+      if (!steps.hidden || !prompt) { close(); return; }
+      installEvent = null;
+      try {
+        await prompt.prompt();
+        const result = await prompt.userChoice;
+        if (result.outcome === 'accepted') hideInstall();
+        close();
+      } catch {
+        desc.textContent = '브라우저 메뉴에서 직접 추가해 주세요.';
+        steps.hidden = false; ok.textContent = '확인';
+      }
+    });
+    body.append(ok);
+    show();
+  }
+  function hideInstall() {
+    installedHere = true;
+    document.querySelectorAll('[data-monc-install]').forEach(n => n.hidden = true);
+  }
+  window.addEventListener('beforeinstallprompt', e => {
+    if (inApp || special || installedNow() || !document.querySelector('script[src^="nav.js"]') || !document.querySelector('link[rel=manifest]')) return;
+    e.preventDefault(); installEvent = e;
+  });
+  window.addEventListener('appinstalled',hideInstall);
+
+  function mount() {
+    const setup = () => {
+      const menu = document.querySelector('#mobileMenu .mm-personal');
+      if (!menu) return false;
+      if (menu.parentNode.querySelector('.ma-tools')) return true;
+      const tools = el('div','ma-tools');
+      if (inApp) tools.append(btn('브라우저에서 열기','ma-out',() => showExternal()));
+      const add = btn('홈 화면에 추가','ma-install',showInstall);
+      add.dataset.moncInstall = '';
+      add.hidden = installedNow() || special;
+      tools.append(add);
+      menu.after(tools);
+      return true;
+    };
+    if (!setup() && document.querySelector('script[src^="nav.js"]')) {
+      const obs = new MutationObserver(()=>{ if (setup()) obs.disconnect(); });
+      obs.observe(document.body,{childList:true});
+      window.addEventListener('load',()=>obs.disconnect(),{once:true});
+    }
+    const shortcut = document.querySelector('#logoutBtn');
+    if (page === 'mypage.html' && shortcut && !installedNow()) {
+      const add = btn('몬크 홈 화면에 추가','ma-install ma-profile',showInstall);
+      add.dataset.moncInstall = ''; shortcut.before(add);
+    }
+    if (firstVisit) {
+      url.searchParams.delete('install');
+      history.replaceState(history.state,'',url.href);
+      showInstall();
+    }
+    if (!inApp) return;
+    // 결제·인증 결과를 처리하는 도중에는 안내창을 띄우거나 주소를 교체하지 않는다.
+    if (['paymentId','payresult','code','identityVerificationId','error','error_description'].some(k=>url.searchParams.has(k)) ||
+        /access_token|refresh_token|error=/.test(url.hash)) return;
+    const entry = {
+      'login.html':'login','onboarding.html':'login','classroom-watch.html':'watch',
+      'mypage.html':'browse','classroom.html':'watch','academy.html':'browse',
+      'challenge-mission.html':'browse','submit.html':'browse','wonder-log.html':'browse',
+      'wonder-training.html':'browse','course-feedback.html':'browse'
+    }[page];
+    if (!entry) return;
+    const key = 'monc:browser-hint:' + entry;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key,'1');
+    } catch {}
+    if (!sheet?.open && !document.querySelector('dialog[open]')) showExternal(null,entry);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',mount,{once:true});
+  else mount();
 })();

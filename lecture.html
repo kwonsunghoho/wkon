@@ -41,7 +41,7 @@
   <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
   <script src="nav.js?v=20261221-speed" async></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
-  <script src="inapp.js?v=10" defer></script>
+  <link rel="manifest" href="monc.webmanifest"><link rel="stylesheet" href="inapp.css?v=1"><script src="inapp.js?v=20261231-open1" defer></script>
   <link rel="stylesheet" href="lectures.css?v=20261103-closed-a">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -224,7 +224,7 @@
   <!-- 미결 결제 기록 공용 창구 — 결제 복귀 유실 자가 회복(2026-08-10) -->
   <script src="pay-pending.js?v=1"></script>
   <!-- 결제수단(포트원 채널) 공용 창구 — 상점·채널 키는 이 파일 한 곳(2026-08-19) -->
-  <script src="pay-methods.js?v=4"></script>
+  <script src="pay-methods.js?v=5"></script>
   <!-- 전화번호·이름 검증 공용(2026-08-02) — 규칙은 phone-check.js 한 곳에만 둔다. -->
   <script src="phone-check.js"></script>
   <!-- 결제 복귀 대기 화면 — ?payresult 가 있으면 스스로 뜬다(2026-08-02 D-7).
@@ -244,7 +244,13 @@
 
     let LECTURE = null;
     let SLOTS = [];        // 시간대(lecture_slots). 없으면 빈 배열 = 단일 일정 특강
-    let _slotIds = new Set(); // 선택한 시간대. 결제 한 건에 여러 일정을 담는다.
+    let _slotIds = new Set((params.get('slots') || '').split(',').filter(Boolean));
+    // 이동 후에도 실제 신청 가능한 시간만 wireSlots에서 다시 확인한다.
+    window.moncLectureReturn = () => {
+      const query = new URLSearchParams({id:LECTURE_ID});
+      if (_slotIds.size) query.set('slots', [..._slotIds].join(','));
+      return 'lecture.html?' + query;
+    };
     let _memberId = null, _profileHadPhone = false;
     /* 재학생 무료(2026-09-09 오너 확정) — 판정은 서버 한 곳(MONC.studentStatus).
        ⚠️ 조회 실패는 '재학생 아님'(유료 화면)이다. 무료가 장애로 열리면 안 된다. */
@@ -1014,6 +1020,7 @@
     /* ── 간편결제(토스페이·카카오페이) → verify-payment(특강 금액 서버검증) → 접수 ──
        provider = 'toss' | 'kakao' — 채널 키만 다르고 흐름은 같다(pay-methods.js). */
     async function payEasy(provider) {
+      if (window.moncContinueOutside?.(window.moncLectureReturn(), 'pay')) return;
       if (!(await MONC.requireVerified())) return;   // 본인인증 게이트(2026-08-26) — 특강 신청은 인증 회원만
       const applicant = readApplicant(); if (!applicant) return;
       if (!window.PortOne || !window.moncPay) { alert('결제 모듈을 불러오지 못했어요. 새로고침 후 다시 시도해주세요.'); return; }

@@ -1,0 +1,114 @@
+// 카카오톡 식별자와 모바일 화면을 모의한다. 계정·결제 SDK·통신은 모두 로컬 대역으로 제한한다.
+'use strict';
+const {chromium,webkit}=require(process.argv[2]||'playwright');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const site=path.resolve(__dirname,'..'),base='http://127.0.0.1:5521',out=process.argv[4];
+const file=name=>fs.readFileSync(path.join(site,name),'utf8');
+// WebKit의 미디어 프로세스도 테스트 MP4만 로드하도록 루프백에서 범위 요청을 처리한다.
+const http=require('http')
+const clip=fs.readFileSync(path.join(site,'video/bq-candidate.mp4'))
+const server=http.createServer((req,res)=>{
+ if(!req.url.startsWith('/outputs/course-test-runtime/test-video.mp4')){res.writeHead(404);res.end();return}
+ if(req.url.includes('broken')){res.writeHead(400);res.end();return}
+ let m=/^bytes=(\d+)-(\d*)/.exec(req.headers.range||'')
+ const start=Number(m?.[1]||0),end=Math.min(Number(m?.[2]||clip.length-1),clip.length-1)
+ if(start>end){res.writeHead(416);res.end();return}
+ let h={'accept-ranges':'bytes','content-length':end-start+1,'content-type':'video/mp4','cache-control':'no-store'}
+ if(m)h['content-range']='bytes '+start+'-'+end+'/'+clip.length
+ res.writeHead(m?206:200,h);res.end(clip.subarray(start,end+1))
+})
+
+const apple='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+const samsung='Mozilla/5.0 (Linux; Android 15; SM-S921N) AppleWebKit/537.36 Chrome/133.0 Mobile Safari/537.36';
+async function local(route){
+ const u=new URL(route.request().url()),f=u.pathname.slice(1);
+ if(u.origin===base&&f==='outputs/course-test-runtime/test-video.mp4')return route.continue();
+ if(u.origin!==base||f.includes('..')||!fs.existsSync(path.join(site,f))||f==='supabase-config.js')return route.abort();
+ if(f.endsWith('.html')){
+  const html=file(f).replace(/<script[^>]+src="https:[^"]+"[^>]*><\/script>/g,'').replace(/<script[^>]+src="supabase-config\.js[^"]*"[^>]*><\/script>/g,
+   ['course.html','classroom-watch.html','classroom.html'].includes(f)?'<script src="scripts/online-course-fixture.js"></script>':'');
+  return route.fulfill({contentType:'text/html; charset=utf-8',body:html});
+ }
+ return route.fulfill({path:path.join(site,f)});
+}
+async function run(kind){
+ const ios=kind==='webkit',browser=await (ios?webkit:chromium).launch(!ios&&process.env.BROWSER_CHANNEL?{channel:process.env.BROWSER_CHANNEL}:{});
+ try{
+ const open=async (inside=true)=>{
+  const p=await browser.newPage({viewport:{width:ios?375:360,height:812},hasTouch:true,isMobile:true,serviceWorkers:'block',
+    userAgent:(ios?apple:samsung)+(inside?' KAKAOTALK 26.1.0':'')});
+  await p.route('**/*',local);p.setDefaultTimeout(7000);
+  await p.addInitScript(()=>{
+   const conn={getSession:async()=>null,signInWithKakao:async()=>{window.signIn='kakao';return {}},signInWithGoogle:async()=>{window.signIn='google';return {}},sb:{auth:{onAuthStateChange:()=>{}}}};
+   window.MONC=conn;
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>window.copied=s}});
+  });
+  return p;
+ };
+ const p=await open(),outside=await open(false);
+ const snap=async (p,id)=>{if(out){fs.mkdirSync(out,{recursive:true});await p.screenshot({path:path.join(out,kind+'-'+id+'.png')})}};
+ const copy=async p=>{await p.locator('.monc-access[open] '+(ios?'.ma-primary':'.ma-secondary')).click();return p.evaluate(()=>window.copied)};
+ const dims=async p=>{await p.waitForSelector('.monc-access[open]');assert.ok(await p.evaluate(()=>{const d=document.querySelector('.monc-access[open]'),r=d.getBoundingClientRect();return d.clientWidth>=d.scrollWidth-1&&r.right<=innerWidth+1&&r.left>=-1&&r.bottom<=innerHeight+1}))};
+ const askPay=async p=>{await p.locator('#purchase-button').click();await p.locator('#purchase-consent').check();await p.locator('#purchase-confirm').click()};
+ await p.goto(base+'/login.html?returnTo='+encodeURIComponent('classroom-watch.html?enrollment=class-1&lesson=lesson-2&at=37&token=secret#access_token=hidden'));
+ await dims(p);await snap(p,'login');
+ const login=await copy(p);
+ assert.equal(new URL(login).searchParams.get('returnTo'),'classroom-watch.html?enrollment=class-1&lesson=lesson-2&at=37');
+ await p.locator('.ma-text').click();await p.locator('#googleBtn').click();await dims(p);
+ assert.equal(await p.evaluate(()=>window.signIn),undefined);
+ await p.locator('.ma-close').click();await p.locator('#kakaoBtn').click();
+ await p.waitForFunction(()=>window.signIn==='kakao');
+ await outside.goto(login);await outside.locator('#googleBtn').click();await outside.waitForFunction(()=>window.signIn==='google');
+ console.log(kind,'로그인 선택과 복귀 주소 통과');
+ await p.goto(base+'/course.html?course=expression-advanced&reset=1');
+ await p.waitForFunction(()=>document.querySelector('#course-price')?.textContent.includes('10,000'));
+ await p.evaluate(()=>{window.PortOne.requestPayment=()=>{window.charge=true;throw Error('차단해야 할 결제')}});
+ await askPay(p);await dims(p);await snap(p,'pay');
+ assert.ok(!await p.evaluate(()=>window.charge));
+ const course=await copy(p);assert.equal(course,base+'/course.html?course=expression-advanced');
+ await p.evaluate(()=>{navigator.clipboard.writeText=async()=>{throw Error('denied')}});
+ await p.locator(ios?'.ma-primary':'.ma-secondary').click();await p.locator('.ma-url').waitFor();
+ await p.locator('.ma-close').click();
+ await outside.goto(course);
+ await outside.waitForFunction(()=>document.querySelector('#course-price')?.textContent.includes('10,000'));
+ await askPay(outside);
+ await outside.locator('#pmKakao').click();
+ await outside.waitForURL('**/classroom.html');
+ await outside.locator('.resume-action').first().waitFor();
+ console.log(kind,'인앱 주문 차단·링크 복사 복구·모의 결제·수강권 확인 통과');
+ await p.goto(base+'/classroom-watch.html?scenario=enrolled&enrollment=00000000-0000-4000-8000-000000000010&lesson=00000000-0000-4000-8000-000000000021&at=3');
+ await dims(p);await snap(p,'watch');
+ await p.setViewportSize({width:812,height:375});await dims(p);await p.setViewportSize({width:375,height:812});
+ const watchLink=await copy(p);
+ const destination=new URL(watchLink);
+ assert.equal(destination.searchParams.get('at'),'3');assert.equal(destination.searchParams.get('lesson'),'00000000-0000-4000-8000-000000000021');
+ await outside.bringToFront();await outside.goto(watchLink);
+ await outside.locator('#oc-start:enabled').waitFor();
+ await outside.evaluate(()=>{const v=document.querySelector('video');v.muted=true;window.events=[];for(const k of ['seeking','seeked','loadedmetadata','playing','pause','error'])v.addEventListener(k,()=>events.push([k,v.currentTime]))});
+ await outside.locator('#oc-start').click();
+ await outside.waitForFunction(()=>{const v=document.querySelector('video');return v.currentTime>3.2&&!v.paused},null,{timeout:6500}).catch(async e=>{console.log(await outside.evaluate(()=>{const v=document.querySelector('video');return [v.error?.message,v.readyState,v.currentTime,document.hidden,v.paused,v.duration,v.currentSrc,document.querySelector('#oc-player-notice').innerText,events]}));throw e});
+ const played=await outside.evaluate(()=>{const v=document.querySelector('video');v.pause();return v.currentTime});
+ const landed=await outside.evaluate(()=>events.filter(([event])=>event==='seeked').at(-1)?.[1]);
+ assert.ok(Math.abs(landed-3)<.2 && played<6,JSON.stringify({landed,played}));
+ console.log(kind,'모의 구매 후 3초부터 MP4 재생',landed,played);
+ await p.locator('.ma-close').click();
+ await p.locator('#hamburger').click();await p.locator('.ma-install').first().click();
+ await dims(p);await snap(p,'menu');
+ assert.equal(await copy(p),base+'/index.html?install=1');
+ await outside.goto(base+'/index.html?install=1');await dims(outside);await snap(outside,'install');
+ assert.ok(!outside.url().includes('install='));
+ await outside.locator('.monc-access .ma-primary').click();
+ if(!ios){
+  await outside.evaluate(()=>{const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=async()=>window.shown=true;e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e)});
+  await outside.locator('#hamburger').click();await outside.locator('.ma-install').first().click();
+  await outside.locator('.ma-primary').click();
+  assert.ok(await outside.evaluate(()=>window.shown));assert.ok(await outside.locator('.ma-install').first().isHidden());
+ }
+ await p.goto(base+'/login.html?code=test&returnTo=mypage.html');
+ assert.equal(await p.locator('.monc-access[open]').count(),0);
+ await p.evaluate(()=>window.moncContinueOutside('https://invalid.example/a.html?token=oops'));
+ assert.equal(await copy(p),base+'/index.html');
+ console.log(kind,'강의 전환·가로 화면·설치·외부 주소 차단 통과');
+ }finally{await browser.close()}
+}
+server.listen(5521,'127.0.0.1',()=>run(process.argv[3]||'chromium').catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close()));

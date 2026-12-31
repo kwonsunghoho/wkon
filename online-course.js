@@ -11,6 +11,16 @@
  let session=null, offset=0, library=[], filter='active', view=null, selected=null, busy=false, saveQueue=Promise.resolve(), savedTime=0, mediaExpires=0, repeatA=null,repeatB=null,loadedLesson=null,mediaReady=false;
  let noteEditor=null,switching=false,initialJump=null;
  const video=$('#course-video');
+ if(page==='watch')window.moncWatchReturn=()=>{
+  const dest=new URL(location.href);
+  if(selected){
+   dest.searchParams.set('lesson',selected.id);
+   if(mediaReady&&loadedLesson===selected)dest.searchParams.set('at',String(Math.floor(video.currentTime)));
+   else if(initialJump!=null)dest.searchParams.set('at',String(initialJump));
+   else dest.searchParams.delete('at');
+  }
+  return dest.href;
+ };
  let seekNoticeTimer;
  function playerNotice(text){const el=$('#oc-player-notice');if(el){el.textContent=text||'';el.hidden=!text;}}
  function seekNotice(seconds){const el=$('#oc-seek-notice');if(!el)return;clearTimeout(seekNoticeTimer);el.textContent=seconds<0?'↶ 10초':'10초 ↷';el.dataset.direction=seconds<0?'back':'forward';el.hidden=false;seekNoticeTimer=setTimeout(()=>{el.hidden=true;},700);}
@@ -286,7 +296,13 @@
    if(!active())return;
    // 새로 입장한 완료 강의만 처음부터 재생한다. 연결을 바꾸면서 마지막 1초를 잃지 않는다.
    const target=!reconnecting&&resume>=video.duration-1?0:Math.max(0,Math.min(resume,video.duration));
-   if(target>0)await mediaEvent('seeked',()=>{video.currentTime=target;},controller.signal);
+   if(target>0){
+    await mediaEvent('seeked',()=>{video.currentTime=target;},controller.signal);
+    // 일부 WebKit은 첫 프레임에서 탐색 완료를 먼저 알린다. 재생을 시작하기 전에 한 번만 보정한다.
+    if(active()&&!video.seeking&&Math.abs(video.currentTime-target)>.2){
+     await mediaEvent('seeked',()=>{video.currentTime=target;},controller.signal);
+    }
+   }
    if(!active())return;
    if(ended(view.enrollment)){stopAccess();return;}
    if(Date.now()>=mediaExpires)throw new Error('media_unavailable');

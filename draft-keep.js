@@ -67,14 +67,17 @@
     var t = null;
     el.addEventListener('input', function () {
       if (t) clearTimeout(t);
-      t = setTimeout(function () {
+      t = setTimeout(saveNow, 600);
+    });
+    function saveNow() {
+        clearTimeout(t); t = null;
         try {
           var v = el.value || '';
           if (!v.trim()) { sessionStorage.removeItem(key(k)); return; }
           sessionStorage.setItem(key(k), v.slice(0, MAX));
         } catch (e) { /* 용량 초과 등 — 조용히 넘어간다. 저장 실패가 입력을 막으면 안 된다 */ }
-      }, 600);
-    });
+    }
+    window.addEventListener('monc:keep-drafts', function () { if (t && el.isConnected) saveNow(); });
   }
 
   function scan() { document.querySelectorAll('[data-keep]').forEach(wire); }

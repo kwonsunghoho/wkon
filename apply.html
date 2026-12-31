@@ -34,14 +34,14 @@
 <link rel="icon" type="image/png" sizes="32x32" href="images/MONC_Logo_Full_Package/assets/favicon/favicon-32x32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="images/MONC_Logo_Full_Package/assets/favicon/apple-touch-icon.png">
 <link rel="mask-icon" href="images/MONC_Logo_Full_Package/assets/favicon/safari-pinned-tab.svg" color="#102B56">
-<link rel="manifest" href="images/MONC_Logo_Full_Package/assets/favicon/site.webmanifest">
+<link rel="manifest" href="monc.webmanifest">
 <meta name="theme-color" content="#102B56">
 <link rel="stylesheet" href="tokens.css">
 <!-- 공용 상단 메뉴(2026-07-30) — 마크업은 nav.js 가 심는다. 여기에 nav 를 복사해 넣지 말 것. -->
 <link rel="stylesheet" href="nav.css?v=20261104-intro-menu">
 <script src="nav.js?v=20261221-speed" async></script>
   <!-- 인앱 브라우저(인스타·카톡) 탈출 안내 — 파일 받기·로그인이 막히는 자리 -->
-  <script src="inapp.js?v=10" defer></script>
+  <meta name="apple-mobile-web-app-title" content="몬크"><link rel="stylesheet" href="inapp.css?v=1"><script src="inapp.js?v=20261231-open1" defer></script>
 <style>
   * { box-sizing: border-box; }
   /* View Transitions(root 크로스페이드)는 2026-08-28 tokens.css 전역 블록으로 이관 —
@@ -648,7 +648,7 @@
 <!-- 미결 결제 기록 공용 창구 — 결제 복귀 유실 자가 회복(2026-08-10) -->
 <script src="pay-pending.js?v=1"></script>
 <!-- 결제수단(포트원 채널) 공용 창구 — 상점·채널 키는 이 파일 한 곳(2026-08-19) -->
-<script src="pay-methods.js?v=4"></script>
+<script src="pay-methods.js?v=5"></script>
 <!-- 전화번호·이름 검증 공용(2026-08-02) — 규칙은 phone-check.js 한 곳에만 둔다. -->
 <script src="phone-check.js"></script>
   <!-- 결제 복귀 대기 화면 — ?payresult 가 있으면 스스로 뜬다(2026-08-02 D-7).
@@ -1564,6 +1564,7 @@ async function payEasy(provider) {
   await accountReady;
   if (freeRole) return applyFree();
   if (_isPaying) return;
+  if (window.moncContinueOutside?.(window.moncLoginReturnTo(), 'pay')) return;
   const name = document.getElementById('appName').value.trim();
   const phone = document.getElementById('appPhone').value.trim();
   const ids = selectedIds();
