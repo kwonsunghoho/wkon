@@ -25,11 +25,13 @@ const catalog = open ? readCatalog().catch(error => ({data:null, error})) : null
 async function displayBanners() {
   try {
     const [{ readBanners }, { mountBanners }] = await Promise.all([
-      import('./home-banners-data.js'), import('./home-banners.js')
+      import('./home-banners-data.js'), import('./home-banners.js?v=261231-speed')
     ]);
     const config = await readBanners(catalog);
     const visible=config.items.filter(item=>item.visible);
-    if(visible.length){
+    // 단독 기본 포스터는 홈에서 텍스트 바로가기로 접힐 수 있어 선요청하지 않는다.
+    const compact = !viewingMine && visible.length === 1 && visible[0].poster.split('?')[0] === 'images/home-recruit-wonder.webp';
+    if (visible.length && !compact) {
       const poster=new Image();
       poster.fetchPriority='high';
       poster.referrerPolicy='no-referrer';

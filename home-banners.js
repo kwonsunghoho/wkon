@@ -47,7 +47,7 @@ function poster(img, entry, eager) {
   img.src = entry.item.poster;
 }
 
-function createCard(entry, i) {
+function createCard(entry, i, single) {
   const {item, group, wonder, state, title} = entry;
   const card = document.getElementById('homeProgramCard').content.firstElementChild.cloneNode(true);
   const get = selector => card.querySelector(selector);
@@ -85,12 +85,14 @@ function createCard(entry, i) {
     guide.before(mine);
   }
   const original = item.poster.split('?')[0] === 'images/home-recruit-wonder.webp';
+  const singleDefault = original && single;
   if (original && group?.policy?.project) {
     const project = get('.project-name');
     project.hidden = false;
     project.textContent = group.policy.project;
     if (project.textContent === '신인감독 김몬크') {
       const mark = new Image(510,284);
+      if (singleDefault) mark.loading = 'lazy';
       mark.alt = project.textContent;
       mark.addEventListener('error', () => { project.textContent = mark.alt; });
       mark.src = 'images/home-wonder-title.webp';
@@ -99,7 +101,7 @@ function createCard(entry, i) {
   }
   const photo = get('.recruit-photo');
   if (!original && !item.poster.startsWith('images/')) photo.classList.add('banner-artwork');
-  poster(photo,entry,i === 0);
+  poster(photo,entry,i === 0 && !singleDefault);
   return card;
 }
 
@@ -136,7 +138,8 @@ export function mountBanners(root, config, programs, response) {
   const mode = entries.length === 1 ? 'single' : config.mode;
   root.dataset.mode = mode;
   const stage = element('div','banner-stage');
-  const cards = (mode === 'list' ? entries.slice(0,1) : entries).map(createCard);
+  const cards = (mode === 'list' ? entries.slice(0,1) : entries)
+    .map((entry, i) => createCard(entry, i, mode === 'single' && !response));
   stage.append(...cards);
   root.append(stage);
   const mine = entries.findIndex(entry => entry.wonder);

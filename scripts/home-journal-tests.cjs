@@ -43,7 +43,7 @@ fs.mkdirSync(out,{recursive:true});
 // 검토용 화면도 같은 합성 자료를 사용하고 회원·계측 호출은 제거한다.
 const preview=current.replace(/<script\b[^>]*>(?:(?!<\/script>)[\s\S])*?clarity\.ms(?:(?!<\/script>)[\s\S])*?<\/script>/g,'')
  .replace(/<script\b[^>]*src="https:[^"]+"[^>]*><\/script>/g,'')
- .replace(/<script src="supabase-config\.js"><\/script>/,()=>'<script>'+stub('guest')+'</script>')
+ .replace(/<script\b[^>]*src="supabase-config\.js"[^>]*><\/script>/,()=>'<script>'+stub('guest')+'</script>')
  .replace('<head>','<head><base href="/"><meta http-equiv="Content-Security-Policy" content="connect-src &#39;self&#39;; form-action &#39;none&#39;">');
 fs.writeFileSync(path.join(out,'preview.html'),preview);
 const report={widths:[],checks:[],errors:[]};

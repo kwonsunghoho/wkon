@@ -13,6 +13,16 @@
     // 화면 크기별 공개 영역 높이만 기억한다. 실제 게시 상태와 링크는 매번 다시 조회한다.
     (() => {
       const root=document.documentElement;
+      if(new URLSearchParams(location.search).get('wonder')==='mine'){
+        root.classList.add('home-mine');
+      } else {
+        const cover=document.createElement('link');
+        cover.rel='preload';
+        cover.as='image';
+        cover.fetchPriority='high';
+        cover.href='images/home-scenes/main-class.webp';
+        document.head.append(cover);
+      }
       const width=innerWidth;
       const key='moncHomeSize:'+width;
       root.classList.add('home-sizing');
@@ -67,36 +77,41 @@
   <link rel="preload" href="monc-type.css?v=1" as="style">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="nav.css?v=home-logo-3">
-  <link rel="stylesheet" href="home-programs.css?v=261231b">
-  <link rel="stylesheet" href="home-banners.css?v=20261223-home">
-  <link rel="preload" as="image" href="images/home-scenes/main-class.webp" fetchpriority="high">
+  <link rel="stylesheet" href="home-programs.css?v=261231-speed">
+  <!-- 데이터 조회 후 표시하는 영역의 스타일은 첫 화면 그리기를 막지 않는다. -->
+  <link rel="preload" as="style" href="home-banners.css?v=20261223-home" onload="this.onload=null;this.rel='stylesheet'">
   <link rel="modulepreload" href="wonder-common.js">
   <link rel="modulepreload" href="home-banners-data.js">
   <link rel="preconnect" href="https://apzwauiumhmsvrgffjis.supabase.co" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="modulepreload" href="home-banners.js">
-  <link rel="stylesheet" href="home-community.css?v=20261223-home">
-  <link rel="stylesheet" href="home-youtube.css?v=20261223-home">
+  <link rel="modulepreload" href="home-banners.js?v=261231-speed">
+  <link rel="stylesheet" href="home-community.css?v=20261223-home" media="print" onload="this.onload=null;this.media='all'">
+  <link rel="stylesheet" href="home-youtube.css?v=20261223-home" media="print" onload="this.onload=null;this.media='all'">
   <link rel="stylesheet" href="home-spotlight.css?v=261231b">
   <link rel="stylesheet" href="home-flow.css?v=261231b">
-  <link rel="stylesheet" href="home-main.css?v=261231d">
-  <script src="home-flow.js?v=261231b" defer></script>
-  <script src="home-spotlight.js?v=261231b" defer></script>
-  <script src="nav.js?v=261231b" async></script>
+  <link rel="stylesheet" href="home-main.css?v=261231-speed">
+  <script src="home-flow.js?v=261231-speed" defer></script>
+  <script src="home-spotlight.js?v=261231-speed" defer></script>
+  <script src="nav.js?v=261231b" defer></script>
   <meta name="apple-mobile-web-app-title" content="몬크"><link rel="stylesheet" href="inapp.css?v=3"><script src="inapp.js?v=20261231-open4" defer></script>
   <script src="review-rich.js?v=20261017" defer></script>
   <script src="researchers-data.js?v=home-catalog-1" defer></script>
-  <script src="home-study-team.js?v=261231c" defer></script>
+  <script src="home-study-team.js?v=261231-speed" defer></script>
   <script src="home-footer.js?v=catalog-1" defer></script>
   <script src="home-contact.js?v=catalog-1" defer></script>
-  <link rel="stylesheet" href="monstudy-notice.css?v=20261226-1">
+  <!-- 공개 영역을 먼저 연결하고, 회원·모집·채용 조회는 설정이 끝난 뒤 실행한다. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="supabase-config.js" defer></script>
+  <link rel="preload" as="style" href="monstudy-notice.css?v=20261226-1" onload="this.onload=null;this.rel='stylesheet'">
   <script src="monstudy-notice.js?v=20261226-1" defer></script>
   <script src="home-navigation.js?v=home-menu-1" defer></script>
-<link rel="stylesheet" href="flight.css?v=5"><script src="flight.js?v=20261221-speed" defer></script></head>
+  <link rel="preload" as="style" href="flight.css?v=5" onload="this.onload=null;this.rel='stylesheet'">
+  <script src="flight.js?v=20261221-speed" defer></script>
+</head>
 <body id="top" class="home-catalog" data-platform>
   <main id="main" tabindex="-1">
     <h1 class="accessible-text" id="platformHome">MONC 몬크 — 승무원 준비의 새로운 기준</h1>
-    <section id="spotlight" aria-label="몬크 주요 소식" aria-roledescription="캐러셀" hidden>
+    <section id="spotlight" aria-label="몬크 주요 소식" aria-roledescription="캐러셀">
       <div class="spot-slides">
         <a class="spot-slide spot-class" href="#researchFeatures" data-home-action="home_shortcut" data-title="교육 과정">
           <div class="spot-body shell">
@@ -200,8 +215,8 @@
         <a data-home-action="home_shortcut" class="piece" data-feed-link="news" href="news.html"><span class="ed-kicker">항공 뉴스</span><strong>항공사 뉴스와 산업분석 보기</strong><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></a></div></div>
 <a data-home-action="home_shortcut" class="piece b-focus" href="lectures.html" aria-label="객실·운항 승무원 CRM 원데이 클래스 · 특강 목록 보기"><span class="ed-photo ph-crm" aria-hidden="true"><i style="background-image:var(--im-tutor)"></i></span><div><span>특강 안내</span><strong>CRM 원데이 클래스</strong><small>특강 둘러보기 <svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></small></div></a></div></section>
       <section class="ed-courses" id="researchFeatures" aria-labelledby="courses-title"><div class="shell" id="learningOptions"><div class="ed-head"><h2 id="courses-title">교육과정</h2></div><div id="quick-links">
-        <a data-home-action="home_shortcut" class="lesson"  id="online" href="online-courses.html"><span class="ed-photo" aria-hidden="true"><img src="images/home-course-online.webp" alt="영합각 심화 강의의 한 장면" width="640" height="320" decoding="async"></span><div><h3>온라인 강의</h3><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></div></a>
-        <a data-home-action="home_shortcut" class="lesson"  id="challenges" href="challenges.html"><span class="ed-photo" aria-hidden="true"><img src="images/home-course-challenge.webp" alt="챌린지를 지도하는 몬크 연구진" width="780" height="390" decoding="async"></span><div><h3>챌린지</h3><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></div></a>
+        <a data-home-action="home_shortcut" class="lesson"  id="online" href="online-courses.html"><span class="ed-photo" aria-hidden="true"><img loading="lazy" fetchpriority="low" src="images/home-course-online.webp" alt="영합각 심화 강의의 한 장면" width="640" height="320" decoding="async"></span><div><h3>온라인 강의</h3><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></div></a>
+        <a data-home-action="home_shortcut" class="lesson"  id="challenges" href="challenges.html"><span class="ed-photo" aria-hidden="true"><img loading="lazy" fetchpriority="low" src="images/home-course-challenge.webp" alt="챌린지를 지도하는 몬크 연구진" width="780" height="390" decoding="async"></span><div><h3>챌린지</h3><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></div></a>
         <a data-home-action="home_shortcut" class="lesson"  id="lectures" href="lectures.html"><span class="ed-photo ph-studio " aria-hidden="true"><i style="background-image:var(--im-lecture)"></i></span><div><h3>특강</h3><span class="ed-arrow"><svg class="thin" width="24" height="20" viewBox="0 0 26 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10H24M16 3l8 7-8 7"/></svg></span></div></a></div></div></section></div>
 
     <section class="home-flow" id="moncField" aria-labelledby="fieldTitle" aria-roledescription="캐러셀" hidden>
@@ -441,7 +456,7 @@
         <div class="footer-bottom shell">
           <div class="footer-identity">
             <div class="footer-brand">
-              <a class="footer-logo" href="#top" aria-label="몬크 홈 맨 위로"><img src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-320.webp" alt="MONC" width="96" height="32"></a>
+              <a class="footer-logo" href="#top" aria-label="몬크 홈 맨 위로"><img loading="lazy" src="images/MONC_Logo_Full_Package/assets/web/monc-logo-transparent-320.webp" alt="MONC" width="96" height="32"></a>
               <a href="terms.html">이용약관</a>
               <a href="privacy.html">개인정보처리방침</a>
             </div>
@@ -462,9 +477,7 @@
       </div>
     </footer>
   </main>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js"></script>
-  <script type="module" src="wonder-entry.js?v=20261221-speed"></script>
+  <script type="module" src="wonder-entry.js?v=261231-speed"></script>
   <script type="module">
     // 상단 조회와 경쟁하지 않도록 하단 콘텐츠는 배너 직후 준비한다. 직접 진입은 기다리지 않는다.
     let started=false;

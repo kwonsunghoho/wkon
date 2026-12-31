@@ -4,13 +4,17 @@
  ['대한항공 기출 모의면접','국내 LCC 지원동기 준비하기','기내 판매와 승객 응대 롤플레이','토론면접과 상황 대처']
  ];
  const tabs=many('.tb-choices button');
- function reveal(i){
+ const film=one('.tb-film');
+ function reveal(i,initial=false){
   tabs.forEach((tab,j)=>tab.setAttribute('aria-pressed',String(j===i)));
   one('#studyWeeks ol').innerHTML=weeks[i].map((s,j)=>'<li><span>'+(j+1)+'주차</span>'+s+'</li>').join('');
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)by('studyWeeks').animate([{opacity:.65},{opacity:1}],{duration:320,easing:'ease-out'});
-  one('.tb-film').style.backgroundImage='var(--im-'+['practice','counsel','study'][i]+')';
+  if(!initial)film.style.backgroundImage='var(--im-'+['practice','counsel','study'][i]+')';
  }
- tabs.forEach((tab,i)=>tab.onclick=()=>reveal(i));reveal(0);
+ tabs.forEach((tab,i)=>tab.onclick=()=>reveal(i));reveal(0,true);
+ window.moncHomeNear(film,()=>{
+  if(!film.style.backgroundImage)film.style.backgroundImage='var(--im-practice)';
+ });
  })();
 ;(function(){
  const root=document.getElementById('homeTeam'),rail=root.querySelector('.team-rail'), panel=document.getElementById('teamPanel');

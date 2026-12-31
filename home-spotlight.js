@@ -2,7 +2,11 @@
 (() => {
   'use strict';
   const hero = document.getElementById('spotlight');
-  if (!hero || new URLSearchParams(location.search).get('wonder') === 'mine') return;
+  if (!hero) return;
+  if (document.documentElement.classList.contains('home-mine')) {
+    hero.hidden = true;
+    return;
+  }
   const field = document.getElementById('moncField');
   const plan = document.getElementById('wonderCourse');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -15,14 +19,27 @@
   const board = document.getElementById('wonderOpenEntry');
   const wrap = (i, n) => (i % n + n) % n;
   let slides = all.slice(0, 3);
-  let current = 0, paused = motion.matches, visible = true, timer;
+  let current = 0, paused = motion.matches, visible = true, timer, prepareTimer;
   let quotes = [], quoteIndex = -1;
   const manual = () => { paused = true; schedule(); };
+  // 자동 전환 직전에는 다음 한 장만 준비한다. 주소와 기기별 배경은 CSS를 따른다.
+  const nextPhoto = new Image();
+  nextPhoto.fetchPriority = 'low';
+  function prepareNext() {
+    const next = slides[wrap(current + 1, slides.length)];
+    const background = getComputedStyle(next, '::before').backgroundImage;
+    const url = /^url\("([^"]+)"\)$/.exec(background);
+    if (url) nextPhoto.src = url[1];
+  }
   function schedule() {
     clearTimeout(timer);
+    clearTimeout(prepareTimer);
     play.classList.toggle('stopped', paused);
     play.setAttribute('aria-label', '주요 소식 자동 넘김 ' + (paused ? '재생' : '일시정지'));
-    if (visible && !document.hidden && !paused) timer = setTimeout(() => show(current + 1), 7000);
+    if (visible && !document.hidden && !paused) {
+      if (!navigator.connection?.saveData) prepareTimer = setTimeout(prepareNext, 4500);
+      timer = setTimeout(() => show(current + 1), 7000);
+    }
   }
   function changeQuote(step) {
     if (!quotes.length) return;
@@ -125,7 +142,7 @@
     }, {threshold:[0,.18]}).observe(hero);
   }
   slides.forEach(addDot);
-  hero.hidden = field.hidden = false;
+  field.hidden = false;
   show(0);
 
   // 관리자에서 내린 배너가 상단이나 훈련 안내로 재등장하지 않게 한다.
@@ -200,17 +217,18 @@
     viewer.querySelector('strong').textContent = title;
     viewer.querySelector('.field-count').textContent = (photoIndex + 1) + ' / ' + photos.length;
   }
-  photos.forEach(([id, title, desc, pos], i) => {
+  photos.forEach(([id, title, desc, pos]) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-label', title + ' ' + desc);
     const image = new Image();
-    image.loading = 'eager';
+    image.loading = 'lazy';
     image.fetchPriority = 'low';
     image.decoding = 'async';
-    image.src = 'images/home-scenes/' + id + '.webp';
+    image.dataset.src = 'images/home-scenes/' + id + '.webp';
     image.style.objectPosition = pos;
-    image.alt = desc;
+    image.alt = '';
     const caption = document.createElement('span');
     caption.textContent = title;
     button.append(image, caption);
@@ -227,6 +245,13 @@
     });
   }
   const gallery = window.moncHomeFlow(field, rail);
+  // 세로로 가까워졌을 때 복제 카드까지 한 번에 연결한다. 가로 방향은 브라우저가 지연 로드한다.
+  window.moncHomeNear(rail.parentElement, () => {
+    for (const image of rail.querySelectorAll('img[data-src]')) {
+      image.src = image.dataset.src;
+      delete image.dataset.src;
+    }
+  });
   rail.addEventListener('click', event => {
     const card = event.target.closest('[data-flow-item]');
     if (!card) return;

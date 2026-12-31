@@ -1,3 +1,17 @@
+// 아래쪽 사진은 스크롤이나 바로가기로 해당 구역에 접근할 때 한 번만 준비한다.
+window.moncHomeNear = function (element, prepare, margin = 480) {
+  if (!('IntersectionObserver' in window)) return prepare();
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    prepare();
+  }, {rootMargin:margin + 'px 0px'});
+  observer.observe(element);
+};
+
+const courseLinks = document.getElementById('quick-links');
+if (courseLinks) window.moncHomeNear(courseLinks, () => courseLinks.classList.add('photos-ready'), 320);
+
 // 같은 폭의 항목을 한 묶음만큼 이동한다. 양옆의 여분 항목이 반복 지점을 가린다.
 window.moncHomeFlow = function (section, track) {
   const viewport = track.parentElement;
