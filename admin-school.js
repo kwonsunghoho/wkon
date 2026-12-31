@@ -12,6 +12,12 @@ const schoolDesk=(()=>{
  const day=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(t));
  let tab='all', rows=new Map(), classless=new Map(), phase='idle', assignment=false, request=0, rights={};
  function configure(d){rights=d||{};}
+ const bookApi=async(action,p)=>{
+  const {data,error}=await sb().rpc('academy_api',{p_action:action,p});
+  if(error)throw error;return data;
+ };
+ const archive=$('schoolBooks');
+ if(archive)archive.onclick=()=>window.MONC_BOOK_ARCHIVE({api:bookApi});
  function reset(){
   tab='all';status.value='';fold.open=false;
   $('stuCompletionFilter').value='all';$('stuSearch').value='';
@@ -62,6 +68,7 @@ const schoolDesk=(()=>{
   root.classList.toggle('school-pending',on&&tab==='pending');
   document.body.classList.toggle('show-school',on);
   head.hidden=!on;
+  if(archive)archive.hidden=!on||!myProfile?.is_owner;
   $('schoolShortcut').hidden=on||rights.management===true;
   if(document.querySelector('#panel-members.active'))window.StaffNav?.current('members');
   status.hidden=true;
@@ -126,18 +133,23 @@ const schoolDesk=(()=>{
   if(phase==='idle')load();
   const s=rows.get(m.id),canAssign=assignment&&classless.has(m.id);
   const consult=rights.management&&(rights.intake??rights.register)&&rights.stage3!==false;
-  if(!s&&!canAssign&&!consult&&phase!=='error')return;
+  const canRead=!!(window.MONC_LEGACY&&(myProfile.is_owner||s?.classes.some(c=>c.book)));
+  if(!s&&!canAssign&&!consult&&!canRead&&phase!=='error')return;
   const lines=(s?.classes||[]).map((c,i)=>'<div class="school-course"><strong>'+esc(c.title)+'</strong><small>'+esc(c.starts)+' ~ '+esc(c.ends)+'</small>'+
     (c.total?'<p>제출 '+c.sent+' / '+c.total+'건 · 지각 '+c.late+'건 · 미제출 '+c.missing.length+'건</p>':'')+
-    '<div>'+(c.book?button('book','승준로그북',i):'')+(c.archive?button('archive','승준 아카이브',i):'')+'</div>'+
+    '<div>'+(c.book?button('book',canRead?'수업 기록·피드백':'승준로그북',i):'')+(c.archive?button('archive','승준 아카이브',i):'')+'</div>'+
     c.pending.map((t,j)=>button('work',day(t.at).slice(5)+' · '+t.title+' 피드백',i,j)).join('')+
     (c.missing.length?'<details><summary>미제출 과제 '+c.missing.length+'건</summary>'+c.missing.map(t=>'<p>'+day(t.due)+' · '+esc(t.title)+'</p>').join('')+'</details>':'')+'</div>').join('');
   box.innerHTML='<div class="school-card-top"><strong>'+(s?'수강 중·예정 '+s.classes.length+'개 반':canAssign?classLabel(m):'수업·상담')+'</strong>'+
-   (canAssign?button('assign',isDone(m)?'새 반 배정':'반 배정'):'')+(consult?button('consult','상담·결제'):'')+'</div>'+lines+
+   (canRead?button('drive','승준로그북'):'')+(canAssign?button('assign',isDone(m)?'새 반 배정':'반 배정'):'')+(consult?button('consult','상담·결제'):'')+'</div>'+lines+
    (phase==='error'?button('reload','수업 현황 다시 조회'):'');
   box.onclick=e=>{
    const b=e.target.closest('[data-lesson]');if(!b||!box.contains(b))return;
    const action=b.dataset.lesson,c=s?.classes[+b.dataset.course];
+   if(action==='drive'){
+    const review=myProfile?.is_owner?()=>window.MONC_BOOK_ARCHIVE({api:bookApi,member:m}):null;
+    window.MONC_LEGACY({api:bookApi,context:{member:m.id},student:m.name,review});return;
+   }
    if(action==='reload'){load();return}
    openTool(m,{action,enrollment:c?.id,task:c?.pending[+b.dataset.item]?.task},b.textContent);
   };

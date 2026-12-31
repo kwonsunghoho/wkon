@@ -1,4 +1,4 @@
-// 이관된 본인 과제북만 화면에서 읽는다. 외부 관계와 문서 스크립트는 실행하지 않는다.
+// 서버에서 본인·담당자 열람 범위를 확인한 문서만 표시한다. 외부 관계와 스크립트는 실행하지 않는다.
 (()=>{
  const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n};
  const all=(node,tag)=>Array.from(node.getElementsByTagNameNS('*',tag));
@@ -36,14 +36,15 @@
   const images=new Map(),refs=new Map();
   for(const rel of all(rels,'Relationship')){
    const path=rel.getAttribute('Target');
-   if(!/^media\/[\w.-]+\.png$/i.test(path))continue;
+   if(!/^media\/[\w.-]+\.(?:png|jpe?g|gif|webp)$/i.test(path)||!files.has('word/'+path))continue;
    const bytes=await files.get('word/'+path)();
-   images.set(rel.getAttribute('Id'),new Blob([bytes],{type:'image/png'}));
+   images.set(rel.getAttribute('Id'),new Blob([bytes],{type:'image/'+path.split('.').pop().toLowerCase().replace(/^jpg$/,'jpeg')}));
   }
   if(comments)for(const c of all(comments,'comment'))refs.set(attr(c,'id'),all(c,'p').map(p=>all(p,'t').map(t=>t.textContent).join('')).join('\n'));
   return {body:all(doc,'body')[0],images,refs};
  }
- window.MONC_LEGACY=async({api})=>{
+ const date=s=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(s));
+ window.MONC_LEGACY=async({api,context={},versions=null,version=0,preview=null,student='',review=null})=>{
   if(document.querySelector('#legacyBook'))return;
   const modal=el('dialog');modal.id='legacyBook';modal.setAttribute('aria-label','승준로그북');
   const paper=el('article','lg-paper'),top=el('header','lg-head'),status=el('span','lg-status','불러오는 중');
@@ -54,7 +55,7 @@
   const bar=el('div','lg-bar'),picker=el('select');picker.setAttribute('aria-label','주차 선택');
   const alert=el('div','lg-alert');alert.setAttribute('role','alert');alert.hidden=true;
   modal.append(top,bar,alert,paper);document.body.append(modal);modal.showModal();
-  let book,part=0,timer,sending,blocked=false;
+  let book,part=0,timer,sending,blocked=false,loading=false;
   const dirty=new Set(),urls=[],pages=[],anchors=new Map();
   const warn=e=>{if(dirty.size){e.preventDefault();e.returnValue=''}};
   window.addEventListener('beforeunload',warn);
@@ -89,6 +90,10 @@
    try{return await sending}finally{sending=null;save.disabled=blocked||!dirty.size}
   }
   function field(host,key,blank=false){
+   if(!book.editable){
+    if(book.notes[key]?.value)host.append(el('div','lg-written',book.notes[key].value));
+    return;
+   }
    const note=book.notes[key]??={value:'',revision:0};
    const btn=click(blank?'＋ 작성':'＋',()=>edit(true),'lg-add');
    btn.setAttribute('aria-label','여기서 이어 쓰기');
@@ -182,11 +187,27 @@
    paper.append(footer);modal.scrollTop=0;
    requestAnimationFrame(()=>paper.querySelectorAll('textarea').forEach(n=>{n.style.height='auto';n.style.height=n.scrollHeight+6+'px'}));
   }
+  const change=async options=>{
+   if(loading||dirty.size&&!await flush())return false;
+   await leave();
+   if(!modal.isConnected)await window.MONC_LEGACY(options);
+   return true;
+  };
   try{
-   book=await api('legacy_read',{});
+   loading=true;
+   if(!preview&&!versions)versions=await api('drive_shelf',context).catch(()=>null);
+   if(!modal.isConnected)return;
+   if(!preview&&!versions?.length&&Object.keys(context).length){
+    status.textContent='';save.hidden=true;
+    paper.append(el('h2','',student||'승준로그북'),el('p','',versions?'아직 연결된 과제북이 없습니다.':'과제북 열람 권한이나 연결 상태를 확인해 주세요.'));
+    if(review&&versions)paper.append(click('원본 대조하기',async()=>{await leave();review()}));
+    return;
+   }
+   const selected=versions?.[version];
+   book=preview?await api('drive_preview',{id:preview.id}):selected?await api('drive_read',{...context,source:selected.source}):await api('legacy_read',{});
    if(!modal.isConnected)return;
    if(!book)throw Error('missing');
-   if(!book.editable){
+   if(!book.editable&&!book.readonly){
     status.textContent='내 기록';save.hidden=true;bar.hidden=true;
     paper.append(el('h2','','내가 이어 쓴 글'));
     for(const n of Object.values(book.notes))if(n.value)paper.append(el('p','lg-para',n.value));
@@ -196,12 +217,79 @@
    if(!modal.isConnected)return;
    images=loaded.images;refs=loaded.refs;layout(loaded.body);
    if(!pages.length)throw Error('empty');
-   status.textContent='자동 저장';picker.onchange=()=>draw(Number(picker.value));
-   bar.append(picker,el('small','','기존 글과 피드백은 그대로 두고 ＋로 이어 쓰세요.'));
+   status.textContent=book.editable?'자동 저장':'읽기 전용';save.hidden=!book.editable;
+   picker.onchange=()=>draw(Number(picker.value));
+   if(student||preview)bar.append(el('strong','lg-who',student||preview.name));
+   if(versions?.length>1){
+    const choice=el('select');choice.setAttribute('aria-label','과제북 버전');
+    versions.forEach((v,i)=>choice.add(new Option((i===0?'최신 · ':v.drive?'이전 · ':'기존 이관본 · ')+date(v.date)+(v.notes?' · 홈페이지 글 '+v.notes+'건':''),i)));
+    choice.value=String(version);
+    choice.onchange=async()=>{
+     const target=Number(choice.value);choice.disabled=true;
+     if(!await change({api,context,versions,version:target,student,review})){choice.disabled=false;choice.value=String(version)}
+    };
+    bar.append(choice);
+    const written=versions.findIndex((v,i)=>i!==version&&v.notes>0);
+    if(written!==-1)bar.append(click('홈페이지에 쓴 글 '+versions[written].notes+'건 보기',()=>change({api,context,versions,version:written,student,review}),'lg-jump'));
+   }else if(preview||selected)bar.append(el('small','',date((preview||selected).date)+' · '+(preview?'보관 원본':'과제북')));
+   if(review)bar.append(click('다른 원본 확인',async()=>{await leave();review()},'lg-jump'));
+   const writtenNotes=Object.values(book.notes).filter(n=>n.value?.trim());
+   if(writtenNotes.length){
+    const list=el('details','lg-history');
+    list.append(el('summary','','홈페이지에 쓴 글 모아보기 · '+writtenNotes.length+'건'));
+    for(const n of writtenNotes)list.append(el('p','lg-written',n.value));
+    bar.append(list);
+   }
+   bar.append(picker,el('small','',book.editable?'기존 글과 피드백은 그대로 두고 ＋로 이어 쓰세요.':'기존 글과 피드백을 원본 순서대로 표시합니다.'));
+   loading=false;
    await draw(0);
   }catch{
    status.textContent='';bar.hidden=true;save.hidden=true;
    paper.append(el('p','','과제북을 열지 못했습니다. 수강 기간과 브라우저 연결을 확인해 주세요.'));
   }
+ };
+ // 원본 목록은 오너에게만 반환한다. 단순 열람으로 학생 계정을 연결하지 않는다.
+ window.MONC_BOOK_ARCHIVE=async({api,member=null,done})=>{
+  if(document.querySelector('#lgArchive'))return;
+  const modal=el('dialog');modal.id='lgArchive';modal.setAttribute('aria-label','과제북 원본 보관함');
+  const head=el('header'),list=el('div','lg-rows'),info=el('p'),search=el('input'),scope=el('select');
+  const close=()=>{modal.close();modal.remove()};
+  head.append(el('strong','',member?member.name+' · 원본 대조':'과제북 원본 보관함'),click('닫기',close));
+  search.type='search';search.placeholder='학생 이름 검색';search.setAttribute('aria-label',search.placeholder);
+  scope.setAttribute('aria-label','원본 연결 상태');
+  for(const [i,t] of ['전체 원본','미연결','연결됨'].entries())scope.add(new Option(t,i));
+  const filters=el('div','lg-filters');filters.append(search,scope);
+  if(member)search.hidden=true;
+  modal.append(head,filters,info,list);document.body.append(modal);modal.showModal();
+  modal.oncancel=e=>{e.preventDefault();close()};info.textContent='원본 목록을 확인하고 있습니다.';
+  try{
+   const docs=await api('drive_inventory',{});if(!Array.isArray(docs))throw Error();
+   const render=()=>{
+    const filtered=docs.filter(v=>(member?v.name===member.name:v.name.includes(search.value.trim()))&&
+     (scope.value==='0'||v.linked===(scope.value==='2')));
+    info.textContent=filtered.length+'개 · 수정일순 · '+(member?'학생과 원본이 일치할 때만 연결하세요.':'미연결 자료는 학생에게 보이지 않습니다.');
+    list.replaceChildren();
+    for(const v of filtered){
+     const row=el('div','lg-entry'),label=el('div');
+     label.append(el('strong','',v.title.replace(/\.docx$/i,'')),el('small','',date(v.date)+' · '+v.size.toLocaleString('ko-KR')+'자 · '+(v.linked?'연결됨':'미연결')));
+     const open=click('원본 보기',()=>window.MONC_LEGACY({api,preview:v}));
+     row.append(label,open);
+     if(member&&!v.linked){
+      const attach=click('연결',async()=>{
+       if(!confirm(member.name+' 님의 과제북이 맞나요?\n'+v.title+' · '+date(v.date)+'\n연결하면 이 학생과 열람 권한이 있는 담당자가 원문을 볼 수 있습니다. 기존 기록은 유지됩니다.'))return;
+       attach.disabled=true;
+       try{
+        const r=await api('drive_attach',{id:v.id,member:member.id,confirm:member.name});
+        if(!r?.ok)throw Error();
+        v.linked=true;render();done?.();
+       }catch{attach.disabled=false;info.textContent='연결할 수 없습니다. 학생 본인 인증과 승인 상태, 다른 계정 연결 여부를 확인하세요.'}
+      },'lg-link');
+      row.append(attach);
+     }
+     list.append(row);
+    }
+   };
+   search.oninput=scope.onchange=render;render();
+  }catch{info.textContent='원본 보관함을 열 수 없습니다. 오너 계정과 연결 상태를 확인하세요.'}
  };
 })();

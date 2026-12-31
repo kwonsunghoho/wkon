@@ -44,7 +44,7 @@
    const entries=rows.map(x=>`<button type="button" data-book="${esc(x.id)}">${esc(teacher?x.name:x.title)} <span aria-hidden="true">›</span></button>`).join('');
    const title=!teacher&&rows[0].id==='admin-practice'?'관리자 연습용 기록은 내 계정에만 저장됩니다.':
     !teacher&&rows[0].id==='waiting'?(boot.preBook?'반 배정 전에 작성한 내용은 배정 후에도 이어집니다.':'이전에 작성한 내용을 확인하세요.'):teacher?'학생을 선택해 수업 기록을 여세요.':'수업 기록과 선생님 피드백을 확인하세요.';
-   return `<section class="bk-gate"><h2>승준로그북</h2><p>${title}</p><div>${entries}</div></section>`;
+   return `<section class="bk-gate"><h2>${!teacher&&boot.legacy?'수업 기록·피드백':'승준로그북'}</h2><p>${title}</p><div>${entries}</div></section>`;
   };
   const connectBook=(students=[])=>bind('[data-book]',b=>window.MONC_BOOK({api,esc,enrollment:b.dataset.book,students}));
   const archive=async(eid,name)=>{
@@ -101,7 +101,7 @@
    if(!valid())return;
    const hasPersonalBook=boot.adminBook||boot.legacy||boot.preBook||boot.prePast;
    if(!h.courses.length&&!boot.enrollments.length&&!hasPersonalBook)return;
-   const legacy=boot.legacy?'<section class="bk-gate"><h2>승준로그북</h2><p>'+(boot.legacy===true?'기존 과제북과 선생님 피드백을 확인하고 이어 쓰세요.':'수강 중 이어 쓴 글을 확인하세요.')+'</p><div><button type="button" id="lrLegacy">'+(boot.legacy===true?'기존 과제북 이어쓰기':'내 기록 보기')+' <span>›</span></button></div></section>':'';
+   const legacy=boot.legacy?'<section class="bk-gate"><h2>승준로그북</h2><p>'+(boot.legacy===true?'기존 과제북과 선생님 피드백을 확인하고 이어 쓰세요.':'수강 중 이어 쓴 글을 확인하세요.')+'</p><div><button type="button" id="lrLegacy">'+(boot.legacy===true?'과제북 열기 · 이어쓰기':'내 기록 보기')+' <span>›</span></button></div></section>':'';
    if(hasPersonalBook&&!boot.enrollments.length)document.querySelectorAll('#acList > :is(label,select,#acTasks,.ac-actions)').forEach(n=>n.hidden=true);
    if(!h.courses.some(c=>c.id===selected))selected='';
    const draw=()=>{
@@ -113,7 +113,7 @@
     const today=tasks.filter(t=>t.day===h.today&&!voiceToday.has(t.task_id));
     const feedback=tasks.filter(t=>t.published_at).sort((a,b)=>b.published_at.localeCompare(a.published_at)).slice(0,3);
     const item=(t,meta)=>`<button class="lr-item" data-task-id="${t.task_id}" data-enr="${t.eid}"><span><small>${esc(t.course)}</small>${esc(t.title)}</span><strong>${esc(meta)} ›</strong></button>`;
-    panel(`${train?.student(shown)||''}${gate(studentBooks(shown))}${legacy}${h.courses.length?`<div class="lr-tabs"><button data-course="" aria-pressed="${!selected}">전체</button>${h.courses.map(c=>`<button data-course="${c.id}" aria-pressed="${selected===c.id}">${esc(c.title)}</button>`).join('')}</div>
+    panel(`${train?.student(shown)||''}${legacy}${gate(studentBooks(shown))}${h.courses.length?`<div class="lr-tabs"><button data-course="" aria-pressed="${!selected}">전체</button>${h.courses.map(c=>`<button data-course="${c.id}" aria-pressed="${selected===c.id}">${esc(c.title)}</button>`).join('')}</div>
     <div class="lr-day" ${voiceToday.size&&!today.length&&(selected||!rooms?.length)?'hidden':''}><div class="lr-head"><h2>${voiceToday.size?'다른 할 일':'오늘 할 일'}</h2><span>${when(h.today)} · 한국 시간</span></div>
     ${today.map(t=>item(t,t.submitted_at?labels[t.state]:t.deadline+' · '+labels[t.kind])).join('')||'<p>오늘 마감인 과제가 없어요.</p>'}
     ${!selected?(rooms?.map(r=>`<a class="lr-item" href="${esc(link(r,false))}"><span><small>스터디 · ${esc(r.room_title)}</small>${esc(r.task_title)}</span><strong>참여 ›</strong></a>`).join('')??'<p>스터디를 불러오지 못했어요.</p>'):''}</div>
@@ -132,7 +132,7 @@
    if(location.hash==='#logbook'&&window.MONC_BOOK){
     const choices=studentBooks(h.courses);
     history.replaceState(null,'',location.pathname+location.search);
-    if(legacy&&!choices.length)await window.MONC_LEGACY({api});
+    if(legacy)await window.MONC_LEGACY({api});
     else if(!legacy&&choices.length===1)await window.MONC_BOOK({api,esc,enrollment:choices[0].id});
     else hub.querySelector('.bk-gate')?.scrollIntoView({block:'center'});
    }

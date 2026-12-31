@@ -22,9 +22,28 @@ try{
  await assert.rejects(ac(student,'legacy_write',{...page,source:'other'}),/read_only/);
  const second=await ac(student,'legacy_read',{});
  assert.equal(second.notes.c5.value,page.value);assert.equal(second.file,original.file);
+ await db.exec(await readFile('supabase/migrations/20261231064000_academy_drive_books.sql','utf8'));
+ const nextHash="encode(sha256('def'::bytea),'hex')";
+ await db.exec(`insert into academy_private.legacy_book_parts values(${nextHash},'def');
+ insert into academy_private.legacy_books(member_id,source_hash,source_name,source_batch,valid_until) values('${student}',${nextHash},'new','sample',current_date+16);
+ insert into academy_private.legacy_book_layout values('${student}',${nextHash},1,${nextHash});
+ insert into academy_private.drive_books(batch,ordinal,student_name,title,edited_at,source_hash,parts,characters,member_id)
+ values('test',1,'테스트','new',now(),${nextHash},array[${nextHash}],3,'${student}');`);
+ const shelf=await ac(student,'drive_shelf',{});
+ assert.equal(shelf.length,2);
+ assert.equal(shelf[0].drive,true);
+ assert.equal(shelf[1].notes,1);
+ assert.equal((await ac(student,'legacy_read',{})).file,'ZGVm');
+ const previous=await ac(student,'drive_read',{source:original.source});
+ assert.equal(previous.notes.c5.value,page.value);
+ assert.equal(previous.file,original.file);
+ assert.equal(Object.keys((await ac(student,'drive_read',{source:shelf[0].source})).notes).length,0);
+ await assert.rejects(ac(student,'drive_inventory',{}),/forbidden/);
+ await assert.rejects(ac(student,'drive_shelf',{member:people[1]}),/forbidden/);
+ await assert.rejects(ac(student,'drive_preview',{id:people[1]}),/forbidden/);
  await db.exec('update academy_private.legacy_books set valid_until=current_date-1');
  const past=await ac(student,'legacy_read',{});
- assert.equal(past.file,null);assert.equal(past.notes.c5.value,page.value);
+ assert.equal(past.file,null);assert.equal(Object.values(past.notes)[0].value,page.value);
  await assert.rejects(ac(student,'legacy_write',{...page,revision:1}),/read_only/);
  console.log('본인 확인, 타인 차단, 동시 수정, 원본 보존, 만료 확인 완료');
 }finally{await db.close()}

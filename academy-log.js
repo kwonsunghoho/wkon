@@ -367,6 +367,7 @@
     <div id="bkMemoAlert" role="alert" hidden></div>
     <div id="bkAlert" role="alert" hidden></div></div>
     <div class="bk-sheet"><div class="bk-index">
+    ${book.originals?.length?'<button type="button" id="bkOriginal">이관 과제북 열기 ›</button>':''}
     <aside id="bkNav"><strong>8주 수업 기록</strong>${nav()}</aside>
     <div class="bk-controls" aria-label="주차 선택">${chapterNames().map((c,i)=>`<button data-bk-to="${i}" aria-label="${i?tag(i):'주차 · 시작 전'} ${esc(c)}" ${unit===i?'aria-current="page"':''}>${i||'주차'}</button>`).join('')}</div>
     ${notes?`<nav id="bkTabs" aria-label="메모 탭" hidden>
@@ -404,6 +405,7 @@
    };
    if($('#bkFinish'))$('#bkFinish').onclick=close;
    if($('#bkNext'))$('#bkNext').onclick=()=>leave(()=>load(students[(idx+1)%students.length].id,unit));
+   if($('#bkOriginal'))$('#bkOriginal').onclick=()=>window.MONC_LEGACY({api,student:book.student,versions:book.originals,context:book.scope});
    if(preview)$('#bkRefresh').hidden=true;
    $('#bkRefresh').onclick=()=>leave(()=>load(enrollment,unit));
    if($('#bkSend'))$('#bkSend').onclick=save;
@@ -430,6 +432,16 @@
     const data=await api('log_read',{enrollment:id});
     if(!dialog.open)return;
     book=data;enrollment=id;unit=u??current();draw();
+    if(window.MONC_LEGACY&&id!=='admin-practice'&&data.visible){
+     const scope=id==='waiting'?{}:{enrollment:id};
+     api('drive_shelf',scope).then(items=>{
+      if(!dialog.open||book!==data||!items?.length)return;
+      data.originals=items;data.scope=scope;
+      const entry=document.createElement('button');entry.type='button';entry.id='bkOriginal';entry.textContent='이관 과제북 열기 ›';
+      entry.onclick=()=>window.MONC_LEGACY({api,student:data.student,versions:items,context:scope});
+      if(!$('#bkOriginal'))dialog.querySelector('.bk-index')?.prepend(entry);
+     }).catch(()=>{});
+    }
    }catch{
     if(!dialog.open)return;
     dialog.innerHTML='<div class="bk-fail" role="alert"><strong>로그북을 열지 못했어요.</strong><p>수강 기간과 담당 반, 연결 상태를 확인해 주세요.</p><button>돌아가기</button></div>';
