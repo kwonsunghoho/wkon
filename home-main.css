@@ -1,7 +1,7 @@
 /* 메인 수업 현장과 교육과정 */
 #main {
-  --im-studio: url("images/home-scenes/ke-class.webp");
-  --im-meet: url("images/home-scenes/cheer.webp");
+  --im-studio: url("images/home-scenes/main-class.webp");
+  --im-meet: url("images/home-scenes/busan.webp");
   --im-tutor: url("images/home-scenes/crm-class.webp");
   --im-lecture: url("images/home-scenes/guest.webp");
   --im-practice: url("images/home-scenes/basics.webp");
@@ -52,10 +52,11 @@ body:has(#projectLayer[open]) {overflow:hidden}
 #spotlight .spot-slide:before,#spotlight .spot-slide:after {content:"";position:absolute;inset:0;transform:none;mask-image:none;width:100%;z-index:-2;pointer-events:none}
 #spotlight .spot-slide:before {left:32%;width:68%;background:var(--picture) center var(--origin,50%)/cover no-repeat;filter:saturate(.8) contrast(1.02)}
 #spotlight .spot-slide:after {z-index:-1;background:linear-gradient(90deg,#121e2a 0%,#121e2a 32%,#112031cc 40%,#101b282b 66%,#101b2800 98%)}
-#spotlight .spot-class {--picture:var(--im-studio);--origin:34%}
-#spotlight .spot-life {--picture:var(--im-meet);--origin:50%}
-#spotlight .spot-life:before {left:40%;width:60%;background-size:171% auto;background-position:29% 55.7%}
-#spotlight .spot-life:after {background:linear-gradient(90deg,#151f28 39%,#151f28a0 45%,#151f2800 63%)}
+#spotlight .spot-class {--picture:var(--im-studio)}
+#spotlight .spot-class:before {background-size:max(115%,calc(var(--stage) * 1.61)) auto;background-position:0 calc(45% - var(--stage) * .10);filter:none}
+#spotlight .spot-life {--picture:var(--im-meet)}
+#spotlight .spot-life:before {left:39%;width:61%;background-position:left 34%;filter:none}
+#spotlight .spot-life:after {background:linear-gradient(90deg,#131f2b 39%,#131f2b99 44%,transparent 54%)}
 #spotlight .spot-wonder {--picture:var(--im-plane);--origin:35%}
 #spotlight .spot-wonder:before {width:61%;left:39%;background-size:max(100%, calc(var(--stage) * 1.88)) auto;background-position:center 39%}
 #spotlight .spot-wonder:after {background:linear-gradient(90deg,#101c30 39%,#101c3077 49%,transparent 73%)}
@@ -151,8 +152,8 @@ body:has(#projectLayer[open]) {overflow:hidden}
 @media(max-width:739px){
  #main #spotlight {--stage:clamp(468px,118vw,550px)}
  #spotlight .spot-slide:before,#spotlight .spot-life:before,#spotlight .spot-wonder:before {left:0;width:100%;height:73%;background-position:50% var(--origin,50%)}
- #spotlight .spot-class {--origin:41%}
- #spotlight .spot-life:before{height:68%;background-position:30% 57%;background-size:180% auto}
+ #spotlight .spot-class:before {background-size:max(135%,calc(var(--stage) * 1.08)) auto;background-position:45% calc(45% - var(--stage) * .09)}
+ #spotlight .spot-life:before {height:min(69%,78vw);background-position:27% 34%;mask-image:linear-gradient(black 74%,transparent)}
  #spotlight .spot-wonder:before {background-size:max(100%, min(131vw, calc(var(--stage) * 1.2))) auto;background-position:50% 39%;height:min(69vw,63%);mask-image:linear-gradient(black 76%,transparent 100%)}
  #spotlight .spot-slide:after {background:linear-gradient(0deg,#101e2b 0%,#101e2b 31%,#0d1b2cbd 47%,transparent 78%)}
  #spotlight .spot-body{justify-content:flex-start;align-items:end;text-align:left;width:calc(100% - 44px)}
