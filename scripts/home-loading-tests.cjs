@@ -85,7 +85,9 @@ async function check(browser, width) {
     for (const key of ['monstudy_monthly','recruit_rounds','wonder_catalog','reviews']) {
       assert.equal(reads.filter(name => name === key).length, 1, key);
     }
-    assert(images.has('main-class.webp') && images.has('busan.webp'));
+    const first = width <= 739 ? 'main-class-mobile.webp' : 'main-class.webp';
+    assert.deepEqual([...images].filter(file => file.startsWith('main-class')), [first]);
+    assert(images.has('busan.webp'));
     for (const file of ['video-class.webp','feedback.webp','basics.webp','premia.webp','home-recruit-wonder.webp','home-wonder-title.webp']) {
       assert(!images.has(file), '초기에 요청된 사진 ' + file);
     }
@@ -114,9 +116,12 @@ async function check(browser, width) {
       return box.right > 0 && box.left < innerWidth && img.complete && img.naturalWidth > 0;
     }, index);
     await ready(0);
+    assert((await card.first().locator('img').getAttribute('src')).endsWith('/cards/video-class.webp'));
+    assert(!await page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.endsWith('/home-scenes/video-class.webp'))));
     await card.first().click();
     const viewer = page.locator('#fieldViewer[open]');
     await viewer.waitFor();
+    assert((await viewer.locator('img').getAttribute('src')).endsWith('/home-scenes/video-class.webp'));
     await viewer.locator('[data-back]').click();
     assert.equal(await viewer.locator('.field-count').textContent(), '26 / 26');
     assert.equal(await viewer.locator('img').evaluate(async img => {await img.decode();return img.src.endsWith('/feedback.webp')}), true);
@@ -132,7 +137,7 @@ async function check(browser, width) {
     await page.goto(origin + '/index.html?wonder=mine');
     assert.equal(await hero.isVisible(), false);
     assert.equal(await page.locator('#moncField').isVisible(), false);
-    assert(!images.has('main-class.webp'));
+    assert(!images.has('main-class.webp') && !images.has('main-class-mobile.webp'));
     if (width === 375) {
       await page.emulateMedia({reducedMotion:'no-preference'});
       images.clear();

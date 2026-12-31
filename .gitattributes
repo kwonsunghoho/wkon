@@ -1,5 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+.githooks/* text eol=lf
 
 # The generated browser codec includes WebAssembly bytes in its JS bundle.
 vendor/wonder-video-codecs.mjs binary

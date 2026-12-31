@@ -1,0 +1,12 @@
+#!/bin/sh
+# 운영 브랜치로 보내는 커밋의 이미지가 기준을 넘으면 전송 전에 멈춘다.
+set -eu
+zero=0000000000000000000000000000000000000000
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$remote_ref" = refs/heads/main ] || continue
+  [ "$local_sha" != "$zero" ] || continue
+  if [ "$remote_sha" = "$zero" ]; then
+    remote_sha=$(git hash-object -t tree --stdin </dev/null)
+  fi
+  node scripts/site-images.cjs check "$remote_sha" "$local_sha" || exit 1
+done

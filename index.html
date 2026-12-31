@@ -20,7 +20,8 @@
         cover.rel='preload';
         cover.as='image';
         cover.fetchPriority='high';
-        cover.href='images/home-scenes/main-class.webp';
+        cover.href=matchMedia('(max-width:739px)').matches
+          ? 'images/home-scenes/main-class-mobile.webp' : 'images/home-scenes/main-class.webp';
         document.head.append(cover);
       }
       const width=innerWidth;
@@ -89,9 +90,9 @@
   <link rel="stylesheet" href="home-youtube.css?v=20261223-home" media="print" onload="this.onload=null;this.media='all'">
   <link rel="stylesheet" href="home-spotlight.css?v=261231b">
   <link rel="stylesheet" href="home-flow.css?v=261231b">
-  <link rel="stylesheet" href="home-main.css?v=261231-reviews">
-  <script src="home-flow.js?v=261231-speed" defer></script>
-  <script src="home-spotlight.js?v=261231-speed" defer></script>
+  <link rel="stylesheet" href="home-main.css?v=261231-images">
+  <script src="home-flow.js?v=261231-img" defer></script>
+  <script src="home-spotlight.js?v=261231-images" defer></script>
   <script src="nav.js?v=261231b" defer></script>
   <meta name="apple-mobile-web-app-title" content="몬크"><link rel="stylesheet" href="inapp.css?v=3"><script src="inapp.js?v=20261231-open4" defer></script>
   <script src="review-rich.js?v=20261017" defer></script>

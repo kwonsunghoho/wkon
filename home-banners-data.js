@@ -111,32 +111,12 @@ export async function saveBanners(input, version) {
   throw Error('배너를 저장하지 못했습니다. 관리자 로그인과 연결 상태를 확인해 주세요.');
 }
 
-const imageTypes = {
-  'image/jpeg': {ext: 'jpg', signature: /^\xff\xd8\xff/},
-  'image/png': {ext: 'png', signature: /^\x89PNG\r\n\x1a\n/},
-  'image/webp': {ext: 'webp', signature: /^RIFF[\s\S]{4}WEBP/}
-};
-
 export async function uploadPoster(file) {
-  const type = imageTypes[file?.type];
-  if (!type || !file.size || file.size > 8 * 1024 * 1024) {
-    throw Error('8MB 이하의 JPG·PNG·WebP 포스터를 선택해 주세요.');
-  }
-  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  if (!type.signature.test(String.fromCharCode(...header))) throw Error('포스터 파일 형식을 확인해 주세요.');
-  const source = URL.createObjectURL(file);
-  try {
-    const preview = new Image();
-    preview.src = source;
-    await preview.decode();
-  } catch {
-    throw Error('이미지를 열 수 없습니다. 다른 포스터를 선택해 주세요.');
-  } finally {
-    URL.revokeObjectURL(source);
-  }
+  const {preparePoster} = await import('./poster-image.js');
+  const {blob, ext} = await preparePoster(file);
   const bucket = client().storage.from('lecture-images');
-  const key = 'home-banners/' + crypto.randomUUID() + '.' + type.ext;
-  const {error} = await bucket.upload(key, file, {contentType: file.type, upsert: false});
+  const key = 'home-banners/' + crypto.randomUUID() + '.' + ext;
+  const {error} = await bucket.upload(key, blob, {contentType: blob.type, upsert: false});
   if (error) throw Error('포스터를 올리지 못했습니다. 관리자 로그인과 연결 상태를 확인해 주세요.');
   const url = bucket.getPublicUrl(key).data.publicUrl;
   if (!isPosterUrl(url)) throw Error('업로드한 포스터의 공개 주소를 확인해 주세요.');

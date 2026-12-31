@@ -3,10 +3,10 @@
   --im-studio: url("images/home-scenes/main-class.webp");
   --im-meet: url("images/home-scenes/busan.webp");
   --im-tutor: url("images/home-scenes/crm-class.webp");
-  --im-lecture: url("images/home-scenes/guest.webp");
+  --im-lecture: url("images/home-scenes/cards/guest.webp");
   --im-practice: url("images/home-scenes/basics.webp");
-  --im-counsel: url("images/home-scenes/mock.webp");
-  --im-study: url("images/home-scenes/tway.webp");
+  --im-counsel: url("images/home-scenes/cards/mock.webp");
+  --im-study: url("images/home-scenes/cards/tway.webp");
   --im-plane: url("images/home-scenes/wonder-one.webp");
   --im-reviews: url("images/home-scenes/premia.webp");
 }
@@ -154,6 +154,7 @@ body:has(#projectLayer[open]) {overflow:hidden}
  .layout-b .ed-updates .shell{grid-template-columns:1fr 1fr;gap:4%}
 }
 @media(max-width:739px){
+ #main {--im-studio:url("images/home-scenes/main-class-mobile.webp")}
  #main #spotlight {--stage:clamp(468px,118vw,550px)}
  #spotlight .spot-slide:before,#spotlight .spot-life:before,#spotlight .spot-wonder:before {left:0;width:100%;height:73%;background-position:50% var(--origin,50%)}
  #spotlight .spot-class:before {background-size:max(135%,calc(var(--stage) * 1.08)) auto;background-position:45% calc(45% - var(--stage) * .09)}

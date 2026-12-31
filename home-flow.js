@@ -78,8 +78,10 @@ window.moncHomeFlow = function (section, track) {
   }
   controls.hidden = false;
   measure();
-  if ('ResizeObserver' in window) new ResizeObserver(measure).observe(viewport);
-  else addEventListener('resize', measure);
+  if ('ResizeObserver' in window) {
+    // 첫 레이아웃이 끝난 뒤 관찰해야 WebKit에서 높이가 0인 중간 상태를 읽지 않는다.
+    requestAnimationFrame(() => requestAnimationFrame(() => new ResizeObserver(measure).observe(viewport)));
+  } else addEventListener('resize', measure);
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;

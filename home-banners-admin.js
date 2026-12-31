@@ -1,4 +1,4 @@
-import { isPosterUrl, readBanners, saveBanners, uploadPoster, validateBanners } from './home-banners-data.js';
+import { isPosterUrl, readBanners, saveBanners, uploadPoster, validateBanners } from './home-banners-data.js?v=261231-img';
 
 const modeNotes = {
   tabs: '프로그램 이름을 눌러 원하는 배너로 이동합니다.',

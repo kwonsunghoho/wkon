@@ -12,6 +12,7 @@
 - 손으로 작성한 HTML/CSS/JS 정적 사이트다. 새 변경은 `git status`로 기존 작업을 확인하고 `git fetch origin main` 뒤 `origin/main`에서 새 브랜치를 만든다. 후속 수정은 같은 작업을 잇는다.
 - GitHub Pages는 `main`을 그대로 제공한다. 승인된 범위에서 `git push origin main` 후 https://monc.ai.kr 에서 확인한다. 결제·신청·DB·로그인·큰 구조 변경은 브랜치에서 먼저 검증한다.
 - 회원·결제는 Supabase를 사용한다.
+- 홈페이지에 추가하거나 교체하는 모든 공개 이미지는 [이미지 최적화](docs/notes/working-rules.md#이미지-최적화)를 반드시 거친다. 새 업로드 기능에도 자동 최적화를 적용한다. 배포 전 커밋을 마친 뒤 `node scripts/site-images.cjs check origin/main HEAD`를 실행하고 실패하면 수정 후 재검사한다.
 - 주석·커밋 메시지는 한국어로 쓴다. 파일명·주소·설정을 바꾸면 이 문서와 `docs/`의 참조도 갱신한다. 죽은 코드와 타임스탬프 백업은 남기지 않는다.
 
 ## 공통 안전 기준

@@ -205,6 +205,12 @@
     ["ke-spring","대한항공 임원면접 특강","2026년 상반기 수업 현장","50% 50%"],
     ["feedback","면접 답변 피드백","한 사람씩 답변을 점검하는 시간","50% 35%"]
   ];
+  // 목록은 작은 파일을 쓰고, 확대할 때만 큰 사진을 요청한다.
+  const cardPhotos = new Set([
+    'video-class','crm-graduation','pilot','fair-2025','ke-alumni','crm-practice','health',
+    'guest','mock','guest-group','ke-class','cheer','tway','trinity-visit','ke-mid',
+    'trinity','voice-coaching','feedback'
+  ]);
   const rail = field.querySelector('.field-rail');
   const viewer = field.querySelector('dialog');
   const frame = viewer.querySelector('img');
@@ -226,7 +232,7 @@
     image.loading = 'lazy';
     image.fetchPriority = 'low';
     image.decoding = 'async';
-    image.dataset.src = 'images/home-scenes/' + id + '.webp';
+    image.dataset.src = 'images/home-scenes/' + (cardPhotos.has(id) ? 'cards/' : '') + id + '.webp';
     image.style.objectPosition = pos;
     image.alt = '';
     const caption = document.createElement('span');

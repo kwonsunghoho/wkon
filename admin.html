@@ -4554,7 +4554,7 @@
       homebanners: async () => {
         const host = document.getElementById('homeBannerEditor');
         try {
-          const {initBannerEditor} = await import('./home-banners-admin.js');
+          const {initBannerEditor} = await import('./home-banners-admin.js?v=261231-img');
           await initBannerEditor(host, guardSubmit);
         } catch (error) {
           host.textContent = '배너 편집기를 열지 못했습니다. 메뉴를 다시 눌러 주세요.';

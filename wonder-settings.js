@@ -349,11 +349,11 @@ export function settings(host, desk, refresh) {
     if (v('phase') === 'open' && g.phase !== 'open' && !confirm('이 공고와 운영 조건을 공개할까요?')) return;
     const poster = byId('posterFile').files[0];
     if (poster) {
-      const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[poster.type];
-      if (!ext || poster.size > 8 * 1024 * 1024) throw Error('8MB 이하의 JPG·PNG·WebP 포스터를 선택해 주세요.');
+      const {preparePoster} = await import('./poster-image.js');
+      const {blob, ext} = await preparePoster(poster);
       const bucket = MONC.sb.storage.from('lecture-images'),
         key = 'wonder/' + g.id + '/' + crypto.randomUUID() + '.' + ext;
-      const uploaded = await bucket.upload(key, poster, { contentType: poster.type, upsert: false });
+      const uploaded = await bucket.upload(key, blob, { contentType: blob.type, upsert: false });
       if (uploaded.error) throw Error('포스터를 올리지 못했습니다. 파일을 확인해 주세요.');
       policy.poster = bucket.getPublicUrl(key).data.publicUrl;
       byId('config').elements.poster.value = policy.poster;
