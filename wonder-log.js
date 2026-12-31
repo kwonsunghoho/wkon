@@ -1,4 +1,5 @@
-let Notebook, rpc, snapshot;
+import { connectVideo, videoPanel } from './wonder-log-video.js?v=1230p3';
+let Notebook, rpc, snapshot, logVideo;
 const $ = (id) => document.getElementById(id),
   all = (sel) => Array.from(document.querySelectorAll(sel));
 const h = (s) =>
@@ -475,12 +476,10 @@ function itemHTML(s, i) {
       body = '<div id="attempts"></div>' + editBtn('past', '＋ 지원 이력 추가');
       break;
     case 'video':
-      body =
-        editBtn('reuse', '지원 이력 불러오기') +
-        block(key, i) +
-        '<div id="videoRef"></div>' +
-        editBtn('media', '제출 영상 선택') +
-        '<video id="play" hidden playsinline preload="none"></video>';
+      body = videoPanel(!info.teacher && !readOnly) + editBtn('reuse', '지원 이력 불러오기') +
+        i.labels.map((label, x) => label === '기존 영상 링크'
+          ? field(key + '.f' + x, label + ' (선택)', '외부 링크는 원본 사이트의 공개 설정을 따라요.')
+          : field(key + '.f' + x, label)).join('');
       break;
     case 'check':
       body =
@@ -623,24 +622,7 @@ function extraRefresh() {
           '<div class="attempt" id="' + k + '">' + block(k, items.get('pre.past')) + '</div>',
         );
     }
-    const video = n.value('videoRef'),
-      media = info.videos.find((v) => v.id === video);
-    if ($('videoRef').dataset.id !== video) {
-      $('videoRef').dataset.id = video;
-      const player = $('play');
-      player.hidden = true;
-      if (player.hasAttribute('src')) {
-        player.onerror = null;
-        player.pause();
-        player.removeAttribute('src');
-        player.load();
-      }
-      $('videoRef').innerHTML = media
-        ? btn('play', h(media.title + ' · ' + stamp(media.at)) + ' 재생')
-        : video
-          ? '보관 기간이나 재생 권한을 확인해 주세요.'
-          : '';
-    }
+    logVideo?.sync();
   }
   if ($('companies')) {
     const active = activeCompany(),
@@ -697,31 +679,6 @@ document.addEventListener('change', (e) => {
 });
 async function custom(action, b) {
   const { key, id } = b.dataset;
-  if (action === 'play') {
-    const video = n.value('videoRef'), player = $('play');
-    if (b.disabled) return;
-    b.disabled = true;
-    try {
-      const res = await MONC.sb.functions.invoke('academy-media', {
-        body: { action: 'read', params: { id: video } },
-      });
-      if (!b.isConnected || n.closed || video !== n.value('videoRef')) return;
-      if (res.error || !res.data?.url) return notice('보관 기간과 재생 권한을 확인해 주세요.');
-      player.controls = true;
-      player.src = res.data.url;
-      player.hidden = false;
-      player.onerror = () => notice('영상을 불러오지 못했어요. 재생 버튼을 다시 눌러 주세요.');
-      try {
-        await player.play();
-      } catch (err) {
-        if (err.name === 'NotAllowedError') notice('영상 안의 재생 버튼을 눌러 주세요.');
-        else if (err.name !== 'AbortError' && !player.error && player.isConnected) player.onerror?.();
-      }
-    } finally {
-      b.disabled = false;
-    }
-    return;
-  }
   if (readOnly) return;
   switch (action) {
     case 'past':
@@ -753,16 +710,16 @@ async function custom(action, b) {
       break;
     }
     case 'media':
+      if (info.teacher) return;
       modal(
-        '제출 영상 선택',
-        info.videos
-          .map((v) => btn('useVideo', h(v.title + ' · ' + stamp(v.at)), 'data-id="' + v.id + '"'))
-          .join('') || '<p>이 수업에 제출한 영상 중 현재 볼 수 있는 영상이 없어요. 기존 영상 링크를 직접 적거나 비워 두고 계속 작성할 수 있어요.</p>',
+        '수업 영상 선택',
+        '<p>선택한 영상을 압축해서 원더로그에 따로 저장해요.</p>' +
+        info.videos.map((v) => btn('useVideo', h(v.title + ' · ' + stamp(v.at)), 'data-id="' + h(v.id) + '"')).join(''),
       );
       return;
     case 'useVideo':
-      n.set('videoRef', id);
       panel.close();
+      await logVideo?.useLesson(id);
       break;
     case 'ask':
       if (info.teacher)
@@ -1137,6 +1094,7 @@ async function init() {
   sections = info.schema.sections;
   layout();
   n.start();
+  if ($('logVideo')) logVideo = connectVideo(n, info);
 }
 init().catch((e) => {
   console.error(e);

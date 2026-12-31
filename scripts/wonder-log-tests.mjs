@@ -181,6 +181,7 @@ assert.equal(await granted(second),false);
 await assert.rejects(rpc(second,'sync',officialArgs),{code:'42501'});
 await access(second,true);
 assert.equal(await granted(second),true);
+const mediaDB = await (await import('./wonder-log-video-tests.mjs')).testVideo({db,migration,book,pupil,first,second,outsider,peer,admin,access});
 // 별도 트랜잭션에서만 수업 중 변동 이력을 재현하고 실제 화면 검사용 기록은 비워 둔다.
 const discard = new Error('test rollback');
 await db.transaction(async tx => {
@@ -222,6 +223,25 @@ assert.equal(await granted(outsider),false);
 console.log('1기 가입 전 차단, 반 배정, 세 강사, 오너 지정·회수, 반 이동, 수료 확인');
 const cookies = new Map(),
   getUser = (req) => cookies.get(req.headers.cookie?.split('wl=')[1]);
+// 실제 권한과 첨부 RPC를 실행하며 영상 바이트만 로컬 테스트 서버가 보관한다.
+const videoTickets = new Map(), videoFiles = new Map(), videoDownloads = new Set();
+let currentVideo = null;
+async function mockVideoRpc(user, { act, p }) {
+  const data = await mediaDB.call(user, act, p);
+  if (act === 'prepare') {
+    assert.match(p.mime, /^video\/(mp4|webm)$/);
+    assert(Number.isSafeInteger(p.bytes) && p.bytes > 0 && p.bytes <= 50 * 1024 * 1024);
+    const { id, path } = data;
+    videoTickets.set(path, { id, path, mime: p.mime, bytes: p.bytes });
+    return data;
+  }
+  if (act === 'commit') {
+    const ticket = [...videoTickets.values()].find(item => item.id === p.id);
+    assert(ticket && videoFiles.has(ticket.path));
+    currentVideo = data.video;
+  }
+  return data;
+}
 const host = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname.slice(1);
   const user = getUser(req);
@@ -230,10 +250,41 @@ const host = createServer(async (req, res) => {
       res.writeHead(403).end();
       return;
     }
-    if (path === 'call') {
+    if (path.startsWith('wl-file/')) {
+      const key = decodeURIComponent(path.slice('wl-file/'.length));
+      const ticket = videoTickets.get(key);
+      if (!ticket || !(await canSee(user, app))) return res.writeHead(403).end();
+      if (req.method === 'GET') {
+        if (!(await mediaDB.visible(user,key)) || !videoFiles.has(key)) return res.writeHead(403).end();
+        videoDownloads.add(user);
+        res.writeHead(200, { 'Content-Type': ticket.mime, 'Cache-Control': 'no-store' });
+        return res.end(videoFiles.get(key));
+      }
+      if (user !== student) return res.writeHead(403).end();
+      if (req.method === 'DELETE') {
+        assert.equal(await mediaDB.remove(user,key),1);
+        videoFiles.delete(key);
+      } else {
+        assert.equal(req.method, 'POST');
+        assert(!videoFiles.has(key));
+        assert.equal(req.headers['content-type'], ticket.mime);
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const bytes = Buffer.concat(chunks);
+        assert.equal(bytes.length, ticket.bytes);
+        await mediaDB.upload(user,key,undefined,ticket);
+        videoFiles.set(key, bytes);
+      }
+      return res.end(JSON.stringify({ data: { path: key }, error: null }));
+    }
+    if (path === 'call' || path === 'wl-video') {
       let raw = '';
       for await (const chunk of req) raw += chunk;
       const { act, p } = JSON.parse(raw);
+      if (path === 'wl-video') {
+        const data = await mockVideoRpc(user, { act, p });
+        return res.end(JSON.stringify({ data, error: null }));
+      }
       const data = await rpc(user, act, p);
       res.end(JSON.stringify({ data }));
       if (p.pos !== undefined || p.changes?.length || act === 'topic') {
@@ -244,7 +295,25 @@ const host = createServer(async (req, res) => {
     }
     if (path === 'mock.js') {
       res.end(`window.MONC={requireSession:async()=>true,requireConsent:async()=>true,sb:{
-     rpc:async(name,args)=>{if(name!=='wonder_log')throw Error(name);return (await fetch('/call',{method:'POST',body:JSON.stringify(args)})).json()},
+     rpc:async(name,args)=>{
+       if(name!=='wonder_log' && name!=='wonder_log_video')throw Error(name);
+       return (await fetch(name==='wonder_log'?'/call':'/wl-video',{method:'POST',body:JSON.stringify(args)})).json()},
+     storage:{from(bucket){
+       if(bucket!=='wonder-log-videos')throw Error(bucket);
+       const file=async(path,method,body)=>{
+         const r=await fetch('/wl-file/'+encodeURIComponent(path),{method,body});
+         if(!r.ok)return {data:null,error:{message:'file access denied'}};
+         return method==='GET'?{data:await r.blob(),error:null}:r.json();
+       };
+       return {
+         upload:(path,blob,options)=>file(path,'POST',blob),
+         download:path=>file(path,'GET'),
+         remove:async paths=>{
+           const results=await Promise.all(paths.map(path=>file(path,'DELETE')));
+           return results.find(r=>r.error)||{data:results.map(r=>r.data),error:null};
+         }
+       };
+     }},
      channel(name){const x={on(kind,rule,cb){x.cb=cb;x.id=rule.filter.split('eq.')[1];return x},subscribe(status){
        x.ws=new WebSocket('ws://'+location.host+'/'+x.id);x.ws.onmessage=()=>x.cb();x.ws.onopen=()=>status?.('SUBSCRIBED');x.ws.onclose=()=>status?.('CLOSED');return x}};return x},
      removeChannel:x=>x.ws?.close()
@@ -252,7 +321,7 @@ const host = createServer(async (req, res) => {
       return;
     }
     if (
-      !/^(wonder-log[\w.-]*|nav\.(js|css)|(?:tokens|course-font|monc-type|member-ui)\.css|vendor\/wonder-log[\w.-]*|fonts\/(?:suit|classroom)\/[\w.-]+|images\/[\w/.-]+)$/.test(
+      !/^(wonder-log[\w.-]*|wonder-video-file\.js|vendor\/wonder-video-codecs\.mjs|nav\.(js|css)|(?:tokens|course-font|monc-type|member-ui)\.css|vendor\/wonder-log[\w.-]*|fonts\/(?:suit|classroom)\/[\w.-]+|images\/[\w/.-]+)$/.test(
         path,
       ) ||
       path.includes('..')
@@ -601,6 +670,42 @@ try {
   await write(a2, 'pre.past.first.f0', '2026');
   await write(a2, 'pre.past.first.f1', '가상 항공사');
   await write(a2, 'pre.video.f1', '기존 내용');
+  if (process.env.WL_VIDEO) {
+    const picker = a2.locator('input#logVideoFile[type=file]');
+    await picker.waitFor({ state: 'attached' });
+    await a2.locator('#logVideoPick:enabled').waitFor();
+    await a2.locator('#notice').waitFor({ state: 'hidden' });
+    await a2.locator('#logVideo').evaluate(el => el.scrollIntoView({block: 'center', behavior:'instant'}));
+    await a2.screenshot({path:'wl-before375.png'});
+    await picker.setInputFiles({ name: 'invalid.mp4', mimeType: 'video/mp4', buffer: Buffer.from('not video') });
+    await a2.locator('#logVideoStatus').filter({ hasText: /재생할 수 없|선택해|지원하지 않|실패|못했/ }).waitFor();
+    assert.equal(videoTickets.size, 0, '잘못된 영상은 업로드를 시작하지 않아야 합니다.');
+    await picker.setInputFiles(process.env.WL_VIDEO);
+    await a2.locator('#logVideoPlay').waitFor({ timeout: 120000 });
+    assert(currentVideo && videoFiles.has(currentVideo.path));
+    assert(currentVideo.bytes < (await readFile(process.env.WL_VIDEO)).byteLength, '고화질 검증 영상을 압축해야 합니다.');
+    assert.equal(videoFiles.size, 1);
+    await saved(a2);
+    await t2.locator('#logVideoPlay').waitFor({ timeout: 15000 });
+    assert.equal(await t2.locator('#logVideoFile, #logVideo input[type=file]').count(), 0);
+    assert.equal(a2.viewportSize().width, 375);
+    await a2.locator('#logVideo').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await a2.screenshot({ path: 'wl-video375.png' });
+    for (const page of [a2, t2]) {
+      await page.locator('#logVideoPlay').click();
+      await page.locator('video#play').waitFor();
+      await page.waitForFunction(() => {
+        const v = document.getElementById('play');
+        return v.currentSrc.startsWith('blob:') && !v.error && v.videoWidth > 0 && v.currentTime > 0;
+      }, undefined, { timeout: 15000 });
+      await page.locator('#play').evaluate(v => v.pause());
+      assert(await page.locator('#logVideo').evaluate(el =>
+        document.documentElement.scrollWidth <= innerWidth && el.scrollWidth <= el.clientWidth));
+    }
+    assert.deepEqual(videoDownloads, new Set([student, first]));
+    await wait(t2, '기존 내용', 'pre.video.f1');
+    console.log('직전 지원 영상 · 잘못된 파일 차단, 375px 업로드, 학생과 담당 강사 재생 및 강사 업로드 버튼 미표시 확인');
+  }
   await click(a2, '[data-action="reuse"]');
   await a2.locator('[data-action="use"]').first().click();
   assert.equal(await edit(a2, 'pre.video.f0').textContent(), '2026');
@@ -699,6 +804,7 @@ try {
   await recovered.goto(base + '/wonder-log.html?app=' + app + '#w3.q2');
   await edit(recovered, 'w3.q2.note').waitFor();
   await saved(recovered);
+  if (process.env.WL_VIDEO) await recovered.locator('#logVideoPlay').waitFor();
   const loaded = await edit(recovered, 'w3.q2.note').textContent();
   assert.match(loaded, /다시 연결할 때까지 보존/);
   assert.match(loaded, /함께 수정/);

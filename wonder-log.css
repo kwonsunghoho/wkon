@@ -452,13 +452,62 @@ body {
 }
 #book button[data-action='go'],
 #book button[data-action='ask'],
-#book button[data-action='past'],
-#book button[data-action='media'] {
+#book button[data-action='past'] {
   background: var(--soft);
   margin: 10px 0;
 }
 #book video {
   max-width: 100%;
+}
+#logVideo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  margin: 14px 0 8px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 14px;
+  color: var(--blue);
+}
+#logVideo strong {
+  font-size: 16px;
+}
+#logVideo .videoActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#logVideo .videoActions button {
+  background: white;
+  border: 1px solid var(--edge);
+  flex: 1 0 auto;
+  min-height: 44px;
+}
+#logVideo #logVideoPlay,
+#logVideo #logVideoPlay[hidden] ~ #logVideoPick {
+  background: var(--blue);
+  color: white;
+}
+#logVideo button:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+#logVideoStatus:empty {
+  display: none;
+}
+#logVideoStatus.failed {
+  color: #992d24;
+}
+#logVideoInfo, #logVideo .videoHint {
+  font-size: 13px;
+  color: var(--muted);
+}
+#logVideo video {
+  width: 100%;
+  max-height: 55vh;
+  border-radius: 8px;
+  background: #101928;
 }
 #format {
   position: fixed;
