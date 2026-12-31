@@ -8,7 +8,7 @@
   --im-counsel: url("images/home-scenes/mock.webp");
   --im-study: url("images/home-scenes/tway.webp");
   --im-plane: url("images/home-scenes/wonder-one.webp");
-  --im-flight: url("images/cd-band-culture.webp");
+  --im-reviews: url("images/home-scenes/premia.webp");
 }
 #navbar .nav-right .nav-consult {display:flex;align-items:center;justify-content:center;background:#182e41;color:#fff;min-height:36px;padding:0 16px;font-size:14px;font-weight:580;white-space:nowrap;margin-left:10px;border-radius:2px;text-decoration:none}
 @media(max-width:1050px) {
@@ -74,8 +74,8 @@ body:has(#projectLayer[open]) {overflow:hidden}
 #spotlight .spot-dots {gap:3px}
 #spotlight .spot-dots button,#spotlight .spot-dots button[aria-current=true] {width:30px}
 #spotlight .spot-dots button:before {height:2px;width:100%;border-radius:0}
-#spotlight .spot-stories:before {inset:0;width:100%;background:var(--im-flight) center 53%/cover}
-#spotlight .spot-stories:after {background:linear-gradient(95deg,#0b1929f2,#0a1d2bc7 64%,#0a1d2bb0)}
+#spotlight .spot-stories:before {left:0;width:63%;background:var(--im-reviews) center 51%/cover no-repeat;filter:none}
+#spotlight .spot-stories:after {background:linear-gradient(90deg,#101e2bf5 0%,#101e2bd9 28%,#101e2b33 45%,#101e2b26 48%,#101e2bde 57%,#101e2b 63%)}
 #spotlight .spot-stories .spot-paper {transform:none;position:absolute;width:45%;right:2%;top:50%;translate:0 -50%;border-left:1px solid #ffffff73}
 #spotlight .spot-note {border-radius:0;padding:8px 0 8px clamp(20px,3vw,46px);color:#fff;font-size:clamp(19px,1.9vw,26px);font-weight:490;line-height:1.66;background:none;min-height:0;box-shadow:none}
 #spotlight .spot-note small {color:#d3dae3;font-size:14px}
@@ -170,8 +170,8 @@ body:has(#projectLayer[open]) {overflow:hidden}
  #spotlight .spot-ui {background:transparent;width:calc(100% - 44px);padding:0;bottom:12px;gap:2px;justify-content:flex-start}
  #spotlight .spot-ui .spot-prev {margin-left:-12px}
  #spotlight .spot-dots button,#spotlight .spot-dots button[aria-current=true] {width:21px}
- #spotlight .spot-stories:before {height:100%;background-position:45% 36%}
- #spotlight .spot-stories:after {background:linear-gradient(0deg,#111e30f9,#0d1c2c9e)}
+ #spotlight .spot-stories:before {width:100%;height:50%;background-position:54% 63%}
+ #spotlight .spot-stories:after {background:linear-gradient(180deg,#101e2b0d 14%,#101e2b2b 23%,#101e2bcb 35%,#101e2b 50%)}
  #spotlight .spot-stories .spot-paper {width:100%;left:0;top:auto;bottom:192px;translate:none;transform:none;border:0}
  #spotlight .spot-stories .spot-title {display:none}
  #spotlight .spot-stories .spot-tag {display:block}

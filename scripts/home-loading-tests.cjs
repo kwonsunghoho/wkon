@@ -86,10 +86,15 @@ async function check(browser, width) {
       assert.equal(reads.filter(name => name === key).length, 1, key);
     }
     assert(images.has('main-class.webp') && images.has('busan.webp'));
-    for (const file of ['video-class.webp','feedback.webp','basics.webp','home-recruit-wonder.webp','home-wonder-title.webp']) {
+    for (const file of ['video-class.webp','feedback.webp','basics.webp','premia.webp','home-recruit-wonder.webp','home-wonder-title.webp']) {
       assert(!images.has(file), '초기에 요청된 사진 ' + file);
     }
     if (process.env.HOME_TEST_OUT) await page.screenshot({path:path.join(process.env.HOME_TEST_OUT,'home-'+width+'.png')});
+    await page.locator('.spot-dots button').nth(2).click();
+    await page.waitForSelector('#spotlight[data-tone="spot-stories"]');
+    await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => e.name.endsWith('/premia.webp')));
+    assert.equal(await page.locator('.spot-stories').getAttribute('href'), '#doors');
+    await page.locator('.spot-dots button').first().click();
     await page.locator('.spot-class').click();
     await page.waitForSelector('#quick-links.photos-ready');
     await page.waitForFunction(() => [...document.querySelectorAll('#quick-links img')].every(img => img.complete && img.naturalWidth));
