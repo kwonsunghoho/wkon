@@ -235,7 +235,7 @@ body:has(#projectLayer[open]) {overflow:hidden}
 #monstudy ol {list-style:none;padding:20px 7% 25px}
 #monstudy li {display:flex;align-items:center;gap:28px;min-height:43px;font-size:17px}
 #monstudy li+li {border-top:1px solid #ffffff30}
-#monstudy li span {color:#dec8ac;font-size:14px}
+#monstudy li span {flex:none;color:#dec8ac;font-size:14px}
 @media(max-width:960px){
  #monstudy .tb-class h3 {font-size:22px}
  #monstudy .tb-class {padding-inline:6%}
@@ -264,7 +264,7 @@ body:has(#projectLayer[open]) {overflow:hidden}
  #main #monstudy h2 {font-size:20px}
  #monstudy .tb-shell {width:calc(100% - 32px)}
 }
-@media(max-width:355px){
+@media(max-width:439px){
  #monstudy .tb-choices {display:grid;grid-template-columns:1fr}
  #monstudy .tb-choices button {justify-content:space-between}
  #monstudy .tb-choices button:after {display:block}
