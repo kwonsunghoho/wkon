@@ -168,7 +168,7 @@
     if (plan.hidden) return;
     clearTimeout(dateTimer);
     const now = Date.now();
-    const start = Date.parse('2027-01-05T00:00:00+09:00'), after = Date.parse('2027-02-16T00:00:00+09:00');
+    const start = Date.parse('2027-01-05T00:00:00+09:00'), after = Date.parse('2027-02-23T00:00:00+09:00');
     hero.querySelector('#spotDates').textContent = now < start ? '1월 5일, 곧 시작합니다!' :
       now < after ? '영상면접부터 최종 모의면접까지, 지금 훈련 중입니다.' : '6주 동안 이어진 면접 훈련 과정을 만나보세요.';
     if (now < after) dateTimer = setTimeout(refreshDates, Math.min(86400000, (now < start ? start : after) - now));
