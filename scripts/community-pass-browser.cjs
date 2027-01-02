@@ -3,7 +3,7 @@ const {chromium}=require('playwright'), assert=require('node:assert/strict'), fs
 async function run(){
  const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'});
  try{
-  for(const width of [375,1280]){
+  for(const width of [375,768,1280]){
    const page=await b.newPage({viewport:{width,height:900},deviceScaleFactor:2});
    page.setDefaultTimeout(3100);
    const errors=[];
@@ -17,7 +17,7 @@ async function run(){
    });
    await page.addInitScript(()=>{
     const id='00000000-0000-4000-8000-000000000111',created_at=new Date().toISOString();
-    const nickname='하늘여행', pass_badges=['최종면접','영상면접','임원면접','토론면접'];
+    const nickname='하늘여행', pass_badges=['최종면접','임원면접','영상면접','토론면접'];
     const picked=sessionStorage.getItem('featured');
     if(picked)pass_badges.unshift(...pass_badges.splice(pass_badges.indexOf(picked),1));
     const user={id,nickname,created_at,pass_badges,mine:true,skills:[],samples:[],certificates:pass_badges.map(pass_stage=>({pass_stage,airline:'항공사',year:2026}))};
@@ -57,7 +57,7 @@ async function run(){
      await check(n);
      const labels=await page.locator('.cm-pass').allTextContents();
      if(view==='profile'){
-     assert.deepEqual(labels.slice(0,4),['최종합격','영상면접 합격','임원면접 합격','토론면접 합격']);
+     assert.deepEqual(labels.slice(0,4),['최종합격','임원면접 합격','영상면접 합격','토론&실무면접 합격']);
      assert.equal(await page.evaluate(()=>new Set([...document.querySelectorAll('.cm-pass')].map(b=>getComputedStyle(b).color)).size),4);
      }else{
       assert.deepEqual(labels,Array(n).fill('최종합격'));
@@ -88,8 +88,11 @@ async function run(){
     assert.deepEqual(await page.locator('.cm-pass').allTextContents(),['임원면접 합격','임원면접 합격']);
     await page.goto('http://localhost/community.html?view=profile');
     await check(4);
-    assert.deepEqual(await page.locator('.cm-pass').allTextContents(),['최종합격','영상면접 합격','임원면접 합격','토론면접 합격']);
+    assert.deepEqual(await page.locator('.cm-pass').allTextContents(),['최종합격','임원면접 합격','영상면접 합격','토론&실무면접 합격']);
     await page.locator('[data-action="proof-create"]').click();
+    assert.deepEqual(await page.locator('.cm-proof-types span').allTextContents(),['★ 최종합격','임원면접','영상면접','토론&실무면접','기타 진출']);
+    assert.equal(await page.evaluate(()=>MoncPass.selected('토론&실무면접 합격')),'토론면접');
+    assert.equal(await page.evaluate(()=>MoncPass.selected('토론면접 합격')),'토론면접');
     await page.locator('[name=proofType][value=other]').check();
     assert(await page.locator('#f-stage').isVisible());
     await page.locator('[name=proofType][value="최종면접 합격"]').check();

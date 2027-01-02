@@ -14,13 +14,16 @@ async function run(){
    '20261124153000_community_experience_metrics','20261124160000_community_separate_experiences',
    '20261125093054_community_admin_post_author_names','20261205091803_community_experience_preparation_excerpt',
    '20270102074712_community_interview_pass_badges','20270102080247_community_badge_management',
-   '20270102082023_community_final_pass','20270102100219_community_featured_pass'
+   '20270102082023_community_final_pass','20270102100219_community_featured_pass',
+   '20270102102943_community_pass_priority'
   ])await db.exec(fs.readFileSync('supabase/migrations/'+name+'.sql','utf8').replaceAll('\r',''));
   await member('b','profile-save',{nickname:'하늘여행'});
   const post=(await member('b','post-save',{topic:'free',category:'free',title:'영상면접 준비 방법 공유합니다',body:'녹화한 영상을 보면서 시선부터 확인했어요.'})).id;
   await member('b','comment-save',{post_id:post,body:'궁금한 점은 댓글로 남겨 주세요.'});
-  for(const pass_stage of ['영상면접','임원면접','토론면접','최종면접']){
+  const priority=['최종면접','임원면접','영상면접','토론면접'];
+  for(const pass_stage of [...priority].reverse()){
    await op('badge-grant',{profile_id:b.id,airline:'가상항공',pass_stage,year:2027,note:'테스트 승인'});
+   assert.deepEqual((await member('b','profile',{})).item.pass_badges,priority.slice(priority.indexOf(pass_stage)));
   }
   let queue=Promise.resolve();
   const issues=[],verified=new Set();
@@ -78,10 +81,10 @@ async function run(){
     assert.equal(await list.count(),n);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     if(view==='profile'){
-      assert.deepEqual(await list.allTextContents(),['최종합격','영상면접 합격','임원면접 합격','토론면접 합격']);
+      assert.deepEqual(await list.allTextContents(),['최종합격','임원면접 합격','영상면접 합격','토론&실무면접 합격']);
       assert(!await p.locator('.cm-pass-more').count());continue;
     }
-    assert.deepEqual(await list.allTextContents(),Array(n).fill(stage+' 합격'));
+    assert.deepEqual(await list.allTextContents(),Array(n).fill(stage==='최종면접'?'최종합격':stage==='토론면접'?'토론&실무면접 합격':stage+' 합격'));
     assert.deepEqual(await p.locator('.cm-pass-more').allTextContents(),Array(n).fill('+3'));
     if(view==='thread'){
      await shot(p,stage);
@@ -95,6 +98,7 @@ async function run(){
    console.log(p.viewportSize().width,stage,'기존 게시글 목록·본문·댓글·추가 배지·프로필 확인');
   }
   try{
+   await verify(mobile,'최종면접');await verify(desktop,'최종면접');
    await choose(mobile,'임원면접');await verify(mobile,'임원면접');await verify(desktop,'임원면접');
    await choose(desktop,'토론면접');await verify(desktop,'토론면접');await verify(mobile,'토론면접');
    assert.deepEqual(issues,[]);

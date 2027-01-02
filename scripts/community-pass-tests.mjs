@@ -96,6 +96,9 @@ async function run(){
   assert((await profile()).pass_badges.includes('임원면접'));
   assert.equal((await history({pass_stage:'최종면접'})).length,4);
   await db.exec((await readFile('supabase/migrations/20270102100219_community_featured_pass.sql','utf8')).replaceAll('\r',''));
+  await db.exec((await readFile('supabase/migrations/20270102102943_community_pass_priority.sql','utf8')).replaceAll('\r',''));
+  assert.deepEqual((await profile()).pass_badges,['임원면접','영상면접','토론면접']);
+  assert.equal((await note()).pass_badges[0],'임원면접');
   const choose=stage=>member('b','featured-pass',{stage});
   await assert.rejects(()=>choose('최종면접'),/badge_unavailable/);
   await assert.rejects(()=>member('a','featured-pass',{stage:'임원면접'}),/badge_unavailable/);
