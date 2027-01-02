@@ -112,7 +112,7 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
     return '<button aria-pressed="'+(day===S.date)+'" aria-label="'+E(dateLabel(day))+' 일정 '+rows.length+'건'+(tasks.length?', 내 업무 마감 '+tasks.length+'건':'')+'" class="day '+styles+'" data-cal-date="'+day+'">'+
      '<span class="num">'+t.getDate()+'</span>'+(conflicts(rows).length?'<span class="warn">겹침</span>':'')+
      dueMark(tasks)+'<span class="marks">'+(rest?'<span class="chip k3">'+E(rest)+'</span>':'')+
-     rows.slice(0,max).map(x=>'<span class="chip k'+x.k+'" title="'+E(x.title)+'">'+E(x.title)+'</span>').join('')+
+     rows.slice(0,max).map(x=>'<span class="chip k'+x.k+'" title="'+E(x.title)+'">'+E(x.event?.shortTitle||x.title)+'</span>').join('')+
      (rows.length>max?'<span class="more">+'+(rows.length-max)+'건</span>':'')+'</span>'+
      '<span class="dots">'+dots.map(k=>'<i class="k'+k+'"></i>').join('')+'</span></button>';
    }).join('');

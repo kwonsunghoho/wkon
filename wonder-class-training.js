@@ -593,7 +593,11 @@ export async function classTraining(host, program, showMissions = false, policy,
     });
   }
 
-  await refresh();
+  // 스케줄에서 지정한 회차는 서버가 이 반의 회차인지 다시 확인한다.
+  const requested = params.get('classSession');
+  const session = !showMissions && group === locationGroup && params.get('program') === program &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requested) ? requested : undefined;
+  await refresh(session);
   if (showMissions && panel.isConnected) {
     const observer = new MutationObserver(() => {
       if (panel.isConnected) return;

@@ -77,6 +77,10 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
   await p.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)});await p.waitForTimeout(280);
   if(process.env.MONC_CLASS_SHOTS)await p.screenshot({path:path.join(process.env.MONC_CLASS_SHOTS,key+'.png')});
  };
+ if(process.env.MONC_WONDER_CALENDAR){
+  await require('./wonder-calendar-check.cjs')({f,p,base,shot,errors});
+  return;
+ }
 for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
    role=idx;
    await p.goto(base+'admin.html');await p.waitForURL('**/operations.html#calendar');await p.waitForSelector('#calHome .grid');

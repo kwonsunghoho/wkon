@@ -17,11 +17,13 @@
  function empty(t){return `<p class="ops-empty">${E(t)}</p>`;}
  function card(w){const late=isLate(w);return `<li><button class="ops-card" data-work="${w.id}">${badge(w)}${late?'<span class="ops-tag late">지연</span>':''}
 <strong>${E(w.title)}</strong><span class="ops-meta"><span>${E(name(w.assignee_id))}</span><span>${E(w.due_date?dueText(w)+' 마감':'직원 공지')}</span>${w.archived_at?'<span>보관됨</span>':''}</span></button></li>`;}
- const editable=e=>!e?.appointment&&(S.management===true||(e?.staff_ids?.length===1&&e.staff_ids[0]===S.me));
+ const editable=e=>!e?.appointment&&!e?.wonder&&(S.management===true||(e?.staff_ids?.length===1&&e.staff_ids[0]===S.me));
  async function scheduleList(start,end){
-  const r=await api('schedule_list',{start,end,archived:S.archived,appointments:true});
+  const r=await api('schedule_list',{start,end,archived:S.archived,appointments:true,wonder_sessions:true});
   // 화면 안에서만 사용하는 식별자다. 일괄 수정·보관·인계 대상에 포함하지 않는다.
-  return r.items.concat((r.appointments||[]).map((x,i)=>({...x,id:'consult-'+i})));
+  const lessons=(r.wonder_sessions||[]).map(x=>({...x,id:'wonder-'+x.id,wonder:x.id,shortTitle:x.title,
+    title:[x.title,x.period].filter(Boolean).join(' · ')}));
+  return r.items.concat((r.appointments||[]).map((x,i)=>({...x,id:'consult-'+i})),lessons);
  }
  function eventCard(e,check=false){
   if(e.interview)return `<li class="ops-card"><span class="ops-tag">면접${e.mine?' · 담당':''}</span><strong>${E(e.name)} · ${E(e.airline.toUpperCase())} · ${E(e.stage)}</strong><span class="ops-meta">${E([e.clock||'시간 미정',e.place,e.team].filter(Boolean).join(' · '))}</span></li>`;
@@ -290,6 +292,17 @@
   }catch(e){$('#opsDialogMessage').textContent=errorText(e);}};
  }
  async function eventDetail(e){
+  if(e?.wonder){
+   const url=e.program&&e.group?'wonder-desk.html?'+new URLSearchParams({
+    program:e.program,tab:'class-training',class:e.group,classSession:e.wonder
+   }):'';
+   show(e.title,`<span class="ops-tag">원더몬크 수업</span>
+    <p>${E(dateLabel(e.date))} · ${E(e.start_time.slice(0,5))}–${E(e.end_time.slice(0,5))}</p>
+    <p>담당 · ${E(e.staff_ids.map(name).join(' · ')||'미지정')}</p>
+    <p class="ops-caption">원더몬크 출석부와 연결된 수업입니다. 일정 변경과 휴강은 출석 체크에서 관리합니다.</p>
+    ${url?`<div class="ops-actions"><a class="school-jump" href="${E(url)}">이 수업 출석부 열기 →</a></div>`:''}`);
+   return;
+  }
   if(e?.appointment){
    if(e.target){
     history.replaceState({...history.state,calendarDate:S.date},'');
@@ -387,13 +400,13 @@
  // 열어 둔 달력에도 새 배정, 기한 변경, 완료를 반영한다. 화면 이동 전의 응답은 무시한다.
  let syncingTasks=false;
  setInterval(async()=>{
-  if(!S.work||document.hidden||dialog.open||S.loading||!['work','today','calendar'].includes(S.tab))return;
-  getInbox().catch(()=>{S.alerts=[];updateBell();});
+  if(document.hidden||dialog.open||S.loading||!['work','today','calendar'].includes(S.tab))return;
+  if(S.work)getInbox().catch(()=>{S.alerts=[];updateBell();});
   if(S.tab!=='calendar'||syncingTasks||$('#calHome').hidden)return;
   syncingTasks=true;
   const previous=S.items,previousEvents=S.events,[start,end]=monthBounds();
   try{
-   const [{items},events]=await Promise.all([workList(),scheduleList(U.shift(start,-7),U.shift(end,7)).catch(()=>previousEvents)]);
+   const [{items},events]=await Promise.all([S.work?workList().catch(()=>({items:previous})):{items:previous},scheduleList(U.shift(start,-7),U.shift(end,7)).catch(()=>previousEvents)]);
    if(previous===S.items&&previousEvents===S.events&&S.tab==='calendar'&&!S.loading&&!dialog.open&&!document.hidden&&!$('#calHome').hidden){
     const changed=JSON.stringify(events)!==JSON.stringify(previousEvents);
     if(changed)S.events=events;
