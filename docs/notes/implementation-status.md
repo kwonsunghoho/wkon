@@ -4,6 +4,8 @@
 
 ## 커뮤니티 면접 합격 배지
 
+- `20270102080247_community_badge_management.sql` 운영 적용. 배지 관리와 첫 신청 닉네임 등록을 기존 운영·회원 함수에 연결했다. 직접 관리 함수의 회원 직접 호출이 제한되고 기존 승인 배지가 유지됨을 확인했다.
+
 - 운영 DB에 `20270102074712_community_interview_pass_badges.sql` 적용. 승인한 전형 한 종류만 해당 회원의 프로필에 반환되는 것과 비회원의 내부 함수 직접 호출 권한이 없음을 확인했다. 가상 회원 승인·취소 및 표시 회귀 검사는 `scripts/community-pass-tests.mjs`와 `scripts/community-pass-browser.cjs`에서 진행한다.
 
 ## 승준로그북 원본 보관 및 학생카드 연결

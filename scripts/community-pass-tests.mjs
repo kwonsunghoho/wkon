@@ -41,6 +41,40 @@ async function run(){
   assert.deepEqual((await note()).pass_badges.sort(),['임원면접','토론면접'].sort());
   await member('b','comment-delete',{id:comment});assert.deepEqual((await thread()).comments[0].pass_badges,[]);
   assert.equal((await db.query("select has_function_privilege('anon','monc_community.pass_badges(uuid)','execute') allowed")).rows[0].allowed,false);
+  await db.exec((await readFile('supabase/migrations/20270102080247_community_badge_management.sql','utf8')).replaceAll('\r',''));
+  const first=(await member('admin','proof-profile',{nickname:'신규회원'})).item;
+  assert.equal(first.nickname,'신규회원');
+  assert.equal((await member('b','proof-profile',{nickname:'덮어쓰기'})).item.nickname,b.nickname);
+  const data={profile_id:b.id,airline:'몬크항공',year:2027,pass_stage:'영상면접',note:'가상 확인'};
+  for(const a of ['badge-grant','badge-edit','badge-revoke','badge-holders','badge-history','badge-pending']){
+   await assert.rejects(()=>call('b','community_operator',a,data),/forbidden/);
+  }
+  const holders=async d=>(await op('badge-holders',d)).items;
+  const history=async d=>(await op('badge-history',d)).items;
+  await assert.rejects(()=>op('badge-grant',{...data,pass_stage:'기타'}),/badge_invalid/);
+  await assert.rejects(()=>op('badge-grant',{...data,note:''}),/reason_required/);
+  await op('badge-grant',data);
+  await assert.rejects(()=>op('badge-grant',data),/badge_duplicate/);
+  const [manual]=await holders({airline:'몬크',pass_stage:'영상면접',q:b.nickname});
+  assert(manual.manual);assert((await profile()).pass_badges.includes('영상면접'));
+  assert((await note()).pass_badges.includes('영상면접'));
+  assert.equal((await holders({pass_stage:'임원면접',airline:'몬크'})).length,0);
+  const changed={...data,id:manual.id,revision:0,pass_stage:'토론면접',year:2025};
+  await assert.rejects(()=>op('badge-edit',{...changed,profile_id:a.id}),/badge_stale/);
+  await op('badge-edit',changed);
+  assert(!(await profile()).pass_badges.includes('영상면접'));
+  await assert.rejects(()=>op('badge-revoke',changed),/badge_stale/);
+  await op('badge-revoke',{...changed,revision:1});
+  assert.equal((await holders({airline:'몬크'})).length,0);
+  assert.deepEqual((await history({airline:'몬크'})).map(x=>x.action),['badge-revoke','badge-edit','badge-grant']);
+  const [approved]=await holders({pass_stage:'임원면접'});
+  await op('badge-edit',{...changed,id:approved.id,airline:'변경항공',pass_stage:'영상면접'});
+  assert.equal((await history({status:'approved'})).find(x=>x.id===req).pass_stage,'영상면접');
+  assert((await profile()).pass_badges.includes('영상면접'));
+  const pending=await apply('영상면접 합격');
+  assert((await op('badge-pending',{pass_stage:'영상면접',airline:'테스트'})).items.some(x=>x.id===pending));
+  assert.equal((await db.query("select has_function_privilege('authenticated','monc_community.badge_desk(text,jsonb)','execute') allowed")).rows[0].allowed,false);
+  console.log('직접 부여·변경·회수, 검색, 승인·원문 이력, 권한, 동시 수정 차단 통과');
   console.log('전형 3종 · 진출 구분 · 게시글 · 댓글 · 프로필 · 노하우 · 권한 · 중복 · 취소 통과');
  }finally{await db.close()}
 }

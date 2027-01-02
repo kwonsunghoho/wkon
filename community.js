@@ -183,6 +183,7 @@
     document.title=label+' — MONC 몬크';
     app.innerHTML=`<div class="cm-layout">${sectionNavigation(active)}<div class="cm-content">
       ${view==='thread'?'':`<header class="cm-page-head"><div><h1>${label}</h1><p>${view==='home'?'승준정보부터 헤메&샵까지. 궁금한 건 묻고, 필요한 정보는 검색하세요.':active==='experiences'?'국내 항공사 전형별 준비법과 지원 정보를 나눠요.':view==='studies'||view==='study'?'면접 준비부터 어학·봉사까지, 함께할 사람을 찾아보세요.':view==='profile'?(route().id?'준비 항목·답변 샘플·인증을 확인하세요.':'준비 항목·답변 샘플·인증으로 나를 소개하세요.'):view==='admin'?'인증 심사와 커뮤니티 운영':view==='activity'?'인증 신청, 스터디 지원, 내가 남긴 글을 확인하세요.':'궁금한 점을 묻고, 채용·면접·헤메&샵 정보를 나누세요.'}</p></div><button type="button" class="cm-icon-btn" data-action="notices" aria-label="알림">${icon('bell')}</button></header>`}
+      ${['home','board','experiences','activity'].includes(view)?passEntry():''}
       ${categories?`<div class="cm-navigation">${categories}</div>`:''}<main id="main" class="cm-main${view==='thread'?' cm-thread-page':''}"><p role="status">불러오는 중입니다.</p></main>
     </div></div><footer class="cm-footer">MONC<span>함께 준비하는 몬크</span></footer>`;
     window.dispatchEvent(new Event('monc:community-route'));
@@ -954,7 +955,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
   }
   function profileHTML(p) {
     const a=p.assessment,certs=p.certificates;
-    return `<div class="cm-profile-head"><div class="cm-avatar">${esc(p.nickname.slice(0,1))}</div><div><h2 class="cm-profile-name">${esc(p.nickname)}${MoncPass.marks(p.pass_badges)}</h2><p class="cm-profile-bio">${esc(p.bio||'아직 한 줄 소개를 작성하지 않았어요.')}</p></div></div>${p.blocked?'<p class="cm-status">커뮤니티 이용이 제한된 계정입니다.</p>':''}${p.mine?`<div class="cm-wrap">${btn('profile-edit','프로필 수정','',true)}${btn('activity','내 활동','',true)}</div>`:''}<div class="cm-proof-grid"><section class="cm-proof"><p class="cm-proof-title">면접 합격·진출 경험</p><div class="cm-proof-value">${certs.length?'인증 완료':'아직 인증 없음'}</div>${certs.map(c=>`<p class="cm-caption">${esc(c.airline)} ${c.year}<br>${esc(c.pass_stage?c.pass_stage+' 합격':c.stage)}</p>`).join('')}${p.mine?btn('proof-create','면접 인증 신청','',true):''}</section><section class="cm-proof"><p class="cm-proof-title">몬크 실력검증</p><div class="cm-proof-value">${a?'Lv.'+a.level+' '+levels[a.level]:'아직 검증 없음'}</div><p class="cm-caption">${a?`${a.method==='class'?'수업 평가':'레벨테스트'} · ${esc(a.date)}${a.valid_until?'<br>유효기간 '+esc(a.valid_until):''}`:'수업·레벨테스트를 통해<br>몬크가 확인한 실력'}</p>${p.mine?btn('assessment-info','실력검증 안내','',true):''}</section></div><section class="cm-section"><div class="cm-section-head"><h2>면접 준비 역량</h2></div><ul class="cm-skill-list">${Array.from(new Set([...p.skills,...(a?.skills||[])])).map(v=>`<li class="cm-skill"><div class="cm-skill-title">${esc(skills[v])}</div><span class="cm-skill-status ${a?.skills.includes(v)?'is-verified':''}">${a?.skills.includes(v)?'몬크 확인':'본인 표시'}</span></li>`).join('')||'<li class="cm-muted">아직 준비 항목을 표시하지 않았어요.</li>'}</ul><p class="cm-help">본인 표시는 직접 선택한 준비 항목이고, 몬크 확인은 평가로 확인한 항목이에요.</p></section><section class="cm-section"><h2>답변·음성·영상 샘플</h2>${p.samples.map(s=>`<div class="cm-list-row"><b>${esc(s.title)}</b><p class="cm-caption">${esc(scopes[s.scope])}</p><div class="cm-wrap">${s.can_read?btn('asset-read','샘플 보기',s.id,true):tag('모집자에게만 공개',true)}${p.mine?btn('asset-scope','공개 범위',s.id,true)+btn('asset-delete','삭제',s.id,true):''}</div></div>`).join('')||'<p class="cm-muted">첨부한 샘플이 없습니다.</p>'}${p.mine?btn('sample-create','샘플 첨부','',true):''}</section><section class="cm-section"><h2>희망하는 스터디</h2><dl class="cm-profile-detail">${[['목표',p.goals],['가능 시간',p.schedule],['진행 방식',p.mode],['보완하고 싶은 점',p.improve]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v||'아직 작성하지 않았어요.')}</dd></div>`).join('')}</dl></section>`;
+    return `<div class="cm-profile-head"><div class="cm-avatar">${esc(p.nickname.slice(0,1))}</div><div><h2 class="cm-profile-name">${esc(p.nickname)}${MoncPass.marks(p.pass_badges)}</h2><p class="cm-profile-bio">${esc(p.bio||'아직 한 줄 소개를 작성하지 않았어요.')}</p></div></div>${p.blocked?'<p class="cm-status">커뮤니티 이용이 제한된 계정입니다.</p>':''}${p.mine?`<div class="cm-wrap">${btn('profile-edit','프로필 수정','',true)}${btn('activity','내 활동','',true)}</div>`:''}<div class="cm-proof-grid"><section class="cm-proof"><p class="cm-proof-title">면접 합격·진출 경험</p><div class="cm-proof-value">${certs.length?'인증 완료':'아직 인증 없음'}</div>${certs.map(c=>`<p class="cm-caption">${esc(c.airline)} ${c.year}<br>${esc(c.pass_stage?c.pass_stage+' 합격':c.stage)}</p>`).join('')}${p.mine?btn('proof-create','합격 인증 신청','',true):''}</section><section class="cm-proof"><p class="cm-proof-title">몬크 실력검증</p><div class="cm-proof-value">${a?'Lv.'+a.level+' '+levels[a.level]:'아직 검증 없음'}</div><p class="cm-caption">${a?`${a.method==='class'?'수업 평가':'레벨테스트'} · ${esc(a.date)}${a.valid_until?'<br>유효기간 '+esc(a.valid_until):''}`:'수업·레벨테스트를 통해<br>몬크가 확인한 실력'}</p>${p.mine?btn('assessment-info','실력검증 안내','',true):''}</section></div><section class="cm-section"><div class="cm-section-head"><h2>면접 준비 역량</h2></div><ul class="cm-skill-list">${Array.from(new Set([...p.skills,...(a?.skills||[])])).map(v=>`<li class="cm-skill"><div class="cm-skill-title">${esc(skills[v])}</div><span class="cm-skill-status ${a?.skills.includes(v)?'is-verified':''}">${a?.skills.includes(v)?'몬크 확인':'본인 표시'}</span></li>`).join('')||'<li class="cm-muted">아직 준비 항목을 표시하지 않았어요.</li>'}</ul><p class="cm-help">본인 표시는 직접 선택한 준비 항목이고, 몬크 확인은 평가로 확인한 항목이에요.</p></section><section class="cm-section"><h2>답변·음성·영상 샘플</h2>${p.samples.map(s=>`<div class="cm-list-row"><b>${esc(s.title)}</b><p class="cm-caption">${esc(scopes[s.scope])}</p><div class="cm-wrap">${s.can_read?btn('asset-read','샘플 보기',s.id,true):tag('모집자에게만 공개',true)}${p.mine?btn('asset-scope','공개 범위',s.id,true)+btn('asset-delete','삭제',s.id,true):''}</div></div>`).join('')||'<p class="cm-muted">첨부한 샘플이 없습니다.</p>'}${p.mine?btn('sample-create','샘플 첨부','',true):''}</section><section class="cm-section"><h2>희망하는 스터디</h2><dl class="cm-profile-detail">${[['목표',p.goals],['가능 시간',p.schedule],['진행 방식',p.mode],['보완하고 싶은 점',p.improve]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v||'아직 작성하지 않았어요.')}</dd></div>`).join('')}</dl></section>`;
   }
   function adminStudyRow(s,i){
     return `<article class="sm-admin-row"><div class="sm-row-main"><div class="sm-row-title"><span class="sm-row-number" aria-label="목록 순번 ${adminOffset+i+1}">${String(adminOffset+i+1).padStart(2,'0')}</span><span class="sm-row-status is-${esc(s.status)}">${esc(s.monthly?monthlyStatus(s):statuses[s.status])}</span><h3>${btn('study',s.title,s.id,true)}</h3></div><p class="sm-row-schedule">${esc(studySchedule(s.schedule))}${s.location?' · '+esc(s.location):''}</p><p class="sm-meta">조장 ${esc(s.owner_nickname||'정보 없음')}</p></div><dl class="sm-row-counts"><div><dt>참여 인원</dt><dd>${s.members}<span> / ${s.capacity}명</span></dd></div>${s.monthly?'<div><dt>최소 인원</dt><dd>5<span>명</span></dd></div>':`<div><dt>승인 대기</dt><dd class="${s.pending_count?'has-pending':''}">${s.pending_count}<span>명</span></dd></div>`}</dl><div class="sm-row-actions">${s.room_entry?MONCStudyManagement.roomEntry(s.id):''}<a class="cm-btn-ghost" href="community.html?view=study&id=${encodeURIComponent(s.id)}&panel=applicants">${s.monthly?'참여자 관리':s.status==='open'?'지원자 관리':'스터디 관리'}</a>${s.monthly?`<a class="sm-button" href="${esc(studyPath(s.id,'settings'))}">모집 설정</a>`:studySettingsLink(s,'sm-button')}${studyDeleteButton(s)}</div></article>`;
@@ -1100,23 +1101,42 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     if(!badge||!MoncPass.stages.includes(badge.dataset.pass))return;
     const info=document.createElement('dialog');
     info.className='cm-pass-help';info.setAttribute('aria-labelledby','cm-pass-heading');
-    info.innerHTML=`<h2 id="cm-pass-heading">${badge.dataset.pass} 합격 인증</h2><p>몬크 운영진이 ${badge.dataset.pass} 합격 증빙을 확인했습니다. 이 전형에만 해당하는 인증입니다.</p><form method="dialog"><button>닫기</button></form>`;
+    info.innerHTML=`<h2 id="cm-pass-heading">${badge.dataset.pass} 합격 인증</h2><p>몬크 운영진이 ${badge.dataset.pass} 합격 증빙을 확인했습니다. 이 전형에만 해당하는 인증입니다.</p><a href="community.html?view=board&amp;apply=pass">나도 합격 인증 신청하기 →</a><form method="dialog"><button>닫기</button></form>`;
     document.body.append(info);
     info.addEventListener('close',()=>{info.remove();badge.focus({preventScroll:true});},{once:true});
     info.showModal();
   });
+  function passEntry(){
+    return `<button type="button" data-action="proof-create" class="cm-pass-entry">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1 15 3 19 3.6 20 7 23 10 22 14 22 17 18 19 16 22 12 21 8 22 6 19 2 17 2 14 1 10 4 7 5 3.6 9 3Z"/><path fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m7.6 11.8 3.1 3.1 5.7-6"/></svg>
+      <span><strong>면접 합격 인증 신청</strong><small>영상 · 임원 · 토론면접 합격 배지</small></span>
+      <b aria-hidden="true">신청하기 →</b></button>`;
+  }
+  async function beginProof(){
+    if(!(await member())){
+      const link=dialog.querySelector('a[href^="login.html"]');
+      if(link)link.href='login.html?returnTo='+encodeURIComponent('community.html?view=board&apply=pass');
+      return;
+    }
+    const url=new URL(location.href);
+    if(url.searchParams.get('apply')==='pass'){url.searchParams.delete('apply');replaceUrl(url);}
+    fileForm(true);
+  }
   function proofFields(){
-    const choices=Object.fromEntries(MoncPass.stages.map(s=>[s+' 합격',s+' 합격']));
-    return select('proofType','인증 항목',{'':'인증할 전형 선택',...choices,other:'그 외 전형 · 진출 경험'}).replace('<select ','<select required ')+
-      '<div id="cm-other-stage" hidden>'+field('stage','진출 전형','','text',60)+'</div>'+
-      '<p class="cm-help">합격 인증을 승인받으면 게시글·댓글·프로필에 합격 전형이 표시됩니다. 진출 경험만 신청하면 합격 배지는 표시되지 않습니다.</p>';
+    const choices=[...MoncPass.stages.map(s=>[s+' 합격',s]),['other','기타 진출']];
+    return `<fieldset class="cm-proof-types"><legend>합격한 전형</legend>
+       ${choices.map(([v,t])=>`<label><input type="radio" name="proofType" value="${v}" required><span>${t}</span></label>`).join('')}
+     </fieldset><div id="cm-other-stage" hidden>${field('stage','진출 전형','','text',60)}<p class="cm-help">진출 경험만 인증하면 합격 배지는 표시되지 않아요.</p></div>
+     <div class="cm-proof-line">${field('airline','항공사','','text',40,true).replace('<input ','<input placeholder="예) 대한항공" ')}
+     ${field('year','채용 연도',new Date().getFullYear(),'number',4,true).replace('<input ','<input min="2000" max="2100" ')}</div>
+     ${!me?field('nickname','커뮤니티 닉네임 (처음 한 번)','','text',16,true).replace('<input ','<input minlength="2" placeholder="공개할 닉네임 2~16자" '):''}`;
   }
   dialog.addEventListener('change',e=>{
     if(e.target.name!=='proofType')return;
     const other=e.target.value==='other',wrap=dialog.querySelector('#cm-other-stage');
     wrap.hidden=!other;wrap.querySelector('input').required=other;
   });
-  function fileForm(proof=false) { form(proof?'면접 합격·진출 인증':'샘플 첨부',proof?'proof':'sample',(proof?field('airline','항공사','','text',40,true)+field('year','채용 연도',new Date().getFullYear(),'number',4,true)+proofFields():field('title','샘플 제목','','text',100,true)+select('kind','파일 종류',{text:'답변 텍스트 (.txt)',audio:'음성 (.mp3, .wav, .m4a, .webm)',video:'영상 (.mp4, .webm)'},'text')+select('scope','공개 범위',scopes,me?.sample_scope||'organizer'))+`<div class="cm-field"><label class="cm-label" for="f-file">${proof?'합격 메일·합격증 (PDF, PNG, JPG, 8MB 이하)':'샘플 파일 (텍스트 40KB · 음성 20MB · 영상 40MB 이하)'}</label><input id="f-file" name="file" type="file" ${proof?'accept=".pdf,.png,.jpg,.jpeg"':''} required></div><label class="cm-check"><input type="checkbox" name="file_confirm" required>${proof?'본인·항공사·전형을 확인할 수 있는 자료이며 불필요한 개인정보를 가렸습니다.':'직접 작성·녹음한 자료이며 다른 사람의 개인정보와 몬크 비공개 교재가 포함되어 있지 않습니다.'}</label>${proof?'<p class="cm-help">몬크가 서류를 확인한 뒤 승인하면 인증이 반영됩니다. 승인·반려 후 원본은 30일 보관하고 삭제하며, 인증 결과는 유지합니다.</p>':''}`,proof?'인증 신청하기':'첨부하기'); }
+  function fileForm(proof=false) { form(proof?'면접 합격 인증 신청':'샘플 첨부',proof?'proof':'sample',(proof?proofFields():field('title','샘플 제목','','text',100,true)+select('kind','파일 종류',{text:'답변 텍스트 (.txt)',audio:'음성 (.mp3, .wav, .m4a, .webm)',video:'영상 (.mp4, .webm)'},'text')+select('scope','공개 범위',scopes,me?.sample_scope||'organizer'))+`<div class="cm-field"><label class="cm-label" for="f-file">${proof?'합격 메일·합격증 (PDF, PNG, JPG, 8MB 이하)':'샘플 파일 (텍스트 40KB · 음성 20MB · 영상 40MB 이하)'}</label><input id="f-file" name="file" type="file" ${proof?'accept=".pdf,.png,.jpg,.jpeg"':''} required></div><label class="cm-check"><input type="checkbox" name="file_confirm" required>${proof?'본인·항공사·전형을 확인할 수 있는 자료이며 불필요한 개인정보를 가렸습니다.':'직접 작성·녹음한 자료이며 다른 사람의 개인정보와 몬크 비공개 교재가 포함되어 있지 않습니다.'}</label>${proof?'<p class="cm-help">승인되면 게시글·댓글·프로필에 합격 배지가 표시됩니다. 증빙은 운영진만 확인합니다. 승인·반려 후 원본은 30일 보관하고 삭제하며, 인증 결과는 유지합니다.</p>':''}`,proof?'인증 신청하기':'첨부하기'); }
   async function contactForm(apply) {
     const turn=sequence;
     let study=current;
@@ -1275,6 +1295,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       return;
     }
     if(action.startsWith('monthly-'))return monthlyAction(action,id);
+    if(action==='proof-create')return beginProof();
     if(action==='study-create'){if(await member())chooseStudyType();return;}
     if(!(await member(!['apply','contact-consent','notices','asset-read','proof-withdraw','application-withdraw'].includes(action))))return;
     if(action==='profile-edit') { editProfile(me);return; }
@@ -1327,7 +1348,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     if(action==='study-edit') { studyEdit(current);return; }
     if(action==='study-reopen') { if(ownState.can_manage&&current?.id===id&&MONCStudyManagement.canReopen(current))studyReopenForm(current);return; }
     if(action==='study-guide') { form('참여자 안내','guide',field('guide','승인된 참여자에게만 보이는 시간·장소·연락 방법',ownState.member_guide,'textarea',1500));return; }
-    if(action==='sample-create'||action==='proof-create') { fileForm(action==='proof-create');return; }
+    if(action==='sample-create') { fileForm();return; }
     if(action==='assessment-info') { open('몬크 실력검증 안내',`<p>수업 평가나 레벨테스트로 확인한 실력 레벨과 면접 역량을 프로필에 표시해요. 면접 경험 인증과는 별개예요.</p><p>Lv.1 기본 준비<br>Lv.2 실전 대응<br>Lv.3 스터디 리딩</p><p class="cm-help">수강 이력만으로 자동 부여되지는 않습니다. 평가 일정은 운영진에게 문의해 주세요.</p>`);return; }
     if(action==='study-login') { render();return; }
     if(action==='apply'||action==='contact-consent') {
@@ -1481,7 +1502,13 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
         });break;
         case 'report': await rpc('member','report',d);break;
         case 'scope': await rpc('member','asset-scope',d);break;
-        case 'sample': case 'proof': {const proof=f.dataset.form==='proof',upload=new FormData();upload.set('action','upload');upload.set('kind',proof?'proof':d.kind);upload.set('title',proof?'면접 경험 인증 원본':d.title);upload.set('scope',proof?'private':d.scope);upload.set('file',fd.get('file'));const result=await file('upload',upload);if(proof) {try{await rpc('member','proof-submit',{airline:d.airline,year:Number(d.year),stage:d.proofType==='other'?d.stage:d.proofType,asset_id:result.id});}catch(err){await file('delete',{id:result.id}).catch(()=>{});throw err;}}break;}
+        case 'sample': case 'proof': {const proof=f.dataset.form==='proof',upload=new FormData();
+          if(proof){
+            if(!d.airline.trim()||(d.proofType==='other'&&!d.stage.trim()))throw new Error('check constraint');
+            if(!me)me=(await rpc('member','proof-profile',{nickname:d.nickname.trim()})).item;
+            after=()=>navigate('activity');
+          }
+          upload.set('action','upload');upload.set('kind',proof?'proof':d.kind);upload.set('title',proof?'면접 경험 인증 원본':d.title);upload.set('scope',proof?'private':d.scope);upload.set('file',fd.get('file'));const result=await file('upload',upload);if(proof) {try{await rpc('member','proof-submit',{airline:d.airline,year:Number(d.year),stage:d.proofType==='other'?d.stage:d.proofType,asset_id:result.id});}catch(err){await file('delete',{id:result.id}).catch(()=>{});throw err;}}break;}
       }
       const messages={'round-edit':'모집글을 수정했어요.','round-close':'신규 신청을 마감했어요.','round-reopen':'모집을 다시 시작했어요.',profile:'프로필을 저장했어요.',post:d.id?'글을 수정했어요.':'글을 올렸어요.',guide:'참여자 안내를 저장했어요.','study-reopen':'모집을 다시 시작했어요.',study:f.dataset.minCapacity?'정원을 저장했어요. 다시 모집하기를 눌러 주세요.':d.id?'모집글을 수정했어요.':'스터디 모집을 시작했어요.',apply:current?.monthly?'신청 완료 · 마감 후 개강 여부를 알려드려요.':'지원을 보냈어요. 지원 결과는 내 활동에서 확인하세요.',report:'신고를 접수했어요.',scope:'샘플 공개 범위를 변경했어요.',sample:'샘플을 첨부했어요.',proof:'인증 신청을 보냈어요. 몬크 확인 후 결과를 알려드려요.','proof-reject':'인증을 반려했어요.',assessment:'실력검증 결과를 등록했어요.'};
       close();toast(messages[f.dataset.form]||'저장했어요.');
@@ -1528,5 +1555,6 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       }
       if(turn!==sequence || initial!==location.href)return;
       await render({checked:!!uid,uid,list});
+      if(!desk&&initial===location.href&&new URL(initial).searchParams.get('apply')==='pass')await beginProof();
     }catch(err){app.innerHTML=`<main id="main" class="cm-main cm-error">${esc(errorText(err))}</main>`;}})();
 })();

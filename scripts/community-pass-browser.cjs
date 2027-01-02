@@ -23,9 +23,20 @@ async function run(){
     const post={...user,pass_badges:['영상면접'],title:'영상면접 준비 방법 공유합니다',topic:'free',body:'카메라 위치부터 확인했어요.',comments:[comment]};
     const proof={id,nickname,stage:'토론면접 합격',status:'pending',asset_id:id,asset_state:'ready',created_at,airline:'항공사',recruit_year:2026};
     window.MONC={getSession:async()=>({user:{id}}),requireConsent:async()=>true,requireAdmin:async()=>true,getMyProfile:async()=>({role:'user'}),
-     sb:{functions:{invoke:async()=>({data:{ok:true,url:'https://example.invalid/test.png',mime:'image/png'}})},rpc:async(fn,{p_action:a,p_data:d})=>{
+     sb:{functions:{invoke:async()=>({data:{ok:true,id,url:'https://example.invalid/test.png',mime:'image/png'}})},rpc:async(fn,{p_action:a,p_data:d})=>{
       if(a==='proof-decide')window.decision=d;
-      return {data:{ok:true,items:a==='proofs'?[proof]:a==='posts'?[{...post,comments:1}]:[],item:a==='thread'?post:a==='profile'?user:null}};
+      if(a==='proof-submit')window.application=d;
+      if(a==='proof-profile')window.created=d;
+      if(a==='activity')return {data:{ok:true,proofs:[],applications:[],posts:[],comments:[],studies:[],bookmarks:[]}};
+      if(a==='profile'&&location.search.includes('first=1')&&!window.created)return {data:{ok:true,item:null}};
+      if(a==='proof-profile')return {data:{ok:true,item:user}};
+      if(a==='profiles')return {data:{ok:true,items:[user]}};
+      if(a==='badge-holders'||a==='badge-history'){
+        window.filter=d;
+        return {data:{ok:true,items:[{...proof,airline:'대한항공',profile_id:id,pass_stage:'영상면접',revision:1,action:'badge-grant',verified_at:created_at,occurred:created_at,note:'합격 자료 확인'}]}};
+      }
+      if(a?.startsWith('badge-'))window[a]=d;
+      return {data:{ok:true,items:a==='badge-pending'?[proof]:a==='posts'?[{...post,comments:1}]:[],item:a==='thread'?post:a==='profile'?user:null}};
      }}};
    });
    async function check(n){
@@ -42,26 +53,70 @@ async function run(){
      await page.locator('.cm-pass-help button').click();
     }
     await page.locator('[data-action="proof-create"]').click();
-    const field=page.locator('[name=proofType]');
-    await field.selectOption('other');
+    await page.locator('[name=proofType][value=other]').check();
     assert(await page.locator('#f-stage').isVisible());
-    await field.selectOption('영상면접 합격');
+    await page.locator('[name=proofType][value="영상면접 합격"]').check();
     assert(!await page.locator('#f-stage').isVisible());
+    await page.goto('http://localhost/community.html?view=board&apply=pass&first=1');
+    await page.locator('#f-nickname').fill('가상회원');
+    await page.locator('[name=proofType][value="영상면접 합격"]').check();
+    await page.locator('#f-airline').fill('대한항공');
+    await page.locator('#f-file').setInputFiles({name:'proof.pdf',mimeType:'application/pdf',buffer:Buffer.from('test')});
+    await page.locator('[name=file_confirm]').check();
+    const shot=async name=>{if(process.env.PASS_SHOTS)await page.screenshot({path:path.join(process.env.PASS_SHOTS,name+width+'.png')})};
+    await shot('신청');
+    await page.locator('[data-form=proof] button[type=submit]').click();
+    await page.waitForFunction(()=>window.application?.stage==='영상면접 합격');
+    assert.equal(await page.evaluate(()=>window.created.nickname),'가상회원');
+    await page.waitForSelector('.cm-activity-profile');
     await page.goto('http://localhost/admin.html');
     for(const file of ['community-badges.js','community-admin.js'])await page.addScriptTag({url:'/'+file});
-    await page.evaluate(()=>{document.body.append(document.getElementById('communityAdminApp'),document.getElementById('caDialog'));document.getElementById('communityAdminApp').hidden=false;return MONCCommunityAdmin.mount('proofs')});
+    await page.evaluate(()=>{document.body.replaceChildren(document.getElementById('panel-community'),document.getElementById('caDialog'),document.getElementById('caToast'));document.getElementById('panel-community').style.cssText='display:block;padding:18px';document.getElementById('communityAdminApp').hidden=false;return MONCCommunityAdmin.mount('proofs')});
     await page.locator('[data-ca=detail]').first().click();
-    assert.equal(await page.locator('[name=pass_stage]').inputValue(),'토론면접');
+    assert.equal(await page.locator('#caDialog [name=pass_stage]').inputValue(),'토론면접');
     assert.equal(await page.evaluate(()=>MoncPass.selected('임원면접')),'');
-    await page.locator('[name=pass_stage]').selectOption('임원면접');
+    await page.locator('#caDialog [name=pass_stage]').selectOption('임원면접');
     assert(await page.locator('#caApprove').isDisabled());
     await page.locator('[data-ca=original]').click();
     for(const box of await page.locator('.ca-checks input').all())await box.check();
     await page.locator('#caDialog [name=note]').fill('테스트 원본 확인');
     await page.locator('#caApprove').click();
     assert.equal(await page.evaluate(()=>window.decision.pass_stage),'임원면접');
+    const action=a=>page.locator('[data-ca="'+a+'"]').first().click();
+    const tab=t=>page.locator('[data-ca="badge-tab"][data-id="'+t+'"]').click();
+    const form=page.locator('[data-ca-form=badge-save]');
+    const submit=async a=>{
+     await form.locator('[name=note]').fill('가상 회원 심사 기록');
+     if(a!=='badge-revoke')await form.locator('[type=checkbox]').check();
+     await form.locator('button').click();
+     await page.waitForFunction(key=>window[key]?.profile_id,a);
+     await page.waitForSelector('.cb-panel');
+    };
+    await action('badge-start');
+    await page.locator('[data-ca-form=badge-find] input').fill('하늘');
+    await page.locator('[data-ca-form=badge-find] button').click();
+    await action('badge-pick');
+    await form.locator('[name=airline]').fill('대한항공');
+    await form.locator('[name=pass_stage]').selectOption('영상면접');
+    await submit('badge-grant');
+    await page.locator('.cb-filters [name=airline]').fill('대한항공');
+    await page.locator('.cb-filters [name=pass_stage]').selectOption('영상면접');
+    await page.locator('.cb-filters button').click();
+    await page.waitForFunction(()=>window.filter.airline==='대한항공'&&window.filter.pass_stage==='영상면접');
+    await page.locator('#caToast').evaluate(n=>n.hidden=true);await shot('관리');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await action('badge-edit');
+    await form.locator('[name=pass_stage]').selectOption('토론면접');
+    await submit('badge-edit');
+    assert.equal(await page.evaluate(()=>window['badge-edit'].pass_stage),'토론면접');
+    await action('badge-revoke');
+    await submit('badge-revoke');
+    assert.equal(await page.evaluate(()=>window['badge-revoke'].revision),1);
+    await tab('history');
+    await page.waitForSelector('.cb-panel .op-tag');
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
-    console.log(width,'게시글 목록·상세, 댓글, 프로필, 안내, 신청, 관리자 심사 통과');
+    console.log(width,'게시글 목록·상세, 댓글, 프로필, 안내, 신청, 첫 신청, 심사, 직접 부여·변경·회수·이력 통과');
    }catch(e){console.log(errors,page.url(),(await page.locator('body').innerText()).slice(-400));throw e}
    await page.close();
   }

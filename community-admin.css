@@ -37,3 +37,29 @@ img.ca-original{min-height:0}#caToast{position:fixed;z-index:10005;bottom:24px;l
   #caDialog:has(.ca-study-frame) .ca-dialog-head{padding:10px 16px}
   .ca-study-frame{height:calc(92dvh - 76px)}
 }
+
+/* 합격 인증 관리 */
+.cb-panel{min-width:0}
+.cb-title,.cb-tabs,.cb-filters{display:flex;align-items:center;gap:12px}
+.cb-title{justify-content:space-between;flex-wrap:wrap;margin:8px 0 18px}
+.cb-title h2{font-size:19px;letter-spacing:-.03em;margin:0}
+.cb-tabs{gap:24px;border-bottom:1px solid #dfe5ee;margin-bottom:18px}
+.cb-tabs button{appearance:none;font:inherit;font-weight:600;letter-spacing:-.025em;color:#53627a;background:none;cursor:pointer;padding:12px 2px;border:none;border-bottom:3px solid transparent}
+.cb-tabs button[aria-pressed=true]{color:#164db5;border-bottom-color:currentColor;font-weight:750}
+.cb-filters{align-items:end;flex-wrap:wrap;margin-bottom:18px}
+.cb-filters .op-field{flex:1 1 128px;min-width:0;margin:0}
+.cb-filters input,.cb-filters select,.cb-filters button{min-height:42px;max-width:100%;box-sizing:border-box}
+.cb-row strong{color:#164db5}
+.cb-row p,.cb-row b,#cb-results b{overflow-wrap:anywhere}
+#cb-results{margin-top:18px}
+#caDialog [data-ca-form=badge-save]{max-width:580px;margin:auto}
+@media(max-width:680px){
+ .cb-title h2{font-size:17px}
+ .cb-title .op-btn{font-size:13px;padding:8px 11px}
+ .cb-tabs{gap:0}
+ .cb-tabs button{flex:1;padding:11px 0;font-size:14px}
+ .cb-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .cb-filters .op-btn:last-child:nth-child(5){grid-column:1/-1}
+ .cb-filters .op-field input,.cb-filters .op-field select{width:100%;min-width:0;font-size:16px}
+ .cb-row .op-row-actions{display:flex;flex-direction:row;gap:8px}
+}

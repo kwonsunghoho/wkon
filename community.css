@@ -756,3 +756,32 @@ form[data-monstudy] .ca-category[hidden]{display:none}
 .cm-pass-help h2{margin:0 0 10px;font-size:19px}
 .cm-pass-help p{margin:0 auto 20px;line-height:1.6;font-size:15px}
 .cm-pass-help button{width:100%;min-height:44px;color:#fff;background:#1b3a6b;font-weight:700;border:none;border-radius:10px}
+
+#community-app .cm-pass-entry{display:flex;align-items:center;gap:11px;box-sizing:border-box;width:100%;border:1px solid #dbe8fa;border-radius:12px;padding:13px 16px;margin:0 0 20px;text-align:left;cursor:pointer;font:inherit;background:linear-gradient(105deg,#f3f7ff,#eaf2ff);color:#18366a;letter-spacing:-.03em}
+#community-app .cm-pass-entry:hover{border-color:#8bb1ed}
+.cm-pass-entry svg{width:27px;height:27px;color:#2563ce;flex:none}
+.cm-pass-entry strong,.cm-pass-entry small{display:block;line-height:1.5}
+.cm-pass-entry strong{font-size:15px;font-weight:740}
+.cm-pass-entry small{font-size:13px;color:#4d6282}
+.cm-pass-entry b{color:#174fb1;font-size:14px;margin-left:auto;white-space:nowrap}
+.cm-pass-help a{display:block;margin-bottom:18px;color:#164db5;font-weight:700}
+#community-dialog .cm-proof-types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0;border:none;min-width:0}
+.cm-proof-types legend{margin-bottom:9px;font-weight:700;font-size:14px}
+.cm-proof-types label{position:relative;min-width:0}
+#community-dialog .cm-proof-types input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;margin:0;cursor:pointer}
+.cm-proof-types span{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:9px;color:#233d65;font-size:14px;font-weight:650;border:1px solid #cbd6e5;letter-spacing:-.04em}
+.cm-proof-types :checked+span{background:#eaf2ff;border-color:#2563ce;color:#164db5}
+.cm-proof-types :focus-visible+span{outline:2px solid #2563ce;outline-offset:1px}
+.cm-proof-line{display:grid;grid-template-columns:minmax(0,1fr) 105px;gap:12px}
+.cm-proof-line .cm-field{min-width:0}
+@media(max-width:520px){
+ #community-app .cm-pass-entry{padding:11px 12px;margin-bottom:15px;gap:8px}
+ .cm-pass-entry b,.cm-pass-entry small{font-size:12px}
+ .cm-pass-entry svg{width:23px;height:23px}
+ .cm-proof-types span{font-size:13px}
+}
+@media(max-width:355px){#community-dialog .cm-proof-types{grid-template-columns:repeat(2,1fr)}.cm-pass-entry svg{display:none}}
+
+#community-dialog .cm-proof-types{margin-bottom:17px}
+#community-app .cm-pass-entry{width:calc(100% - 56px);margin-inline:28px}
+@media(max-width:760px){#community-app .cm-pass-entry{width:calc(100% - 40px);margin-inline:20px}}
