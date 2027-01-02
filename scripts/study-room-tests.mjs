@@ -661,4 +661,57 @@ await board(admin,'delete-comment',adminReply,existing);
 await board(admin,'delete-post',{id:adminPost},existing);
 assert.equal((await board(leader,'post',{id:adminPost},existing)).posts.length,0);
 console.log('통과: 팀 외 관리자의 글·댓글·첨부 작성 및 본인 글 관리, 비참여자·다른 작성자·종료·숨김 방 보호');
+// 월간 모집 원장은 운영 구조 중 이번 트리거에서 사용하는 열만 구성한다.
+await db.exec(`create table monc_community.monthly_rounds (
+  study_id uuid primary key, opens_at timestamptz default now()-interval '1 day',
+  closes_at timestamptz default now()+interval '1 day',manual_closed boolean default false,decision text);
+CREATE OR REPLACE FUNCTION monc_community.study_seats(target uuid)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  select count(*)::int from monc_community.study_members m
+  where m.study_id=target and (m.role<>'owner' or not exists(
+    select from monc_community.monthly_rounds r where r.study_id=target
+  ));
+$function$
+;
+`);
+const extra=[randomUUID(),randomUUID(),randomUUID()];
+for(const id of extra)await db.query('insert into auth.users values ($1)',[id]);
+async function monthly(count,closed=false,decision=null){
+  const id=randomUUID();
+  await db.query("insert into monc_community.studies(id,owner_id,title,mode,schedule,description,capacity) values($1,$2,'가상 월간 스터디','online','화요일','월간 모집 수동 마감 테스트',10)",[id,leader]);
+  await db.query('insert into monc_community.monthly_rounds(study_id,manual_closed,decision) values($1,$2,$3)',[id,closed,decision]);
+  await db.query("insert into monc_community.study_members(study_id,user_id,role) values($1,$2,'owner')",[id,leader]);
+  for(const u of [student,peer,...extra].slice(0,count)){
+    await db.query("insert into monc_community.study_members(study_id,user_id,role) values($1,$2,'member')",[id,u]);
+  }
+  return id;
+}
+const early=await monthly(5,true),small=await monthly(4,true),future=await monthly(5),cancelled=await monthly(5,true,'cancelled');
+await applyMigration('20270102110400_monstudy_room_on_manual_close.sql');
+const available=(r,u=student)=>call(u,'available',{},r);
+const toggle=(r,v)=>db.query('update monc_community.monthly_rounds set manual_closed=$2 where study_id=$1',[r,v]);
+assert(await available(early));
+for(const r of [small,future,cancelled])assert.equal(await available(r),false);
+await toggle(small,false);await toggle(small,true);
+assert.equal(await available(small),false,'운영자 제외 4명');
+await toggle(future,true);
+for(const u of [student,leader,admin])assert(await available(future,u));
+assert.equal(await available(future,outside),false);
+const intro=randomUUID();
+await board(leader,'create-post',{id:intro,body:'개강 전 안내입니다.',title:'첫 수업 준비물'},future);
+await toggle(future,false);await toggle(future,true);
+assert.equal((await board(student,'post',{id:intro},future)).posts.length,1);
+assert.equal((await db.query('select decision from monc_community.monthly_rounds where study_id=$1',[future])).rows[0].decision,null);
+await studyAction(student,'study-leave',{id:future});
+assert.equal(await available(future),false);
+assert(await available(future,peer));
+await db.query("update monc_community.studies set status='ended' where id=$1",[future]);
+await assert.rejects(()=>board(peer,'create-post',{id:randomUUID(),body:'폐강 후 작성 시도입니다.',title:'종료 확인'},future),/forbidden/);
+await studyAction(leader,'study-close',{id:early});
+assert(await available(early));
+console.log('몬스터디 수동 마감·기존 방 연결·4명/5명·재모집·기존 글·신청 취소·종료·확정 검증 통과');
 await db.close();
