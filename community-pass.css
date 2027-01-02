@@ -43,3 +43,20 @@
  .cm-post-foot:has(.cm-pass:nth-of-type(3)) .cm-byline{display:contents}
  .cm-post-foot:has(.cm-pass:nth-of-type(3)) .cm-pass-author{grid-column:1/-1}
 }
+
+/* 게시글·댓글은 회원이 선택한 대표 배지와 추가 개수만 보인다. */
+.cm-featured{display:inline-flex;gap:4px;align-items:center;flex:none}
+#community-app .cm-pass-more{position:relative;border:0;cursor:pointer;min-width:28px;min-height:24px;padding:0 6px;
+ font:inherit;font-weight:700;font-size:12px;line-height:1;color:#3a506f;background:#eff2f7;border-radius:6px}
+#community-app .cm-pass-more::after{content:"";position:absolute;inset:-4px -2px}
+#community-app .cm-pass-more:is(:hover,:focus-visible){background:#dae8fe;color:#164db5}
+.cm-all-passes{display:flex;align-items:center;justify-content:center;gap:9px 7px;flex-wrap:wrap;margin:18px 0 22px}
+#community-dialog .cm-feature-options{display:grid;gap:8px;padding:0;min-width:0;border:none;margin:16px 0 22px}
+.cm-feature-options label{display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:12px;border:1px solid #d7dfea;cursor:pointer}
+.cm-feature-options label:has(input:checked){background:#f2f7ff;border-color:#2a60bb}
+#community-dialog .cm-feature-options input{width:18px;height:18px;min-height:0;margin:0;accent-color:#1b4c9a}
+#community-dialog .cm-feature-options .cm-pass{cursor:pointer;pointer-events:none}
+#community-dialog .cm-feature-options .cm-pass,#community-dialog .cm-all-passes .cm-pass{font-size:13px;min-height:28px}
+#community-dialog .cm-all-passes .cm-pass{cursor:default}
+#community-dialog span.cm-pass::after{display:none}
+#community-app .cm-activity-profile [data-action=featured-pass]{color:#164db5;background:#edf4ff;border-color:#d9e7fa}

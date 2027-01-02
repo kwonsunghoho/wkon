@@ -151,7 +151,7 @@
       <div class="cex-meta"><span>${meta}</span>${item.verified ? '<span class="cm-tag" title="항공사·연도 기준">최종합격 확인</span>' : ''}</div>
       <a class="cm-post-title" href="${href}" data-experience-thread="${escape(item.id)}">${escape(item.title)}</a>
       ${compact ? '' : `<p class="cm-post-excerpt">${escape(cardPreview(item))}</p>`}
-      <div class="cm-post-foot"><span class="cm-byline">${MoncPass.author('<strong class="cm-nickname">'+escape(item.nickname)+'</strong>',item.pass_badges)}<time class="cm-caption" datetime="${escape(item.created_at)}">${escape(date)}</time></span><span class="cex-metrics">
+      <div class="cm-post-foot"><span class="cm-byline">${MoncPass.byline('<strong class="cm-nickname">'+escape(item.nickname)+'</strong>',item.pass_badges)}<time class="cm-caption" datetime="${escape(item.created_at)}">${escape(date)}</time></span><span class="cex-metrics">
         ${item.kind === 'note' ? metricsHTML(item.id) : ''}<span>${voteLabel} ${number.format(item.votes)}${count}</span>
       </span></div>
     </article>`;

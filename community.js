@@ -98,7 +98,7 @@
       monstudy_student:'현재 재학생 인증이 유효하지 않아 신청하거나 승인할 수 없어요.',
       monstudy_completion:'8주 정규수업 수료 기록이 확인되지 않아 신청하거나 승인할 수 없어요.',
       bad_monstudy:'몬스터디 종류와 정원을 확인해 주세요.',
-      bad_meetup_time:'모이는 시간을 올바르게 선택해 주세요.',bad_meetup_place:'집결 장소는 200자 이하로 입력해 주세요.',contact_consent_required:'조장에게 실명·연락처 제공에 동의해 주세요.',contact_owner_changed:'조장이 변경됐어요. 창을 닫고 새 조장을 확인한 뒤 다시 동의해 주세요.',contact_incomplete:'마이페이지에서 실명과 휴대폰 번호를 확인해 주세요.',login_required:'로그인·동의·기본 정보를 먼저 확인해 주세요.',profile_required:'닉네임을 먼저 만들어 주세요.',forbidden:'이 작업을 할 권한이 없습니다.',not_found:'삭제되었거나 더 이상 볼 수 없는 내용입니다.',bad_asset:'파일을 확인할 수 없습니다. 다시 첨부해 주세요.',not_eligible:'스터디의 인증·준비 조건을 충족하지 않습니다.',study_full:'정원이 찼습니다.',study_closed:'모집이 종료되었습니다.',already_joined:'이미 참여 중인 스터디입니다.',already_processed:'이미 처리된 요청입니다. 새로 확인해 주세요.',blocked:'커뮤니티 이용이 제한된 계정입니다.',rate_limited:'잠시 후 다시 시도해 주세요.',transfer_required:'다른 참여자에게 모집자 역할을 인계한 뒤 나갈 수 있습니다.',reason_required:'처리 사유를 입력해 주세요.',bad_date:'평가일은 오늘 또는 이전 날짜로 입력해 주세요.',bad_file_type:'선택한 파일의 형식을 확인해 주세요.',file_too_large:'첨부 가능한 파일 크기를 초과했습니다.'};
+      badge_unavailable:'현재 보유한 배지가 아닙니다. 창을 닫고 다시 선택해 주세요.',bad_meetup_time:'모이는 시간을 올바르게 선택해 주세요.',bad_meetup_place:'집결 장소는 200자 이하로 입력해 주세요.',contact_consent_required:'조장에게 실명·연락처 제공에 동의해 주세요.',contact_owner_changed:'조장이 변경됐어요. 창을 닫고 새 조장을 확인한 뒤 다시 동의해 주세요.',contact_incomplete:'마이페이지에서 실명과 휴대폰 번호를 확인해 주세요.',login_required:'로그인·동의·기본 정보를 먼저 확인해 주세요.',profile_required:'닉네임을 먼저 만들어 주세요.',forbidden:'이 작업을 할 권한이 없습니다.',not_found:'삭제되었거나 더 이상 볼 수 없는 내용입니다.',bad_asset:'파일을 확인할 수 없습니다. 다시 첨부해 주세요.',not_eligible:'스터디의 인증·준비 조건을 충족하지 않습니다.',study_full:'정원이 찼습니다.',study_closed:'모집이 종료되었습니다.',already_joined:'이미 참여 중인 스터디입니다.',already_processed:'이미 처리된 요청입니다. 새로 확인해 주세요.',blocked:'커뮤니티 이용이 제한된 계정입니다.',rate_limited:'잠시 후 다시 시도해 주세요.',transfer_required:'다른 참여자에게 모집자 역할을 인계한 뒤 나갈 수 있습니다.',reason_required:'처리 사유를 입력해 주세요.',bad_date:'평가일은 오늘 또는 이전 날짜로 입력해 주세요.',bad_file_type:'선택한 파일의 형식을 확인해 주세요.',file_too_large:'첨부 가능한 파일 크기를 초과했습니다.'};
     for(const [k,v] of Object.entries(translations)) if(s===k||s.includes('community:'+k)) return v;
     if(s.includes('community_nickname_unique')) return '이미 사용 중인 닉네임입니다.';
     if(e?.code==='PGRST202'||s.includes('Could not find the function')) return '커뮤니티 준비 중입니다. 잠시 후 다시 방문해 주세요.';
@@ -304,7 +304,7 @@
       else if(view==='profile') { const p=(await rpc('member','profile',id?{id}:{})).item;if(turn!==sequence)return;if(!id)me=p;current=p;main.innerHTML=p?profileHTML(p):`<div class="cm-empty">${id?'볼 수 없는 프로필입니다.':`스터디에 보여줄 내 프로필을 만들어 보세요.<br><br>${btn('profile-edit','프로필 만들기')}`}</div>`;
       }
       else if(view==='activity') {
-        const [data,profile]=await Promise.all([rpc('member','activity'), initialMember ? rpc('member','profile') : null]);
+        const [data,profile]=await Promise.all([rpc('member','activity'),rpc('member','profile')]);
         if(turn!==sequence)return;
         if(profile)me=profile.item;
         main.innerHTML=activityHTML(data);
@@ -409,7 +409,7 @@
     return value?`<strong class="cm-nickname">${esc(value)}</strong>`:'';
   }
   function authorLine(nickname,createdAt,badges) {
-    return `<span class="cm-byline">${MoncPass.author(nicknameHTML(nickname),badges)}${createdAt?`<time class="cm-caption" datetime="${esc(createdAt)}">${date(createdAt)}</time>`:''}</span>`;
+    return `<span class="cm-byline">${MoncPass.byline(nicknameHTML(nickname),badges)}${createdAt?`<time class="cm-caption" datetime="${esc(createdAt)}">${date(createdAt)}</time>`:''}</span>`;
   }
   function studyOrganizer(study) {
     return study.owner_nickname?`<span class="cm-byline cm-study-organizer"><span class="cm-caption">모집자</span>${nicknameHTML(study.owner_nickname)}</span>`:'';
@@ -967,7 +967,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     app.classList.add('sm-mode');adminNext=d.items.length>d.limit;
     main.innerHTML='<p class="sm-meta">전체 스터디의 지원자·참여자·모집 상태를 관리합니다.</p><form data-admin-search class="sm-admin-search"><label>스터디·조장 검색<input name="q" value="'+esc(adminQuery)+'" maxlength="120" placeholder="스터디 이름 또는 조장 닉네임"></label><label>모집 상태<select name="status">'+Object.entries({'':'전체',open:'모집 중',closed:'모집 마감',ended:'스터디 종료',hidden:'숨김'}).map(([k,v])=>'<option value="'+k+'" '+(adminStatus===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><button class="sm-button" type="submit">검색</button></form><div>'+d.items.slice(0,d.limit).map((s,i)=>adminStudyRow(s,i)).join('')+(d.items.length?'':empty('조건에 맞는 스터디가 없어요.'))+'</div><div class="cm-wrap cm-section">'+(adminOffset?btn('admin-prev','이전','',true):'')+(adminNext?btn('admin-next','다음','',true):'')+'</div>';
   }
-  function activityHTML(d) { return `<div class="cm-activity-profile">${me?.nickname?`<div class="cm-activity-identity"><span class="cm-avatar cm-thread-avatar" aria-hidden="true">${esc(me.nickname.slice(0,1))}</span>${MoncPass.author(nicknameHTML(me.nickname),me.pass_badges)}</div>`:''}${btn('profile','내 프로필·인증 보기 →','',true)}${btn('notices','내 알림','',true)}</div><section class="cm-section"><h2>면접 경험 인증 신청 내역</h2>${d.proofs.map(p=>`<div class="cm-list-row"><b>${esc(p.airline)} ${p.year} · ${esc(p.stage)}</b><p>${statuses[p.status]}${p.note?' · '+esc(p.note):''}</p>${p.status==='pending'?btn('proof-withdraw','신청 철회',p.id,true):`<p class="cm-help">원본은 심사 결과가 나온 뒤 30일 후 삭제됩니다.</p>`}</div>`).join('')||'<p class="cm-muted">신청 내역이 없습니다.</p>'}</section><section class="cm-section"><h2>내 스터디</h2>${d.studies.map(s=>`<div class="cm-list-row">${btn('study',s.title,s.id,true)}<p class="cm-caption">${s.role==='owner'?'모집자':'참여자'} · ${s.monthly?monthlyStatus(s):statuses[s.status]}</p>${s.role==='owner'&&s.status==='closed'?studySettingsLink(s,'cm-btn-ghost'):''}</div>`).join('')||'<p class="cm-muted">참여 중인 스터디가 없습니다.</p>'}</section><section class="cm-section"><h2>스터디 지원 내역</h2>${d.applications.map(a=>`<div class="cm-list-row">${btn('study',a.title,a.study_id,true)}<p>${statuses[a.status]}</p>${a.status==='pending'?btn('application-withdraw','지원 철회',a.id,true):''}</div>`).join('')||'<p class="cm-muted">지원 내역이 없습니다.</p>'}</section>${[['내 글',d.posts],['내 댓글',d.comments],['저장한 글',d.bookmarks]].map(([name,rows])=>`<section class="cm-section"><h2>${name}</h2>${rows.map(p=>`<div class="cm-list-row">${btn('thread',p.title,p.id,true)}${p.status?`<p class="cm-caption">${statuses[p.status]}</p>`:''}</div>`).join('')||'<p class="cm-muted">아직 내역이 없습니다.</p>'}</section>`).join('')}`; }
+  function activityHTML(d) { return `<div class="cm-activity-profile">${me?.nickname?`<div class="cm-activity-identity"><span class="cm-avatar cm-thread-avatar" aria-hidden="true">${esc(me.nickname.slice(0,1))}</span>${MoncPass.byline(nicknameHTML(me.nickname),me.pass_badges)}</div>`:''}${MoncPass.valid(me?.pass_badges).length>1?btn('featured-pass','대표 배지 선택','',true):''}${btn('profile','내 프로필·인증 보기 →','',true)}${btn('notices','내 알림','',true)}</div><section class="cm-section"><h2>면접 경험 인증 신청 내역</h2>${d.proofs.map(p=>`<div class="cm-list-row"><b>${esc(p.airline)} ${p.year} · ${esc(p.stage)}</b><p>${statuses[p.status]}${p.note?' · '+esc(p.note):''}</p>${p.status==='pending'?btn('proof-withdraw','신청 철회',p.id,true):`<p class="cm-help">원본은 심사 결과가 나온 뒤 30일 후 삭제됩니다.</p>`}</div>`).join('')||'<p class="cm-muted">신청 내역이 없습니다.</p>'}</section><section class="cm-section"><h2>내 스터디</h2>${d.studies.map(s=>`<div class="cm-list-row">${btn('study',s.title,s.id,true)}<p class="cm-caption">${s.role==='owner'?'모집자':'참여자'} · ${s.monthly?monthlyStatus(s):statuses[s.status]}</p>${s.role==='owner'&&s.status==='closed'?studySettingsLink(s,'cm-btn-ghost'):''}</div>`).join('')||'<p class="cm-muted">참여 중인 스터디가 없습니다.</p>'}</section><section class="cm-section"><h2>스터디 지원 내역</h2>${d.applications.map(a=>`<div class="cm-list-row">${btn('study',a.title,a.study_id,true)}<p>${statuses[a.status]}</p>${a.status==='pending'?btn('application-withdraw','지원 철회',a.id,true):''}</div>`).join('')||'<p class="cm-muted">지원 내역이 없습니다.</p>'}</section>${[['내 글',d.posts],['내 댓글',d.comments],['저장한 글',d.bookmarks]].map(([name,rows])=>`<section class="cm-section"><h2>${name}</h2>${rows.map(p=>`<div class="cm-list-row">${btn('thread',p.title,p.id,true)}${p.status?`<p class="cm-caption">${statuses[p.status]}</p>`:''}</div>`).join('')||'<p class="cm-muted">아직 내역이 없습니다.</p>'}</section>`).join('')}`; }
   function editProfile(p=me,short=false) { const v=p||{};form(short?'스터디 프로필 만들기':'스터디 프로필 수정','profile',field('nickname','닉네임',v.nickname,'text',16,true)+(short?'<p class="cm-help">실명과 연락처는 공개되지 않습니다.</p>':field('bio','한 줄 소개',v.bio,'text',160)+field('goals','목표 항공사·면접',v.goals)+field('schedule','가능 시간',v.schedule)+field('mode','희망 진행 방식',v.mode,'text',80)+field('improve','보완하고 싶은 점',v.improve,'textarea',200)+`<fieldset><legend class="cm-label">본인이 준비한 항목</legend>${checks('skills',v.skills||[])}</fieldset>`+select('sample_scope','새 샘플의 기본 공개 범위',scopes,v.sample_scope||'organizer'))); }
   function postForm(p={}) { form(p.id?'글 수정':'글쓰기','post',`<input type="hidden" name="id" value="${esc(p.id||'')}">`+select('topic','게시판',topics,p.topic||filters.topic||'prep')+select('category','글 종류',cats,p.category||'question')+field('title','제목',p.title,'text',100,true)+field('body','내용',p.body,'textarea',10000,true)+field('airline','관련 항공사',p.airline,'text',40)+field('year','채용 연도',p.year||'','number')+field('stage','관련 전형',p.stage,'text',50)+field('source_url','정보 출처 링크 (선택)',p.source_url,'url',1000)+`<p class="cm-help">글과 댓글은 비회원도 읽을 수 있습니다. 본인·타인의 연락처나 인증 원본을 올리지 마세요.</p>`,'게시하기'); }
   function conditionRow(value='') {
@@ -1097,6 +1097,13 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
     if(focus&&first){first.closest('details')?.setAttribute('open','');first.focus();first.scrollIntoView({block:'center',behavior:'instant'});}
   }
   document.addEventListener('click',event=>{
+    const more=event.target.closest('button.cm-pass-more');
+    if(more){
+      const list=MoncPass.valid(more.dataset.passes.split(','));
+      open('합격 배지 '+list.length+'개',`<div class="cm-all-passes">${list.map(MoncPass.chip).join('')}</div>
+        <p class="cm-help">몬크 운영진이 합격을 확인한 전형입니다.</p>`);
+      return;
+    }
     const badge=event.target.closest('button.cm-pass');
     if(!badge||!MoncPass.stages.includes(badge.dataset.pass))return;
     const info=document.createElement('dialog');
@@ -1296,6 +1303,12 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
       return;
     }
     if(action.startsWith('monthly-'))return monthlyAction(action,id);
+    if(action==='featured-pass'){
+      if(!await member())return;
+      me=(await rpc('member','profile')).item;
+      if(MoncPass.valid(me?.pass_badges).length<2){toast('인증한 배지가 두 개 이상이면 선택할 수 있어요.');return render();}
+      return form('대표 배지 선택','featured-pass',MoncPass.picker(me.pass_badges),'대표 배지 저장');
+    }
     if(action==='proof-create')return beginProof();
     if(action==='study-create'){if(await member())chooseStudyType();return;}
     if(!(await member(!['apply','contact-consent','notices','asset-read','proof-withdraw','application-withdraw'].includes(action))))return;
@@ -1467,6 +1480,10 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
           await rpc('member',f.dataset.form,d);
           break;
         }
+        case 'featured-pass':
+          if(!session||session.user.id!==(await MONC.getSession())?.user.id)throw new Error('community:forbidden');
+          me=(await rpc('member','featured-pass',{stage:d.stage})).item;
+          break;
         case 'profile':
           d.skills=fd.getAll('skills');
           me=(await rpc('member','profile-save',d)).item;
@@ -1511,7 +1528,7 @@ ${esc(commentThread.drafts.get(parentId)||'')}</textarea>
           }
           upload.set('action','upload');upload.set('kind',proof?'proof':d.kind);upload.set('title',proof?'면접 경험 인증 원본':d.title);upload.set('scope',proof?'private':d.scope);upload.set('file',fd.get('file'));const result=await file('upload',upload);if(proof) {try{await rpc('member','proof-submit',{airline:d.airline,year:Number(d.year),stage:d.proofType==='other'?d.stage:d.proofType,asset_id:result.id});}catch(err){await file('delete',{id:result.id}).catch(()=>{});throw err;}}break;}
       }
-      const messages={'round-edit':'모집글을 수정했어요.','round-close':'신규 신청을 마감했어요.','round-reopen':'모집을 다시 시작했어요.',profile:'프로필을 저장했어요.',post:d.id?'글을 수정했어요.':'글을 올렸어요.',guide:'참여자 안내를 저장했어요.','study-reopen':'모집을 다시 시작했어요.',study:f.dataset.minCapacity?'정원을 저장했어요. 다시 모집하기를 눌러 주세요.':d.id?'모집글을 수정했어요.':'스터디 모집을 시작했어요.',apply:current?.monthly?'신청 완료 · 마감 후 개강 여부를 알려드려요.':'지원을 보냈어요. 지원 결과는 내 활동에서 확인하세요.',report:'신고를 접수했어요.',scope:'샘플 공개 범위를 변경했어요.',sample:'샘플을 첨부했어요.',proof:'인증 신청을 보냈어요. 몬크 확인 후 결과를 알려드려요.','proof-reject':'인증을 반려했어요.',assessment:'실력검증 결과를 등록했어요.'};
+      const messages={'featured-pass':'대표 배지를 저장했어요.','round-edit':'모집글을 수정했어요.','round-close':'신규 신청을 마감했어요.','round-reopen':'모집을 다시 시작했어요.',profile:'프로필을 저장했어요.',post:d.id?'글을 수정했어요.':'글을 올렸어요.',guide:'참여자 안내를 저장했어요.','study-reopen':'모집을 다시 시작했어요.',study:f.dataset.minCapacity?'정원을 저장했어요. 다시 모집하기를 눌러 주세요.':d.id?'모집글을 수정했어요.':'스터디 모집을 시작했어요.',apply:current?.monthly?'신청 완료 · 마감 후 개강 여부를 알려드려요.':'지원을 보냈어요. 지원 결과는 내 활동에서 확인하세요.',report:'신고를 접수했어요.',scope:'샘플 공개 범위를 변경했어요.',sample:'샘플을 첨부했어요.',proof:'인증 신청을 보냈어요. 몬크 확인 후 결과를 알려드려요.','proof-reject':'인증을 반려했어요.',assessment:'실력검증 결과를 등록했어요.'};
       close();toast(messages[f.dataset.form]||'저장했어요.');
       if(desk)window.frameElement?.dispatchEvent(new Event('study-saved'));
       after();
