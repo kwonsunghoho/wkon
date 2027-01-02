@@ -1,6 +1,6 @@
 // 375px와 1280px마다 독립적인 로컬 DB를 띄워 실제 서버 호출 없이 검증한다.
 const {spawn}=require('node:child_process');
-const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const {chromium}=require(process.argv[2]||'playwright'),assert=require('node:assert/strict');
 (async()=>{
 const b=await chromium.launch({channel:'msedge',headless:true});
 try{
@@ -41,7 +41,7 @@ if(process.env.MONC_WEEK_SAMPLE==='1'){
  }
  await p.setViewportSize({width,height:width===375?812:900});
 }
-await p.click('.wk-actions summary');await p.click('#opAddEvent');await p.waitForSelector('#opEventForm');
+await p.click('#opAddEvent');await p.waitForSelector('#opEventForm');
 await p.goBack();await p.waitForSelector('#opsDialog',{state:'hidden'});await p.waitForSelector('.wk-top');
 assert.equal(new URL(p.url()).hash,'#schedule');
 await p.goForward();await p.waitForSelector('#opEventForm');await p.keyboard.press('Escape');await p.waitForSelector('#opsDialog',{state:'hidden'});
@@ -55,7 +55,7 @@ if(process.env.MONC_TERM_SHOTS){
  await p.setViewportSize(original);
 }
 const share=async kind=>{
- await p.click('.wk-actions summary');await p.click('#tmShare');await p.click('.tm-types input[value='+kind+']');
+ await p.click('#tmShare');await p.click('.tm-types input[value='+kind+']');
  await p.fill('#tmForm [name=start]',day(1));await p.fill('#tmForm [name=end]',day(1));await p.click('#tmForm button.primary');
  await p.waitForSelector('#opsDialog',{state:'hidden'});await p.waitForFunction(d=>history.state.calendarDate===d,day(1));
 };

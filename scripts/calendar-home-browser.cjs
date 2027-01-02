@@ -24,6 +24,7 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
    const {staff}=f;
    await f.db.exec(fs.readFileSync('supabase/migrations/20261222143200_monc_owner_staff_only.sql','utf8').replaceAll("now()","public.class_now()"));
  await f.db.exec(fs.readFileSync('supabase/migrations/20261224073322_monc_calendar_access.sql','utf8'));
+ await f.db.exec(fs.readFileSync('supabase/migrations/20270102100056_monc_shared_day_reason.sql','utf8'));
  const uid=()=>require('node:crypto').randomUUID();
  const req=(i,a,p)=>op(i,a,{...p,request_id:uid()});
  const names=['한지우','신다은','윤서진','이가람'];
@@ -77,6 +78,10 @@ await f.db.exec(fs.readFileSync('supabase/migrations/20261222143100_monc_staff_p
   await p.evaluate(async()=>{await document.fonts.ready;window.scrollTo(0,0)});await p.waitForTimeout(280);
   if(process.env.MONC_CLASS_SHOTS)await p.screenshot({path:path.join(process.env.MONC_CLASS_SHOTS,key+'.png')});
  };
+ if(process.env.MONC_QUICK_SCHEDULE){
+  await require('./schedule-entry-check.cjs')({f,p,base,shot,errors,req});
+  return;
+ }
  if(process.env.MONC_WONDER_CALENDAR){
   await require('./wonder-calendar-check.cjs')({f,p,base,shot,errors});
   return;
@@ -139,7 +144,7 @@ for(const [idx,label] of [[0,'master'],[3,'teacher'],[1,'manager']]){
       }
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'가로 넘침 '+mode+' '+w);
       await shot('unified-'+mode+w);
-      await p.click('#scheduleViews summary');await p.click('#opAddEvent');
+      await p.click('#opAddEvent');
       assert.equal(await p.inputValue('#opEventForm [name=start]'),'2027-05-07');
       await p.click('#opsClose');await p.waitForSelector('#opsDialog',{state:'hidden'});
      }

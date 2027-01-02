@@ -7,7 +7,7 @@
  const name=id=>S.staff.find(x=>x.id===id)?.name||'이전 직원';
  const stamp=v=>v?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v)).slice(5).replace('-', '/'):'—';
  const dateLabel=d=>new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'short'}).format(U.parseYmd(d));
- const errorText=e=>({calendar_read_only:'본인이 단독으로 담당하는 일정만 변경할 수 있습니다.',linked_lesson:'수업 운영과 연결된 일정입니다. 시간표에서 휴강을 반영해 주세요.',teacher_required:'강의 직무를 가진 직원에게 인계해 주세요.',refund_training:'정규반 환불은 환불 권한이 있는 담당자가 처리해 주세요.',bad_steps:'확인 항목은 한 줄에 하나씩 30개까지 입력해 주세요.',pick_days:'반복 요일이나 매월 날짜를 선택해 주세요.',duplicate_sale:'이미 연결된 거래번호입니다.',sale_invalid:'과정과 등록일, 금액을 확인해 주세요.',refund_invalid:'남은 금액을 초과할 수 없습니다.',counselor_required:'상담 직무를 가진 직원을 선택해 주세요.',invalid_root:'같은 담당자와 공개 범위의 원업무를 선택해 주세요.',staff_away:'인수자가 휴무·외근·출장 중입니다. 다른 직원을 선택해 주세요.',time_conflict:'같은 시간에 인수자의 일정이 있습니다.',already_shared:'이 기간에 이미 공유한 일정이 있습니다. 기존 일정을 먼저 확인해 주세요.',date_range:'시작일과 종료일을 확인해 주세요. 한 번에 366일까지 등록할 수 있습니다.',already_pending:'이미 연장 심사 중입니다.',later_required:'현재 시각과 기존 마감보다 늦은 기한을 선택해 주세요.',archive_reason:'보관 사유를 입력해 주세요.',confirmation_required:'먼저 업무 확인 버튼을 눌러 주세요.',new_due_required:'새 마감은 지금 이후로 정해 주세요.',bad_link:'https로 시작하는 링크를 입력해 주세요.',assignee_required:'담당자를 선택해 주세요.',deadline_locked:'진행 중인 업무의 마감은 수정할 수 없습니다.',not_found:'업무가 없거나 열람 권한이 없습니다.',staff_required:'학원 운영 권한이 없습니다. 원장님에게 권한 등록을 요청해 주세요.',forbidden:'이 작업을 처리할 권한이 없습니다.',consent_required:'로그인과 필수 동의를 다시 확인해 주세요.',conflict:'다른 사람이 먼저 변경했습니다. 입력은 남겨 두었습니다. 창을 닫고 최신 내용을 확인해 주세요.',assignment_locked:'진행 중인 업무의 담당자·검수자는 바로 바꿀 수 없습니다.',work_staff_required:'담당자와 검수자는 업무 권한이 있는 직원을 골라 주세요.',self_review:'담당자와 검수자는 서로 달라야 합니다.',reject_note_required:'반려 사유를 입력해 주세요.',forbidden_transition:'상태가 바뀌었거나 처리 권한이 없습니다. 최신 내용을 확인해 주세요.',request_conflict:'재시도 요청이 달라졌습니다. 내용을 확인하고 다시 시도해 주세요.',self_disable:'본인 권한을 비활성화할 수 없습니다.'}[e.message]||(/PGRST202|PGRST205/.test(e.code||'')?'운영 기능의 DB 설정이 아직 적용되지 않았습니다.':e.message||'불러오지 못했습니다. 다시 시도해 주세요.'));
+ const errorText=e=>({reason_too_long:'공유 사유는 200자까지 입력해 주세요.',calendar_read_only:'본인이 단독으로 담당하는 일정만 변경할 수 있습니다.',linked_lesson:'수업 운영과 연결된 일정입니다. 시간표에서 휴강을 반영해 주세요.',teacher_required:'강의 직무를 가진 직원에게 인계해 주세요.',refund_training:'정규반 환불은 환불 권한이 있는 담당자가 처리해 주세요.',bad_steps:'확인 항목은 한 줄에 하나씩 30개까지 입력해 주세요.',pick_days:'반복 요일이나 매월 날짜를 선택해 주세요.',duplicate_sale:'이미 연결된 거래번호입니다.',sale_invalid:'과정과 등록일, 금액을 확인해 주세요.',refund_invalid:'남은 금액을 초과할 수 없습니다.',counselor_required:'상담 직무를 가진 직원을 선택해 주세요.',invalid_root:'같은 담당자와 공개 범위의 원업무를 선택해 주세요.',staff_away:'인수자가 휴무·외근·출장 중입니다. 다른 직원을 선택해 주세요.',time_conflict:'같은 시간에 인수자의 일정이 있습니다.',already_shared:'이 기간에 이미 공유한 일정이 있습니다. 기존 일정을 먼저 확인해 주세요.',date_range:'시작일과 종료일을 확인해 주세요. 한 번에 366일까지 등록할 수 있습니다.',already_pending:'이미 연장 심사 중입니다.',later_required:'현재 시각과 기존 마감보다 늦은 기한을 선택해 주세요.',archive_reason:'보관 사유를 입력해 주세요.',confirmation_required:'먼저 업무 확인 버튼을 눌러 주세요.',new_due_required:'새 마감은 지금 이후로 정해 주세요.',bad_link:'https로 시작하는 링크를 입력해 주세요.',assignee_required:'담당자를 선택해 주세요.',deadline_locked:'진행 중인 업무의 마감은 수정할 수 없습니다.',not_found:'업무가 없거나 열람 권한이 없습니다.',staff_required:'학원 운영 권한이 없습니다. 원장님에게 권한 등록을 요청해 주세요.',forbidden:'이 작업을 처리할 권한이 없습니다.',consent_required:'로그인과 필수 동의를 다시 확인해 주세요.',conflict:'다른 사람이 먼저 변경했습니다. 입력은 남겨 두었습니다. 창을 닫고 최신 내용을 확인해 주세요.',assignment_locked:'진행 중인 업무의 담당자·검수자는 바로 바꿀 수 없습니다.',work_staff_required:'담당자와 검수자는 업무 권한이 있는 직원을 골라 주세요.',self_review:'담당자와 검수자는 서로 달라야 합니다.',reject_note_required:'반려 사유를 입력해 주세요.',forbidden_transition:'상태가 바뀌었거나 처리 권한이 없습니다. 최신 내용을 확인해 주세요.',request_conflict:'재시도 요청이 달라졌습니다. 내용을 확인하고 다시 시도해 주세요.',self_disable:'본인 권한을 비활성화할 수 없습니다.'}[e.message]||(/PGRST202|PGRST205/.test(e.code||'')?'운영 기능의 DB 설정이 아직 적용되지 않았습니다.':e.message||'불러오지 못했습니다. 다시 시도해 주세요.'));
  async function api(a,p={}){const {data,error}=await MONC.sb.rpc('operations_api',{p_action:a,p});if(error)throw error;return data;}
  async function write(a,p){const sig=JSON.stringify([a,p]);if(!pending||pending.sig!==sig)pending={sig,id:crypto.randomUUID()};const r=await api(a,{...p,request_id:pending.id});pending=null;return r;}
  function message(t,bad=false){$('#opsMessage').textContent=t;$('#opsMessage').className=bad?'ops-error':'';}
@@ -31,8 +31,8 @@
  function panel(title,body){return `<section class="ops-panel"><h3>${E(title)}</h3>${body}</section>`;}
  function monthBounds(){const d=U.parseYmd(S.date),y=d.getFullYear(),m=d.getMonth();return [U.ymd(new Date(y,m,1)),U.ymd(new Date(y,m+1,0))];}
  const center=MONC_CENTER({S,U,$,E,name,stamp,api,write,show,run,refresh,button,select,empty});
- const team=MONC_TEAM({S,U,$,E,name,stamp,dateLabel,api,write,show,run,close,refresh,message,button,select,empty,eventCard});
- const calendar=MONC_CALENDAR({S,U,$,E,name,dateLabel,refresh,show,close,editEvent,editWork,team,errorText,message});
+ const team=MONC_TEAM({S,U,$,E,name,stamp,dateLabel,rememberSchedule,api,write,show,run,close,refresh,message,button,select,empty,eventCard});
+ const calendar=MONC_CALENDAR({S,U,$,E,name,dateLabel,refresh,rememberSchedule,show,close,editEvent,editWork,team,errorText,message});
  function workList(){
   const [start,end]=monthBounds(),work=S.tab==='work';
   return api('work_list',{start,end,archived:work&&!!S.query,query:work?S.query:'',bucket:work&&S.scope==='archive'?'archive':'active'});
@@ -73,11 +73,23 @@
   if(S.tab==='schedule')return S.view==='slots'?'slots':'staff';
   return '';
  }
+ // 직접 이동한 날짜·보기만 쌓고 새로고침은 현재 항목을 갱신한다.
+ function scheduleState(){
+  const active=scheduleView();
+  return {calendarDate:S.date,scheduleView:active,detail:S.view==='day'&&active==='staff',slotWeeks:Number(S.weeks)};
+ }
+ function scheduleChanged(state){
+  return Object.entries(scheduleState()).some(([k,v])=>state?.[k]!==v);
+ }
+ function rememberSchedule(){
+  if(scheduleView()&&!dialog.open&&scheduleChanged(history.state))
+   history.pushState({...history.state,...scheduleState()},'','#'+S.tab);
+ }
  function paintViews(){
   const active=scheduleView(),bar=$('#scheduleViews');
   bar.hidden=!active;
   if(!active){bar.replaceChildren();return;}
-  history.replaceState({...history.state,calendarDate:S.date,scheduleView:active,detail:S.view==='day'&&active==='staff',slotWeeks:S.weeks},'');
+  history.replaceState({...history.state,...scheduleState()},'');
   bar.innerHTML=team.views(active);
  }
  function changeView(next){
@@ -87,7 +99,7 @@
   S.tab=['month','week'].includes(next)?'calendar':'schedule';
   S.calendarWeek=next==='week';S.view=next==='slots'?'slots':'week';
   S.bulk=false;S.selected.clear();S.archived=false;S.category='전체';S.person='';S.eventFilter=false;
-  history.replaceState({...history.state,calendarDate:S.date,scheduleView:next,detail:false},'','#'+S.tab);
+  rememberSchedule();
   // 조회 중 클릭도 반영한다. 기간이 같으면 진행 중인 조회를 그대로 쓰고 범위가 달라지면 refresh가 마지막 요청을 이어받는다.
   if(old==='calendar'&&S.tab==='calendar'){paintViews();if(!S.loading)calendar.paint();}
   else refresh();
@@ -245,30 +257,62 @@
   if(!canOpen('staff')||S.profiles?.owner!==true)return;
   window.MoncProfiles({S,$,E,api,write,show,close,refresh,message}).render();
  }
- // 일정·업무 창은 같은 탭에서 한 단계만 차지한다. 창 안의 내용 변경은 기록을 늘리지 않는다.
- let layer=0,closing=null,submitted=false;
+ // 등록 종류나 일정 상세에서 들어온 경우, 이전 화면의 선택과 이벤트를 그대로 보관한다.
+ let layer=0,closing=null,submitted=false,depth=0;
+ const frames=[];
+ function keepFrame(){
+  const body=document.createDocumentFragment(),focus=document.activeElement,scroll=dialog.scrollTop;
+  body.append(...$('#opsDialogBody').childNodes);
+  frames[depth]={body,focus,scroll,title:$('#opsDialogTitle').textContent};
+ }
  function show(title,html){
   if(!dialog.open){
-   focusBefore=document.activeElement;submitted=false;
-   history.pushState({...history.state,opsLayer:++layer},'');
+   focusBefore=document.activeElement;submitted=false;depth=0;frames.length=0;
+   history.pushState({...history.state,opsLayer:++layer,opsDepth:0},'');
+  }else if(scheduleView()&&$('#opsDialogBody :is(.cal-add,.cal-conflict,#opEditEvent,#tmStart)')){
+   keepFrame();frames.length=++depth;
+   history.pushState({...history.state,opsDepth:depth},'');
   }
-  dialog.scrollTop=0;$('#opsDialogTitle').textContent=title;$('#opsDialogBody').innerHTML=html;$('#opsDialogMessage').textContent='';$('#opsDialogMessage').className='';if(!dialog.open)dialog.showModal();else $('#opsClose').focus({preventScroll:true});dialog.scrollTop=0;}
+  $('#opsBack').hidden=!depth;
+  $('#opsDialogTitle').textContent=title;$('#opsDialogBody').innerHTML=html;
+  $('#opsDialogMessage').textContent='';$('#opsDialogMessage').className='';
+  if(!dialog.open)dialog.showModal();else $('#opsClose').focus({preventScroll:true});
+  dialog.scrollTop=0;
+ }
  function close(){
-  if(!dialog.open)return;
+  if(!dialog.open||closing)return;
   if(history.state?.opsLayer===layer){
-   return new Promise(resolve=>{closing=resolve;history.back();});
+   return new Promise(resolve=>{closing=resolve;history.go(-1-depth);});
   }
   dialog.close();
  }
- dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
- window.addEventListener('popstate',()=>{
-  if(history.state?.opsLayer===layer){
-   if(submitted){history.back();return;}
+ function previous(){
+  if(depth&&!closing)history.back();else close();
+ }
+ $('#opsBack').onclick=previous;
+ dialog.addEventListener('cancel',e=>{e.preventDefault();previous();});
+ window.addEventListener('popstate',({state})=>{
+  if(state?.opsLayer===layer){
+   const target=state.opsDepth||0;
+   if(submitted){history.go(-1-target);return;}
    if(!dialog.open&&layer)dialog.showModal();
+   if(target!==depth&&frames[target]){
+    keepFrame();depth=target;
+    const frame=frames[depth];
+    $('#opsDialogBody').replaceChildren(frame.body);
+    $('#opsDialogTitle').textContent=frame.title;$('#opsBack').hidden=!depth;
+    $('#opsDialogMessage').textContent='';
+    frame.focus?.focus({preventScroll:true});dialog.scrollTop=frame.scroll;
+   }
    return;
   }
   if(dialog.open)dialog.close();
   if(closing){const done=closing;closing=null;done();}
+  const view=location.hash.slice(1)||'calendar';
+  if(S.me&&S.schedule&&!state?.staffMenu&&state?.calendarDate&&['calendar','schedule'].includes(view)&&scheduleChanged(state)){
+   S.tab=view;S.date=entryDate(view);S.bulk=false;S.selected.clear();S.archived=false;
+   refresh();
+  }
  });
  dialog.addEventListener('close',()=>{const id=focusBefore?.dataset.work;const target=id?document.querySelector(`[data-work="${id}"]`):focusBefore;(target?.isConnected?target:$('#opsRefresh')).focus();});
  async function run(fn,done){const buttons=[...dialog.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);$('#opsDialogMessage').textContent='저장 중…';try{await fn();submitted=true;if(done)await done();else{await close();await refresh();message('저장했습니다.');}}catch(e){$('#opsDialogMessage').textContent=errorText(e);$('#opsDialogMessage').className='ops-error';$('#opsDialogMessage').scrollIntoView({block:'nearest'});}finally{buttons.forEach(b=>b.disabled=false);}}
@@ -535,14 +579,14 @@
   }
   if(b.dataset.work)safe(()=>workDetail(b.dataset.work));
   if(b.dataset.event)safe(()=>eventDetail(S.events.find(e=>e.id===b.dataset.event)));
-  if(b.dataset.jump){S.person='';S.date=b.dataset.jump;S.view='day';refresh();return;}
+  if(b.dataset.jump){S.person='';S.date=b.dataset.jump;S.view='day';rememberSchedule();refresh();return;}
   if(b.dataset.day){
-   S.date=b.dataset.day;render();
+   S.date=b.dataset.day;rememberSchedule();render();
    if(S.view!=='week'&&matchMedia('(max-width:900px)').matches) $('.tm-agenda')?.scrollIntoView({block:'nearest'});
   }
   if(b.dataset.batch)batch(b.dataset.batch);
   if(b.id==='opAddEvent')safe(()=>editEvent());if(b.id==='opAddWork')editWork();
-  if(['opPrev','opNext','opToday'].includes(b.id)){if(b.id==='opToday')S.date=U.today();else{const dir=b.id==='opPrev'?-1:1;S.date=U.shift(S.date,dir*(S.view==='week'?7:1));}refresh();}
+  if(['opPrev','opNext','opToday'].includes(b.id)){if(b.id==='opToday')S.date=U.today();else{const dir=b.id==='opPrev'?-1:1;S.date=U.shift(S.date,dir*(S.view==='week'?7:1));}rememberSchedule();refresh();}
  });
  document.addEventListener('click',ev=>{const m=$('.wk-actions[open]');if(m&&!m.contains(ev.target))m.open=false;});
  document.addEventListener('keydown',ev=>{const m=$('.wk-actions[open]');if(m&&ev.key==='Escape'){m.open=false;m.querySelector('summary').focus();}});
@@ -551,7 +595,7 @@
   if(t.id==='tmWho'){S.person=t.value;render();return;}
   const keys={opView:'view',opDate:'date',opCategory:'category',opScope:'scope',opStatus:'status',opAssignee:'assignee',opWeeks:'weeks'};
   if(t.id==='opDate'&&!t.value)return;
-  if(keys[t.id]){S[keys[t.id]]=t.value;if(['opDate','opView'].includes(t.id))refresh();else render();}
+  if(keys[t.id]){S[keys[t.id]]=t.value;if(['opDate','opView','opWeeks'].includes(t.id))rememberSchedule();if(['opDate','opView'].includes(t.id))refresh();else render();}
   if(t.id==='opMonth'&&t.value){S.date=t.value+'-01';refresh();}if(t.id==='opArchived'){S.archived=t.checked;refresh();}
  });
 

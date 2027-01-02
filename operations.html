@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="nav.css?v=20261104-intro-menu"><link rel="stylesheet" href="operations.css?v=20261219-one">
 <script src="nav.js?v=20261221-speed" async></script><link rel="apple-touch-icon" sizes="180x180" href="images/MONC_Logo_Full_Package/assets/favicon/apple-touch-icon.png"><link rel="stylesheet" href="inapp.css?v=3"><script src="inapp.js?v=20261231-open4" defer></script>
 <!-- 작성 폼이 있는 화면: bfcache 자동 reload 대신 복귀 시 목록만 갱신한다. -->
-<link rel="stylesheet" href="monc-hub.css?v=1"><script src="monc-hub.js?v=1"></script><link rel="manifest" href="operations.webmanifest"><link rel="stylesheet" href="operations-nav.css?v=20261222-roles"><script src="operations-nav.js?v=schedule1"></script><link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync"><link rel="stylesheet" href="home-banners-admin.css"><link rel="stylesheet" href="operations-profiles.css?v=20261222-grants"><link rel="stylesheet" href="operations-calendar.css?v=schedule1"><link rel="stylesheet" href="operations-header.css?v=split1"></head><body>
+<link rel="stylesheet" href="monc-hub.css?v=1"><script src="monc-hub.js?v=1"></script><link rel="manifest" href="operations.webmanifest"><link rel="stylesheet" href="operations-nav.css?v=20261222-roles"><script src="operations-nav.js?v=schedule1"></script><link rel="stylesheet" href="home-youtube-admin.css?v=20261223-sync"><link rel="stylesheet" href="home-banners-admin.css"><link rel="stylesheet" href="operations-profiles.css?v=20261222-grants"><link rel="stylesheet" href="operations-calendar.css?v=entry1"><link rel="stylesheet" href="operations-header.css?v=split1"></head><body>
 <script>
   // 달력 초기 조회 중에 이전 '오늘' 메뉴가 잠깐 보이지 않도록 한다.
   if(!location.hash||location.hash==='#calendar')document.body.classList.add('cal-active');
@@ -25,8 +25,8 @@
 <div id="opsTools"></div><section id="opsContent" aria-label="운영 내용"></section>
 </div>
 </main>
-<dialog id="opsDialog" aria-labelledby="opsDialogTitle"><div class="ops-dialog-head"><h2 id="opsDialogTitle"></h2><button id="opsClose" aria-label="창 닫기">닫기</button></div><div id="opsDialogBody"></div><p id="opsDialogMessage" role="status" aria-live="polite"></p></dialog>
+<dialog id="opsDialog" aria-labelledby="opsDialogTitle"><div class="ops-dialog-head"><button type="button" id="opsBack" hidden>← 이전</button><h2 id="opsDialogTitle"></h2><button id="opsClose" aria-label="창 닫기">닫기</button></div><div id="opsDialogBody"></div><p id="opsDialogMessage" role="status" aria-live="polite"></p></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4"></script><script src="supabase-config.js"></script>
-<script src="operations-utils.js?v=20261218-center"></script><script src="operations-slots.js?v=1"></script><script src="operations-team.js?v=schedule1"></script><script src="operations-center.js?v=20261224-calendar"></script><script src="operations-profiles.js?v=261231-img"></script><script src="operations-calendar.js?v=wonder1"></script><script src="operations.js?v=wonder1"></script>
+<script src="operations-utils.js?v=20261218-center"></script><script src="operations-slots.js?v=1"></script><script src="operations-team.js?v=entry1"></script><script src="operations-center.js?v=20261224-calendar"></script><script src="operations-profiles.js?v=261231-img"></script><script src="operations-calendar.js?v=entry1"></script><script src="operations.js?v=entry1"></script>
   <script src="admin-ui.js?v=schedule1" data-admin-section="ops" defer></script>
 </body></html>

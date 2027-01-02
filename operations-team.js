@@ -1,5 +1,5 @@
 // 공유 일정과 인계. 서버가 허용한 업무 요약만 사용한다.
-globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,close,refresh,message,button,select,empty,eventCard}){
+globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,rememberSchedule,api,write,show,run,close,refresh,message,button,select,empty,eventCard}){
  const labels={off:'개인 휴무',field:'외근',trip:'출장',early:'탄력근무'};
  const kindLabel={task:'업무',review:'검수',event:'일정'};
  const datePart=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(t));
@@ -34,8 +34,13 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
  function views(active){
   const tabs=[['month','월간'],['week','주간'],['staff','직원별'],['slots','빈자리']];
   return `<div class="schedule-tabs" role="group" aria-label="스케줄 보기">${tabs.map(([id,label])=>
-   button(label,`data-schedule-view="${id}" aria-pressed="${id===active}"`)).join('')}</div><details class="wk-actions"><summary>일정 관리</summary><div class="tm-links">${S.plan_class?`<a class="school-jump" href="academy-desk.html?new=1&date=${S.date}#term">＋ 새 반 편성</a>`:''}${button('내 일정 공유','id="tmShare" class="primary"')}${button('일정 등록','id="opAddEvent"')}
-   ${S.work?button('업무 인계','id="tmTransfer"'):''}</div></details>`;
+   button(label,`data-schedule-view="${id}" aria-pressed="${id===active}"`)).join('')}</div>
+   <div class="schedule-actions">
+    ${button('＋ 일정 등록','id="opAddEvent"')}${button('휴무·외근','id="tmShare" aria-label="휴무·외근·출장·탄력근무 공유"')}
+    ${S.plan_class||S.work?`<details class="wk-actions"><summary>더보기</summary><div class="tm-links">
+     ${S.plan_class?`<a class="school-jump" href="academy-desk.html?new=1&date=${S.date}#term">＋ 새 반 편성</a>`:''}
+     ${S.work?button('업무 인계','id="tmTransfer"'):''}</div></details>`:''}
+   </div>`;
  }
  function tools(events){
   const month=U.parseYmd(S.date);
@@ -101,16 +106,19 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
  function optionsForTeam(people){
   return '<option value="">직원 전체</option>'+people.map(p=>`<option value="${p.id}" ${p.id===S.person?'selected':''}>${E(p.name)}</option>`).join('');
  }
+ const reasonLine=r=>r?.reason?`<div class="tm-reason"><strong>공유 사유</strong><p>${E(r.reason)}</p></div>`:'';
  function share(){
   const day=['calendar','schedule'].includes(S.tab)?S.date:S.team.today;
   show('내 일정 공유',`<form id="tmForm" class="ops-form"><p class="tm-info">${E(name(S.me))} 님의 일정이 승인 없이 스케줄에 바로 표시됩니다.</p>
    <div class="tm-types">${Object.entries(labels).map(([key,v])=>`<label><input type="radio" name="kind" value="${key}" ${key==='off'?'checked':''}>${v}</label>`).join('')}</div>
    <div class="job-dates"><label>시작일<input name="start" type="date" required value="${day}"></label><label>종료일<input name="end" type="date" required value="${day}"></label></div>
    <div class="job-dates" id="tmShift" hidden><label>근무 시작<input name="shift_from" type="time" min="12:00" max="13:00" value="12:00" required></label><label>종료 예정<output>21:00</output></label></div>
+   <label id="tmReason">공유 사유 (선택, 최대 200자)<textarea name="reason" rows="2" maxlength="200" placeholder="예) 대체 휴무, 거래처 미팅"></textarea><small>팀에 공개되니 개인 정보는 빼고 적어 주세요.</small></label>
    <div class="tm-guide"></div><button class="primary">팀에 공유하기</button></form>`);
   const f=$('#tmForm'),x=f.elements;
   function update(){
    const early=x.kind.value==='early';$('#tmShift').hidden=!early;x.shift_from.disabled=!early;
+   $('#tmReason').hidden=early;x.reason.disabled=early;
    if(x.shift_from.value)f.querySelector('output').value=String(Number(x.shift_from.value.slice(0,2))+9)+x.shift_from.value.slice(2);
    const soon=x.start.value>=S.team.today&&dayGap(x.end.value)<=7;
    const seen=S.team.upcoming.filter(e=>e.staff_ids.includes(S.me)&&e.date>=x.start.value&&e.date<=x.end.value);
@@ -131,6 +139,7 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
   const rows=parts(r.owner_id,r.day);
   const within=dayGap(r.day)>=0&&dayGap(r.day)<=7&&r.kind!=='early';
   show(name(r.owner_id)+' · '+labels[r.kind],`<p class="tm-info">${E(dateLabel(r.day))}${r.kind==='early'?' · '+E(r.shift_from.slice(0,5))+'–'+E(r.shift_to.slice(0,5)):''}</p>
+    ${reasonLine(r)}
     ${within?`<h3>겹치는 일정과 업무 ${rows.length}건</h3>${rows.map(x=>`<p>${E(rowTime(x))} · ${E(x.title)}</p>`).join('')}`:dayGap(r.day)>7&&r.kind!=='early'?'<p>7일 전부터 겹치는 일정을 확인할 수 있습니다.</p>':''}
     ${within&&rows.length&&!allowed(r.owner_id)?'<p class="tm-guide">공유한 일정은 배정 권한이 있는 관리자도 확인하고 인계할 수 있습니다.</p>':''}
     <div class="ops-actions">${within&&rows.length&&allowed(r.owner_id)?button('인계할 항목 선택','id="tmStart" class="primary"'):''}
@@ -172,6 +181,7 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
    const choice=allowed(owner);
    show(title,`<form id="tmPick" class="ops-form">
     ${r?`<p class="tm-info">${E(dateLabel(r.day))} · 겹치는 일정과 업무</p>`:select('현재 담당자','tmOwner',sources.map(s=>[s.id,s.name+(s.active?'':' · 비활성')]),owner)}
+    ${reasonLine(r)}
     ${!r?'<p class="tm-info">미완료 업무·검수와 오늘부터 1년간 예정된 일정을 함께 표시합니다.</p>':''}
     ${rows.length?`<div class="tm-pick-title"><strong>인계할 항목 ${rows.length}건</strong>${choice?button('전체 선택','id="tmAll"'):''}</div>
      <div class="tm-picks">${rows.map((x,i)=>`<div><label><input type="checkbox" name="pick" value="${i}" ${!choice||x.pending?'disabled':''}>
@@ -235,7 +245,7 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,api,write,show,run,c
   if(b.id==='tmTransfer')safe(()=>handover());
   if(b.id==='tmFilter'){S.eventFilter=!S.eventFilter;render();}
   if(b.id==='tmBulk'){S.person='';S.bulk=!S.bulk;S.selected.clear();render();}
-  if(b.dataset.unit){S.person='';S.view=b.dataset.unit;refresh();}
+  if(b.dataset.unit){S.person='';S.view=b.dataset.unit;rememberSchedule();refresh();}
   if(b.dataset.cover){
    const r=S.team.days.find(x=>x.id===b.dataset.cover);
    if(r&&allowed(r.owner_id)&&b.closest('.tm-near')&&parts(r.owner_id,r.day).length)safe(()=>handover(r));

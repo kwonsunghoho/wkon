@@ -13,6 +13,7 @@ const {deadlines}=await import('./operations-clock.mjs');
 // 가상 시간보다 먼저 부여된 합성 직무를 사용한다. 실제 시각이 16시 20분을 지나도 동일하게 검수한다.
 if(process.env.MONC_SAMPLE_TIMES==='1')await db.exec("update monc_access.grants set granted_at=now()-interval '7 days'");
 const at=await deadlines(db,process.env.MONC_SAMPLE_TIMES==='1');
+await db.exec(await fs.readFile('supabase/migrations/20270102100056_monc_shared_day_reason.sql','utf8'));
 const [owner,teacher]=staff;
 const write=(a,p,i=0)=>op(i,a,{request_id:randomUUID(),...p});
 const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul'}).format(new Date());

@@ -1,5 +1,5 @@
 // 학원 첫 화면. 기존 일정·휴무·면접·업무 조회 결과를 한 날짜 기준으로 묶는다.
-window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEvent,editWork,team,errorText,message}){
+window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,rememberSchedule,show,close,editEvent,editWork,team,errorText,message}){
  const host=$('#calHome');
  const paths=['M9 6L15 12L9 18','M15 6L9 12L15 18'];
  const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';
@@ -72,7 +72,7 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
   const attr=x.event?'data-event="'+E(x.event.id)+'"':x.shift?'data-cover="'+E(x.shift.id)+'"':'data-cal="meet'+x.index+'"';
   const label=x.meeting?'면접':x.shift?'공유':kinds[x.k];
   return '<button type="button" class="entry k'+x.k+'" '+attr+'><span class="time">'+E(x.start||(x.meeting?'미정':'종일'))+
-   '<small>'+E(x.end)+'</small></span><span><strong>'+E(x.title)+'</strong><small>'+label+' · '+E(x.owner)+'</small></span>'+icon(0)+'</button>';
+   '<small>'+E(x.end)+'</small></span><span><strong>'+E(x.title)+'</strong><small>'+label+' · '+E(x.owner)+'</small>'+(x.shift?.reason?'<small class="shared-reason">'+E(x.shift.reason)+'</small>':'')+'</span>'+icon(0)+'</button>';
  }
  function details(){
   const rows=byDate.get(S.date)||[],rest=U.restDay(S.date);
@@ -153,10 +153,10 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
    else editEvent(null,k==='consult'?'상담':'기타').catch(e=>message(errorText(e),true));
   };
  }
- // 메뉴 링크 이동 전 현재 대화상자의 이력 한 칸을 정리한다.
+ // 메뉴 링크로 나가기 전에 등록 단계의 이력을 정리한다.
  $('#opsDialog').addEventListener('click',async e=>{
   const a=e.target.closest('a[href]');
-  if(!a||S.tab!=='calendar'||e.ctrlKey||e.metaKey||e.shiftKey||a.target||e.defaultPrevented)return;
+  if(!a||!['calendar','schedule'].includes(S.tab)||e.ctrlKey||e.metaKey||e.shiftKey||a.target||e.defaultPrevented)return;
   e.preventDefault();const target=a.href;await close();location.href=target;
  });
  function chooseDate(day,force=false){
@@ -164,7 +164,7 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,show,close,editEve
   S.date=day;
   const plan=document.querySelector('#scheduleViews .school-jump');
   if(plan)plan.href='academy-desk.html?new=1&date='+day+'#term';
-  history.replaceState({...history.state,calendarDate:day},'');
+  rememberSchedule();
   if(load||force||S.loading)refresh();else paint();
  }
  host.addEventListener('click',e=>{
