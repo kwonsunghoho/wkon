@@ -269,7 +269,7 @@
   if(!dialog.open){
    focusBefore=document.activeElement;submitted=false;depth=0;frames.length=0;
    history.pushState({...history.state,opsLayer:++layer,opsDepth:0},'');
-  }else if(scheduleView()&&$('#opsDialogBody :is(.cal-add,.cal-conflict,#opEditEvent,#tmStart)')){
+  }else if(scheduleView()&&$('#opsDialogBody :is(.cal-add,.ops-archive,.cal-conflict,#opEditEvent,#tmStart)')){
    keepFrame();frames.length=++depth;
    history.pushState({...history.state,opsDepth:depth},'');
   }
@@ -320,7 +320,7 @@
  async function editEvent(event,category='수업'){
   if(event&&!editable(event))throw Error('calendar_read_only');
   const series=event?(await api('schedule_series',{id:event.id})).items:[];
-  show(event?'일정 수정':'일정 등록',`<form class="ops-form" id="opEventForm">${!event&&S.plan_class?'<p class="new-hint">일정 등록은 시간과 담당자만 공유합니다. 과제와 연결할 수업은 <a href="academy-desk.html?new=1#term">새 반 편성</a>을 이용하세요.</p>':''}${event?select('변경 범위','efScope',[['single','이 일정만'],['series',`반복 일정 전체 ${series.length}건`]],'single'):''}<label>제목<input name="title" required maxlength="160" value="${E(event?.title||'')}"></label><div class="ops-fields">${select('분류','efCategory',U.categories.map(x=>[x,x]),event?.category||category)}${select('등록 방식','efMode',[['single','하루'],['range','기간 중 매일'],['weekly','매주 요일'],['custom','날짜 직접 지정']],'single')}</div><div class="ops-fields"><label>시작 날짜<input name="start" type="date" required value="${event?.date||S.date}"></label><label>종료 날짜<input name="end" type="date" value="${event?.date||S.date}"></label></div><fieldset><legend>매주 요일</legend><div class="ops-checks">${['일','월','화','수','목','금','토'].map((d,i)=>`<label class="ops-checkrow"><input name="weekday" type="checkbox" value="${i}">${d}</label>`).join('')}</div></fieldset><label>직접 지정 날짜 · 한 줄에 하나<textarea name="dates">${event?.date||S.date}</textarea></label><div class="ops-fields"><label>시작 시간<input type="time" name="start_time" value="${event?.start_time?.slice(0,5)||''}"></label><label>종료 시간<input type="time" name="end_time" value="${event?.end_time?.slice(0,5)||''}"></label></div><fieldset><legend>담당 선생님</legend>${S.management?checks(S.staff.filter(s=>s.active),event?.staff_ids||[],'staff'):'<input type="hidden" name="staff" value="'+E(S.me)+'">'+E(name(S.me))}</fieldset>${event?.legacy_staff?`<p class="ops-caption">이전 담당 표기: ${E(event.legacy_staff)}</p>`:''}<label>내용<textarea name="body" maxlength="12000">${E(event?.body||'')}</textarea></label><p id="efPreview" class="ops-caption"></p><button class="primary">적용 날짜 확인</button></form>`);
+  show(event?'일정 수정':'일정 등록',`<form class="ops-form" id="opEventForm">${!event&&S.plan_class?'<p class="new-hint">일정 등록은 시간과 담당자만 공유합니다. 과제와 연결할 수업은 <a href="academy-desk.html?new=1#term">새 반 편성</a>을 이용하세요.</p>':''}${event?select('변경 범위','efScope',[['single','이 일정만'],['series',`반복 일정 전체 ${series.length}건`]],'single'):''}<label>제목<input name="title" required maxlength="160" value="${E(event?.title||'')}"></label><div class="ops-fields">${select('분류','efCategory',U.categories.filter(x=>x!=='외부일정'||event?.category===x).map(x=>[x,x]),event?.category||category)}${select('등록 방식','efMode',[['single','하루'],['range','기간 중 매일'],['weekly','매주 요일'],['custom','날짜 직접 지정']],'single')}</div><div class="ops-fields"><label>시작 날짜<input name="start" type="date" required value="${event?.date||S.date}"></label><label>종료 날짜<input name="end" type="date" value="${event?.date||S.date}"></label></div><fieldset><legend>매주 요일</legend><div class="ops-checks">${['일','월','화','수','목','금','토'].map((d,i)=>`<label class="ops-checkrow"><input name="weekday" type="checkbox" value="${i}">${d}</label>`).join('')}</div></fieldset><label>직접 지정 날짜 · 한 줄에 하나<textarea name="dates">${event?.date||S.date}</textarea></label><div class="ops-fields"><label>시작 시간<input type="time" name="start_time" value="${event?.start_time?.slice(0,5)||''}"></label><label>종료 시간<input type="time" name="end_time" value="${event?.end_time?.slice(0,5)||''}"></label></div><fieldset><legend>담당 선생님</legend>${S.management?checks(S.staff.filter(s=>s.active),event?.staff_ids||[],'staff'):'<input type="hidden" name="staff" value="'+E(S.me)+'">'+E(name(S.me))}</fieldset>${event?.legacy_staff?`<p class="ops-caption">이전 담당 표기: ${E(event.legacy_staff)}</p>`:''}<label>내용<textarea name="body" maxlength="12000">${E(event?.body||'')}</textarea></label><p id="efPreview" class="ops-caption"></p><button class="primary">적용 날짜 확인</button></form>`);
   const f=$('#opEventForm');let ready=null;const modeFields=()=>{const mode=$('#efMode').value;f.elements.start.parentElement.hidden=mode==='custom';f.elements.start.required=mode!=='custom';f.elements.end.parentElement.hidden=!['range','weekly'].includes(mode);f.elements.end.required=['range','weekly'].includes(mode);f.querySelector('fieldset').hidden=mode!=='weekly';f.elements.dates.parentElement.hidden=mode!=='custom';};$('#efMode').onchange=modeFields;modeFields();
   if(event&&series.some(e=>!editable(e)))$('#efScope').querySelector('[value="series"]').disabled=true;
   if(event)$('#efScope').onchange=()=>{if($('#efScope').value==='series'){$('#efMode').value='custom';f.elements.dates.value=series.map(e=>e.date).join('\n');}else{$('#efMode').value='single';f.elements.start.value=event.date;}modeFields();ready=null;};
@@ -334,6 +334,21 @@
    if(ready!==JSON.stringify(p)){ready=JSON.stringify(p);$('#efPreview').textContent=`${dates.length}건 적용: ${dates.slice(0,10).join(', ')}${dates.length>10?' …':''}${expected.length?' · 기존 '+expected.length+'건을 교체합니다.':''}`;f.querySelector('button.primary').textContent=`${dates.length}건 저장`;return;}
    run(()=>write('schedule_save',p));
   }catch(e){$('#opsDialogMessage').textContent=errorText(e);}};
+ }
+ // 선택한 달의 보관 일정만 따로 불러와 달력과 빈자리 계산에는 섞이지 않게 한다.
+ async function openArchive(){
+  const [start,end]=monthBounds();
+  const {items}=await api('schedule_list',{start,end,archived:true});
+  if(!scheduleView()||dialog.open||!S.date.startsWith(start.slice(0,7)))return;
+  const rows=items.filter(x=>x.archived_at).sort((a,b)=>a.date.localeCompare(b.date));
+  show('보관 일정',`<section class="ops-archive"><h3>${start.slice(0,4)}년 ${Number(start.slice(5,7))}월 · ${rows.length}건</h3>
+   ${rows.length?`<ul>${rows.map((e,i)=>`<li><button class="archive-row" data-archive-index="${i}">
+    <span class="ops-tag">${E(dateLabel(e.date))} · ${E(e.category)}</span><strong>${E(e.title)}</strong>
+    <span class="ops-meta">${E((e.staff_ids||[]).map(name).join(' · ')||e.legacy_staff||'공용')}</span></button></li>`).join('')}</ul>`:empty('이달에 보관한 일정이 없습니다.')}
+   <p class="ops-caption">다른 달의 일정은 달력에서 해당 월을 선택한 후 확인하세요.</p></section>`);
+  for(const b of dialog.querySelectorAll('[data-archive-index]')){
+   b.onclick=()=>eventDetail(rows[Number(b.dataset.archiveIndex)]).catch(e=>message(errorText(e),true));
+  }
  }
  async function eventDetail(e){
   if(e?.wonder){
@@ -363,7 +378,7 @@
   }
   const trail=log.items.map(h=>`<div class="ops-history"><strong>${E(h.before.map(name).join(', '))} → ${E(h.after.map(name).join(', '))}</strong>
     <p>${E(stamp(h.at))} · ${E(name(h.actor))} 인계</p><p>${E(h.note)}</p></div>`).join('');
-  show(e.title,`<span class="ops-tag">${E(e.category)}</span><p>${E(dateLabel(e.date))} · ${E(e.start_time?.slice(0,5)||'시간 미정')}${e.end_time?'–'+E(e.end_time.slice(0,5)):''}</p><p>${E((e.staff_ids||[]).map(name).join(' · '))} ${E(e.legacy_staff)}</p><div class="ops-detail-body">${E(e.body)}</div>${trail}<div class="ops-actions">${canTeach?'<a class="school-jump" href="academy-desk.html?course='+encodeURIComponent(e.series_id)+'">반 과제·피드백</a>':''}${linked?'<a class="school-jump" href="academy-desk.html?course='+encodeURIComponent(e.series_id)+'#term">반 명단·시간표</a>':''}${e.category==='상담'&&S.intake&&editable(e)?'<a class="school-jump" href="academy-desk.html#intake">상담 관리</a>':''}${!editable(e)?'<span class="ops-caption">공유 일정 · 읽기 전용</span>':''}${!linked&&editable(e)?(!e.archived_at?button('일정 수정','id="opEditEvent"'):'')+button(e.archived_at?'일정 복원':'일정 보관','id="opArchiveEvent"'):''}</div>`);if(linked||!editable(e))return;if(!e.archived_at)$('#opEditEvent').onclick=()=>editEvent(e).catch(err=>message(errorText(err),true));$('#opArchiveEvent').onclick=()=>run(()=>write('schedule_batch',{expected:[{id:e.id,revision:e.revision}],operation:e.archived_at?'restore':'archive'}));}
+  show(e.title,`<span class="ops-tag">${E(e.category)}</span><p>${E(dateLabel(e.date))} · ${E(e.start_time?.slice(0,5)||'시간 미정')}${e.end_time?'–'+E(e.end_time.slice(0,5)):''}</p><p>${E((e.staff_ids||[]).map(name).join(' · '))} ${E(e.legacy_staff)}</p><div class="ops-detail-body">${E(e.body)}</div>${trail}${!linked&&editable(e)?'<p class="ops-caption">'+(e.archived_at?'복원하면 원래 날짜에 다시 표시됩니다.':'보관하면 달력에서 숨겨집니다. 더보기 → 보관 일정에서 복원할 수 있습니다.')+'</p>':''}<div class="ops-actions">${canTeach?'<a class="school-jump" href="academy-desk.html?course='+encodeURIComponent(e.series_id)+'">반 과제·피드백</a>':''}${linked?'<a class="school-jump" href="academy-desk.html?course='+encodeURIComponent(e.series_id)+'#term">반 명단·시간표</a>':''}${e.category==='상담'&&S.intake&&editable(e)?'<a class="school-jump" href="academy-desk.html#intake">상담 관리</a>':''}${!editable(e)?'<span class="ops-caption">공유 일정 · 읽기 전용</span>':''}${!linked&&editable(e)?(!e.archived_at?button('일정 수정','id="opEditEvent"'):'')+button(e.archived_at?'일정 복원':'일정 보관','id="opArchiveEvent"'):''}</div>`);if(linked||!editable(e))return;if(!e.archived_at)$('#opEditEvent').onclick=()=>editEvent(e).catch(err=>message(errorText(err),true));$('#opArchiveEvent').onclick=()=>run(()=>write('schedule_batch',{expected:[{id:e.id,revision:e.revision}],operation:e.archived_at?'restore':'archive'}));}
  function batch(op){const selected=S.events.filter(e=>editable(e)&&S.selected.has(e.id));if(!selected.length){message('변경할 일정을 먼저 선택해 주세요.',true);return;}show('선택 일정 '+({title:'제목 수정',archive:'보관',restore:'복원'}[op]),`<form id="opBatchForm" class="ops-form"><p>${selected.length}건에 적용합니다.</p><ul>${selected.map(e=>`<li>${E(e.date)} · ${E(e.title)}</li>`).join('')}</ul>${op==='title'?'<label>새 제목<input name="title" required maxlength="160"></label>':''}<button class="primary">${selected.length}건 ${op==='title'?'수정':op==='archive'?'보관':'복원'}</button></form>`);$('#opBatchForm').onsubmit=ev=>{ev.preventDefault();run(()=>write('schedule_batch',{operation:op,title:new FormData(ev.target).get('title'),expected:selected.map(({id,revision})=>({id,revision}))}));};}
  function editWork(detail){
   const w=detail?.item,assigned=w?(w.type==='notice'?detail.group.map(x=>x.assignee_id):[w.assignee_id]):[],staff=S.staff.filter(s=>s.active&&s.work&&s.member_id||s.id===w?.reviewer_id),targets=staff.filter(s=>s.assignable!==false);
@@ -570,6 +585,7 @@
   if(b.dataset.scheduleView){changeView(b.dataset.scheduleView);return;}
   if(center.click(b,safe))return;
   team.click(b,safe,render);
+  if(b.id==='tmArchive'){safe(openArchive);return;}
   if(b.dataset.scope){
    S.scope=b.dataset.scope;S.assignee='';S.filters=false;S.date=U.today();searchJobs('');return;
   }

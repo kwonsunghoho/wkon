@@ -32,6 +32,12 @@ body.cal-active #hubAlerts:not(:empty){max-width:1400px;margin:12px auto;padding
 #calHome .k1{--dot:#0c9c80;--bg:#dff6f0;--ink:#076c59}
 #calHome .k2{--dot:#9265d6;--bg:#f3edfe;--ink:#7143ad}
 #calHome .k3{--dot:#96a1b2;--bg:#eff2f6;--ink:#596375}
+#calHome .staff-mark{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 5px;width:100%;padding:3px 5px;border-radius:5px;font:600 12.5px/1.4 MoncDesk,sans-serif;color:#475971;background:var(--bg);overflow-wrap:anywhere}
+#calHome .staff-mark b{color:#24384f;font-weight:750}
+@media(max-width:730px){
+ #calHome .staff-mark{width:calc(100% - 2px);flex-direction:column;align-items:center;justify-content:center;font-size:11px;line-height:1.3;letter-spacing:-.045em;padding:3px 0;text-align:center}
+ #calHome .staff-mark>*{max-width:100%}
+}
 #calHome .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 #calHome .wd{background:#f7f9fc;text-align:center;padding:9px 0;font-size:13px;font-weight:650;color:#536882}
 #calHome .day{position:relative;display:flex;flex-direction:column;align-items:start;padding:7px 5px;gap:4px;border-top:1px solid #e8edf3;border-right:1px solid #e8edf3;min-height:106px;font-size:14px;font-weight:580;min-width:0}
@@ -212,6 +218,12 @@ body.staff-layout #main.ops-main:is(.team-mode,[data-section]):has(#scheduleView
 #opsDialog #opsBack{color:#174986;white-space:nowrap;padding:6px 10px;min-height:40px}
 #opsDialog #opsDialogTitle{overflow-wrap:anywhere}
 #opsDialog #opsClose{flex-shrink:0}
+#opsDialog .ops-archive ul{list-style:none;padding:0;margin:12px 0;display:grid;gap:8px}
+#opsDialog .archive-row{position:relative;display:grid;justify-items:start;gap:4px;width:100%;text-align:left;overflow-wrap:anywhere;border:1px solid #d4deeb;border-radius:10px;background:#f8fafd;padding:12px 36px 12px 14px;box-shadow:0 2px 4px #172f5109}
+#opsDialog .archive-row:after{content:"";position:absolute;right:17px;top:calc(50% - 4px);width:8px;height:8px;border-top:2px solid #42648c;border-right:2px solid #42648c;transform:rotate(45deg)}
+#opsDialog .archive-row:hover{border-color:#96b1d6;background:#f1f6ff}
+#opsDialog .archive-row strong{color:#162f51;font-size:16px}
+#opsDialog .archive-row .ops-meta{margin:0;font-size:13px}
 #opsDialog :is(#tmReason,#opsBack)[hidden]{display:none}
 #opsDialog #tmReason textarea{resize:vertical;min-height:70px}
 #opsDialog #tmReason small{font-size:13px;line-height:1.5;font-weight:450;color:#51647c}

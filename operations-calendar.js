@@ -4,7 +4,7 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,rememberSchedule,s
  const paths=['M9 6L15 12L9 18','M15 6L9 12L15 18'];
  const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>';
 
- const kinds=['수업','상담','업무','휴무'],shifts={off:'휴무',field:'외근',trip:'출장',early:'탄력근무'};
+ const kinds=['수업','상담','업무','직원 일정'],shifts={off:'휴무',field:'외근',trip:'출장',early:'탄력근무'};
  let personal=false,items=[],byDate,deadlines,alerts=[];
  const fmt=t=>t?.slice(0,5)||'';
  const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
@@ -48,8 +48,9 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,rememberSchedule,s
   }
   for(const r of S.team?.days||[]){
    const early=r.kind==='early';
-   add({shift:r,k:3,title:shifts[r.kind]||'외부 일정',day:r.day,start:early?fmt(r.shift_from):'',end:early?fmt(r.shift_to):'',
-    owner:name(r.owner_id),mine:r.owner_id===S.me});
+   const owner=name(r.owner_id),status=shifts[r.kind]||'개인 일정';
+   add({shift:r,k:3,title:owner+' '+status,day:r.day,start:early?fmt(r.shift_from):'',end:early?fmt(r.shift_to):'',
+    owner,status,mine:r.owner_id===S.me});
   }
   for(const m of S.meetings||[])add({meeting:m,k:2,day:m.date,start:fmt(m.clock),end:'',title:m.airline+' · '+m.stage,owner:m.name,mine:m.mine});
   for(const rows of byDate.values())rows.sort((a,b)=>(a.start||'').localeCompare(b.start||''));
@@ -70,9 +71,9 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,rememberSchedule,s
  }
  function eventLine(x){
   const attr=x.event?'data-event="'+E(x.event.id)+'"':x.shift?'data-cover="'+E(x.shift.id)+'"':'data-cal="meet'+x.index+'"';
-  const label=x.meeting?'면접':x.shift?'공유':kinds[x.k];
+  const label=x.shift?'직원 일정':(x.meeting?'면접':kinds[x.k])+' · '+E(x.owner);
   return '<button type="button" class="entry k'+x.k+'" '+attr+'><span class="time">'+E(x.start||(x.meeting?'미정':'종일'))+
-   '<small>'+E(x.end)+'</small></span><span><strong>'+E(x.title)+'</strong><small>'+label+' · '+E(x.owner)+'</small>'+(x.shift?.reason?'<small class="shared-reason">'+E(x.shift.reason)+'</small>':'')+'</span>'+icon(0)+'</button>';
+   '<small>'+E(x.end)+'</small></span><span><strong>'+E(x.title)+'</strong><small>'+label+'</small>'+(x.shift?.reason?'<small class="shared-reason">'+E(x.shift.reason)+'</small>':'')+'</span>'+icon(0)+'</button>';
  }
  function details(){
   const rows=byDate.get(S.date)||[],rest=U.restDay(S.date);
@@ -105,15 +106,18 @@ window.MONC_CALENDAR=function({S,U,$,E,name,dateLabel,refresh,rememberSchedule,s
   return [...weekday].map((w,i)=>'<div class="wd '+(i<2?'off':'')+'">'+w+'</div>').join('')+
    Array.from({length:count},(_,j)=>{
     const day=U.shift(first,j),t=U.parseYmd(day),rows=byDate.get(day)||[],tasks=deadlines.get(day)||[];
-    const max=(week?6:2)-(tasks.length?1:0);
+    // 직원 이름은 일정 건수에 밀리거나 모바일에서 점으로 바뀌지 않게 한다.
+    const people=rows.filter(x=>x.shift),events=rows.filter(x=>!x.shift);
+    const max=Math.max(1,(week?6:2)-(tasks.length?1:0)-people.length);
     const rest=U.restDay(day)==='정기 휴무'?'':U.restDay(day);
     const styles=[t.getDay()<2?'off':'',day===S.date?'sel':'',day===today?'now':'',t.getMonth()!==m?'out':''].join(' ');
-    const dots=[...new Set(rows.map(x=>x.k))];
-    return '<button aria-pressed="'+(day===S.date)+'" aria-label="'+E(dateLabel(day))+' 일정 '+rows.length+'건'+(tasks.length?', 내 업무 마감 '+tasks.length+'건':'')+'" class="day '+styles+'" data-cal-date="'+day+'">'+
+    const dots=[...new Set(events.map(x=>x.k))];
+    return '<button aria-pressed="'+(day===S.date)+'" aria-label="'+E(dateLabel(day))+' 일정 '+rows.length+'건'+(tasks.length?', 내 업무 마감 '+tasks.length+'건':'')+people.map(x=>', '+E(x.title)).join('')+'" class="day '+styles+'" data-cal-date="'+day+'">'+
      '<span class="num">'+t.getDate()+'</span>'+(conflicts(rows).length?'<span class="warn">겹침</span>':'')+
+     people.map(x=>'<span class="staff-mark k3"><b>'+E(x.owner)+'</b> <span>'+E(x.status)+'</span></span>').join('')+
      dueMark(tasks)+'<span class="marks">'+(rest?'<span class="chip k3">'+E(rest)+'</span>':'')+
-     rows.slice(0,max).map(x=>'<span class="chip k'+x.k+'" title="'+E(x.title)+'">'+E(x.event?.shortTitle||x.title)+'</span>').join('')+
-     (rows.length>max?'<span class="more">+'+(rows.length-max)+'건</span>':'')+'</span>'+
+     events.slice(0,max).map(x=>'<span class="chip k'+x.k+'" title="'+E(x.title)+'">'+E(x.event?.shortTitle||x.title)+'</span>').join('')+
+     (events.length>max?'<span class="more">+'+(events.length-max)+'건</span>':'')+'</span>'+
      '<span class="dots">'+dots.map(k=>'<i class="k'+k+'"></i>').join('')+'</span></button>';
    }).join('');
  }

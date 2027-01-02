@@ -6,6 +6,7 @@ module.exports=async function({f,p,base,shot,errors,req}){
  const closed=()=>p.waitForSelector('#opsDialog',{state:'hidden'});
  const visible=s=>p.waitForSelector(s);
  const day=d=>'#calHome [data-cal-date="2027-05-0'+d+'"]';
+ await req(0,'schedule_save',{title:'이전 외부일정',dates:[start],category:'외부일정',staff_ids:[],expected:[]});
  const view=v=>'#scheduleViews [data-schedule-view="'+v+'"]';
  const fits=async()=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&
   [...document.querySelectorAll('.schedule-actions>button,.schedule-actions summary')].every(b=>{
@@ -29,6 +30,9 @@ module.exports=async function({f,p,base,shot,errors,req}){
   await p.click(day(7));await p.click('#opAddEvent');
   assert.equal(await p.inputValue('#opEventForm [name=start]'),start);
   await p.goBack();await closed();await visible(day(7)+'[aria-pressed=true]');
+  await p.click('#calHome .entry:has-text("이전 외부일정")');await p.click('#opEditEvent');
+  assert.equal(await p.inputValue('#efCategory'),'외부일정');
+  await p.click('#opsClose');await closed();
   await p.click('#calHome .new');await p.click('[data-add=event]');
   await visible('#opEventForm');await shot('previous-'+width);
   await p.click('#opsBack');await visible('.cal-add');await p.click('[data-add=off]');
@@ -39,6 +43,25 @@ module.exports=async function({f,p,base,shot,errors,req}){
   await p.check('#tmForm [value=off]');await p.fill('#tmForm [name=end]',end);
   await p.click('#opsDialogTitle');await shot('share-'+width);
   await p.click('#tmForm .primary');await closed();await visible('#calHome .shared-reason');
+  await req(1,'schedule_share',{start,end:start,kind:'field',reason:'거래처 방문'});
+  await req(2,'schedule_share',{start:end,end,kind:'off'});
+  await p.reload();await visible(day(7)+' .staff-mark');
+  for(const mode of ['month','week','month']){
+   await p.click(view(mode));
+   const marks=p.locator(day(7)+' .staff-mark');
+   assert.deepEqual((await marks.allTextContents()).sort(),['신다은 외근','한지우 휴무']);
+   assert.match(await p.getAttribute(day(7),'aria-label'),/한지우 휴무/);
+   assert.deepEqual((await p.locator(day(8)+' .staff-mark').allTextContents()).sort(),['윤서진 휴무','한지우 휴무']);
+   assert.ok(await marks.evaluateAll(xs=>xs.every(x=>x.offsetHeight>0&&x.scrollWidth<=x.clientWidth)));
+   await fits();if(mode==='month')await shot('names-'+width);
+  }
+  await p.click('#calHome [data-cal=self]');
+  assert.deepEqual(await p.locator(day(7)+' .staff-mark').allTextContents(),['한지우 휴무']);
+  await p.click('#calHome [data-cal=team]');
+  const colleague=(await shared()).find(x=>x.owner_id===f.staff[1]&&x.day===start);
+  await req(1,'schedule_unshare',{id:colleague.id});
+  await req(2,'schedule_unshare',{id:(await shared()).find(x=>x.owner_id===f.staff[2]&&x.day===end).id});
+  await p.reload();await visible('#calHome .shared-reason');
   await p.click('#calHome .entry[data-cover]');await visible('.tm-reason');
   assert.equal(await p.textContent('.tm-reason p'),reason);
   await shot('detail-'+width);
@@ -49,6 +72,7 @@ module.exports=async function({f,p,base,shot,errors,req}){
   await req(0,'schedule_unshare',{id:rows[1].id});
   await p.click('#opAddEvent');
   const title='팀 일정 등록 '+width;
+  assert.equal(await p.locator('#efCategory option[value="외부일정"]').count(),0);
   await p.fill('#opEventForm [name=title]',title);
   await p.selectOption('#efCategory','기타');
   await p.click('#opEventForm .primary');
@@ -57,6 +81,16 @@ module.exports=async function({f,p,base,shot,errors,req}){
   await visible('#calHome .entry:has-text("'+title+'")');
   await p.reload();await visible('#calHome .entry:has-text("'+title+'")');
   assert.equal(await p.locator('#calHome .entry:has-text("'+title+'")').count(),1);
+  const entry='#calHome .entry:has-text("'+title+'")';
+  await p.click(entry);await visible('#opArchiveEvent');await p.click('#opArchiveEvent');await closed();
+  await p.waitForSelector(entry,{state:'hidden'});
+  await p.click('#scheduleViews summary');await p.click('#tmArchive');
+  const stored='.ops-archive button:has-text("'+title+'")';
+  await visible(stored);await shot('archive-'+width);
+  await p.click(stored);await visible('#opArchiveEvent');
+  assert.equal(await p.innerText('#opArchiveEvent'),'일정 복원');
+  await p.click('#opsBack');await visible(stored);await p.click(stored);
+  await p.click('#opArchiveEvent');await closed();await visible(entry);
   console.log(width,'스케줄 이동·등록·휴무 공유·타 직원 조회·취소 정상');
  }
  const save=(kind,reason)=>req(0,'schedule_share',{start,end:start,kind,reason});

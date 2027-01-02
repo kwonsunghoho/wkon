@@ -37,9 +37,10 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,rememberSchedule,api
    button(label,`data-schedule-view="${id}" aria-pressed="${id===active}"`)).join('')}</div>
    <div class="schedule-actions">
     ${button('＋ 일정 등록','id="opAddEvent"')}${button('휴무·외근','id="tmShare" aria-label="휴무·외근·출장·탄력근무 공유"')}
-    ${S.plan_class||S.work?`<details class="wk-actions"><summary>더보기</summary><div class="tm-links">
+    <details class="wk-actions"><summary>더보기</summary><div class="tm-links">
      ${S.plan_class?`<a class="school-jump" href="academy-desk.html?new=1&date=${S.date}#term">＋ 새 반 편성</a>`:''}
-     ${S.work?button('업무 인계','id="tmTransfer"'):''}</div></details>`:''}
+     ${S.work?button('업무 인계','id="tmTransfer"'):''}
+     ${button('보관 일정','id="tmArchive"')}</div></details>
    </div>`;
  }
  function tools(events){
@@ -53,7 +54,7 @@ globalThis.MONC_TEAM=function({S,U,$,E,name,stamp,dateLabel,rememberSchedule,api
     button(S.view==='day'?'직원별로 돌아가기':'하루 보기',`data-unit="${S.view==='day'?'week':'day'}"`)+
     button(S.person||S.category!=='전체'||S.archived?'필터 •':'필터',`id="tmFilter" aria-expanded="${!!S.eventFilter}"`)}</div></div>
    ${S.view==='slots'?'':`   <div class="ops-filter" ${S.eventFilter?'':'hidden'}>${S.view==='week'?`<label>직원<select id="tmWho">${optionsForTeam(S.staff.filter(p=>p.active&&p.schedule&&p.id))}</select></label>`:''}<label>기준 날짜<input id="opDate" type="date" value="${S.date}" required></label>
-   ${select('분류','opCategory',['전체',...U.categories].map(x=>[x,x]),S.category)}
+   ${select('분류','opCategory',['전체',...U.categories.filter(x=>x!=='외부일정'||S.category===x||events.some(e=>e.category===x))].map(x=>[x,x]),S.category)}
    <label class="ops-checkrow"><input id="opArchived" type="checkbox" ${S.archived?'checked':''}>보관 일정 포함</label></div>`}`;
  }
  function dayList(d,events){
