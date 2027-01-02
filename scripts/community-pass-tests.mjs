@@ -74,6 +74,28 @@ async function run(){
   const pending=await apply('영상면접 합격');
   assert((await op('badge-pending',{pass_stage:'영상면접',airline:'테스트'})).items.some(x=>x.id===pending));
   assert.equal((await db.query("select has_function_privilege('authenticated','monc_community.badge_desk(text,jsonb)','execute') allowed")).rows[0].allowed,false);
+  await db.exec((await readFile('supabase/migrations/20270102082023_community_final_pass.sql','utf8')).replaceAll('\r',''));
+  assert(!(await profile()).pass_badges.includes('최종면접'));
+  const final=await apply('최종면접 합격');
+  assert.equal((await op('badge-pending',{pass_stage:'최종면접'})).items[0].id,final);
+  await assert.rejects(()=>op('proof-decide',{id:final,decision:'approve',pass_stage:'최종면접',checks:[true,true,false],note:'미확인'}),/checks_required/);
+  await assert.rejects(()=>call('b','community_operator','proof-decide',{id:final,decision:'approve',pass_stage:'최종면접',checks:[true,true,true],note:'본인 인증'}),/forbidden/);
+  await approve(final,'최종면접');
+  const gold={...data,pass_stage:'최종면접'};
+  await op('badge-grant',gold);
+  assert.equal((await profile()).pass_badges.filter(s=>s==='최종면접').length,1);
+  assert((await note()).pass_badges.includes('최종면접'));
+  assert.equal((await note()).verified,false);
+  const granted=await holders({pass_stage:'최종면접'});
+  assert.equal(granted.length,2);
+  const manualGold=granted.find(c=>c.manual);
+  await op('badge-edit',{...data,id:manualGold.id,revision:0,pass_stage:'임원면접'});
+  assert((await profile()).pass_badges.includes('최종면접'));
+  await op('badge-revoke',{...gold,id:granted.find(c=>!c.manual).id,revision:0});
+  assert(!(await profile()).pass_badges.includes('최종면접'));
+  assert((await profile()).pass_badges.includes('임원면접'));
+  assert.equal((await history({pass_stage:'최종면접'})).length,4);
+  console.log('최종합격 심사·직접 부여·중복·변경·회수·기존 배지 보존 통과');
   console.log('직접 부여·변경·회수, 검색, 승인·원문 이력, 권한, 동시 수정 차단 통과');
   console.log('전형 3종 · 진출 구분 · 게시글 · 댓글 · 프로필 · 노하우 · 권한 · 중복 · 취소 통과');
  }finally{await db.close()}

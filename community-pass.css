@@ -1,0 +1,45 @@
+/* 전형별 배경과 글자는 게시글·댓글·프로필과 관리자 명단에서 같은 색을 쓴다. */
+[data-pass="영상면접"]{--ink:#164db5;--tint:#eaf2ff;--glyph:#2463d9}
+[data-pass="임원면접"]{--ink:#6436ac;--tint:#f2edff;--glyph:#7745c7}
+[data-pass="토론면접"]{--ink:#006b58;--tint:#e2f6f0;--glyph:#04836c}
+[data-pass="최종면접"]{
+  --ink:#542d04;
+  --tint:linear-gradient(112deg,#f4b638 0%,#ffda68 23%,#fff0a6 38%,#ffda65 57%,#efad27 100%);
+}
+:is(#community-app,#community-dialog) .cm-pass[data-pass],.cb-row strong[data-pass]:not([data-pass=""]){
+  background:var(--tint);color:var(--ink)
+}
+.cm-pass[data-pass] svg{fill:var(--glyph)}
+.cb-row strong[data-pass]:not([data-pass=""]){display:inline-block;padding:2px 6px;border-radius:6px;font-size:12px}
+:is(#community-app,#community-dialog) .cm-pass[data-pass="최종면접"],.cb-row strong[data-pass="최종면접"]:not([data-pass=""]){
+  font-size:12px;font-weight:820;letter-spacing:-.02em;min-height:24px;
+  padding-inline:6px 8px;border-radius:7px;
+  box-shadow:inset 0 0 0 1px #c58015,inset 0 2px 0 #fff6bc,0 1px 3px #ac6b142b
+}
+.cm-pass[data-pass="최종면접"] svg{height:17px;width:17px}
+.cm-pass[data-pass="최종면접"]::before,.cb-row strong[data-pass="최종면접"]::before{
+  content:"";width:9px;height:11px;background:#87500d;
+  clip-path:polygon(50% 0,63% 35%,100% 50%,63% 65%,50% 100%,37% 65%,0 50%,37% 35%);
+  order:2;margin-left:1px
+}
+.cb-row strong[data-pass="최종면접"]::before{display:inline-block;margin:0 4px 0 0;vertical-align:-1px}
+.cm-pass:is(:hover,:focus-visible){filter:brightness(.96)}
+.cm-pass:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#community-dialog .cm-proof-types{grid-template-columns:repeat(5,minmax(0,1fr))}
+.cm-proof-types input[value="최종면접 합격"]+span{color:#764308;border-color:#e6bc60;background:#fff8e1}
+.cm-proof-types input[value="최종면접 합격"]:checked+span{color:#542d04;border-color:#ae6d06;background:linear-gradient(115deg,#ffdb65,#ffed9c,#f8c141);box-shadow:inset 0 0 0 1px #ae6d06}
+@media(max-width:550px){
+  #community-dialog .cm-proof-types{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .cm-proof-types label{grid-column:span 2}
+  .cm-proof-types label:nth-last-child(-n+2){grid-column:span 3}
+}
+
+/* 여러 배지를 보유해도 날짜와 댓글 수를 한 줄에 둔다. */
+@media(max-width:540px){
+ .cm-profile-head:has(.cm-pass:nth-child(4)){gap:8px}
+ .cm-profile-head:has(.cm-pass:nth-child(4))>.cm-avatar{width:44px;height:44px;font-size:19px}
+ .cm-profile-name:has(.cm-pass:nth-child(4)){gap:5px 4px}
+ .cm-post-foot:has(.cm-pass:nth-of-type(3)){display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+ .cm-post-foot:has(.cm-pass:nth-of-type(3)) .cm-byline{display:contents}
+ .cm-post-foot:has(.cm-pass:nth-of-type(3)) .cm-pass-author{grid-column:1/-1}
+}

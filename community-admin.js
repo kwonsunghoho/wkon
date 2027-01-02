@@ -91,7 +91,7 @@
         deleteStudy(row.id);
     });
   }
-  function listHTML(){return `<div class="op-list">${rows.map(r=>{const label=view==='proofs'?`${memberLabel(r)} · ${r.airline} ${r.recruit_year}`:view==='profiles'?memberLabel(r):view==='reports'?`${r.target_type==='post'?'게시글':r.target_type==='comment'?'댓글':'모집글'} 신고`:sub==='comments'&&view==='posts'?r.body:r.title;return `<div class="op-row"><div class="op-row-main"><span class="op-caption">${date(r.created_at)} ${!showsPostAuthor()&&!['profiles','proofs'].includes(view)&&r.nickname?'· '+esc(r.nickname):''}</span><b>${esc(label)}</b>${showsPostAuthor()?`<p class="ca-pre">${esc(authorIdentity(r))}</p>`:''}${view==='profiles'?`<p>${r.level?'Lv.'+r.level:'실력검증 전'} · ${r.blocked?'이용 제한 중':'이용 가능'}</p>`:`<p${view==='experiences'?' class="ca-experience-meta"':''}>${view==='studies'?studyStatus(r):tag(r.status)} ${esc(view==='proofs'?(r.pass_stage?r.pass_stage+' 합격':r.stage):view==='reports'?r.reason:view==='studies'?studyCount(r)+' · '+r.schedule:view==='experiences'?experienceMeta(r):topics[r.topic]||'')}</p>`}</div>${view==='studies'?button('study-delete','스터디 삭제',r.id,'danger'):''}${button('detail',view==='proofs'?'서류 심사':'관리',r.id)}</div>`;}).join('')||empty(view==='profiles'&&!query?'회원 이름이나 닉네임을 검색해 주세요.':'조건에 맞는 내역이 없습니다.')}</div>`;}
+  function listHTML(){return `<div class="op-list">${rows.map(r=>{const label=view==='proofs'?`${memberLabel(r)} · ${r.airline} ${r.recruit_year}`:view==='profiles'?memberLabel(r):view==='reports'?`${r.target_type==='post'?'게시글':r.target_type==='comment'?'댓글':'모집글'} 신고`:sub==='comments'&&view==='posts'?r.body:r.title;return `<div class="op-row"><div class="op-row-main"><span class="op-caption">${date(r.created_at)} ${!showsPostAuthor()&&!['profiles','proofs'].includes(view)&&r.nickname?'· '+esc(r.nickname):''}</span><b>${esc(label)}</b>${showsPostAuthor()?`<p class="ca-pre">${esc(authorIdentity(r))}</p>`:''}${view==='profiles'?`<p>${r.level?'Lv.'+r.level:'실력검증 전'} · ${r.blocked?'이용 제한 중':'이용 가능'}</p>`:`<p${view==='experiences'?' class="ca-experience-meta"':''}>${view==='studies'?studyStatus(r):tag(r.status)} ${esc(view==='proofs'?(r.pass_stage?MoncPass.label(r.pass_stage):r.stage):view==='reports'?r.reason:view==='studies'?studyCount(r)+' · '+r.schedule:view==='experiences'?experienceMeta(r):topics[r.topic]||'')}</p>`}</div>${view==='studies'?button('study-delete','스터디 삭제',r.id,'danger'):''}${button('detail',view==='proofs'?'서류 심사':'관리',r.id)}</div>`;}).join('')||empty(view==='profiles'&&!query?'회원 이름이나 닉네임을 검색해 주세요.':'조건에 맞는 내역이 없습니다.')}</div>`;}
   function guidesHTML(){return `<section class="op-section"><h2 class="op-title">게시판 이용 안내 공지</h2><p class="op-desc">공개하면 해당 게시판 상단에 고정됩니다. 내용을 수정해도 같은 안내가 갱신됩니다.</p>${Object.entries(topics).map(([scope,label])=>{const r=rows.find(x=>x.scope===scope);return `<div class="op-row"><div class="op-row-main"><span class="op-caption">${label} · ${r?.active?'공개 중':'비공개'}</span><b>${esc(r?.title||'아직 작성하지 않았습니다.')}</b></div>${button('guide-edit',r?'수정하기':'작성하기',scope)}</div>`;}).join('')}</section>`;}
   const badgeTabs={pending:'승인 대기',holders:'배지 보유자',history:'처리 이력'};
   const badgeEvents={approved:'승인',rejected:'반려',withdrawn:'철회','badge-grant':'직접 부여','badge-edit':'변경','badge-revoke':'회수','certificate-revoke':'인증 취소'};
@@ -101,18 +101,18 @@
   }
   function badgePanel(){
     const history=badgeTab==='history',holders=badgeTab==='holders';
-    const stages={'':'전체 전형',...Object.fromEntries(MoncPass.stages.map(s=>[s,s]))};
+    const stages={'':'전체 전형',...Object.fromEntries(MoncPass.stages.map(s=>[s,s===MoncPass.finalStage?MoncPass.label(s):s]))};
     const emptyText=query||badgeAir||badgeStage||status?'검색 조건에 맞는 결과가 없습니다.':history?'아직 처리한 내역이 없습니다.':holders?'아직 부여된 배지가 없습니다.':'대기 중인 신청이 없습니다.';
     const list=!rows.length?empty(emptyText):badgeTab==='pending'?listHTML():
       '<div class="op-list">'+rows.map(r=>{
         const change=r.action==='badge-edit'&&r.previous;
-        const before=change?esc(r.previous.airline+' '+r.previous.year+' · '+r.previous.pass_stage+' 합격')+' → ':'';
-        const stage=r.pass_stage?r.pass_stage+' 합격':r.original_stage;
+        const before=change?esc(r.previous.airline+' '+r.previous.year+' · '+MoncPass.label(r.previous.pass_stage))+' → ':'';
+        const stage=r.pass_stage?MoncPass.label(r.pass_stage):r.original_stage;
         const desc=history?[date(r.occurred),r.actor].filter(Boolean).join(' · '):
           [r.manual?'직접 부여':'신청 승인',date(r.verified_at),r.blocked?'이용 제한 중':''].filter(Boolean).join(' · ');
         return `<div class="op-row cb-row"><div class="op-row-main">
           <span class="op-caption">${esc(desc)}</span>
-          <b>${esc(memberLabel(r))}</b><p>${before}${esc(r.airline)} ${esc(r.recruit_year)} · <strong>${esc(stage)}</strong></p>
+          <b>${esc(memberLabel(r))}</b><p>${before}${esc(r.airline)} ${esc(r.recruit_year)} · <strong data-pass="${esc(r.pass_stage||'')}">${esc(stage)}</strong></p>
           ${history?'<p class="op-caption ca-pre">'+esc(r.note)+'</p>':''}</div>
           <div class="op-row-actions">${history?'<span class="op-tag">'+esc(badgeEvents[r.action])+'</span>'+(r.application?button('detail','신청 내역',r.id):''):
             (r.blocked?'':button('badge-edit','변경',r.id))+button('badge-revoke','회수',r.id,'danger')}</div></div>`;
@@ -143,7 +143,7 @@
       if(!dialog.open||!target.isConnected||turn!==searchTurn)return;
       candidates=d.items.slice(0,30);
       target.innerHTML=candidates.map(r=>`<div class="op-row"><div class="op-row-main"><b>${esc(memberLabel(r))}</b>
-       <p class="op-caption">${esc(r.certificates.filter(c=>c.pass_stage).map(c=>c.airline+' '+c.pass_stage+' 합격').join(' · ')||'보유 배지 없음')}</p></div>
+       <p class="op-caption">${esc(r.certificates.filter(c=>c.pass_stage).map(c=>c.airline+' '+MoncPass.label(c.pass_stage)).join(' · ')||'보유 배지 없음')}</p></div>
        ${r.blocked?'이용 제한':button('badge-pick','선택',r.id)}</div>`).join('')||empty('커뮤니티 프로필이 있는 회원만 검색할 수 있습니다.');
       if(d.items.length>30)target.insertAdjacentHTML('beforeend',empty('검색 결과가 많습니다. 닉네임을 더 입력해 주세요.'));
     }catch(e){if(turn===searchTurn)target.textContent=message(e);}
@@ -152,7 +152,7 @@
     const grant=action==='badge-grant',revoke=action==='badge-revoke';
     const r=(grant?candidates:rows).find(x=>x.id===id);if(!r)return;
     const label=badgeEvents[action],name=memberLabel(r);
-    const stages={'':'전형 선택',...Object.fromEntries(MoncPass.stages.map(s=>[s,s+' 합격']))};
+    const stages={'':'전형 선택',...Object.fromEntries(MoncPass.stages.map(s=>[s,MoncPass.label(s)]))};
     const current=grant?'':`<p class="op-caption">현재 · ${esc(r.airline)} ${r.recruit_year} · ${esc(r.pass_stage)} 합격</p>`;
     open('배지 '+label,`<form data-ca-form="badge-save" data-operation="${action}">
       <div><strong>${esc(name)}</strong>${current}</div>
@@ -183,12 +183,12 @@
   }
   function passField(r){
     const labels={'':'진출 경험만 인증 (합격 배지 없음)'};
-    for(const stage of MoncPass.stages)labels[stage]=stage+' 합격';
+    for(const stage of MoncPass.stages)labels[stage]=MoncPass.label(stage);
     return select('pass_stage','승인 시 표시할 배지',labels,MoncPass.selected(r.stage))+
       '<p class="op-caption">원본에서 합격이 확인된 전형을 선택하세요. 다음 전형에 진출했다면 통과한 이전 전형을 선택합니다.</p>';
   }
   function detail(id){selected=rows.find(r=>r.id===id);originalRead=false;const r=selected;if(!r)return;if(view==='studies')return studyDesk(r);if(view==='proofs'){const pending=r.status==='pending';open('합격 인증 심사',`<dl class="op-dl"><dt>닉네임 / 이름</dt><dd>${esc(memberLabel(r))}</dd><dt>항공사 / 연도</dt><dd>${esc(r.airline)} / ${r.recruit_year}</dd><dt>신청 전형</dt><dd>${esc(r.stage)}</dd><dt>접수</dt><dd>${date(r.created_at)}</dd><dt>처리 상태</dt><dd>${tag(r.status)}</dd>${r.pass_stage?`<dt>합격 배지</dt><dd>${esc(r.pass_stage)} 합격</dd>`:''}</dl><div id="caOriginal"><p class="op-caption">원본은 비공개 보관함에서 만료되는 링크로 불러옵니다.</p>${button('original','인증 원본 열기',r.asset_id,'secondary',r.asset_state!=='ready'?'disabled':'')}</div>${pending?`<form data-ca-form="proof">${passField(r)}<fieldset class="ca-checks"><legend>승인 전 확인</legend>${['회원 이름이 원본과 일치합니다.','항공사·연도와 신청 내용이 일치합니다.','선택한 합격 전형 또는 진출 사실을 확인했습니다.'].map((t,i)=>`<label><input type="checkbox" name="check${i}"> ${t}</label>`).join('')}</fieldset>${field('note','처리 사유 (반려 시 회원에게 전달됩니다.)','','textarea',true)}<p class="op-caption">원본은 승인·반려 후 30일 보관하고 삭제하며 인증 결과는 유지합니다.</p><p class="ca-error" role="alert" hidden></p><div class="op-row-actions"><button class="op-btn" name="decision" value="approve" id="caApprove" disabled>승인하기</button><button class="op-btn danger" name="decision" value="reject">반려하기</button></div></form>`:`<p class="ca-pre">${esc(r.note)}</p><p class="op-caption">심사일 ${date(r.reviewed_at)} · 원본 만료 ${date(r.expires_at)}</p>`}`);}
-    else if(view==='profiles'){const a=r.assessment;open('회원 인증·이용 상태 관리',`<h3>${esc(memberLabel(r))}</h3><p>${r.blocked?'현재 이용 제한 중입니다.':'현재 커뮤니티 이용이 가능합니다.'}</p><div class="op-row-actions">${button('assessment','실력검증 등록·수정',r.id)}${a?.active?button('assessment-revoke','실력검증 취소',r.id,'danger'):''}${button('member-block',r.blocked?'이용 제한 해제':'이용 제한',r.id,'danger')}</div><section class="op-section"><h3>현재 실력검증</h3>${a?`<p>Lv.${a.level} · ${a.method==='class'?'수업 평가':'레벨테스트'} · ${esc(a.assessed_at)}${a.valid_until?' · 유효기간 '+esc(a.valid_until):''} · ${a.active?'활성':'취소됨'}</p><p>${esc((a.confirmed_skills||[]).map(k=>skills[k]).join(' · '))}</p><p class="op-caption ca-pre">관리자 기록: ${esc(a.note)}</p>`:empty('아직 평가가 없습니다.')}</section><section class="op-section"><h3>유효한 면접 경험 인증</h3>${r.certificates.map(c=>`<div class="op-row"><div class="op-row-main"><b>${esc(c.airline)} ${c.year} · ${esc(c.pass_stage?c.pass_stage+' 합격':c.stage)}</b></div>${button('certificate-revoke','인증 취소',c.id,'danger')}</div>`).join('')||empty('인증 내역이 없습니다.')}</section>`);}
+    else if(view==='profiles'){const a=r.assessment;open('회원 인증·이용 상태 관리',`<h3>${esc(memberLabel(r))}</h3><p>${r.blocked?'현재 이용 제한 중입니다.':'현재 커뮤니티 이용이 가능합니다.'}</p><div class="op-row-actions">${button('assessment','실력검증 등록·수정',r.id)}${a?.active?button('assessment-revoke','실력검증 취소',r.id,'danger'):''}${button('member-block',r.blocked?'이용 제한 해제':'이용 제한',r.id,'danger')}</div><section class="op-section"><h3>현재 실력검증</h3>${a?`<p>Lv.${a.level} · ${a.method==='class'?'수업 평가':'레벨테스트'} · ${esc(a.assessed_at)}${a.valid_until?' · 유효기간 '+esc(a.valid_until):''} · ${a.active?'활성':'취소됨'}</p><p>${esc((a.confirmed_skills||[]).map(k=>skills[k]).join(' · '))}</p><p class="op-caption ca-pre">관리자 기록: ${esc(a.note)}</p>`:empty('아직 평가가 없습니다.')}</section><section class="op-section"><h3>유효한 면접 경험 인증</h3>${r.certificates.map(c=>`<div class="op-row"><div class="op-row-main"><b>${esc(c.airline)} ${c.year} · ${esc(c.pass_stage?MoncPass.label(c.pass_stage):c.stage)}</b></div>${button('certificate-revoke','인증 취소',c.id,'danger')}</div>`).join('')||empty('인증 내역이 없습니다.')}</section>`);}
     else if(view==='reports'){open('신고 내용 확인',`<p>${tag(r.status)} · 신고자 ${esc(r.nickname)}</p><h3>신고 사유</h3><p class="ca-pre">${esc(r.reason)}</p><h3>신고된 콘텐츠</h3><div class="ca-pre ca-document">${esc(r.content||'콘텐츠가 삭제되었거나 탈퇴한 회원의 내역입니다.')}</div>${r.status==='pending'?`<p class="op-caption">스터디를 숨기면 대기 중인 지원도 종료됩니다. 복원해도 지원 내역은 자동 복구되지 않습니다.</p><div class="op-row-actions">${button('report-hide','콘텐츠 숨김·신고 처리',r.id,'danger')}${button('report-dismiss','조치 없이 신고 종결',r.id)}</div>`:''}`);}
     else {const comment=view==='posts'&&sub==='comments',knowhow=view==='experiences';open(comment?'댓글 관리':knowhow?'합격 노하우 관리':'게시글 관리',`<p>${tag(r.status)}${showsPostAuthor()?'':' · '+esc(r.nickname)}</p><h3>${esc(r.title||'댓글')}</h3>${showsPostAuthor()?`<p class="ca-pre">${esc(authorIdentity(r))}</p>`:''}${knowhow?`<p>${esc(experienceMeta(r))}</p>${r.status==='published'?`<p><a class="op-text-link" href="community.html?view=thread&amp;source=experiences&amp;id=${encodeURIComponent(r.id)}" target="_blank" rel="noopener">학생 화면에서 글 보기 ↗</a></p>`:''}`:''}<div class="ca-pre ca-document">${esc(r.body)}</div>${r.status!=='deleted'?button('moderate',r.status==='hidden'?'숨김 해제':'숨기기',r.id,r.status==='hidden'?'secondary':'danger'):''}<p class="op-caption">삭제된 글·댓글은 복원할 수 없습니다.</p>`);}}
   function reason(action,id,label,extra={}){
