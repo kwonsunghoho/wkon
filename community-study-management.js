@@ -57,12 +57,12 @@
       const buttons=st.administrator&&m.within_period
         ?button('round-edit','모집글 수정',s.id)+(m.manual_closed?button('round-reopen','다시 모집하기',s.id):button('round-close','모집 마감',s.id))
         :s.status==='closed'?button('study-end','스터디 활동 종료',s.id):'';
-      const message=m.decision==='cancelled'?'신청자가 5명 미만이라 폐강됐어요.':m.decision==='confirmed'?'개강을 확정했습니다.':
+      const message=m.decision==='cancelled'?'최소 인원 미달로 폐강됐어요.':m.decision==='confirmed'?'개강을 확정했습니다.':
         m.manual_closed?'새 신청을 마감했습니다. 기존 신청은 유지되며 개강 판정 전까지 다시 모집할 수 있어요.':
         '운영자를 제외한 재학생 10명까지 선착순으로 신청합니다.';
       return `<section class="sm-settings"><h2>모집 설정</h2><p>${message}</p>
         <p>${m.manual_closed?'개강 판정':'신청 마감'} · ${deadline}</p>
-        ${!m.decision?'<p class="sm-meta">'+(st.room_available?'스터디룸이 열려 있습니다.':'신청자가 5명 이상일 때 모집을 마감하면 스터디룸이 바로 열립니다.')+' 첫 수업 24시간 전에 5명 이상이면 개강, 5명 미만이면 폐강됩니다.</p>':''}
+        ${!m.decision?'<p class="sm-meta">'+(st.room_available?'스터디룸이 열려 있습니다.':'신청자가 6명 이상이면 모집 중에도 스터디룸이 열립니다.')+' 첫 수업 24시간 전에 6명 이상이면 개강하고, 5명 이하면 폐강합니다.</p>':''}
         <div class="sm-setting-actions">${buttons}</div></section>`;
     }
     return `<section class="sm-settings"><h2>모집 설정</h2><p>${s.status==='open'?`현재 ${Math.max(0,s.capacity-s.members)}명이 더 참여할 수 있어요.`:s.status==='closed'?'모집은 마감됐지만 기존 참여자와 안내는 유지됩니다.':s.status==='hidden'?'숨김 상태입니다. 관리자 콘텐츠 관리에서 숨김을 해제할 수 있습니다.':'스터디 활동이 종료됐습니다. 기존 기록은 보관됩니다.'}</p><div class="sm-setting-actions">${['open','closed'].includes(s.status)?button('study-edit','모집글 수정',s.id):''}${s.status==='open'?button('study-close','모집 마감',s.id):''}</div>${['open','closed'].includes(s.status)?`<details class="sm-end"><summary>활동 종료 관리</summary><p>모집 마감과 달리 실제 스터디 활동을 종료합니다. 종료 후에는 다시 모집할 수 없습니다.</p>${button('study-end','스터디 활동 종료',s.id)}</details>`:''}${st.room_deletable?button('delete-empty-room','미모집 스터디룸 삭제',s.id):''}${st.administrator?'<p class="sm-meta">작업 내용과 작업자는 관리 이력에 자동으로 기록됩니다.</p>':''}</section>`;}

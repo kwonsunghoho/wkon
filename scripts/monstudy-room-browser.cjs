@@ -25,31 +25,39 @@ async function run(){
    });
    await p.addInitScript(id=>{
     const admin=location.pathname==='/desk.html',joined=!admin&&!location.search.includes('outside');
+    const five=location.search.includes('five');
     const s={id,monstudy_kind:'deck',study_category:'interview',title:'1월 몬스터디 · 만능답변 10개 설계반',owner_nickname:'운영자',
-      description:'첫 수업 안내',mode:'offline',location:'몬크',schedule:'매주 화요일 · 20:00 ~ 22:00',members:9,capacity:10,status:'open',
-      monthly:{manual_closed:true,decision:null,within_period:true,accepting:false,closes_at:'2027-01-04T11:00Z',starts_at:'2027-01-05T11:00Z'}};
+      description:'첫 수업 안내',mode:'offline',location:'몬크',schedule:'매주 화요일 · 20:00 ~ 22:00',members:five?5:6,capacity:10,status:'open',
+      monthly:{manual_closed:five,decision:null,within_period:true,accepting:!five,closes_at:'2027-01-04T11:00Z',starts_at:'2027-01-05T11:00Z'}};
     window.MONC={getSession:async()=>({user:{id}}),getMyProfile:async()=>({role:admin?'admin':'member'}),requireConsent:async()=>true,
      sb:{rpc:async(fn,{p_action:a})=>{
-      if(fn==='study_room_entries')return {data:joined||admin?[{room_id:id}]:[]};
+      if(fn==='study_room_entries')return {data:!five&&(joined||admin)?[{room_id:id}]:[]};
       if(a==='study-state')return {data:{ok:true,item:s,joined,administrator:admin,can_manage:admin,members:[]}};
       if(a==='activity')return {data:{ok:true,studies:joined?[{...s,role:'member'}]:[],applications:[],bookmarks:[],comments:[],posts:[],proofs:[]}};
       if(a==='studies')return {data:{ok:true,items:[s],limit:20}};
       return {data:{ok:true,item:null,items:[]}};
      }}};
    },id);
-   for(const view of ['studies','study','activity','desk','outside']){
+   for(const view of ['studies','study','activity','desk','outside','five']){
     const desk=view==='desk';
-    await p.goto(site+(desk?'/desk.html':'/community.html?view='+(view==='outside'?'study&outside=1':view)+(view==='outside'||view==='study'?'&id='+id:'')));
+    const missing=['outside','five'].includes(view);
+    const query=missing?'study&'+view+'=1&id='+id:view==='study'?'study&id='+id:view;
+    await p.goto(site+(desk?'/desk.html':'/community.html?view='+query));
     const frame=desk?p.frameLocator('iframe'):p;
     const link=frame.locator('a[href="study-room.html?id='+id+'"]');
     try{
-     if(view==='outside'){
+     if(missing){
       await frame.locator('.cm-study-detail').waitFor();
       assert.equal(await link.count(),0);
+      if(view==='five'){
+       assert.match(await frame.locator('.cm-month-dates').innerText(),/6명부터/);
+       assert(await frame.locator('[data-action=study-leave]').isVisible());
+      }
       continue;
      }
      await link.waitFor();
      assert.match(await link.innerText(),/스터디룸/);
+     if(view==='study')assert.match(await frame.locator('.cm-month-dates').innerText(),/개강 최소 6명/);
      if(desk)assert.equal(await link.getAttribute('target'),'_top');
      if(view==='study')assert(await frame.locator('[data-action=study-leave]').isVisible());
      assert(await link.evaluate(el=>el.getBoundingClientRect().right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth));

@@ -714,4 +714,68 @@ await assert.rejects(()=>board(peer,'create-post',{id:randomUUID(),body:'폐강 
 await studyAction(leader,'study-close',{id:early});
 assert(await available(early));
 console.log('몬스터디 수동 마감·기존 방 연결·4명/5명·재모집·기존 글·신청 취소·종료·확정 검증 통과');
+// 별도 운영 모듈의 파일·아카이브는 입장 조건을 적용하는 절만 재현한다.
+await db.exec(`
+ alter table monc_community.monthly_rounds add column starts_at timestamptz default now()+interval '2 days',
+ add column final_count int;
+ create function monc_community.deck_file(path text,writing boolean) returns boolean language plpgsql as $$
+ declare r uuid:=path::uuid;
+ begin return exists(select from (select id, 'deck' as monstudy_kind from monc_community.studies) s
+   where s.id=r and s.monstudy_kind='deck');end $$;
+ create function public.monstudy_weekly(p_room uuid,p_action text,p_data jsonb) returns jsonb language plpgsql as $$
+ declare u uuid:=auth.uid();
+ begin return jsonb_build_array(
+  exists(select from monc_community.study_members r,monc_community.studies s,(select p_room room_id) n
+    where s.id=r.study_id and r.study_id=n.room_id and s.status='open'),
+  exists(select from monc_community.study_members sm,monc_community.studies s,(select p_room room) d
+    where s.id=sm.study_id and sm.study_id=d.room and s.status='open'),
+  exists(select from monc_community.study_members,(select p_room room) d where study_id=d.room and user_id=u));
+ end $$;
+`);
+const sixth=randomUUID();
+await db.query('insert into auth.users values ($1)',[sixth]);
+const enrollSixth=r=>db.query("insert into monc_community.study_members(study_id,user_id,role) values ($1,$2,'member')",[r,sixth]);
+const oldSix=await monthly(5),five=await monthly(5);
+await enrollSixth(oldSix);
+assert.equal(await available(oldSix),false);
+await applyMigration('20270102111000_monstudy_room_at_six.sql');
+assert(await available(oldSix),'기존 모집 중인 6명 반');
+assert.equal(await available(early),false,'이전에 생성된 5명 방은 보존하고 입장 차단');
+assert.equal(await available(future,peer),false);
+await toggle(five,true);
+assert.equal(await available(five),false);
+assert.equal((await db.query('select count(*)::int n from monc_community.study_rooms where study_id=$1',[five])).rows[0].n,0);
+const six=await monthly(5);
+await enrollSixth(six);
+assert(await available(six));
+assert.equal((await db.query('select manual_closed from monc_community.monthly_rounds where study_id=$1',[six])).rows[0].manual_closed,false);
+assert.equal(await available(six,outside),false);
+const msg=randomUUID(),task=randomUUID();
+await board(leader,'create-post',{id:msg,title:'첫 수업',body:'개강 전 안내드립니다.'},six);
+await call(leader,'create-task',q(task,'첫 수업 준비물 확인'),six);
+await db.query('delete from monc_community.study_members where study_id=$1 and user_id=$2',[six,sixth]);
+for(const who of [student,leader,admin]){
+  assert.equal(await available(six,who),false);
+  await assert.rejects(()=>call(who,'read',{},six),/forbidden/);
+  await assert.rejects(()=>board(who,'post',{id:msg},six),/forbidden/);
+}
+const checkLinks=async enabled=>{
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[student]);
+  const row=(await db.query("select monc_community.deck_file($1::text,false) as file,public.monstudy_weekly($1::uuid,'archive','{}') as links",[six])).rows[0];
+  assert.equal(row.file,enabled);assert.deepEqual(row.links,[enabled,enabled,enabled]);
+};
+await checkLinks(false);
+await enrollSixth(six);
+await checkLinks(true);
+assert(await available(six));
+assert.equal((await board(student,'post',{id:msg},six)).posts.length,1);
+assert.equal((await call(student,'read',{},six)).tasks[0].id,task);
+assert(await available(room,leader),'일반 스터디는 기존 권한 유지');
+await db.query("update monc_community.monthly_rounds set closes_at=now()-interval '1 min' where study_id in ($1,$2)",[five,six]);
+await db.exec('select monc_community.finalize_monthly(now())');
+for(const [id,decision,n] of [[five,'cancelled',5],[six,'confirmed',6]]){
+  assert.deepEqual((await db.query('select decision,final_count from monc_community.monthly_rounds where study_id=$1',[id])).rows[0],{decision,final_count:n});
+  assert.equal(await available(id),n===6);
+}
+console.log('몬스터디 5명 수동 마감 차단·6명 자동 입장·인원 감소 후 재개·게시글/과제 보존·5명 폐강/6명 개강 통과');
 await db.close();
