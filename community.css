@@ -734,3 +734,25 @@ form[data-monstudy] .ca-category[hidden]{display:none}
   .cm-month li strong{font-size:15px}
   .cm-month .cm-btn-ghost{padding:8px 10px;font-size:13px}
 }
+
+/* 승인 배지는 작성자와 날짜 사이에서 줄바꿈한다. */
+.cm-pass-author,.cm-profile-name:has(.cm-pass){display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:100%;flex-wrap:wrap;vertical-align:middle}
+.cm-profile-head>div:last-child,.cm-byline .cm-pass-author strong{min-width:0;overflow-wrap:anywhere}
+.cm-profile-head>.cm-avatar{flex:none}
+.cm-thread-author .cm-byline:has(.cm-pass){grid-template-columns:minmax(0,1fr);gap:2px}
+.cm-byline:has(.cm-pass){align-items:center}
+#community-app .cm-pass,#community-dialog .cm-pass{
+ display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:none;position:relative;
+ min-width:0;width:auto;min-height:21px;padding:0 7px 0 5px;font:inherit;font-size:11.5px;line-height:1.2;
+ font-weight:720;letter-spacing:-.025em;color:#164db5;background:#eaf2ff;border:0;border-radius:6px;
+ white-space:nowrap;box-shadow:none;vertical-align:middle;cursor:pointer
+}
+.cm-pass svg{height:14px;width:14px;fill:#2463d9}
+.cm-pass .tick{fill:none;stroke:white;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cm-pass:after{content:"";position:absolute;inset:-2px}
+#community-app .cm-pass:is(:hover,:focus-visible),#community-dialog .cm-pass:is(:hover,:focus-visible){background:#dceaff}
+.cm-pass-help{border:0;border-radius:18px;width:min(335px,calc(100% - 32px));text-align:center;padding:26px 22px 18px;color:var(--text);font:inherit}
+.cm-pass-help::backdrop{background:#14294755}
+.cm-pass-help h2{margin:0 0 10px;font-size:19px}
+.cm-pass-help p{margin:0 auto 20px;line-height:1.6;font-size:15px}
+.cm-pass-help button{width:100%;min-height:44px;color:#fff;background:#1b3a6b;font-weight:700;border:none;border-radius:10px}

@@ -1,0 +1,70 @@
+// 로컬 파일과 가상 회원·신청서만 사용한다.
+const {chromium}=require('playwright'), assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
+async function run(){
+ const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'});
+ try{
+  for(const width of [375,1280]){
+   const page=await b.newPage({viewport:{width,height:860}});
+   page.setDefaultTimeout(3100);
+   const errors=[];
+   page.on('pageerror',err=>errors.push(err.message));
+   await page.route('**/*',r=>{
+     const u=new URL(r.request().url()), file=u.pathname.slice(1);
+     if(u.origin!=='http://localhost'||!/^[a-z0-9.-]+\.(html|css|js)$/.test(file)||!fs.existsSync(file))return r.abort();
+     if(file==='admin.html')return r.fulfill({contentType:'text/html',body:fs.readFileSync(file,'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')});
+     if(file.endsWith('.js')&&!file.startsWith('community'))return r.fulfill({body:'',contentType:'text/javascript'});
+     return r.fulfill({path:path.resolve(file)});
+   });
+   await page.addInitScript(()=>{
+    const id='00000000-0000-4000-8000-000000000111',created_at=new Date().toISOString();
+    const nickname='하늘여행', pass_badges=['영상면접','임원면접','토론면접'];
+    const user={id,nickname,created_at,pass_badges,mine:true,skills:[],samples:[],certificates:pass_badges.map(pass_stage=>({pass_stage,airline:'항공사',year:2026}))};
+    const comment={...user,status:'published',body:'질문 감사합니다.',parent_id:null};
+    const post={...user,pass_badges:['영상면접'],title:'영상면접 준비 방법 공유합니다',topic:'free',body:'카메라 위치부터 확인했어요.',comments:[comment]};
+    const proof={id,nickname,stage:'토론면접 합격',status:'pending',asset_id:id,asset_state:'ready',created_at,airline:'항공사',recruit_year:2026};
+    window.MONC={getSession:async()=>({user:{id}}),requireConsent:async()=>true,requireAdmin:async()=>true,getMyProfile:async()=>({role:'user'}),
+     sb:{functions:{invoke:async()=>({data:{ok:true,url:'https://example.invalid/test.png',mime:'image/png'}})},rpc:async(fn,{p_action:a,p_data:d})=>{
+      if(a==='proof-decide')window.decision=d;
+      return {data:{ok:true,items:a==='proofs'?[proof]:a==='posts'?[{...post,comments:1}]:[],item:a==='thread'?post:a==='profile'?user:null}};
+     }}};
+   });
+   async function check(n){
+    await page.waitForSelector('.cm-pass');
+    assert.equal(await page.locator('.cm-pass').count(),n);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth||[...document.querySelectorAll('.cm-pass')].some(b=>b.getBoundingClientRect().right>innerWidth||b.offsetHeight>27)),false);
+   }
+   try{
+    for(const [view,n] of [['board',1],['thread',4],['profile',3]]){
+     await page.goto('http://localhost/community.html?view='+view+(view==='thread'?'&id=00000000-0000-4000-8000-000000000111':''));
+     await check(n);
+     if(process.env.PASS_SHOTS)await page.screenshot({path:path.join(process.env.PASS_SHOTS,view+width+'.png')});
+     await page.locator('.cm-pass').first().click();
+     await page.locator('.cm-pass-help button').click();
+    }
+    await page.locator('[data-action="proof-create"]').click();
+    const field=page.locator('[name=proofType]');
+    await field.selectOption('other');
+    assert(await page.locator('#f-stage').isVisible());
+    await field.selectOption('영상면접 합격');
+    assert(!await page.locator('#f-stage').isVisible());
+    await page.goto('http://localhost/admin.html');
+    for(const file of ['community-badges.js','community-admin.js'])await page.addScriptTag({url:'/'+file});
+    await page.evaluate(()=>{document.body.append(document.getElementById('communityAdminApp'),document.getElementById('caDialog'));document.getElementById('communityAdminApp').hidden=false;return MONCCommunityAdmin.mount('proofs')});
+    await page.locator('[data-ca=detail]').first().click();
+    assert.equal(await page.locator('[name=pass_stage]').inputValue(),'토론면접');
+    assert.equal(await page.evaluate(()=>MoncPass.selected('임원면접')),'');
+    await page.locator('[name=pass_stage]').selectOption('임원면접');
+    assert(await page.locator('#caApprove').isDisabled());
+    await page.locator('[data-ca=original]').click();
+    for(const box of await page.locator('.ca-checks input').all())await box.check();
+    await page.locator('#caDialog [name=note]').fill('테스트 원본 확인');
+    await page.locator('#caApprove').click();
+    assert.equal(await page.evaluate(()=>window.decision.pass_stage),'임원면접');
+    assert.deepEqual(errors,[]);
+    console.log(width,'게시글 목록·상세, 댓글, 프로필, 안내, 신청, 관리자 심사 통과');
+   }catch(e){console.log(errors,page.url(),(await page.locator('body').innerText()).slice(-400));throw e}
+   await page.close();
+  }
+ }finally{await b.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

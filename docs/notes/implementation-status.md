@@ -2,6 +2,10 @@
 
 운영에서 마지막으로 확인한 함수 버전, SQL 적용 근거와 남은 작업을 기록한다. GitHub Pages 배포, Supabase 콘솔 적용, 실제 회원 동작은 각각 확인한다. SQL 파일 이름이나 저장소의 버전만으로 운영 적용을 판단하지 않는다. 답변 프로그램 전용 상태는 [별도 원장](../monc-answer-program/implementation-status.md), 배포 순서는 [Supabase 변경·적용 절차](supabase.md)를 따른다.
 
+## 커뮤니티 면접 합격 배지
+
+- 운영 DB에 `20270102074712_community_interview_pass_badges.sql` 적용. 승인한 전형 한 종류만 해당 회원의 프로필에 반환되는 것과 비회원의 내부 함수 직접 호출 권한이 없음을 확인했다. 가상 회원 승인·취소 및 표시 회귀 검사는 `scripts/community-pass-tests.mjs`와 `scripts/community-pass-browser.cjs`에서 진행한다.
+
 ## 승준로그북 원본 보관 및 학생카드 연결
 
 2026-12-31 [비공개 원본 보관함과 버전별 열람](../../supabase/migrations/20261231064000_academy_drive_books.sql)을 운영 DB에 적용했다. 원본 재조립 검증과 버전별 작성분 보존을 확인했다. 개인별 자료와 연결 내역은 공개 저장소에 기록하지 않는다. [재학생 수업](academy.md)의 원본 연결 절차를 사용한다.
